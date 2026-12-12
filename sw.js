@@ -1,0 +1,117 @@
+/* Synergy catalog service worker: the site itself opens offline
+   after one online visit, and syncs when the net returns (catalog
+   freshness + order/rep-edit queues live in supabase-sync.js).
+   Deployed to the site root via admin-panel-package.zip, which the
+   Pages workflow unzips into site/.
+
+   Strategies:
+   - Shell (HTML/JS/manifest): network-first, cache fallback, so
+     updates are never stuck behind a stale shell; offline reload
+     serves the last shell.
+   - Images (assets/images/*.webp + Supabase storage public
+     images): cache-first with stale-while-revalidate.
+   - Supabase API/auth/orders/catalog_state: NEVER cached here.
+     Catalog data offline comes from the existing localStorage
+     cloud-catalog cache; writes go to the network or queue in
+     supabase-sync.js. */
+'use strict';
+
+const VERSION = 'synergy-sw-v1';
+const SHELL_CACHE = VERSION + '-shell';
+const IMAGE_CACHE = VERSION + '-images';
+const SHELL_URLS = [
+  './',
+  './index.html',
+  './supabase-sync.js',
+  './supabase-config.js',
+  './admin.html',
+  './manifest.webmanifest'
+];
+
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open(SHELL_CACHE)
+      .then(cache => Promise.all(SHELL_URLS.map(url =>
+        cache.add(url).catch(() => { /* one missing file must not
+                                        block offline entirely */ })
+      )))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil(
+    caches.keys()
+      .then(names => Promise.all(names
+        .filter(name => name !== SHELL_CACHE && name !== IMAGE_CACHE)
+        .map(name => caches.delete(name))))
+      .then(() => self.clients.claim())
+  );
+});
+
+function isSupabaseApi(url) {
+  return /(^|\.)supabase\.co$/.test(url.hostname) &&
+    !url.pathname.includes('/storage/v1/object/public/');
+}
+function isImageRequest(request, url) {
+  if (request.destination === 'image') return true;
+  if (url.pathname.includes('/assets/images/')) return true;
+  if (url.pathname.includes('/storage/v1/object/public/')) return true;
+  return /\.(webp|png|jpe?g|gif|svg|avif)$/i.test(url.pathname);
+}
+
+async function networkFirst(request) {
+  const cache = await caches.open(SHELL_CACHE);
+  try {
+    const response = await fetch(request);
+    if (response && response.ok) {
+      cache.put(request, response.clone()).catch(() => {});
+    }
+    return response;
+  } catch (_) {
+    const cached = await cache.match(request, { ignoreSearch: true });
+    if (cached) return cached;
+    if (request.mode === 'navigate') {
+      const shell = await cache.match('./index.html',
+        { ignoreSearch: true });
+      if (shell) return shell;
+    }
+    throw _;
+  }
+}
+
+async function imageCacheFirst(request, event) {
+  const cache = await caches.open(IMAGE_CACHE);
+  const cached = await cache.match(request, { ignoreSearch: true });
+  const refresh = fetch(request)
+    .then(response => {
+      if (response && (response.ok || response.type === 'opaque')) {
+        return cache.put(request, response.clone())
+          .catch(() => {}).then(() => response);
+      }
+      return response;
+    })
+    .catch(() => null);
+  if (cached) {
+    if (event && event.waitUntil) event.waitUntil(refresh);
+    return cached;
+  }
+  const response = await refresh;
+  if (response) return response;
+  return new Response('', { status: 504, statusText: 'Offline' });
+}
+
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (!request || request.method !== 'GET') return;
+  let url;
+  try { url = new URL(request.url); } catch (_) { return; }
+  if (isSupabaseApi(url)) return; /* network only, never cached */
+  const sameOrigin = url.origin === self.location.origin;
+  if (isImageRequest(request, url)) {
+    event.respondWith(imageCacheFirst(request, event));
+    return;
+  }
+  if (!sameOrigin) return;
+  event.respondWith(networkFirst(request));
+});

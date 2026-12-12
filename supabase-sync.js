@@ -158,7 +158,7 @@
      shape admin.html uses. Shared by the ?admin=1 dock and the in-page
      rep mode; the page's own saveProductsList() is local-only
      (localStorage/IndexedDB) and never reaches the cloud. */
-  async function publishCatalogFromPage(report) {
+  async function publishCatalogFromPage(report, options) {
     const say = typeof report === 'function' ? report : status;
     if (!session || !session.access_token) {
       say('سجّل دخول الإدارة أولاً.');
@@ -169,7 +169,10 @@
       say('بيانات الكتالوج غير جاهزة.');
       return false;
     }
-    if (!confirm('سيتم نشر بيانات المواد الحالية (' +
+    /* Auto-publish (rep edits) skips the confirm — that is the point;
+       the manual buttons keep it. */
+    if (!(options && options.skipConfirm) &&
+        !confirm('سيتم نشر بيانات المواد الحالية (' +
         currentProducts.length + ' مادة) لكل زوار الكتالوج ورفع ' +
         'الصور الجديدة إلى التخزين السحابي. هل تريد المتابعة؟')) {
       return false;
@@ -836,6 +839,16 @@
     let repModeActive = false;
     let repButton = null;
     let repOverlay = null;
+    /* Auto-publish state (see auto-publish section below). */
+    const PUBLISH_PENDING_KEY = 'synergy_rep_publish_pending_v1';
+    let catalogHookInstalled = false;
+    let companyOrderHookInstalled = false;
+    let baselineCatalogText = null;
+    let autoPublishTimer = null;
+    let autoPublishInFlight = false;
+    let autoPublishQueued = false;
+    let pendingRetryActive = false;
+    let generatingOffline = false;
 
     const repError = (message, code) => {
       const error = new Error(message);
@@ -899,12 +912,33 @@
         if (typeof renderCatalog === 'function') renderCatalog();
       } catch (_) {}
       updateRepUI();
+      if (repModeActive) {
+        try { installCatalogHooks(); } catch (_) {}
+        try {
+          if (readPublishPending()) {
+            /* Edits from an earlier (possibly offline) session are
+               waiting: publish them once the loaded catalog matches
+               the pending snapshot. */
+            attemptPendingPublish();
+          } else if (baselineCatalogText === null) {
+            const snap = catalogSnapshot();
+            if (snap) baselineCatalogText = snap.text;
+          }
+        } catch (_) {}
+      }
       return repModeActive;
     }
 
     const clearStoredSession = () => {
       repSession = null;
       repVerified = false;
+      if (autoPublishTimer) {
+        clearTimeout(autoPublishTimer);
+        autoPublishTimer = null;
+      }
+      /* The pending-publish flag deliberately survives logout: the
+         edits are still unpublished and the next verified login
+         publishes them. */
       if (repModeActive) setRepMode(false);
       session = null;
       try {
@@ -1024,6 +1058,8 @@
         storeSession(candidate);
         repVerified = true;
         updateRepUI();
+        try { installCatalogHooks(); } catch (_) {}
+        try { attemptPendingPublish(); } catch (_) {}
         return true;
       } catch (error) {
         if (error.repCode === 'expired') {
@@ -1034,6 +1070,8 @@
               storeSession(fresh);
               repVerified = true;
               updateRepUI();
+              try { installCatalogHooks(); } catch (_) {}
+              try { attemptPendingPublish(); } catch (_) {}
               return true;
             } catch (refreshError) {
               if (refreshError.repCode !== 'network') {
@@ -1084,6 +1122,510 @@
       if (!el) return;
       el.textContent = message || '';
       el.style.color = isError ? '#fca5a5' : '#a7f3d0';
+    }
+    function repToast(message) {
+      try {
+        if (typeof showToast === 'function') showToast(message);
+      } catch (_) {}
+    }
+
+    /* ================= auto-publish rep edits =================
+       Owner asked to skip the publish tap: edits made with the
+       page's own rep tools publish themselves. Every catalog
+       mutation in the page (hide/show, bulk hide, add/edit/delete,
+       reorder, quick box price, quick offer badge, image change,
+       backup import) ends in saveProductsList() with no argument,
+       while system syncs (initial load, reset-to-default) pass
+       true — verified against the page source. So we wrap that
+       one function and, after a 2.5s debounce, publish through
+       the same publishCatalogFromPage() path as the manual button
+       (confirm skipped). Guards:
+       - only when admin-verified AND rep mode is active;
+       - catalog snapshot hash excludes order/cart fields
+         (orderedQty, flavorQuantities, selectedFlavor), so cart
+         or flavor taps never publish;
+       - empty/unready catalog never publishes;
+       - a pending flag in localStorage survives offline periods,
+         tab closes and logout; it retries on 'online', on load
+         (session restore) and on login, but only once the loaded
+         catalog hash matches the pending snapshot, so a stale
+         cloud-cache catalog can never overwrite the cloud and
+         clear the flag by mistake. */
+    function catalogSnapshot() {
+      try {
+        if (typeof currentProducts === 'undefined' ||
+            !Array.isArray(currentProducts) ||
+            !currentProducts.length) return null;
+        const text = JSON.stringify(currentProducts, (key, value) =>
+          (key === 'orderedQty' || key === 'flavorQuantities' ||
+           key === 'selectedFlavor') ? undefined : value);
+        let hash = 5381;
+        for (let i = 0; i < text.length; i++) {
+          hash = ((hash << 5) + hash + text.charCodeAt(i)) >>> 0;
+        }
+        return { text, hash: hash.toString(36) + ':' + text.length };
+      } catch (_) { return null; }
+    }
+    function readPublishPending() {
+      try {
+        const parsed = JSON.parse(
+          window.localStorage.getItem(PUBLISH_PENDING_KEY) || 'null');
+        return (parsed && parsed.hash) ? parsed : null;
+      } catch (_) { return null; }
+    }
+    function writePublishPending(hash) {
+      try {
+        window.localStorage.setItem(PUBLISH_PENDING_KEY,
+          JSON.stringify({ hash, at: Date.now() }));
+      } catch (_) {}
+    }
+    function clearPublishPending() {
+      try {
+        window.localStorage.removeItem(PUBLISH_PENDING_KEY);
+      } catch (_) {}
+    }
+    function scheduleAutoPublish() {
+      if (!repVerified || !repModeActive) return false;
+      const snap = catalogSnapshot();
+      if (!snap) return false;
+      if (baselineCatalogText !== null &&
+          snap.text === baselineCatalogText) {
+        const pending = readPublishPending();
+        if (pending && pending.hash === snap.hash) {
+          clearPublishPending();
+        }
+        return false;
+      }
+      writePublishPending(snap.hash);
+      repStatus('⏳ تعديلات بانتظار النشر…');
+      if (autoPublishTimer) clearTimeout(autoPublishTimer);
+      autoPublishTimer = setTimeout(() => {
+        autoPublishTimer = null;
+        runAutoPublish(false);
+      }, 2500);
+      return true;
+    }
+    async function runAutoPublish(fromPendingRetry) {
+      if (autoPublishInFlight) {
+        autoPublishQueued = true;
+        return false;
+      }
+      if (!repVerified) return false;
+      /* Fresh edits require rep mode; retrying an already-pending
+         snapshot (made in rep mode earlier) may run in customer
+         view after reconnect/restore, as the owner asked for
+         sync-on-reconnect. */
+      if (!repModeActive && !fromPendingRetry) return false;
+      const snap = catalogSnapshot();
+      if (!snap) return false;
+      if (baselineCatalogText !== null &&
+          snap.text === baselineCatalogText) {
+        const pending = readPublishPending();
+        if (pending && pending.hash === snap.hash) {
+          clearPublishPending();
+        }
+        return false;
+      }
+      if (typeof navigator !== 'undefined' &&
+          navigator.onLine === false) {
+        writePublishPending(snap.hash);
+        repStatus('📴 ما في نت — التعديلات محفوظة وبتننشر بس يرجع النت.');
+        repToast('📴 تعديلات بانتظار النشر — بتننشر بس يرجع النت');
+        return false;
+      }
+      autoPublishInFlight = true;
+      writePublishPending(snap.hash);
+      repStatus('⏳ جاري النشر…');
+      repToast('⏳ جاري نشر التعديلات…');
+      let ok = false;
+      try {
+        ok = await publishCatalogFromPage(
+          message => repStatus(message), { skipConfirm: true });
+      } catch (_) { ok = false; }
+      autoPublishInFlight = false;
+      if (ok) {
+        baselineCatalogText = snap.text;
+        const now = catalogSnapshot();
+        if (now && now.text === baselineCatalogText) {
+          clearPublishPending();
+          repStatus('✅ اننشرت التعديلات');
+          repToast('✅ اننشرت التعديلات');
+        } else {
+          /* Another edit landed while publishing: publish again. */
+          scheduleAutoPublish();
+        }
+      } else {
+        writePublishPending(snap.hash);
+        repStatus('⚠️ ما اننشرت التعديلات — بتنعاد المحاولة بس ' +
+          'يرجع النت، أو كبس «نشر التعديلات» يدوياً.', true);
+        repToast('⚠️ ما اننشرت، كبس نشر التعديلات');
+      }
+      if (autoPublishQueued) {
+        autoPublishQueued = false;
+        scheduleAutoPublish();
+      }
+      return ok;
+    }
+    /* Publish a pending snapshot from an earlier session/offline
+       period. The page may still be loading the locally-edited
+       catalog from IndexedDB, so poll briefly until the loaded
+       catalog hash matches the pending one; never publish a
+       mismatched (possibly stale) catalog in its place. */
+    function attemptPendingPublish() {
+      if (!repVerified || pendingRetryActive) return false;
+      const pending = readPublishPending();
+      if (!pending) return false;
+      pendingRetryActive = true;
+      let tries = 0;
+      const check = () => {
+        if (!repVerified || !readPublishPending()) {
+          pendingRetryActive = false;
+          return;
+        }
+        const snap = catalogSnapshot();
+        if (snap && snap.hash === pending.hash) {
+          pendingRetryActive = false;
+          runAutoPublish(true);
+          return;
+        }
+        tries++;
+        if (tries > 24) {
+          pendingRetryActive = false;
+          repStatus('⚠️ عندك تعديلات ما اننشرت بعد — افتح وضع ' +
+            'المندوب وكبس «نشر التعديلات».', true);
+          repToast('⚠️ عندك تعديلات ما اننشرت بعد');
+          return;
+        }
+        setTimeout(check, 500);
+      };
+      check();
+      return true;
+    }
+    function onCatalogSaved(isSystemSync) {
+      if (isSystemSync) return;
+      scheduleAutoPublish();
+    }
+    function installCatalogHooks() {
+      if (!catalogHookInstalled) {
+        try {
+          const original = (typeof saveProductsList === 'function')
+            ? saveProductsList : null;
+          if (original && original.__synergyAutoPublishHook) {
+            catalogHookInstalled = true;
+          } else if (original) {
+            const wrapper = function (...args) {
+              const result = original.apply(this, args);
+              try { onCatalogSaved(args[0]); } catch (_) {}
+              return result;
+            };
+            wrapper.__synergyAutoPublishHook = true;
+            saveProductsList = wrapper;
+            catalogHookInstalled = true;
+          }
+        } catch (_) { /* page without the function: manual publish */ }
+      }
+      /* Company order lives only in localStorage in the page, so a
+         manual publish never conveyed it to customers either.
+         Translate it into product sortOrder (preserving the order
+         inside each company), then let the save hook auto-publish. */
+      if (!companyOrderHookInstalled) {
+        try {
+          const original = (typeof applyCustomCompanyOrder === 'function')
+            ? applyCustomCompanyOrder : null;
+          if (original && original.__synergyAutoPublishHook) {
+            companyOrderHookInstalled = true;
+          } else if (original) {
+            const wrapper = function (...args) {
+              const result = original.apply(this, args);
+              try {
+                if (repVerified && repModeActive &&
+                    typeof currentProducts !== 'undefined' &&
+                    Array.isArray(currentProducts)) {
+                  const order = JSON.parse(window.localStorage
+                    .getItem('synergy_custom_company_order_v1') || '[]');
+                  if (Array.isArray(order) && order.length) {
+                    const rank = brand => {
+                      const i = order.indexOf(brand || 'عام');
+                      return i === -1 ? 999 : i;
+                    };
+                    const pos = new Map(
+                      currentProducts.map((p, i) => [p, i]));
+                    const key = p => (typeof p.sortOrder === 'number'
+                      ? p.sortOrder : 1e6 + pos.get(p));
+                    [...currentProducts]
+                      .sort((a, b) =>
+                        (rank(a.brand || a.category) -
+                         rank(b.brand || b.category)) ||
+                        (key(a) - key(b)))
+                      .forEach((p, i) => { p.sortOrder = i; });
+                    if (typeof saveProductsList === 'function') {
+                      saveProductsList();
+                    }
+                  }
+                }
+              } catch (_) {}
+              return result;
+            };
+            wrapper.__synergyAutoPublishHook = true;
+            applyCustomCompanyOrder = wrapper;
+            companyOrderHookInstalled = true;
+          }
+        } catch (_) {}
+      }
+      return catalogHookInstalled;
+    }
+
+    /* ================= offline copy from rep panel =================
+       Same generator as admin.html, reusing its exact template:
+       the template (~63KB) is fetched from admin.html on demand
+       instead of being duplicated into this file, which every
+       customer downloads. Products/images come from the page's
+       currentProducts; only the public publishable key is embedded
+       (for order sync after the owner logs in inside the file). */
+    function offlineBlobToDataUrl(blob) {
+      if (typeof FileReader !== 'undefined') {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = () =>
+            reject(new Error('تعذر قراءة الصورة'));
+          reader.readAsDataURL(blob);
+        });
+      }
+      return blob.arrayBuffer().then(buffer => {
+        const bytes = new Uint8Array(buffer);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i += 8192) {
+          binary += String.fromCharCode.apply(
+            null, bytes.subarray(i, i + 8192));
+        }
+        return 'data:' + (blob.type || 'application/octet-stream') +
+          ';base64,' + btoa(binary);
+      });
+    }
+    function offlineCompressImage(src) {
+      return new Promise(resolve => {
+        let canvas;
+        try {
+          if (typeof Image === 'undefined') { resolve(null); return; }
+          canvas = document.createElement('canvas');
+          if (!canvas.getContext || !canvas.getContext('2d')) {
+            resolve(null); return;
+          }
+        } catch (_) { resolve(null); return; }
+        const img = new Image();
+        const timer = setTimeout(() => resolve(null), 8000);
+        img.onload = () => {
+          clearTimeout(timer);
+          try {
+            const maxDim = 480;
+            const scale = Math.min(1, maxDim /
+              Math.max(img.naturalWidth, img.naturalHeight));
+            canvas.width = Math.max(
+              1, Math.round(img.naturalWidth * scale));
+            canvas.height = Math.max(
+              1, Math.round(img.naturalHeight * scale));
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            let out = canvas.toDataURL('image/webp', 0.75);
+            if (!out.startsWith('data:image/webp')) {
+              out = canvas.toDataURL('image/jpeg', 0.75);
+            }
+            resolve(out && out.startsWith('data:image/') ? out : null);
+          } catch (_) { resolve(null); }
+        };
+        img.onerror = () => { clearTimeout(timer); resolve(null); };
+        img.src = src;
+      });
+    }
+    async function offlineEmbedImage(ref) {
+      if (!ref || typeof ref !== 'string') return '';
+      if (ref.startsWith('data:')) {
+        if (ref.length <= 60000) return ref;
+        return (await offlineCompressImage(ref)) || ref;
+      }
+      const url = new URL(ref, window.location.href).href;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const blob = await res.blob();
+      let objectUrl = null;
+      try {
+        if (typeof URL.createObjectURL === 'function') {
+          objectUrl = URL.createObjectURL(blob);
+          const compressed = await offlineCompressImage(objectUrl);
+          if (compressed) return compressed;
+        }
+      } catch (_) { /* fall through to original */ }
+      finally {
+        if (objectUrl && URL.revokeObjectURL) {
+          URL.revokeObjectURL(objectUrl);
+        }
+      }
+      return offlineBlobToDataUrl(blob);
+    }
+    const offlineBoxQty = p => {
+      if (Number(p.customBoxQty) > 0) return Number(p.customBoxQty);
+      const m = String(p.pack || '')
+        .match(/(?:العلبة|الرزمة|الكيس|الطرد)\s*:\s*(\d+)/);
+      if (m) return parseInt(m[1], 10);
+      if (Number(p.piecesBox) > 0) return Number(p.piecesBox);
+      return Number(p.minSaleQty) > 1 ? Number(p.minSaleQty) : 1;
+    };
+    const offlineBoxPrice = p => {
+      if (Number(p.customBoxPriceUSD) > 0) {
+        return Number(p.customBoxPriceUSD);
+      }
+      if (Number(p.priceBox) > 0) return Number(p.priceBox);
+      return offlineBoxQty(p) * (Number(p.unitPriceUSD) || 0);
+    };
+    async function generateOfflineCopy() {
+      if (!repVerified) {
+        repStatus('سجّل دخول المندوب أولاً.', true);
+        return false;
+      }
+      if (generatingOffline) return false;
+      if (typeof currentProducts === 'undefined' ||
+          !Array.isArray(currentProducts)) {
+        repStatus('بيانات الكتالوج غير جاهزة.', true);
+        return false;
+      }
+      const visible = currentProducts.filter(p => p && !p.isHidden);
+      if (!visible.length) {
+        repStatus('ما في مواد ظاهرة لعمل نسخة أوفلاين منها.', true);
+        return false;
+      }
+      generatingOffline = true;
+      const btn = document.getElementById('synergyRepOffline');
+      const originalLabel = btn ? btn.textContent : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '⏳ جارٍ تجهيز النسخة الأوفلاين...';
+      }
+      try {
+        repStatus('⏳ جارٍ تجهيز النسخة الأوفلاين...');
+        const adminUrl = new URL('admin.html',
+          window.location.href).href;
+        const adminRes = await fetch(adminUrl);
+        if (!adminRes.ok) {
+          throw new Error('تعذر جلب قالب النسخة الأوفلاين (HTTP ' +
+            adminRes.status + ')');
+        }
+        const adminHtml = await adminRes.text();
+        const match = adminHtml.match(
+          /<script type="text\/plain" id="offlineTemplate">([\s\S]*?)<\/script>/);
+        const template = match ? match[1] : '';
+        if (!template || !template.includes('__OFFLINE_DATA_JSON__')) {
+          throw new Error('قالب النسخة الأوفلاين غير موجود.');
+        }
+        const refs = new Set();
+        visible.forEach(p => {
+          if (p.image) refs.add(p.image);
+          if (p.flavorImages) {
+            Object.values(p.flavorImages)
+              .forEach(v => { if (v) refs.add(v); });
+          }
+        });
+        const refList = [...refs];
+        const embedded = new Map();
+        let done = 0, failures = 0, cursor = 0;
+        const worker = async () => {
+          while (cursor < refList.length) {
+            const ref = refList[cursor++];
+            try { embedded.set(ref, await offlineEmbedImage(ref)); }
+            catch (_) { embedded.set(ref, ''); failures++; }
+            done++;
+            if (done % 5 === 0 || done === refList.length) {
+              repStatus('جارٍ تجهيز الصور ' + done + '/' +
+                refList.length + ' ...');
+            }
+          }
+        };
+        await Promise.all(Array.from(
+          { length: Math.min(4, refList.length || 1) }, worker));
+        const offlineProducts = visible.map(p => {
+          const flavorImages = {};
+          if (p.flavorImages) {
+            Object.entries(p.flavorImages).forEach(([flavor, ref]) => {
+              if (ref && embedded.get(ref)) {
+                flavorImages[flavor] = embedded.get(ref);
+              }
+            });
+          }
+          return {
+            id: String(p.id),
+            name: p.name || '',
+            brand: p.brand || p.category || 'عام',
+            code: p.code || '',
+            pack: p.pack || '',
+            unitPriceUSD: Number(p.unitPriceUSD) || 0,
+            boxPriceUSD: offlineBoxPrice(p),
+            boxQty: offlineBoxQty(p),
+            minSaleQty: Number(p.minSaleQty) || 1,
+            flavors: Array.isArray(p.flavors) ? p.flavors : [],
+            flavorImages,
+            offerBadge: p.offerBadge || '',
+            offerStyle: p.offerStyle || 'fire',
+            orderUnitMode: p.orderUnitMode || 'piece',
+            image: p.image ? (embedded.get(p.image) || '') : ''
+          };
+        });
+        let rate = 15600;
+        try {
+          if (typeof exchangeRate !== 'undefined' &&
+              Number(exchangeRate) > 0) rate = Number(exchangeRate);
+        } catch (_) {}
+        const data = {
+          products: offlineProducts,
+          generatedAt: new Date().toISOString(),
+          publishedAt: '',
+          defaultRate: rate,
+          sync: { url: SB_URL, key: SB_KEY }
+        };
+        const json = JSON.stringify(data)
+          .replace(/</g, '\\u003c').replace(/>/g, '\\u003e')
+          .replace(/&/g, '\\u0026')
+          .replace(/\u2028/g, '\\u2028')
+          .replace(/\u2029/g, '\\u2029');
+        const html = template
+          .replace('__OFFLINE_DATA_JSON__', () => json)
+          .split('<\\/script>').join('</' + 'script>');
+        const blob = new Blob([html],
+          { type: 'text/html;charset=utf-8' });
+        const stamp = new Date().toISOString().slice(0, 10);
+        const filename = 'synergy-catalog-offline-' + stamp + '.html';
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        if (a.remove) a.remove();
+        setTimeout(() => {
+          if (URL.revokeObjectURL) URL.revokeObjectURL(url);
+        }, 4000);
+        const sizeMB = (blob.size / 1048576).toFixed(2);
+        repStatus('⬇️ نزلت النسخة الأوفلاين ✓ ' +
+          offlineProducts.length + ' مادة، حجم الملف ' + sizeMB +
+          ' ميغابايت.' + (failures
+            ? ' ⚠️ ' + failures + ' صورة ما قدرت تنزل وانتركت فاضية.'
+            : '') + ' افتح الملف وبيشتغل بدون نت، وسجّل دخولك ' +
+          'فيه مرة وحدة ليتزامن سجل الطلبات بس يرجع النت.');
+        repToast('⬇️ نزلت النسخة الأوفلاين');
+        return true;
+      } catch (error) {
+        repStatus('تعذر إنشاء النسخة الأوفلاين: ' +
+          (error.message || 'خطأ غير معروف') +
+          ' — جرّب من محرر الإدارة.', true);
+        return false;
+      } finally {
+        generatingOffline = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = originalLabel;
+        }
+      }
     }
     function updateRepUI() {
       if (repButton) {
@@ -1186,6 +1728,8 @@
         '<button type="button" class="synergy-rep-ghost" ' +
         'id="synergyRepPublish">⬆️ نشر التعديلات على الموقع</button>' +
         '<button type="button" class="synergy-rep-ghost" ' +
+        'id="synergyRepOffline">⬇️ نسخة أوفلاين</button>' +
+        '<button type="button" class="synergy-rep-ghost" ' +
         'id="synergyRepOpen">🛠️ فتح محرر الإدارة</button>' +
         '<button type="button" class="synergy-rep-ghost" ' +
         'id="synergyRepLogout">تسجيل خروج</button>' +
@@ -1221,13 +1765,23 @@
           }
           const btn = document.getElementById('synergyRepPublish');
           btn.disabled = true;
+          const snap = catalogSnapshot();
           try {
-            await publishCatalogFromPage(
+            const ok = await publishCatalogFromPage(
               message => repStatus(message));
+            if (ok && snap) {
+              baselineCatalogText = snap.text;
+              const pending = readPublishPending();
+              if (pending && pending.hash === snap.hash) {
+                clearPublishPending();
+              }
+            }
           } finally {
             btn.disabled = false;
           }
         });
+      document.getElementById('synergyRepOffline')
+        .addEventListener('click', () => { generateOfflineCopy(); });
       document.getElementById('synergyRepOpen')
         .addEventListener('click', goToRepEditor);
       document.getElementById('synergyRepLogout')
@@ -1278,13 +1832,136 @@
         : Promise.resolve(false),
       isLoggedIn: () => repVerified,
       openPanel: openRepPanel,
-      closePanel: closeRepPanel
+      closePanel: closeRepPanel,
+      generateOffline: generateOfflineCopy,
+      scheduleAutoPublish,
+      autoPublishNow: () => runAutoPublish(false),
+      attemptPendingPublish,
+      isPublishPending: () => !!readPublishPending(),
+      installCatalogHooks
     };
 
     try { initRepUI(); } catch (_) { /* never break the storefront */ }
+    try { installCatalogHooks(); } catch (_) {}
+    if (!catalogHookInstalled) {
+      /* Page script may define saveProductsList after us in some
+         builds; retry briefly, then give up silently (manual
+         publish still works). */
+      try {
+        let hookTries = 0;
+        const hookTimer = setInterval(() => {
+          hookTries++;
+          try { installCatalogHooks(); } catch (_) {}
+          if (catalogHookInstalled || hookTries > 20) {
+            clearInterval(hookTimer);
+          }
+        }, 500);
+      } catch (_) {}
+    }
+    try {
+      window.addEventListener('online', () => {
+        if (!repVerified) {
+          if (readPublishPending()) {
+            repToast('⚠️ عندك تعديلات ما اننشرت — سجّل دخول ' +
+              'المندوب لتننشر');
+          }
+          return;
+        }
+        attemptPendingPublish();
+      });
+    } catch (_) {}
+    if (readPublishPending()) {
+      setTimeout(() => {
+        if (!repVerified) {
+          repToast('⚠️ عندك تعديلات ما اننشرت — سجّل دخول ' +
+            'المندوب لتننشر');
+        }
+      }, 1500);
+    }
     restoreRepSession().catch(() => {});
   })();
   /* === rep login end === */
+
+  /* ================= offline site (service worker) =================
+     Owner wants the site itself to open offline and sync when the
+     net returns. sw.js + manifest.webmanifest + icons ship inside
+     admin-panel-package.zip, which the Pages workflow unzips into
+     the site root (verified in .github/workflows/pages.yml), so
+     ./sw.js is same-origin with scope ./. Registration failures
+     (old browser, file://, missing file before first deploy) are
+     silent — the site works exactly as before online. */
+  /* === offline site start === */
+  (function offlineSite() {
+    try {
+      if (!document.querySelector('link[rel="manifest"]')) {
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = './manifest.webmanifest';
+        document.head.appendChild(link);
+      }
+      if (!document.querySelector('meta[name="theme-color"]')) {
+        const meta = document.createElement('meta');
+        meta.name = 'theme-color';
+        meta.content = '#0f172a';
+        document.head.appendChild(meta);
+      }
+    } catch (_) {}
+    try {
+      if ('serviceWorker' in navigator &&
+          /^https?:$/.test(window.location.protocol)) {
+        navigator.serviceWorker
+          .register('./sw.js', { scope: './' })
+          .catch(() => { /* offline is an enhancement, never fatal */ });
+      }
+    } catch (_) {}
+    /* Background image prefetch so the whole catalog is available
+       offline, not only images already viewed. ~171 images /
+       ~11MB, so only for the verified rep or an installed
+       (standalone) app, only on a good connection, after idle. */
+    const maybePrefetchImages = () => {
+      try {
+        if (!navigator.onLine) return;
+        const conn = navigator.connection;
+        if (conn && (conn.saveData ||
+            /^(slow-)?2g$/.test(conn.effectiveType || ''))) return;
+        const installed = window.matchMedia &&
+          window.matchMedia('(display-mode: standalone)').matches;
+        const rep = window.__synergyRepLogin &&
+          window.__synergyRepLogin.isLoggedIn();
+        if (!installed && !rep) return;
+        if (typeof currentProducts === 'undefined' ||
+            !Array.isArray(currentProducts)) return;
+        const urls = new Set();
+        currentProducts.forEach(p => {
+          if (p && typeof p.image === 'string' && p.image &&
+              !p.image.startsWith('data:')) urls.add(p.image);
+          if (p && p.flavorImages) {
+            Object.values(p.flavorImages).forEach(v => {
+              if (typeof v === 'string' && v &&
+                  !v.startsWith('data:')) urls.add(v);
+            });
+          }
+        });
+        const list = [...urls];
+        let cursor = 0;
+        const worker = async () => {
+          while (cursor < list.length) {
+            const url = list[cursor++];
+            try { await fetch(url, { cache: 'force-cache' }); }
+            catch (_) {}
+          }
+        };
+        Promise.all([worker(), worker(), worker()]).catch(() => {});
+      } catch (_) {}
+    };
+    try {
+      const schedule = () => setTimeout(maybePrefetchImages, 6000);
+      if (document.readyState === 'complete') schedule();
+      else window.addEventListener('load', schedule);
+    } catch (_) {}
+    window.__synergyOfflineSite = { maybePrefetchImages };
+  })();
+  /* === offline site end === */
 
   showSession();
 })();
