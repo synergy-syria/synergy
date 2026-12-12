@@ -383,5 +383,167 @@
     queue: readOrderQueue
   };
 
+  /* ================= customer storefront UX fixes =================
+     Targeted presentation tweaks only (no catalog/order logic):
+     - company tabs were present in the DOM but permanently hidden by
+       the `ui-off` class on #companyTabsBar, so customers had no
+       company navigation; show them (existing body.customer-mode CSS
+       already hides the admin-only tabs) as a swipeable pill row on
+       mobile instead of a tall wrapping block.
+     - floating "الشركات والبحث" pill + bottom cart capsule overlapped
+       cards: shrink them, respect safe-area insets, and give the page
+       / grid enough bottom padding + scroll margins so the last cards
+       can always scroll clear of the capsule.
+     - dark-theme product names/meta get full-contrast colors.
+     - product images: placeholder stage + fade-in, and prefetch via
+       our own IntersectionObserver with a 900px root margin (the
+       page's own observer uses 350px, so fast scrolling showed blank
+       stages). Loading itself still goes through the page's
+       loadCatalogCardImg when available.
+     - cold-load empty state ("لا توجد قطع مطابقة في هذا التبويب")
+       is swapped for a loading note only during the first seconds,
+       only before any user interaction, and only while no products
+       are loaded yet — genuine no-results are never hidden. */
+  (function customerUxFixes() {
+    try {
+      if (!document.getElementById('synergyCustomerUxStyles')) {
+        const uxStyle = document.createElement('style');
+        uxStyle.id = 'synergyCustomerUxStyles';
+        uxStyle.textContent = `
+          html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 72px);scroll-padding-bottom:calc(env(safe-area-inset-bottom,0px) + 124px)}
+          body{padding-bottom:calc(118px + env(safe-area-inset-bottom,0px)) !important}
+          #productsGrid{padding-bottom:calc(36px + env(safe-area-inset-bottom,0px)) !important}
+          .product-card{scroll-margin-top:76px;scroll-margin-bottom:124px}
+          .floating-quick-top-pill{top:calc(env(safe-area-inset-top,0px) + 8px) !important;left:calc(env(safe-area-inset-left,0px) + 8px) !important;padding:5px 10px !important;font-size:0.72rem !important;max-width:calc(100vw - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+          #mainCartFloatingBar.cart-floating-bar{bottom:calc(env(safe-area-inset-bottom,0px) + 10px) !important;left:calc(env(safe-area-inset-left,0px) + 10px) !important;max-width:calc(100vw - 20px) !important}
+          body.dark-theme .card-title{color:#ffffff !important;font-weight:900 !important}
+          body.dark-theme .card-pack{color:#e2e8f0 !important}
+          body.dark-theme .card-pack-badge{color:#e2e8f0 !important;background:rgba(148,163,184,0.14) !important;border-color:rgba(148,163,184,0.30) !important}
+          body.dark-theme .company-tab{color:#e2e8f0;background:#1e293b;border-color:#334155}
+          body.dark-theme .company-tab.active{color:#ffffff}
+          body.dark-theme .drawer-item-title{color:#ffffff}
+          .card-hero-image-stage{background:radial-gradient(ellipse 90% 70% at 50% 45%,#ffffff 0%,#f1f5f9 72%,#e8eef5 100%) !important}
+          img.product-hero-img{opacity:0;transition:opacity 0.25s ease}
+          img.product-hero-img.synergy-ux-img-loaded{opacity:1}
+          .synergy-ux-empty-pending{display:none !important}
+          #synergyUxLoading{grid-column:1 / -1;text-align:center;padding:42px 20px;color:var(--text-secondary,#cbd5e1);font-weight:800}
+          #synergyUxLoading .synergy-ux-spinner{display:block;width:34px;height:34px;margin:0 auto 12px;border-radius:50%;border:4px solid rgba(255,120,40,0.25);border-top-color:#ff7828;animation:synergyUxSpin 0.8s linear infinite}
+          @keyframes synergyUxSpin{to{transform:rotate(360deg)}}
+          @media (prefers-reduced-motion:reduce){#synergyUxLoading .synergy-ux-spinner{animation:none}img.product-hero-img{transition:none}}
+          @media (max-width:640px){
+            .company-tabs-container{flex-wrap:nowrap !important;overflow-x:auto !important;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:4px 2px 8px !important}
+            .company-tabs-container::-webkit-scrollbar{display:none}
+            .company-tab{flex:0 0 auto}
+            .floating-quick-top-pill{font-size:0.7rem !important;padding:5px 9px !important}
+          }
+          @media (max-width:380px){
+            #mainCartFloatingBar .wa-btn-label{display:none !important}
+          }
+        `;
+        document.head.appendChild(uxStyle);
+      }
+
+      const grid = document.getElementById('productsGrid');
+      const tabsBar = document.getElementById('companyTabsBar');
+      const showCompanyTabs = () => {
+        if (tabsBar && tabsBar.classList.contains('ui-off')) {
+          tabsBar.classList.remove('ui-off');
+        }
+      };
+      showCompanyTabs();
+      if (tabsBar && 'MutationObserver' in window) {
+        new MutationObserver(showCompanyTabs)
+          .observe(tabsBar, { attributes: true, attributeFilter: ['class'] });
+      }
+
+      /* --- image prefetch + fade-in --- */
+      const markLoaded = img => img.classList.add('synergy-ux-img-loaded');
+      const loadImage = img => {
+        try {
+          if (typeof loadCatalogCardImg === 'function') loadCatalogCardImg(img);
+          else if (img.dataset && img.dataset.src && !img.getAttribute('src')) {
+            img.src = img.dataset.src;
+          }
+        } catch (_) {}
+      };
+      let imageObserver = null;
+      if ('IntersectionObserver' in window) {
+        imageObserver = new IntersectionObserver(entries => {
+          entries.forEach(entry => {
+            if (entry.isIntersecting) {
+              loadImage(entry.target);
+              imageObserver.unobserve(entry.target);
+            }
+          });
+        }, { rootMargin: '900px 0px' });
+      }
+      const scanImages = () => {
+        if (!grid) return;
+        grid.querySelectorAll('img.product-hero-img').forEach(img => {
+          if (img.dataset.uxObserved) return;
+          img.dataset.uxObserved = '1';
+          img.decoding = 'async';
+          if (img.complete && img.naturalWidth > 0) markLoaded(img);
+          else {
+            img.addEventListener('load', () => markLoaded(img), { once: true });
+            img.addEventListener('error', () => markLoaded(img), { once: true });
+          }
+          if (imageObserver && img.dataset.src && !img._loadedLazy) {
+            imageObserver.observe(img);
+          }
+        });
+      };
+
+      /* --- cold-load empty state --- */
+      const bootAt = Date.now();
+      let userInteracted = false;
+      const clearEmptyPending = () => {
+        if (!grid) return;
+        grid.querySelectorAll('.synergy-ux-empty-pending')
+          .forEach(el => el.classList.remove('synergy-ux-empty-pending'));
+        const loading = document.getElementById('synergyUxLoading');
+        if (loading) loading.remove();
+      };
+      const onInteract = () => { userInteracted = true; clearEmptyPending(); };
+      ['pointerdown', 'keydown', 'input', 'change'].forEach(type =>
+        document.addEventListener(type, onInteract, { capture: true, passive: true }));
+      const checkEmptyState = () => {
+        if (!grid) return;
+        const hasCards = !!grid.querySelector('.product-card');
+        const productsReady = (typeof currentProducts !== 'undefined' &&
+          Array.isArray(currentProducts) && currentProducts.length > 0);
+        if (hasCards || productsReady || userInteracted ||
+            Date.now() - bootAt > 7000) {
+          clearEmptyPending();
+          return;
+        }
+        let pending = false;
+        Array.from(grid.children).forEach(el => {
+          if (el.textContent &&
+              el.textContent.includes('لا توجد قطع مطابقة في هذا التبويب')) {
+            el.classList.add('synergy-ux-empty-pending');
+            pending = true;
+          }
+        });
+        if (pending && !document.getElementById('synergyUxLoading')) {
+          const loading = document.createElement('div');
+          loading.id = 'synergyUxLoading';
+          loading.innerHTML =
+            '<span class="synergy-ux-spinner"></span>جارٍ تحضير الكتالوج…';
+          grid.appendChild(loading);
+        }
+      };
+      setTimeout(clearEmptyPending, 7200);
+
+      scanImages();
+      checkEmptyState();
+      if (grid && 'MutationObserver' in window) {
+        new MutationObserver(() => { scanImages(); checkEmptyState(); })
+          .observe(grid, { childList: true });
+      }
+      window.__synergyCustomerUx = { scanImages, checkEmptyState, showCompanyTabs };
+    } catch (_) { /* presentation only — never break the storefront */ }
+  })();
+
   showSession();
 })();
