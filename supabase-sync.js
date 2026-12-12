@@ -154,11 +154,27 @@
     try { await pullCatalog(true); } catch (error) { status('تعذر الجلب: ' + error.message); }
   });
 
-  $('sbPush').addEventListener('click', async () => {
-    if (!session || !session.access_token) { status('سجّل دخول الإدارة أولاً.'); return; }
-    if (typeof currentProducts === 'undefined' || !Array.isArray(currentProducts)) { status('بيانات الكتالوج غير جاهزة.'); return; }
-    if (!confirm('سيتم نشر بيانات المواد الحالية لكل زوار الكتالوج ورفع الصور الجديدة إلى التخزين السحابي. هل تريد المتابعة؟')) return;
-    status('جارٍ تجهيز المواد...');
+  /* Publish the page's current catalog to catalog_state in the exact
+     shape admin.html uses. Shared by the ?admin=1 dock and the in-page
+     rep mode; the page's own saveProductsList() is local-only
+     (localStorage/IndexedDB) and never reaches the cloud. */
+  async function publishCatalogFromPage(report) {
+    const say = typeof report === 'function' ? report : status;
+    if (!session || !session.access_token) {
+      say('سجّل دخول الإدارة أولاً.');
+      return false;
+    }
+    if (typeof currentProducts === 'undefined' ||
+        !Array.isArray(currentProducts) || !currentProducts.length) {
+      say('بيانات الكتالوج غير جاهزة.');
+      return false;
+    }
+    if (!confirm('سيتم نشر بيانات المواد الحالية (' +
+        currentProducts.length + ' مادة) لكل زوار الكتالوج ورفع ' +
+        'الصور الجديدة إلى التخزين السحابي. هل تريد المتابعة؟')) {
+      return false;
+    }
+    say('جارٍ تجهيز المواد...');
     try {
       const products = currentProducts.map(product => {
         const copy = JSON.parse(JSON.stringify(product));
@@ -167,16 +183,32 @@
         return copy;
       });
       const imageCount = await externalizeImages(products);
-      const payload = { products, version: 2, source: 'synergy-catalog', savedAt: new Date().toISOString() };
+      const payload = {
+        products,
+        version: 2,
+        source: 'synergy-catalog',
+        savedAt: new Date().toISOString()
+      };
       await request('/rest/v1/catalog_state?on_conflict=id', {
         method: 'POST',
         headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-        body: JSON.stringify({ id: 'main', payload, updated_at: new Date().toISOString(), updated_by: session.user.id })
+        body: JSON.stringify({
+          id: 'main',
+          payload,
+          updated_at: new Date().toISOString(),
+          updated_by: session.user.id
+        })
       });
-      status('تم النشر: ' + products.length + ' مادة، ومعالجة ' + imageCount + ' صورة. النسخة أصبحت متاحة للزوار.');
+      say('تم النشر ✅ ' + products.length + ' مادة، ومعالجة ' +
+        imageCount + ' صورة. النسخة أصبحت متاحة للزوار.');
+      return true;
     } catch (error) {
-      status('فشل النشر: ' + error.message);
+      say('فشل النشر: ' + error.message);
+      return false;
     }
+  }
+  $('sbPush').addEventListener('click', () => {
+    publishCatalogFromPage(status);
   });
 
   // catalog-loader.js (injected into <head> by the Pages workflow) normally
@@ -781,25 +813,27 @@
   })();
 
   /* ================= representative (مندوب) login =================
-     Essa asked to enter rep/editing mode from the storefront itself
-     instead of going to the separate admin site. The deployed page's
-     in-page editing tools are deliberately locked to customer mode
-     (toggleCustomerMode returns false) and are the old interface he
-     rejected, so this does NOT resurrect them. Instead: a discreet
-     «دخول المندوب» header button opens a login panel here; after the
-     same Supabase auth + catalog_admins check admin.html uses, the
-     session is stored under both this file's SESSION_KEY and the
-     editor's 'synergy_admin_session' key (same origin, sessionStorage
-     survives same-tab navigation), then we navigate in the same tab
-     to admin.html, which restores that session and opens rep mode
-     with no second login and no admin URL to type. Customers who
-     never log in see only the small button — no editing UI, and the
-     offline download stays login-only inside the editor. */
+     Essa wants to flip from customer mode to rep mode IN THIS PAGE,
+     like the old file, instead of being taken to admin.html. The
+     deployed page still contains the full in-page rep tools
+     (productEditModal, add/hide/history header buttons, edit guards
+     keyed on the lexical `isCustomerMode`); the public build just
+     forces isCustomerMode = true and toggleCustomerMode() is a stub.
+     So after the same Supabase auth + catalog_admins verification
+     admin.html uses, we flip `isCustomerMode` off and call the
+     page's own applyCustomerModeUI()/renderCatalog() — no navigation.
+     The page's own saveProductsList() is local-only, so publishing
+     goes through publishCatalogFromPage() above (correct
+     catalog_state payload, order fields reset, data: images uploaded
+     to storage). admin.html stays available from the panel, already
+     logged in via the shared session keys. Customers who never log
+     in see only the small button — no editing UI. */
   /* === rep login start === */
   (function repLogin() {
     const EDITOR_SESSION_KEY = 'synergy_admin_session';
     let repSession = null;
     let repVerified = false;
+    let repModeActive = false;
     let repButton = null;
     let repOverlay = null;
 
@@ -829,9 +863,49 @@
       } catch (_) {}
       try { showSession(); } catch (_) {}
     };
+    /* Flip the page between customer view and rep mode in place.
+       `isCustomerMode` is a top-level `let` in the page script, so it
+       is assignable from here; applyCustomerModeUI() then toggles the
+       body.customer-mode class that hides/shows every edit tool. */
+    function setRepMode(on) {
+      if (on && !repVerified) return false;
+      repModeActive = Boolean(on);
+      try { isCustomerMode = !repModeActive; } catch (_) {}
+      try {
+        if (repModeActive) {
+          window.sessionStorage.setItem(
+            'synergy_session_unlocked', 'true');
+        } else {
+          window.sessionStorage.removeItem('synergy_session_unlocked');
+        }
+      } catch (_) {}
+      try {
+        if (typeof applyCustomerModeUI === 'function') {
+          applyCustomerModeUI();
+        } else {
+          document.body.classList.toggle(
+            'customer-mode', !repModeActive);
+        }
+      } catch (_) {
+        try {
+          document.body.classList.toggle(
+            'customer-mode', !repModeActive);
+        } catch (__) {}
+      }
+      try {
+        if (typeof buildCompanyTabs === 'function') buildCompanyTabs();
+      } catch (_) {}
+      try {
+        if (typeof renderCatalog === 'function') renderCatalog();
+      } catch (_) {}
+      updateRepUI();
+      return repModeActive;
+    }
+
     const clearStoredSession = () => {
       repSession = null;
       repVerified = false;
+      if (repModeActive) setRepMode(false);
       session = null;
       try {
         window.sessionStorage.removeItem(SESSION_KEY);
@@ -938,7 +1012,7 @@
       await verifyRepAdmin(auth);
       storeSession(auth);
       repVerified = true;
-      updateRepUI();
+      setRepMode(true);
       return auth;
     }
 
@@ -1029,7 +1103,14 @@
       const who = document.getElementById('synergyRepWho');
       if (who && repVerified && repSession && repSession.user) {
         who.textContent = 'مسجل كمندوب' +
-          (repSession.user.email ? ': ' + repSession.user.email : '');
+          (repSession.user.email ? ': ' + repSession.user.email : '') +
+          (repModeActive ? ' — وضع المندوب مفعّل' :
+            ' — عم تعرض وضع الزبون');
+      }
+      const toggle = document.getElementById('synergyRepToggle');
+      if (toggle) {
+        toggle.textContent = repModeActive
+          ? '👁️ عرض وضع الزبون' : '🧑‍💼 تفعيل وضع المندوب';
       }
     }
     function openRepPanel() {
@@ -1085,8 +1166,8 @@
         '<section id="synergyRepPanel" role="dialog" aria-modal="true" ' +
         'aria-label="دخول المندوب">' +
         '<h2>🔐 دخول المندوب</h2>' +
-        '<p>سجّل بنفس بريد وكلمة مرور الإدارة، وبيفتحلك وضع ' +
-        'المندوب مباشرة بدون ما تروح لصفحة الإدارة.</p>' +
+        '<p>سجّل بنفس بريد وكلمة مرور الإدارة، وبيتفعّل وضع ' +
+        'المندوب بنفس هالصفحة بأدوات التعديل.</p>' +
         '<div id="synergyRepLoginView">' +
         '<form id="synergyRepForm">' +
         '<label for="synergyRepEmail">البريد الإلكتروني</label>' +
@@ -1096,12 +1177,16 @@
         '<input id="synergyRepPassword" type="password" ' +
         'autocomplete="current-password" required>' +
         '<button type="submit" class="synergy-rep-primary" ' +
-        'id="synergyRepSubmit">تسجيل الدخول وفتح وضع المندوب</button>' +
+        'id="synergyRepSubmit">تسجيل الدخول وتفعيل وضع المندوب</button>' +
         '</form></div>' +
         '<div id="synergyRepSessionView" style="display:none">' +
         '<div id="synergyRepWho"></div>' +
         '<button type="button" class="synergy-rep-primary" ' +
-        'id="synergyRepOpen">🧑‍💼 فتح وضع المندوب</button>' +
+        'id="synergyRepToggle">🧑‍💼 تفعيل وضع المندوب</button>' +
+        '<button type="button" class="synergy-rep-ghost" ' +
+        'id="synergyRepPublish">⬆️ نشر التعديلات على الموقع</button>' +
+        '<button type="button" class="synergy-rep-ghost" ' +
+        'id="synergyRepOpen">🛠️ فتح محرر الإدارة</button>' +
         '<button type="button" class="synergy-rep-ghost" ' +
         'id="synergyRepLogout">تسجيل خروج</button>' +
         '</div>' +
@@ -1120,6 +1205,29 @@
       });
       document.getElementById('synergyRepClose')
         .addEventListener('click', closeRepPanel);
+      document.getElementById('synergyRepToggle')
+        .addEventListener('click', () => {
+          setRepMode(!repModeActive);
+          repStatus(repModeActive
+            ? '🧑‍💼 وضع المندوب مفعّل — أدوات التعديل ظاهرة.'
+            : '👁️ عم تعرض وضع الزبون. جلستك لسا مسجلة.');
+          if (repModeActive) closeRepPanel();
+        });
+      document.getElementById('synergyRepPublish')
+        .addEventListener('click', async () => {
+          if (!repVerified) {
+            repStatus('سجّل دخول المندوب أولاً.', true);
+            return;
+          }
+          const btn = document.getElementById('synergyRepPublish');
+          btn.disabled = true;
+          try {
+            await publishCatalogFromPage(
+              message => repStatus(message));
+          } finally {
+            btn.disabled = false;
+          }
+        });
       document.getElementById('synergyRepOpen')
         .addEventListener('click', goToRepEditor);
       document.getElementById('synergyRepLogout')
@@ -1137,13 +1245,22 @@
           try {
             await attemptRepLogin(email.value, password.value);
             password.value = '';
-            repStatus('تم الدخول ✅ جارٍ فتح وضع المندوب...');
-            goToRepEditor();
+            repStatus('تم الدخول ✅ وضع المندوب مفعّل بنفس الصفحة.');
+            submit.disabled = false;
+            submit.textContent =
+              'تسجيل الدخول وتفعيل وضع المندوب';
+            closeRepPanel();
+            try {
+              if (typeof showToast === 'function') {
+                showToast('🧑‍💼 وضع المندوب مفعّل');
+              }
+            } catch (_) {}
           } catch (error) {
             password.value = '';
             repStatus('تعذر الدخول: ' + error.message, true);
             submit.disabled = false;
-            submit.textContent = 'تسجيل الدخول وفتح وضع المندوب';
+            submit.textContent =
+              'تسجيل الدخول وتفعيل وضع المندوب';
           }
         });
       updateRepUI();
@@ -1154,6 +1271,11 @@
       restoreSession: restoreRepSession,
       logout: repLogout,
       goToEditor: goToRepEditor,
+      setRepMode,
+      isRepMode: () => repModeActive,
+      publish: () => repVerified
+        ? publishCatalogFromPage(message => repStatus(message))
+        : Promise.resolve(false),
       isLoggedIn: () => repVerified,
       openPanel: openRepPanel,
       closePanel: closeRepPanel
