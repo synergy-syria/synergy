@@ -440,6 +440,44 @@
           @media (max-width:380px){
             #mainCartFloatingBar .wa-btn-label{display:none !important}
           }
+          /* --- prices + ease of ordering (2026-12-12) --- */
+          .catalog-grid:not(.xl-feed-view):not(.list-view) .price-syp-val,
+          .catalog-grid:not(.xl-feed-view):not(.list-view) .box-syp-val{font-size:0.78rem !important;font-weight:800 !important;line-height:1.25 !important}
+          body.dark-theme .price-syp-val,body.dark-theme .box-syp-val{color:#cbd5e1 !important}
+          body:not(.dark-theme) .price-syp-val,body:not(.dark-theme) .box-syp-val{color:#334155 !important}
+          body.customer-mode .price-col-unit,body.customer-mode .price-col-box{min-height:58px;border-radius:10px}
+          body.customer-mode .price-col-unit::after,body.customer-mode .price-col-box::after{content:'+ اضغط للإضافة';display:block;margin-top:3px;font-size:0.6rem;font-weight:800;line-height:1.2;color:#ff7828;text-align:center}
+          body.customer-mode .price-col-unit.active-unit-col,body.customer-mode .price-col-box.active-unit-col{box-shadow:inset 0 0 0 2px rgba(16,185,129,0.75),0 2px 10px rgba(16,185,129,0.18) !important}
+          body.customer-mode .price-col-unit.active-unit-col::after,body.customer-mode .price-col-box.active-unit-col::after{content:'✓ مختار';color:#10b981}
+          body.customer-mode .customer-welcome-strip{margin:10px 10px 4px;padding:11px 14px;font-size:0.84rem}
+          .company-tab{min-height:40px}
+          body.synergy-overlay-open .floating-quick-top-pill,body.synergy-overlay-open #mainCartFloatingBar{opacity:0 !important;pointer-events:none !important;transform:translateY(14px) !important}
+          #mainCartFloatingBar{transition:transform 0.25s ease,opacity 0.2s ease}
+          /* light mode: header + rate bar follow the theme */
+          body:not(.dark-theme) .app-header{background:linear-gradient(135deg,#ffffff,#fff7ed) !important;color:#0f172a !important;box-shadow:0 2px 14px rgba(15,23,42,0.10) !important}
+          body:not(.dark-theme) .brand-title{color:#0f172a !important}
+          body:not(.dark-theme) .brand-subtitle{color:#475569 !important}
+          body:not(.dark-theme) .btn-header{background:rgba(15,23,42,0.05) !important;border-color:rgba(15,23,42,0.16) !important;color:#0f172a !important}
+          body:not(.dark-theme) #mainRateBar{background:linear-gradient(135deg,#fff7ed,#ffffff) !important;color:#0f172a !important}
+          body:not(.dark-theme) #mainRateBar .rate-label{color:#c2410c !important}
+          body:not(.dark-theme) #mainRateBar .rate-group>span:not(.rate-label){color:#c2410c !important}
+          body:not(.dark-theme) #mainRateBar .rate-control{background:rgba(15,23,42,0.06) !important}
+          body:not(.dark-theme) #mainRateBar .rate-input{color:#0f172a !important}
+          body:not(.dark-theme) #mainRateBar .rate-step-btn{background:rgba(15,23,42,0.10) !important;color:#0f172a !important}
+          body:not(.dark-theme) #mainRateBar .rate-hint{color:#475569 !important}
+          @media (max-width:640px){
+            .catalog-grid:not(.xl-feed-view):not(.list-view) .price-usd-val,
+            .catalog-grid:not(.xl-feed-view):not(.list-view) .box-usd-val{font-size:0.9rem !important}
+            .catalog-grid:not(.xl-feed-view):not(.list-view) .price-syp-val,
+            .catalog-grid:not(.xl-feed-view):not(.list-view) .box-syp-val{font-size:0.74rem !important}
+            .btn-stepper{width:44px !important;height:44px !important;min-width:44px;min-height:44px}
+            .stepper-bar{height:44px !important;min-height:44px}
+            .input-qty-box{min-height:44px;font-size:1rem !important}
+            .search-input{min-height:48px;font-size:1rem !important}
+            .company-tab{min-height:44px}
+            .floating-quick-top-pill{padding:4px 8px !important;font-size:0.68rem !important;max-width:46vw;opacity:0.94}
+            #mainCartFloatingBar .cart-syp-total{font-size:0.74rem !important}
+          }
         `;
         document.head.appendChild(uxStyle);
       }
@@ -557,7 +595,181 @@
         new MutationObserver(() => { scanImages(); checkEmptyState(); })
           .observe(grid, { childList: true });
       }
-      window.__synergyCustomerUx = { scanImages, checkEmptyState, showCompanyTabs };
+      /* --- welcome instruction: prices + ease of ordering --- */
+      try {
+        const welcome = document.getElementById('customerWelcomeStrip');
+        if (welcome && welcome.children.length >= 2) {
+          welcome.children[0].innerHTML =
+            '✨ أهلاً بك في كتالوج <strong>سينرجي للتوزيع</strong> — اختر الكميات من البطاقات';
+          welcome.children[1].textContent = '🛒 ثم أرسل طلبك واتساب';
+        }
+      } catch (_) {}
+
+      /* --- theme toggle icon reflects current mode --- */
+      const syncThemeIcon = () => {
+        try {
+          const btn = document.querySelector(
+            'button[onclick*="toggleDarkMode"]');
+          if (!btn) return;
+          const dark = document.body.classList.contains('dark-theme');
+          btn.textContent = dark ? '☀️' : '🌙';
+          btn.setAttribute('aria-label',
+            dark ? 'التبديل للوضع الفاتح' : 'التبديل للوضع الليلي');
+          btn.title = dark ? 'الوضع الفاتح' : 'الوضع الليلي';
+        } catch (_) {}
+      };
+      syncThemeIcon();
+
+      /* --- hide floating pill/cart while any sheet or modal is open --- */
+      const syncOverlayState = () => {
+        try {
+          const open = !!document.querySelector(
+            '.modal-overlay.active, .bottom-sheet-overlay.active');
+          document.body.classList.toggle('synergy-overlay-open', open);
+        } catch (_) {}
+      };
+      syncOverlayState();
+      if ('MutationObserver' in window) {
+        new MutationObserver(mutations => {
+          const relevant = mutations.some(m =>
+            m.target === document.body ||
+            (m.target.classList &&
+              (m.target.classList.contains('modal-overlay') ||
+               m.target.classList.contains('bottom-sheet-overlay'))));
+          if (relevant) { syncThemeIcon(); syncOverlayState(); }
+        }).observe(document.body,
+            { attributes: true, attributeFilter: ['class'], subtree: true });
+      }
+
+      /* --- precise unit/box USD display (2026-12-12) ---
+         The deployed page is site/index.html from the images zip and
+         shows unit/box USD rounded to 2 decimals while SYP is computed
+         from the unrounded value (e.g. $0.19 next to 2,995 SYP at rate
+         15600, although 0.19 x 15600 = 2,964). Until/unless the Pages
+         workflow formatUSDUnit patch can land, derive the displayed
+         USD from the displayed SYP / current rate and format it with
+         the same rule as formatUSDUnit in root index.html, so
+         displayed USD x rate ~= displayed SYP ($0.192 x 15600 = 2,995).
+         Presentation only: totals, invoices, cart math and order logic
+         are untouched. Idempotent: if the workflow patch lands later,
+         rewriting an already-precise USD from SYP/rate yields the same
+         text, and we only write when the text actually changes, so
+         our own mutations cannot loop. */
+      const formatUSDUnitPrecise = num => {
+        const v = Number(num);
+        if (!isFinite(v)) return '$0.00';
+        const abs = Math.abs(v);
+        const decimals = abs < 1 ? 4 : (abs < 100 ? 3 : 2);
+        let text = v.toFixed(decimals);
+        if (text.includes('.')) {
+          text = text.replace(/0+$/, '').replace(/\.$/, '');
+          const frac = (text.split('.')[1] || '').length;
+          if (frac < 2) text += (frac === 0 ? '.00' : '0');
+        }
+        return '$' + text;
+      };
+      const currentExchangeRate = () => {
+        try {
+          if (typeof exchangeRate !== 'undefined' &&
+              Number(exchangeRate) > 0) return Number(exchangeRate);
+        } catch (_) {}
+        const input = document.getElementById('exchangeRateInput');
+        const fromInput = input ? Number(String(input.value)
+          .replace(/[^\d.]/g, '')) : 0;
+        return fromInput > 0 ? fromInput : 15600;
+      };
+      const parseDisplayedSYP = text => {
+        const normalized = String(text || '')
+          .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+          .replace(/,/g, '');
+        const match = normalized.match(/\d+(?:\.\d+)?/);
+        const value = match ? Number(match[0]) : 0;
+        return value > 0 ? value : 0;
+      };
+      let rewritingPrices = false;
+      const rewriteUnitPrices = () => {
+        if (rewritingPrices) return;
+        if (!document.body.classList.contains('customer-mode')) return;
+        rewritingPrices = true;
+        try {
+          const rate = currentExchangeRate();
+          document.querySelectorAll('.price-col-unit, .price-col-box')
+            .forEach(col => {
+              const usdEl = col.querySelector(
+                '.price-usd-val, .box-usd-val');
+              const sypEl = col.querySelector(
+                '.price-syp-val, .box-syp-val');
+              if (!usdEl || !sypEl) return;
+              const syp = parseDisplayedSYP(sypEl.textContent);
+              if (!syp) return;
+              const precise = formatUSDUnitPrecise(syp / rate);
+              /* Preserve any label prefix (static lightbox placeholder
+                 shows e.g. "القطعة: $0.19"); card/lightbox renders are
+                 a bare "$x.xx", so this is normally a full replace. */
+              const current = usdEl.textContent || '';
+              if (!/\$[\d,]+(?:\.\d+)?/.test(current)) return;
+              const next = current.replace(
+                /\$[\d,]+(?:\.\d+)?/, precise);
+              if (next !== current) usdEl.textContent = next;
+            });
+        } catch (_) {
+        } finally {
+          rewritingPrices = false;
+        }
+      };
+      let priceRewriteScheduled = false;
+      const schedulePriceRewrite = () => {
+        if (priceRewriteScheduled) return;
+        priceRewriteScheduled = true;
+        const run = () => {
+          priceRewriteScheduled = false;
+          rewriteUnitPrices();
+        };
+        if ('requestAnimationFrame' in window) {
+          requestAnimationFrame(run);
+        } else {
+          setTimeout(run, 16);
+        }
+      };
+      rewriteUnitPrices();
+      if ('MutationObserver' in window) {
+        /* Cards re-render on filter/search, SYP texts change on rate
+           or rounding changes, lightbox content is rebuilt on open —
+           all surface as childList/characterData mutations. The scan
+           is debounced to one animation frame and writes only on
+           actual change, so it settles instead of looping. */
+        new MutationObserver(mutations => {
+          const relevant = mutations.some(m => {
+            const node = m.target.nodeType === 1
+              ? m.target : m.target.parentElement;
+            if (node && node.closest &&
+                node.closest('.price-col-unit, .price-col-box')) {
+              return true;
+            }
+            return Array.from(m.addedNodes || []).some(added =>
+              added.nodeType === 1 &&
+              (added.classList.contains('price-col-unit') ||
+               added.classList.contains('price-col-box') ||
+               (added.querySelector &&
+                added.querySelector('.price-col-unit, .price-col-box'))));
+          });
+          if (relevant) schedulePriceRewrite();
+        }).observe(document.body,
+            { childList: true, characterData: true, subtree: true });
+        /* Returning from admin to customer mode re-enables rewriting. */
+        new MutationObserver(schedulePriceRewrite)
+          .observe(document.body,
+            { attributes: true, attributeFilter: ['class'] });
+      }
+      document.addEventListener('input', event => {
+        if (event.target && event.target.id === 'exchangeRateInput') {
+          schedulePriceRewrite();
+        }
+      }, { capture: true, passive: true });
+
+      window.__synergyCustomerUx = {
+        scanImages, checkEmptyState, showCompanyTabs, rewriteUnitPrices
+      };
     } catch (_) { /* presentation only — never break the storefront */ }
   })();
 
