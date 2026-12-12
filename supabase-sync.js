@@ -452,6 +452,21 @@
         }
       };
       showCompanyTabs();
+
+      /* Default exchange rate 15600 (owner-set 2026-12-12): apply once
+         per visitor so a later manual change is respected. */
+      try {
+        if (!localStorage.getItem('synergy_rate_default_15600_v1')) {
+          localStorage.setItem('synergy_exchange_rate_val', '15600');
+          localStorage.setItem('synergy_rate_default_15600_v1', '1');
+          const rateInput = document.getElementById('exchangeRateInput');
+          if (rateInput) rateInput.value = '15600';
+          if (typeof onRateInputChanged === 'function') {
+            onRateInputChanged('15600');
+          }
+        }
+      } catch (_) {}
+
       if (tabsBar && 'MutationObserver' in window) {
         new MutationObserver(showCompanyTabs)
           .observe(tabsBar, { attributes: true, attributeFilter: ['class'] });
