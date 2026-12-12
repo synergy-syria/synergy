@@ -422,6 +422,7 @@
           body.dark-theme .company-tab{color:#e2e8f0;background:#1e293b;border-color:#334155}
           body.dark-theme .company-tab.active{color:#ffffff}
           body.dark-theme .drawer-item-title{color:#ffffff}
+          body.customer-mode:not(.bars-collapsed) #mainRateBar{display:flex !important}
           .card-hero-image-stage{background:radial-gradient(ellipse 90% 70% at 50% 45%,#ffffff 0%,#f1f5f9 72%,#e8eef5 100%) !important}
           img.product-hero-img{opacity:0;transition:opacity 0.25s ease}
           img.product-hero-img.synergy-ux-img-loaded{opacity:1}
