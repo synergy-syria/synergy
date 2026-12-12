@@ -56,6 +56,12 @@
         throw new Error('هذا الحساب غير مضاف إلى قائمة مديري الكتالوج.');
       }
       sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      /* Keep the rep-mode editor (admin.html) session in sync so
+         opening it from here never asks for a second login. */
+      try {
+        sessionStorage.setItem('synergy_admin_session',
+          JSON.stringify(session));
+      } catch (_) {}
       showSession();
       status('تم تسجيل الدخول والتحقق من صلاحية الإدارة.');
       $('sbPassword').value = '';
@@ -69,6 +75,7 @@
   $('sbLogout').addEventListener('click', () => {
     session = null;
     sessionStorage.removeItem(SESSION_KEY);
+    try { sessionStorage.removeItem('synergy_admin_session'); } catch (_) {}
     showSession();
     $('sbPassword').value = '';
     status('تم تسجيل الخروج من المزامنة.');
@@ -772,6 +779,390 @@
       };
     } catch (_) { /* presentation only — never break the storefront */ }
   })();
+
+  /* ================= representative (مندوب) login =================
+     Essa asked to enter rep/editing mode from the storefront itself
+     instead of going to the separate admin site. The deployed page's
+     in-page editing tools are deliberately locked to customer mode
+     (toggleCustomerMode returns false) and are the old interface he
+     rejected, so this does NOT resurrect them. Instead: a discreet
+     «دخول المندوب» header button opens a login panel here; after the
+     same Supabase auth + catalog_admins check admin.html uses, the
+     session is stored under both this file's SESSION_KEY and the
+     editor's 'synergy_admin_session' key (same origin, sessionStorage
+     survives same-tab navigation), then we navigate in the same tab
+     to admin.html, which restores that session and opens rep mode
+     with no second login and no admin URL to type. Customers who
+     never log in see only the small button — no editing UI, and the
+     offline download stays login-only inside the editor. */
+  /* === rep login start === */
+  (function repLogin() {
+    const EDITOR_SESSION_KEY = 'synergy_admin_session';
+    let repSession = null;
+    let repVerified = false;
+    let repButton = null;
+    let repOverlay = null;
+
+    const repError = (message, code) => {
+      const error = new Error(message);
+      error.repCode = code || 'error';
+      return error;
+    };
+    const readStoredSession = () => {
+      for (const key of [EDITOR_SESSION_KEY, SESSION_KEY]) {
+        try {
+          const parsed = JSON.parse(
+            window.sessionStorage.getItem(key) || 'null');
+          if (parsed && parsed.access_token &&
+              parsed.user && parsed.user.id) return parsed;
+        } catch (_) {}
+      }
+      return null;
+    };
+    const storeSession = auth => {
+      repSession = auth;
+      session = auth;
+      try {
+        window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(auth));
+        window.sessionStorage.setItem(EDITOR_SESSION_KEY,
+          JSON.stringify(auth));
+      } catch (_) {}
+      try { showSession(); } catch (_) {}
+    };
+    const clearStoredSession = () => {
+      repSession = null;
+      repVerified = false;
+      session = null;
+      try {
+        window.sessionStorage.removeItem(SESSION_KEY);
+        window.sessionStorage.removeItem(EDITOR_SESSION_KEY);
+      } catch (_) {}
+      try { showSession(); } catch (_) {}
+    };
+
+    async function verifyRepAdmin(auth) {
+      let response;
+      try {
+        response = await fetch(SB_URL +
+          '/rest/v1/catalog_admins?select=user_id&user_id=eq.' +
+          encodeURIComponent(auth.user.id), {
+          headers: {
+            apikey: SB_KEY,
+            Authorization: 'Bearer ' + auth.access_token
+          }
+        });
+      } catch (_) {
+        throw repError('تعذر الاتصال لفحص صلاحية المندوب. ' +
+          'تحقق من النت وحاول مجدداً.', 'network');
+      }
+      if (response.status === 401 || response.status === 403) {
+        throw repError('انتهت صلاحية الجلسة.', 'expired');
+      }
+      if (!response.ok) {
+        throw repError('تعذر فحص صلاحية المندوب (HTTP ' +
+          response.status + '). حاول مجدداً.', 'network');
+      }
+      let rows = null;
+      try { rows = await response.json(); } catch (_) {}
+      if (!Array.isArray(rows) || !rows.length) {
+        throw repError('كلمة المرور صحيحة، لكن هالحساب مو مضاف ' +
+          'كمدير/مندوب للكتالوج، فما بيقدر يفتح وضع المندوب.',
+          'not-admin');
+      }
+      return true;
+    }
+
+    async function refreshRepSession(auth) {
+      if (!auth || !auth.refresh_token) return null;
+      let response;
+      try {
+        response = await fetch(SB_URL +
+          '/auth/v1/token?grant_type=refresh_token', {
+          method: 'POST',
+          headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: auth.refresh_token })
+        });
+      } catch (_) { return null; }
+      if (!response.ok) return null;
+      let fresh = null;
+      try { fresh = await response.json(); } catch (_) {}
+      return (fresh && fresh.access_token && fresh.user && fresh.user.id)
+        ? fresh : null;
+    }
+
+    async function attemptRepLogin(email, password) {
+      const cleanEmail = String(email || '').trim();
+      if (!cleanEmail || !password) {
+        throw repError('أدخل البريد وكلمة المرور.', 'missing');
+      }
+      let response;
+      try {
+        response = await fetch(SB_URL +
+          '/auth/v1/token?grant_type=password', {
+          method: 'POST',
+          headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: cleanEmail, password })
+        });
+      } catch (_) {
+        throw repError('تعذر الاتصال بخدمة تسجيل الدخول. ' +
+          'تحقق من النت وحاول مجدداً.', 'network');
+      }
+      let auth = {};
+      try { auth = await response.json(); } catch (_) {}
+      if (!response.ok) {
+        const code = auth.error_code || auth.code || '';
+        const msg = auth.msg || auth.message ||
+          auth.error_description || '';
+        if (code === 'email_not_confirmed' ||
+            /email not confirmed/i.test(msg)) {
+          throw repError('البريد الإلكتروني غير مؤكّد. أكّده من ' +
+            'Supabase Authentication ثم أعد المحاولة.',
+            'email-not-confirmed');
+        }
+        if (response.status === 400 ||
+            /invalid login credentials/i.test(msg)) {
+          throw repError('البريد أو كلمة المرور غير صحيحة.',
+            'bad-credentials');
+        }
+        throw repError(msg ||
+          ('تعذر تسجيل الدخول (HTTP ' + response.status + ').'),
+          'auth-failed');
+      }
+      if (!auth.access_token || !auth.user || !auth.user.id) {
+        throw repError('استجابة تسجيل الدخول غير مكتملة من Supabase.',
+          'auth-failed');
+      }
+      /* A valid login alone grants nothing: the account must be in
+         catalog_admins, exactly as admin.html requires. Nothing is
+         stored unless this check passes. */
+      await verifyRepAdmin(auth);
+      storeSession(auth);
+      repVerified = true;
+      updateRepUI();
+      return auth;
+    }
+
+    async function restoreRepSession() {
+      const candidate = readStoredSession();
+      if (!candidate) { updateRepUI(); return false; }
+      try {
+        await verifyRepAdmin(candidate);
+        storeSession(candidate);
+        repVerified = true;
+        updateRepUI();
+        return true;
+      } catch (error) {
+        if (error.repCode === 'expired') {
+          const fresh = await refreshRepSession(candidate);
+          if (fresh) {
+            try {
+              await verifyRepAdmin(fresh);
+              storeSession(fresh);
+              repVerified = true;
+              updateRepUI();
+              return true;
+            } catch (refreshError) {
+              if (refreshError.repCode !== 'network') {
+                clearStoredSession();
+              }
+              updateRepUI();
+              return false;
+            }
+          }
+          clearStoredSession();
+          updateRepUI();
+          return false;
+        }
+        if (error.repCode === 'not-admin') clearStoredSession();
+        /* Network failure: keep the stored session for the next
+           online visit, but grant nothing until it verifies. */
+        updateRepUI();
+        return false;
+      }
+    }
+
+    async function repLogout() {
+      const token = repSession && repSession.access_token;
+      clearStoredSession();
+      updateRepUI();
+      closeRepPanel();
+      if (token) {
+        try {
+          await fetch(SB_URL + '/auth/v1/logout', {
+            method: 'POST',
+            headers: {
+              apikey: SB_KEY,
+              Authorization: 'Bearer ' + token
+            }
+          });
+        } catch (_) {}
+      }
+      return true;
+    }
+
+    function goToRepEditor() {
+      window.location.href =
+        new URL('admin.html', window.location.href).href;
+    }
+
+    function repStatus(message, isError) {
+      const el = document.getElementById('synergyRepStatus');
+      if (!el) return;
+      el.textContent = message || '';
+      el.style.color = isError ? '#fca5a5' : '#a7f3d0';
+    }
+    function updateRepUI() {
+      if (repButton) {
+        repButton.textContent = repVerified
+          ? '🧑‍💼 وضع المندوب' : '🔐 دخول المندوب';
+        repButton.title = repVerified
+          ? 'أنت مسجل كمندوب — افتح وضع المندوب'
+          : 'دخول المندوب / الإدارة';
+      }
+      const loginView = document.getElementById('synergyRepLoginView');
+      const sessionView =
+        document.getElementById('synergyRepSessionView');
+      if (loginView) loginView.style.display =
+        repVerified ? 'none' : 'block';
+      if (sessionView) sessionView.style.display =
+        repVerified ? 'block' : 'none';
+      const who = document.getElementById('synergyRepWho');
+      if (who && repVerified && repSession && repSession.user) {
+        who.textContent = 'مسجل كمندوب' +
+          (repSession.user.email ? ': ' + repSession.user.email : '');
+      }
+    }
+    function openRepPanel() {
+      if (!repOverlay) return;
+      updateRepUI();
+      repStatus('');
+      repOverlay.classList.add('active');
+      if (!repVerified) {
+        const email = document.getElementById('synergyRepEmail');
+        if (email) setTimeout(() => email.focus(), 50);
+      }
+    }
+    function closeRepPanel() {
+      if (repOverlay) repOverlay.classList.remove('active');
+    }
+
+    function initRepUI() {
+      if (document.getElementById('synergyRepBtn')) return;
+      const style = document.createElement('style');
+      style.id = 'synergyRepStyles';
+      style.textContent = `
+        #synergyRepBtn{white-space:nowrap;border-color:rgba(255,120,40,0.55) !important}
+        #synergyRepOverlay{z-index:10000}
+        #synergyRepPanel{width:min(360px,calc(100vw - 24px));background:linear-gradient(160deg,#0f172a,#1e293b);color:#f8fafc;border:1px solid rgba(255,120,40,0.45);border-radius:18px;padding:20px 18px;direction:rtl;font-family:inherit;box-shadow:0 18px 50px rgba(0,0,0,0.5)}
+        #synergyRepPanel h2{font-size:1.05rem;font-weight:900;margin:0 0 4px}
+        #synergyRepPanel p{font-size:0.8rem;color:#cbd5e1;line-height:1.6;margin:0 0 12px}
+        #synergyRepPanel label{display:block;font-size:0.78rem;font-weight:800;color:#fdba74;margin:10px 0 4px}
+        #synergyRepPanel input{box-sizing:border-box;width:100%;min-height:48px;padding:11px 12px;border-radius:11px;border:1.5px solid #334155;background:#0b1120;color:#f8fafc;font-size:1rem;direction:ltr;text-align:left;outline:none}
+        #synergyRepPanel input:focus{border-color:#ff7828}
+        .synergy-rep-primary{box-sizing:border-box;width:100%;min-height:50px;margin-top:16px;border:0;border-radius:12px;background:linear-gradient(135deg,#ff7828,#ea580c);color:#fff;font:inherit;font-size:0.95rem;font-weight:900;cursor:pointer}
+        .synergy-rep-primary:disabled{opacity:0.6;cursor:wait}
+        .synergy-rep-ghost{box-sizing:border-box;width:100%;min-height:46px;margin-top:9px;border-radius:12px;border:1.5px solid #334155;background:transparent;color:#e2e8f0;font:inherit;font-size:0.88rem;font-weight:800;cursor:pointer}
+        #synergyRepStatus{min-height:1.4em;font-size:0.82rem;font-weight:700;line-height:1.6;margin-top:12px}
+        #synergyRepWho{font-size:0.85rem;font-weight:800;color:#a7f3d0;word-break:break-all}
+      `;
+      document.head.appendChild(style);
+
+      repButton = document.createElement('button');
+      repButton.type = 'button';
+      repButton.id = 'synergyRepBtn';
+      repButton.className = 'btn-header';
+      repButton.textContent = '🔐 دخول المندوب';
+      repButton.title = 'دخول المندوب / الإدارة';
+      repButton.addEventListener('click', openRepPanel);
+      const headerActions = document.querySelector('.header-actions');
+      if (headerActions) headerActions.appendChild(repButton);
+      else document.body.appendChild(repButton);
+
+      repOverlay = document.createElement('div');
+      repOverlay.id = 'synergyRepOverlay';
+      repOverlay.className = 'modal-overlay';
+      repOverlay.innerHTML =
+        '<section id="synergyRepPanel" role="dialog" aria-modal="true" ' +
+        'aria-label="دخول المندوب">' +
+        '<h2>🔐 دخول المندوب</h2>' +
+        '<p>سجّل بنفس بريد وكلمة مرور الإدارة، وبيفتحلك وضع ' +
+        'المندوب مباشرة بدون ما تروح لصفحة الإدارة.</p>' +
+        '<div id="synergyRepLoginView">' +
+        '<form id="synergyRepForm">' +
+        '<label for="synergyRepEmail">البريد الإلكتروني</label>' +
+        '<input id="synergyRepEmail" type="email" ' +
+        'autocomplete="username" inputmode="email" required>' +
+        '<label for="synergyRepPassword">كلمة المرور</label>' +
+        '<input id="synergyRepPassword" type="password" ' +
+        'autocomplete="current-password" required>' +
+        '<button type="submit" class="synergy-rep-primary" ' +
+        'id="synergyRepSubmit">تسجيل الدخول وفتح وضع المندوب</button>' +
+        '</form></div>' +
+        '<div id="synergyRepSessionView" style="display:none">' +
+        '<div id="synergyRepWho"></div>' +
+        '<button type="button" class="synergy-rep-primary" ' +
+        'id="synergyRepOpen">🧑‍💼 فتح وضع المندوب</button>' +
+        '<button type="button" class="synergy-rep-ghost" ' +
+        'id="synergyRepLogout">تسجيل خروج</button>' +
+        '</div>' +
+        '<div id="synergyRepStatus" role="status" ' +
+        'aria-live="polite"></div>' +
+        '<button type="button" class="synergy-rep-ghost" ' +
+        'id="synergyRepClose">إغلاق</button>' +
+        '</section>';
+      document.body.appendChild(repOverlay);
+
+      repOverlay.addEventListener('click', event => {
+        if (event.target === repOverlay) closeRepPanel();
+      });
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') closeRepPanel();
+      });
+      document.getElementById('synergyRepClose')
+        .addEventListener('click', closeRepPanel);
+      document.getElementById('synergyRepOpen')
+        .addEventListener('click', goToRepEditor);
+      document.getElementById('synergyRepLogout')
+        .addEventListener('click', () => { repLogout(); });
+      document.getElementById('synergyRepForm')
+        .addEventListener('submit', async event => {
+          event.preventDefault();
+          const email = document.getElementById('synergyRepEmail');
+          const password =
+            document.getElementById('synergyRepPassword');
+          const submit = document.getElementById('synergyRepSubmit');
+          submit.disabled = true;
+          submit.textContent = 'جارٍ التحقق...';
+          repStatus('جارٍ التحقق من الحساب وصلاحية المندوب...');
+          try {
+            await attemptRepLogin(email.value, password.value);
+            password.value = '';
+            repStatus('تم الدخول ✅ جارٍ فتح وضع المندوب...');
+            goToRepEditor();
+          } catch (error) {
+            password.value = '';
+            repStatus('تعذر الدخول: ' + error.message, true);
+            submit.disabled = false;
+            submit.textContent = 'تسجيل الدخول وفتح وضع المندوب';
+          }
+        });
+      updateRepUI();
+    }
+
+    window.__synergyRepLogin = {
+      attemptLogin: attemptRepLogin,
+      restoreSession: restoreRepSession,
+      logout: repLogout,
+      goToEditor: goToRepEditor,
+      isLoggedIn: () => repVerified,
+      openPanel: openRepPanel,
+      closePanel: closeRepPanel
+    };
+
+    try { initRepUI(); } catch (_) { /* never break the storefront */ }
+    restoreRepSession().catch(() => {});
+  })();
+  /* === rep login end === */
 
   showSession();
 })();
