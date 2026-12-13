@@ -3903,6 +3903,65 @@
     } catch (_) {}
     /* === realtime orders end === */
 
+    /* ================= manual site/app update =================
+       Owner asked for an update button («في زر تحديث»): the
+       installed app / site normally refreshes itself online
+       (network-first shell), but phone cache can still leave an
+       old version showing. This button forces it:
+       - verified admin only (it lives in the session view);
+       - offline: toast only, nothing destructive — the cached
+         shell is exactly what keeps the site opening offline;
+       - online: toast, registration.update() so a new service
+         worker is picked up, delete ONLY shell caches
+         (synergy-sw-*-shell) so the reload fetches a fresh
+         shell, keep the images cache (synergy-sw-v1-images,
+         ~11MB of product photos) and all of localStorage
+         (catalog cache, order record, queues, session), then
+         reload with a cache-busting ?v= stamp. */
+    /* === site update start === */
+    let siteUpdateInFlight = false;
+    async function updateSiteApp() {
+      if (!repVerified) {
+        repStatus('سجّل دخول المندوب أولاً.', true);
+        return false;
+      }
+      if (siteUpdateInFlight) return false;
+      if (navigator.onLine === false) {
+        repToast('📴 ما في نت، التحديث بيصير بس يرجع النت');
+        repStatus('📴 ما في نت، التحديث بيصير بس يرجع النت', true);
+        return false;
+      }
+      siteUpdateInFlight = true;
+      const btn = document.getElementById('synergyRepUpdate');
+      if (btn) btn.disabled = true;
+      repToast('⏳ عم يحدّث…');
+      repStatus('⏳ عم يحدّث…');
+      try {
+        if ('serviceWorker' in navigator) {
+          const registration =
+            await navigator.serviceWorker.getRegistration();
+          if (registration) await registration.update();
+        }
+      } catch (_) { /* a failed SW check must not block the
+                       shell refresh + reload below */ }
+      try {
+        if (window.caches) {
+          const names = await caches.keys();
+          await Promise.all(names
+            .filter(name => /^synergy-sw-.*-shell$/.test(name))
+            .map(name => caches.delete(name)));
+        }
+      } catch (_) {}
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set('v', String(Date.now()));
+        window.location.href = url.href;
+      } catch (_) {
+        window.location.reload();
+      }
+      return true;
+    }
+    /* === site update end === */
 
     function initRepUI() {
       if (document.getElementById('synergyRepBtn')) return;
@@ -3978,6 +4037,8 @@
         'style="display:none;max-height:300px;overflow:auto;' +
         'margin-top:10px;text-align:right"></div>' +
         '<button type="button" class="synergy-rep-ghost" ' +
+        'id="synergyRepUpdate">🔄 تحديث الموقع/التطبيق</button>' +
+        '<button type="button" class="synergy-rep-ghost" ' +
         'id="synergyRepOpen">🛠️ فتح محرر الإدارة</button>' +
         '<button type="button" class="synergy-rep-ghost" ' +
         'id="synergyRepLogout">تسجيل خروج</button>' +
@@ -4036,6 +4097,8 @@
         .addEventListener('click', () => {
           toggleDeletedOrders();
         });
+      document.getElementById('synergyRepUpdate')
+        .addEventListener('click', () => { updateSiteApp(); });
       document.getElementById('synergyRepOpen')
         .addEventListener('click', goToRepEditor);
       document.getElementById('synergyRepLogout')
@@ -4110,6 +4173,7 @@
       historyPendingCount: histPendingCount,
       startRealtimeOrders,
       stopRealtimeOrders,
+      updateSiteApp,
       realtimeStatus: () => ({
         joined: rtJoined,
         connected: Boolean(rtSocket &&
