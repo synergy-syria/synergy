@@ -873,6 +873,15 @@
     let repSession = null;
     let repVerified = false;
     let repModeActive = false;
+    /* Auth-recovery state (see rep auth recovery block):
+       single-flight refresh, a backoff gate so a dead token
+       cannot hammer the DB every 2s tick, and a terminal
+       expired flag that turns status lines into a re-login
+       prompt instead of perpetual HTTP 401. */
+    let repRefreshInFlight = null;
+    let repRefreshOnceInFlight = null;
+    let repAuthRetryAfter = 0;
+    let repSessionExpired = false;
     let repButton = null;
     let repOverlay = null;
     /* Auto-publish state (see auto-publish section below). */
@@ -945,6 +954,8 @@
     const storeSession = auth => {
       repSession = auth;
       session = auth;
+      repSessionExpired = false;
+      repAuthRetryAfter = 0;
       try {
         window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(auth));
         window.sessionStorage.setItem(EDITOR_SESSION_KEY,
@@ -1063,23 +1074,192 @@
       return true;
     }
 
-    async function refreshRepSession(auth) {
-      if (!auth || !auth.refresh_token) return null;
-      let response;
-      try {
-        response = await fetch(SB_URL +
-          '/auth/v1/token?grant_type=refresh_token', {
-          method: 'POST',
-          headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ refresh_token: auth.refresh_token })
-        });
-      } catch (_) { return null; }
-      if (!response.ok) return null;
-      let fresh = null;
-      try { fresh = await response.json(); } catch (_) {}
-      return (fresh && fresh.access_token && fresh.user && fresh.user.id)
-        ? fresh : null;
+    /* === rep auth recovery start ===
+       Owner screenshot 2026-12-13: rep still shown logged in,
+       but order sync stuck on HTTP 401. Root cause: the access
+       token expired (~1h) while the tab was hidden/asleep —
+       proactive refresh timers are throttled then — and no REST
+       sync path ever recovered from a 401: every 2s tick reused
+       the dead token forever. Worse, a refresh that succeeded
+       server-side but whose admin-verify then hit a network
+       error was never stored, so the rotated (single-use)
+       refresh token was lost and every later refresh failed.
+       Fix: typed refresh results (network vs invalid), single-
+       flight refresh shared by the proactive timer and 401
+       handlers, store-before-verify so rotation always
+       persists to both sessionStorage keys, one retry after a
+       successful refresh, and a graceful terminal state
+       («انتهت الجلسة، سجّل دخول المندوب من جديد») with polling
+       stopped when the refresh token itself is dead. Local
+       orders are never touched by any of this. */
+    function refreshRepSessionDetailed(auth) {
+      if (!auth || !auth.refresh_token) {
+        return Promise.resolve({ auth: null, error: 'invalid' });
+      }
+      const token = auth.refresh_token;
+      if (repRefreshInFlight &&
+          repRefreshInFlight.token === token) {
+        return repRefreshInFlight.promise;
+      }
+      const promise = (async () => {
+        let response;
+        try {
+          response = await fetch(SB_URL +
+            '/auth/v1/token?grant_type=refresh_token', {
+            method: 'POST',
+            headers: { apikey: SB_KEY,
+              'Content-Type': 'application/json' },
+            body: JSON.stringify({ refresh_token: token })
+          });
+        } catch (_) { return { auth: null, error: 'network' }; }
+        if (!response.ok) {
+          /* 429/5xx are transient; 400/401/403 mean the refresh
+             token is dead (revoked/rotated/reused) for good. */
+          const transient = response.status === 429 ||
+            response.status >= 500;
+          return { auth: null,
+            error: transient ? 'network' : 'invalid' };
+        }
+        let fresh = null;
+        try { fresh = await response.json(); } catch (_) {}
+        return (fresh && fresh.access_token &&
+            fresh.user && fresh.user.id)
+          ? { auth: fresh, error: '' }
+          : { auth: null, error: 'invalid' };
+      })();
+      repRefreshInFlight = { token, promise };
+      const clear = () => {
+        if (repRefreshInFlight &&
+            repRefreshInFlight.promise === promise) {
+          repRefreshInFlight = null;
+        }
+      };
+      promise.then(clear, clear);
+      return promise;
     }
+    async function refreshRepSession(auth) {
+      const result = await refreshRepSessionDetailed(auth);
+      return result.auth || null;
+    }
+    function expireRepSession() {
+      if (repSessionExpired && !repVerified) return false;
+      repSessionExpired = true;
+      repAuthRetryAfter = Date.now() + 30000;
+      /* Stops watch/history/realtime/orders polling, drops rep
+         mode and the dead stored session. Local order record
+         (localStorage/IndexedDB) is deliberately untouched. */
+      clearStoredSession();
+      try { updateRepUI(); } catch (_) {}
+      const message =
+        'انتهت الجلسة، سجّل دخول المندوب من جديد';
+      try { histSetStatus(message); } catch (_) {}
+      try { repStatus(message, true); } catch (_) {}
+      try { repToast('⚠️ ' + message); } catch (_) {}
+      try {
+        const stamp =
+          document.getElementById('synergyRepOrdersStamp');
+        if (stamp) {
+          stamp.textContent = '⚠️ ' + message;
+        } else if (ordersListOpen) {
+          const list =
+            document.getElementById('synergyRepOrdersList');
+          if (list) list.textContent = message;
+        }
+      } catch (_) {}
+      return true;
+    }
+    /* Refresh the CURRENT session once (shared by concurrent
+       401s and the proactive realtime timer), persist the
+       rotated tokens before verifying, and expire gracefully
+       only when the refresh token is definitively dead. A
+       network failure keeps the session and backs off 30s. */
+    function refreshRepSessionOnce() {
+      if (repRefreshOnceInFlight) return repRefreshOnceInFlight;
+      const startToken = repSession && repSession.refresh_token;
+      const promise = (async () => {
+        if (!repSession || !startToken) {
+          expireRepSession();
+          return { ok: false, error: 'invalid' };
+        }
+        const result =
+          await refreshRepSessionDetailed(repSession);
+        /* Logged out (or a different login) while refreshing:
+           never store over it, never expire the new session. */
+        if (!repSession ||
+            repSession.refresh_token !== startToken) {
+          return { ok: false, error: 'superseded' };
+        }
+        if (!result.auth) {
+          if (result.error === 'network') {
+            repAuthRetryAfter = Date.now() + 30000;
+            return { ok: false, error: 'network' };
+          }
+          expireRepSession();
+          return { ok: false, error: 'invalid' };
+        }
+        /* Rotation persisted to BOTH sessionStorage keys (and
+           pushed to the realtime channel) before verify: a
+           network blip in verify must not lose the new
+           single-use refresh token. */
+        storeSession(result.auth);
+        try {
+          await verifyRepAdmin(result.auth);
+        } catch (error) {
+          if (error && error.repCode === 'network') {
+            /* Fresh token stored; RLS still enforces admin on
+               every REST call. Keep syncing. */
+            return { ok: true, error: 'network-verify' };
+          }
+          if (repSession &&
+              repSession.access_token ===
+                result.auth.access_token) {
+            expireRepSession();
+          }
+          return { ok: false,
+            error: (error && error.repCode) || 'invalid' };
+        }
+        return { ok: true, error: '' };
+      })();
+      repRefreshOnceInFlight = promise;
+      const clear = () => {
+        if (repRefreshOnceInFlight === promise) {
+          repRefreshOnceInFlight = null;
+        }
+      };
+      promise.then(clear, clear);
+      return promise;
+    }
+    /* Authenticated orders/history REST fetch with 401
+       recovery: refresh once, retry once. During the network
+       backoff window a 401 is returned as-is without another
+       refresh attempt, so ticks cannot hammer auth. */
+    async function repAuthFetch(url, options, timeoutMs) {
+      options = options || {};
+      const build = () => Object.assign({}, options, {
+        headers: Object.assign({}, options.headers || {}, {
+          apikey: SB_KEY,
+          Authorization: 'Bearer ' +
+            ((repSession && repSession.access_token) || '')
+        })
+      });
+      const response = await syncFetch(url, build(), timeoutMs);
+      if (response.status !== 401 || !repVerified ||
+          !repSession) {
+        return response;
+      }
+      if (Date.now() < repAuthRetryAfter) return response;
+      const refreshed = await refreshRepSessionOnce();
+      if (!refreshed.ok) return response;
+      const retry = await syncFetch(url, build(), timeoutMs);
+      if (retry.status === 401) {
+        /* Even a freshly refreshed, admin-verified token is
+           rejected (revoked/clock skew): prompt re-login
+           instead of looping on 401 every tick. */
+        expireRepSession();
+      }
+      return retry;
+    }
+    /* === rep auth recovery end === */
 
     async function attemptRepLogin(email, password) {
       const cleanEmail = String(email || '').trim();
@@ -1150,11 +1330,17 @@
         return true;
       } catch (error) {
         if (error.repCode === 'expired') {
-          const fresh = await refreshRepSession(candidate);
-          if (fresh) {
+          const refreshed =
+            await refreshRepSessionDetailed(candidate);
+          if (refreshed.auth) {
+            /* Persist rotation BEFORE verify (see auth recovery
+               block): if verify hits a network error, the new
+               single-use refresh token must survive for the
+               next restore attempt. Nothing is granted until
+               verify passes (repVerified stays false). */
+            storeSession(refreshed.auth);
             try {
-              await verifyRepAdmin(fresh);
-              storeSession(fresh);
+              await verifyRepAdmin(refreshed.auth);
               repVerified = true;
               startOrderWatch();
               startHistorySync();
@@ -1169,6 +1355,12 @@
               updateRepUI();
               return false;
             }
+          }
+          if (refreshed.error === 'network') {
+            /* Transient: keep the stored session and retry on
+               the next visit instead of forcing a re-login. */
+            updateRepUI();
+            return false;
           }
           clearStoredSession();
           updateRepUI();
@@ -1814,15 +2006,14 @@
     function ordersAuthHeaders() {
       return {
         apikey: SB_KEY,
-        Authorization: 'Bearer ' + repSession.access_token
+        Authorization: 'Bearer ' +
+          ((repSession && repSession.access_token) || '')
       };
     }
     async function fetchRepOrders(select, limit) {
-      const response = await syncFetch(SB_URL +
+      const response = await repAuthFetch(SB_URL +
         '/rest/v1/orders?select=' + select +
-        '&deleted=eq.false&order=created_at.desc&limit=' + limit, {
-        headers: ordersAuthHeaders()
-      }, 8000);
+        '&deleted=eq.false&order=created_at.desc&limit=' + limit, {}, 8000);
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const rows = await response.json();
       return Array.isArray(rows) ? rows : [];
@@ -1900,11 +2091,9 @@
       if (!ids.length) return [];
       const quoted = ids.map(id =>
         '"' + String(id).replace(/"/g, '') + '"').join(',');
-      const response = await syncFetch(SB_URL +
+      const response = await repAuthFetch(SB_URL +
         '/rest/v1/orders?select=*&id=in.(' +
-        encodeURIComponent(quoted) + ')', {
-        headers: ordersAuthHeaders()
-      }, 20000);
+        encodeURIComponent(quoted) + ')', {}, 20000);
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const rows = await response.json();
       return Array.isArray(rows) ? rows : [];
@@ -1967,7 +2156,12 @@
            record the owner is reading. */
         const stamp =
           document.getElementById('synergyRepOrdersStamp');
-        if (stamp) {
+        if (repSessionExpired) {
+          const message =
+            'انتهت الجلسة، سجّل دخول المندوب من جديد';
+          if (stamp) stamp.textContent = '⚠️ ' + message;
+          else list.textContent = message;
+        } else if (stamp) {
           stamp.textContent = '⚠️ تعذر التحديث: ' + error.message;
         } else {
           renderRepOrders(list, [], error.message);
@@ -1982,6 +2176,9 @@
       if (!ordersListOpen || !repVerified) return;
       ordersRefreshTimer = setInterval(() => {
         if (document.hidden) return;
+        /* Auth backoff: a dead/refreshing token must not be
+           retried every 2s tick. Manual 🔄 still works. */
+        if (Date.now() < repAuthRetryAfter) return;
         if (Date.now() - lastOrdersListRefreshAt <
             rtPollIntervalMs() - 250) return;
         lastOrdersListRefreshAt = Date.now();
@@ -1998,6 +2195,7 @@
       if (!repVerified || !repSession ||
           !repSession.access_token || document.hidden ||
           ordersPollInFlight) return false;
+      if (Date.now() < repAuthRetryAfter) return false;
       if (Date.now() - lastOrdersWatchPollAt <
           rtPollIntervalMs() - 250) return false;
       lastOrdersWatchPollAt = Date.now();
@@ -2136,7 +2334,18 @@
       const backoff = Math.min(30000,
         2000 * Math.pow(2, histFailStreak - 1));
       histNextRetryAt = Date.now() + backoff;
-      histSetStatus('⚠️ تعذّرت المزامنة، عم يعيد المحاولة');
+      if (repSessionExpired) {
+        /* Terminal auth state wins over the generic retry
+           status (the 401 that expired the session also lands
+           here via syncHistory's catch). */
+        histSetStatus(
+          'انتهت الجلسة، سجّل دخول المندوب من جديد');
+        return;
+      }
+      histSetStatus('⚠️ تعذّرت مزامنة السجل' +
+        (histLastError.message
+          ? ' (' + histLastError.message + ')' : '') +
+        ' — الطلبات محفوظة على الجهاز، عم يعيد المحاولة');
     }
     function histNoteSuccess() {
       histFailStreak = 0;
@@ -2331,6 +2540,9 @@
       } catch (_) {}
     }
     function histIdleStatus() {
+      if (repSessionExpired) {
+        return 'انتهت الجلسة، سجّل دخول المندوب من جديد';
+      }
       const pending = histPendingCount();
       if (typeof navigator !== 'undefined' &&
           navigator.onLine === false) {
@@ -2576,11 +2788,9 @@
       const rows = [];
       const pageSize = 1000;
       for (let offset = 0; ; offset += pageSize) {
-        const response = await syncFetch(SB_URL +
+        const response = await repAuthFetch(SB_URL +
           '/rest/v1/orders?select=*&order=created_at.desc' +
-          '&limit=' + pageSize + '&offset=' + offset, {
-          headers: ordersAuthHeaders()
-        }, 20000);
+          '&limit=' + pageSize + '&offset=' + offset, {}, 20000);
         if (!response.ok) {
           throw new Error('HTTP ' + response.status);
         }
@@ -2599,11 +2809,9 @@
         const chunk = unique.slice(i, i + 100);
         const quoted = chunk.map(id =>
           '"' + id.replace(/"/g, '') + '"').join(',');
-        const response = await syncFetch(SB_URL +
+        const response = await repAuthFetch(SB_URL +
           '/rest/v1/orders?select=*&id=in.(' +
-          encodeURIComponent(quoted) + ')', {
-          headers: ordersAuthHeaders()
-        }, 20000);
+          encodeURIComponent(quoted) + ')', {}, 20000);
         if (!response.ok) {
           throw new Error('HTTP ' + response.status);
         }
@@ -2624,11 +2832,9 @@
         ? '&updated_at=gt.' +
           encodeURIComponent(new Date(watermark).toISOString())
         : '';
-      const response = await syncFetch(SB_URL +
+      const response = await repAuthFetch(SB_URL +
         '/rest/v1/orders?select=id,updated_at,deleted' + filter +
-        '&order=updated_at.asc&limit=1000', {
-        headers: ordersAuthHeaders()
-      }, 8000);
+        '&order=updated_at.asc&limit=1000', {}, 8000);
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const rows = await response.json();
       if (!Array.isArray(rows)) {
@@ -2666,27 +2872,53 @@
     }
     async function histUpsertRows(rows) {
       const failed = [];
-      for (let i = 0; i < rows.length; i += 50) {
+      let authDead = false;
+      for (let i = 0; i < rows.length && !authDead; i += 50) {
         const chunk = rows.slice(i, i + 50);
-        const post = body => syncFetch(SB_URL +
+        const post = body => repAuthFetch(SB_URL +
           '/rest/v1/orders?on_conflict=id', {
           method: 'POST',
-          headers: Object.assign({}, ordersAuthHeaders(), {
+          headers: {
             Prefer: 'resolution=merge-duplicates,return=minimal'
-          }),
+          },
           body: JSON.stringify(body)
         }, 20000);
         try {
           const response = await post(chunk);
-          if (!response.ok) throw new Error('HTTP ' +
-            response.status);
-        } catch (_) {
+          if (!response.ok) {
+            const error = new Error('HTTP ' + response.status);
+            error.status = response.status;
+            throw error;
+          }
+        } catch (error) {
+          if ((error && error.status === 401) ||
+              repSessionExpired) {
+            /* Dead session: repAuthFetch already tried refresh
+               + retry (or expired the session). Do not hammer
+               the DB row-by-row with a dead token; everything
+               left stays pending locally for after re-login. */
+            authDead = true;
+            rows.slice(i).forEach(row =>
+              failed.push(String(row.id)));
+            break;
+          }
           /* Isolate a bad row instead of losing the whole chunk. */
-          for (const row of chunk) {
+          for (let j = 0; j < chunk.length; j++) {
             try {
-              const single = await post([row]);
-              if (!single.ok) failed.push(String(row.id));
-            } catch (__) { failed.push(String(row.id)); }
+              const single = await post([chunk[j]]);
+              if (!single.ok) {
+                failed.push(String(chunk[j].id));
+                if (single.status === 401 ||
+                    repSessionExpired) {
+                  authDead = true;
+                  chunk.slice(j + 1).forEach(row =>
+                    failed.push(String(row.id)));
+                  rows.slice(i + 50).forEach(row =>
+                    failed.push(String(row.id)));
+                  break;
+                }
+              }
+            } catch (__) { failed.push(String(chunk[j].id)); }
           }
         }
       }
@@ -2765,6 +2997,13 @@
       if (typeof navigator !== 'undefined' &&
           navigator.onLine === false) {
         histSetStatus(histIdleStatus());
+        return false;
+      }
+      if (Date.now() < repAuthRetryAfter) {
+        /* Auth refresh recently failed on network: wait out
+           the backoff instead of fetching with a dead token
+           on every mutation/panel-open. Pending orders stay
+           local and sync after the window (light tick). */
         return false;
       }
       if (histSyncInFlight) {
@@ -3391,12 +3630,10 @@
     async function histFetchDeletedOrders() {
       const cutoff = new Date(
         Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-      const response = await syncFetch(SB_URL +
+      const response = await repAuthFetch(SB_URL +
         '/rest/v1/orders?select=*&deleted=eq.true' +
         '&updated_at=gte.' + encodeURIComponent(cutoff) +
-        '&order=updated_at.desc&limit=200', {
-        headers: ordersAuthHeaders()
-      }, 20000);
+        '&order=updated_at.desc&limit=200', {}, 20000);
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const rows = await response.json();
       return Array.isArray(rows) ? rows : [];
@@ -3848,28 +4085,18 @@
     }
     async function rtRefreshToken() {
       if (!repVerified || !repSession) return false;
-      const fresh = await refreshRepSession(repSession);
-      if (!repVerified) return false; /* logged out meanwhile */
-      if (!fresh) {
+      /* Shared single-flight refresh (auth recovery block):
+         stores rotation before verify, pushes the new JWT to
+         the channel via storeSession -> rtOnSessionStored,
+         schedules the next refresh, and expires gracefully
+         with a re-login prompt if the refresh token is dead
+         instead of leaving sync stuck on HTTP 401. */
+      const result = await refreshRepSessionOnce();
+      if (result.ok) return true;
+      if (result.error === 'network') {
         rtScheduleTokenRefresh(30000);
-        return false;
       }
-      try {
-        await verifyRepAdmin(fresh);
-      } catch (error) {
-        if (error && error.repCode === 'network') {
-          rtScheduleTokenRefresh(30000);
-        } else {
-          clearStoredSession();
-          updateRepUI();
-        }
-        return false;
-      }
-      if (!repVerified) return false;
-      /* storeSession -> rtOnSessionStored pushes the new JWT
-         to the channel and schedules the next refresh. */
-      storeSession(fresh);
-      return true;
+      return false;
     }
     function rtOnSessionStored(auth) {
       if (!auth || !auth.access_token) return;
@@ -3895,10 +4122,16 @@
         }
       });
       document.addEventListener('visibilitychange', () => {
-        if (!document.hidden && rtWanted && repVerified &&
-            !rtJoined) {
-          startRealtimeOrders();
+        if (document.hidden || !rtWanted || !repVerified) return;
+        /* Timers are throttled while hidden/asleep, so the
+           proactive refresh may be long overdue on wake:
+           refresh now if expiry is near/past instead of
+           letting the next sync tick hit HTTP 401 first. */
+        const expiry = rtSessionExpiryMs();
+        if (expiry && expiry - Date.now() < 60000) {
+          rtRefreshToken();
         }
+        if (!rtJoined) startRealtimeOrders();
       });
     } catch (_) {}
     /* === realtime orders end === */
