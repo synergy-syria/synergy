@@ -1239,7 +1239,15 @@
         headers: Object.assign({}, options.headers || {}, {
           apikey: SB_KEY,
           Authorization: 'Bearer ' +
-            ((repSession && repSession.access_token) || '')
+            ((repSession && repSession.access_token) || ''),
+          /* Without this, fetch sends a string body as
+             text/plain and PostgREST rejects EVERY history
+             upsert (415) while GETs keep working — owner
+             2026-12-13: site-orders list synced realtime but
+             all 234 history orders stayed pending. The
+             storefront insert always set it; this path did not. */
+          ...(options.body
+            ? { 'Content-Type': 'application/json' } : {})
         })
       });
       const response = await syncFetch(url, build(), timeoutMs);
@@ -2667,7 +2675,7 @@
         ? ' ' + ordersTimeLabel(new Date(last)).slice(0, 5)
         : '') +
         (pending ? ' · ' + pending + ' بانتظار المزامنة' : '') +
-        (unfit ? ' · ' + unfit + ' ما بينزامن (بدون مواد/كبير)'
+        (unfit ? ' · ' + unfit + ' ما بينزامن (بدون مواد/كبير/مرفوض)'
           : '');
     }
     function histEnsureStatusEl() {
@@ -2728,37 +2736,89 @@
           phone: order._syncPhone || null,
           notes: order._syncNotes || null
         };
+        /* lines constraint: <=500 items AND pg_column_size
+           <=65536 BYTES. Arabic text is 2 bytes/char in UTF-8,
+           so a JS char count underestimates; measure bytes and
+           keep margin. Slim in tiers instead of giving up:
+           full -> minus data-URL/long strings (embedded product
+           photos are the usual blow-up) -> render whitelist ->
+           minimal, so an oversized order still syncs. */
+        const byteLen = text => {
+          try {
+            return new TextEncoder().encode(text).length;
+          } catch (_) {
+            return unescape(encodeURIComponent(text)).length;
+          }
+        };
+        const fits = candidate =>
+          byteLen(JSON.stringify(candidate)) <= 55000;
+        const num = value => {
+          const n = Number(value);
+          return Number.isFinite(n) ? n : 0;
+        };
         let lines = items.slice(0, 500).map((item, index) => {
           const line = Object.assign({}, item, {
-            qty: Number(item.orderedQty) || 0
+            orderedQty: num(item.orderedQty),
+            qty: num(item.orderedQty)
           });
           if (index === 0) line._synergyLocal = meta;
           return line;
         });
-        if (JSON.stringify(lines).length > 60000) {
-          /* Slim oversized orders to the fields the record needs
-             to render/reopen; still better than not syncing.
-             (One stringify for the size check, not per-field.) */
+        if (!fits(lines)) {
+          lines = lines.map(line => {
+            const slim = {};
+            Object.keys(line).forEach(key => {
+              const value = line[key];
+              if (typeof value === 'string' &&
+                  (value.startsWith('data:') ||
+                    value.length > 2000)) return;
+              slim[key] = value;
+            });
+            return slim;
+          });
+        }
+        if (!fits(lines)) {
           lines = items.slice(0, 500).map((item, index) => {
             const line = {
               id: item.id, name: item.name, brand: item.brand,
-              pack: item.pack, unitPriceUSD: item.unitPriceUSD,
-              boxUSD: item.boxUSD, boxQty: item.boxQty,
+              pack: item.pack, unitPriceUSD: num(item.unitPriceUSD),
+              boxUSD: num(item.boxUSD), boxQty: num(item.boxQty),
               unitTitle: item.unitTitle,
-              orderedQty: item.orderedQty,
-              qty: Number(item.orderedQty) || 0,
+              orderedQty: num(item.orderedQty),
+              qty: num(item.orderedQty),
               orderUnitMode: item.orderUnitMode,
               flavorQuantities: item.flavorQuantities || {},
               selectedFlavor: item.selectedFlavor || null,
               qtyFormatted: item.qtyFormatted,
-              lineSYP: item.lineSYP, lineUSD: item.lineUSD
+              lineSYP: num(item.lineSYP), lineUSD: num(item.lineUSD)
             };
             if (index === 0) line._synergyLocal = meta;
             return line;
           });
-          if (JSON.stringify(lines).length > 60000) return null;
         }
-        const createdMs = histOrderTimestamp(order) || updatedMs;
+        if (!fits(lines)) {
+          lines = items.slice(0, 500).map((item, index) => {
+            const line = {
+              id: item.id,
+              name: String(item.name || '').slice(0, 80),
+              orderedQty: num(item.orderedQty),
+              qty: num(item.orderedQty),
+              unitPriceUSD: num(item.unitPriceUSD),
+              lineUSD: num(item.lineUSD),
+              lineSYP: num(item.lineSYP)
+            };
+            if (index === 0) line._synergyLocal = meta;
+            return line;
+          });
+          if (!fits(lines)) return null;
+        }
+        let createdMs = histOrderTimestamp(order) || updatedMs;
+        /* A bogus timestamp (seconds vs ms, clock garbage) must
+           not make the row uninsertable forever. */
+        if (!(createdMs > 946684800000 &&
+              createdMs < 4102444800000)) {
+          createdMs = updatedMs;
+        }
         const rate = Number(order.exchangeRate);
         return {
           id: String(order.id),
@@ -2976,27 +3036,78 @@
       }
       return { rows, changedIds, maxU };
     }
+    /* Upsert with row isolation + real PostgREST errors.
+       Returns {failed:[ids], errors:{id:{status,code,message}},
+       firstError:'HTTP 415 ...'} so the status/diagnostic can
+       say WHY, not just «تعذرت مزامنة N طلب». Chunks are
+       byte-budgeted (~512KB) as well as count-capped: 50 rows
+       of near-64KB lines is a multi-MB request that times out
+       on mobile data and looks like a total sync failure. */
     async function histUpsertRows(rows) {
       const failed = [];
+      const errors = {};
+      let firstError = '';
       let authDead = false;
-      for (let i = 0; i < rows.length && !authDead; i += 50) {
-        const chunk = rows.slice(i, i + 50);
-        const post = body => repAuthFetch(SB_URL +
+      const noteError = (id, error) => {
+        const info = {
+          status: (error && error.status) || 0,
+          code: (error && error.code) || '',
+          message: (error && error.message) || String(error || '')
+        };
+        if (id != null) errors[String(id)] = info;
+        if (!firstError) {
+          firstError = (info.status
+            ? 'HTTP ' + info.status + ' ' : '') +
+            (info.code ? info.code + ' ' : '') +
+            info.message;
+          firstError = firstError.trim().slice(0, 180);
+        }
+        return info;
+      };
+      const post = async body => {
+        const response = await repAuthFetch(SB_URL +
           '/rest/v1/orders?on_conflict=id', {
           method: 'POST',
           headers: {
+            'Content-Type': 'application/json',
             Prefer: 'resolution=merge-duplicates,return=minimal'
           },
           body: JSON.stringify(body)
         }, 20000);
+        if (!response.ok) {
+          let detail = {};
+          try { detail = await response.json(); } catch (_) {}
+          const error = new Error(
+            detail.message || detail.hint ||
+            ('HTTP ' + response.status));
+          error.status = response.status;
+          error.code = detail.code || '';
+          throw error;
+        }
+        return response;
+      };
+      const chunks = [];
+      let chunk = [];
+      let chunkBytes = 0;
+      rows.forEach(row => {
+        let size = 0;
+        try { size = JSON.stringify(row).length; } catch (_) {}
+        if (chunk.length &&
+            (chunk.length >= 50 || chunkBytes + size > 524288)) {
+          chunks.push(chunk);
+          chunk = [];
+          chunkBytes = 0;
+        }
+        chunk.push(row);
+        chunkBytes += size;
+      });
+      if (chunk.length) chunks.push(chunk);
+      for (let c = 0; c < chunks.length && !authDead; c++) {
+        const part = chunks[c];
         try {
-          const response = await post(chunk);
-          if (!response.ok) {
-            const error = new Error('HTTP ' + response.status);
-            error.status = response.status;
-            throw error;
-          }
+          await post(part);
         } catch (error) {
+          noteError(null, error);
           if ((error && error.status === 401) ||
               repSessionExpired) {
             /* Dead session: repAuthFetch already tried refresh
@@ -3004,31 +3115,40 @@
                the DB row-by-row with a dead token; everything
                left stays pending locally for after re-login. */
             authDead = true;
-            rows.slice(i).forEach(row =>
-              failed.push(String(row.id)));
+            chunks.slice(c).forEach(rest => rest.forEach(row => {
+              failed.push(String(row.id));
+              noteError(row.id, error);
+            }));
             break;
           }
-          /* Isolate a bad row instead of losing the whole chunk. */
-          for (let j = 0; j < chunk.length; j++) {
+          /* Isolate a bad row instead of losing the whole
+             chunk: the other rows still sync, only the
+             rejected row stays pending, with its reason. */
+          for (let j = 0; j < part.length; j++) {
             try {
-              const single = await post([chunk[j]]);
-              if (!single.ok) {
-                failed.push(String(chunk[j].id));
-                if (single.status === 401 ||
-                    repSessionExpired) {
-                  authDead = true;
-                  chunk.slice(j + 1).forEach(row =>
-                    failed.push(String(row.id)));
-                  rows.slice(i + 50).forEach(row =>
-                    failed.push(String(row.id)));
-                  break;
-                }
+              await post([part[j]]);
+            } catch (singleError) {
+              failed.push(String(part[j].id));
+              noteError(part[j].id, singleError);
+              if ((singleError && singleError.status === 401) ||
+                  repSessionExpired) {
+                authDead = true;
+                part.slice(j + 1).forEach(row => {
+                  failed.push(String(row.id));
+                  noteError(row.id, singleError);
+                });
+                chunks.slice(c + 1).forEach(rest =>
+                  rest.forEach(row => {
+                    failed.push(String(row.id));
+                    noteError(row.id, singleError);
+                  }));
+                break;
               }
-            } catch (__) { failed.push(String(chunk[j].id)); }
+            }
           }
         }
       }
-      return failed;
+      return { failed, errors, firstError };
     }
     function histRefreshSnapshot() {
       const list = histLocalList() || [];
@@ -3220,7 +3340,8 @@
           if (!prev || prev.h !== entry.h ||
               prev.u !== entry.u ||
               Boolean(prev.d) !== Boolean(entry.d) ||
-              Boolean(prev.unfit) !== Boolean(entry.unfit)) {
+              Boolean(prev.unfit) !== Boolean(entry.unfit) ||
+              (prev.err || '') !== (entry.err || '')) {
             newKnown[id] = entry;
             stateDirty = true;
           }
@@ -3401,10 +3522,35 @@
           safePushRows.push(row);
           safePushIds.push(id);
         });
-        const failed = safePushRows.length
-          ? await histUpsertRows(safePushRows) : [];
+        const pushResult = safePushRows.length
+          ? await histUpsertRows(safePushRows)
+          : { failed: [], errors: {}, firstError: '' };
+        const failed = pushResult.failed;
         const failedSet = {};
         failed.forEach(id => { failedSet[id] = true; });
+        /* Row-specific constraint rejections (check/not-null/
+           bad-input/too-long) will fail identically on every
+           retry until the order itself changes: mark that hash
+           unfit with the reason so the other orders sync and
+           this one shows as pending-with-reason instead of
+           re-failing the whole record every tick. Systemic
+           errors (401/403/415/5xx/network) never mark unfit. */
+        const rowBadCodes = {
+          '23514': 1, '23502': 1, '22P02': 1, '22001': 1,
+          '22003': 1, '23505': 1
+        };
+        failed.forEach(id => {
+          const info = pushResult.errors[id];
+          if (info && rowBadCodes[info.code] &&
+              localById[id] && !tombs[id]) {
+            setKnown(id, {
+              h: startHashes[id],
+              u: (known[id] && known[id].u) || 0,
+              unfit: 1,
+              err: (info.code + ' ' + info.message).slice(0, 160)
+            });
+          }
+        });
         safePushIds.forEach(id => {
           if (failedSet[id]) return;
           const local = localById[id];
@@ -3502,7 +3648,9 @@
         }
         if (failed.length) {
           histNoteFailure(new Error('تعذرت مزامنة ' +
-            failed.length + ' طلب'));
+            failed.length + ' طلب' +
+            (pushResult.firstError
+              ? ': ' + pushResult.firstError : '')));
         } else {
           histNoteSuccess();
           histSetStatus(histIdleStatus());
@@ -3804,8 +3952,8 @@
         deleted: false,
         updated_at: new Date().toISOString()
       });
-      const failed = await histUpsertRows([restored]);
-      if (failed.length) return false;
+      const restoreResult = await histUpsertRows([restored]);
+      if (restoreResult.failed.length) return false;
       const tombs = histReadTombstones();
       delete tombs[String(row.id)];
       histWriteTombstones(tombs);
@@ -4319,7 +4467,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-13.3';
+    const SITE_VERSION = '2026-12-13.4';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
