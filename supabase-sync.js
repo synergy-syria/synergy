@@ -4152,23 +4152,90 @@
          (catalog cache, order record, queues, session), then
          reload with a cache-busting ?v= stamp. */
     /* === site update start === */
+    /* Visible version stamp: bump on every publish that the
+       owner may need to confirm on his phone (date.sequence).
+       The stamp + «أحدث نسخة» pill is public (no rep tools);
+       the rep-panel button shares the same refresh core. */
+    const SITE_VERSION = '2026-12-13.1';
+    const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
-    async function updateSiteApp() {
-      if (!repVerified) {
-        repStatus('سجّل دخول المندوب أولاً.', true);
-        return false;
+
+    function versionIsNewer(a, b) {
+      const pa = String(a).split(/[-.]/).map(Number);
+      const pb = String(b).split(/[-.]/).map(Number);
+      for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+        const x = pa[i] || 0, y = pb[i] || 0;
+        if (x !== y) return x > y;
       }
+      return false;
+    }
+
+    /* Only replace the stale copy after the newest version is
+       successfully fetched: probe the sync script itself with
+       a cache-busting, no-store request first. If that fails
+       (net dropped, server error) keep the working copy. */
+    async function fetchLatestVersion() {
+      if (typeof fetch !== 'function') return true;
+      let timer = null;
+      try {
+        const base = new URL(window.location.href);
+        if (!base.pathname.endsWith('/') &&
+            !base.pathname.endsWith('.html')) {
+          base.pathname += '/';
+        }
+        const url = new URL('supabase-sync.js', base.href);
+        url.searchParams.set('v', String(Date.now()));
+        const opts = { cache: 'no-store' };
+        if (typeof AbortController === 'function') {
+          const ctrl = new AbortController();
+          opts.signal = ctrl.signal;
+          timer = setTimeout(() => ctrl.abort(), 8000);
+        }
+        const resp = await fetch(url.href, opts);
+        return Boolean(resp && resp.ok);
+      } catch (_) {
+        return false;
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    }
+
+    function setUpdateButtonsDisabled(disabled) {
+      ['synergyRepUpdate', 'synergyVersionStamp']
+        .forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.disabled = disabled;
+        });
+    }
+
+    async function performSiteUpdate(isPublic) {
       if (siteUpdateInFlight) return false;
       if (navigator.onLine === false) {
-        repToast('📴 ما في نت، التحديث بيصير بس يرجع النت');
-        repStatus('📴 ما في نت، التحديث بيصير بس يرجع النت', true);
+        if (isPublic) {
+          repToast('📴 ما في نت، ضلّت النسخة الحالية شغالة');
+        } else {
+          repToast('📴 ما في نت، التحديث بيصير بس يرجع النت');
+          repStatus('📴 ما في نت، التحديث بيصير بس يرجع النت',
+            true);
+        }
         return false;
       }
       siteUpdateInFlight = true;
-      const btn = document.getElementById('synergyRepUpdate');
-      if (btn) btn.disabled = true;
+      setUpdateButtonsDisabled(true);
       repToast('⏳ عم يحدّث…');
-      repStatus('⏳ عم يحدّث…');
+      if (!isPublic) repStatus('⏳ عم يحدّث…');
+      const fetched = await fetchLatestVersion();
+      if (!fetched) {
+        siteUpdateInFlight = false;
+        setUpdateButtonsDisabled(false);
+        repToast('⚠️ ما وصلت النسخة الجديدة، ' +
+          'ضلّت النسخة الحالية شغالة');
+        if (!isPublic) {
+          repStatus('⚠️ ما وصلت النسخة الجديدة، ' +
+            'ضلّت النسخة الحالية شغالة', true);
+        }
+        return false;
+      }
       try {
         if ('serviceWorker' in navigator) {
           const registration =
@@ -4193,6 +4260,76 @@
         window.location.reload();
       }
       return true;
+    }
+
+    async function updateSiteApp() {
+      if (!repVerified) {
+        repStatus('سجّل دخول المندوب أولاً.', true);
+        return false;
+      }
+      return performSiteUpdate(false);
+    }
+
+    /* Public one-tap refresh beside the version stamp. Same
+       core, no login, exposes no rep tools; cart, login,
+       orders and local edits live in localStorage/session
+       storage, which this never touches. */
+    async function refreshToLatest() {
+      return performSiteUpdate(true);
+    }
+
+    function initVersionStamp() {
+      if (!document.body ||
+          document.getElementById('synergyVersionStamp')) return;
+      const style = document.createElement('style');
+      style.id = 'synergyVersionStyles';
+      style.textContent =
+        '#synergyVersionStamp{position:fixed;right:12px;' +
+        'bottom:calc(84px + env(safe-area-inset-bottom,0px));' +
+        'z-index:94;direction:rtl;display:inline-flex;' +
+        'align-items:center;gap:6px;min-height:36px;' +
+        'padding:5px 12px;border-radius:999px;' +
+        'border:1px solid rgba(255,120,40,0.45);' +
+        'background:rgba(15,23,42,0.82);color:#cbd5e1;' +
+        'font:inherit;font-size:0.72rem;font-weight:700;' +
+        'cursor:pointer;backdrop-filter:blur(6px);' +
+        'box-shadow:0 4px 14px rgba(0,0,0,0.3)}' +
+        '#synergyVersionStamp b{color:#fdba74;font-weight:900}' +
+        '#synergyVersionStamp:disabled{opacity:0.6;cursor:wait}';
+      document.head.appendChild(style);
+      const pill = document.createElement('button');
+      pill.type = 'button';
+      pill.id = 'synergyVersionStamp';
+      pill.title = 'تحديث الموقع لأحدث نسخة';
+      pill.setAttribute('aria-label',
+        'الإصدار ' + SITE_VERSION + ' — تحديث لأحدث نسخة');
+      const label = document.createElement('span');
+      label.textContent = 'الإصدار ' + SITE_VERSION;
+      const action = document.createElement('b');
+      action.id = 'synergyVersionRefreshLabel';
+      action.textContent = '🔄 أحدث نسخة';
+      pill.appendChild(label);
+      pill.appendChild(action);
+      /* The whole pill is the tap target. */
+      pill.addEventListener('click', () => { refreshToLatest(); });
+      document.body.appendChild(pill);
+
+      /* After a refresh lands on a newer version, say so once.
+         First sight of the stamp just records the version. */
+      try {
+        const seen = window.localStorage
+          .getItem(SEEN_VERSION_KEY);
+        if (seen && versionIsNewer(SITE_VERSION, seen)) {
+          setTimeout(() => {
+            repToast('✅ صرت على أحدث نسخة ' +
+              '(الإصدار ' + SITE_VERSION + ')');
+          }, 1200);
+        }
+        if (seen !== SITE_VERSION) {
+          window.localStorage
+            .setItem(SEEN_VERSION_KEY, SITE_VERSION);
+        }
+      } catch (_) {}
     }
     /* === site update end === */
 
@@ -4407,6 +4544,8 @@
       startRealtimeOrders,
       stopRealtimeOrders,
       updateSiteApp,
+      refreshToLatest,
+      siteVersion: SITE_VERSION,
       realtimeStatus: () => ({
         joined: rtJoined,
         connected: Boolean(rtSocket &&
@@ -4418,6 +4557,7 @@
     };
 
     try { initRepUI(); } catch (_) { /* never break the storefront */ }
+    try { initVersionStamp(); } catch (_) {}
     try { installCatalogHooks(); } catch (_) {}
     try { installHistoryHooks(); } catch (_) {}
     if (!catalogHookInstalled) {
