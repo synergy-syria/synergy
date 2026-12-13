@@ -1892,6 +1892,15 @@
      silent — the site works exactly as before online. */
   /* === offline site start === */
   (function offlineSite() {
+    const READY_KEY = 'synergy_offline_ready_v1';
+    const CATALOG_CACHE_KEY = 'synergy_cloud_catalog_cache_v1';
+    let lastState = null;
+    let prefetchRunning = false;
+    let prefetchDoneHash = '';
+    let statusEl = null;
+    let barEl = null;
+    let chipEl = null;
+
     try {
       if (!document.querySelector('link[rel="manifest"]')) {
         const link = document.createElement('link');
@@ -1914,13 +1923,236 @@
           .catch(() => { /* offline is an enhancement, never fatal */ });
       }
     } catch (_) {}
+
+    function toast(message) {
+      try {
+        if (typeof showToast === 'function') showToast(message);
+      } catch (_) {}
+    }
+    function storeGet(key) {
+      try { return window.localStorage.getItem(key); }
+      catch (_) { return null; }
+    }
+    function storeSet(key, value) {
+      try { window.localStorage.setItem(key, value); } catch (_) {}
+    }
+
+    /* --- readiness inputs --- */
+    function collectImageUrls() {
+      const urls = new Set();
+      try {
+        if (typeof currentProducts === 'undefined' ||
+            !Array.isArray(currentProducts)) return [];
+        const add = value => {
+          if (typeof value !== 'string' || !value ||
+              value.startsWith('data:')) return;
+          try {
+            urls.add(new URL(value, window.location.href).href);
+          } catch (_) {}
+        };
+        currentProducts.forEach(p => {
+          if (!p) return;
+          add(p.image);
+          if (p.flavorImages) {
+            Object.values(p.flavorImages).forEach(add);
+          }
+        });
+      } catch (_) {}
+      return [...urls];
+    }
+    function hashUrls(urls) {
+      let h = 5381;
+      const text = urls.slice().sort().join('\n');
+      for (let i = 0; i < text.length; i++) {
+        h = ((h << 5) + h + text.charCodeAt(i)) >>> 0;
+      }
+      return urls.length + ':' + h.toString(36);
+    }
+    function catalogCached() {
+      try {
+        const parsed = JSON.parse(
+          storeGet(CATALOG_CACHE_KEY) || 'null');
+        return !!(parsed && Array.isArray(parsed.products) &&
+          parsed.products.length);
+      } catch (_) { return false; }
+    }
+    /* URL set of the SW cache whose name ends with suffix
+       (version-agnostic: synergy-sw-v1-shell / -images today).
+       keys() is one batched read — no per-image match loop. */
+    async function cacheUrlSet(suffix) {
+      const set = new Set();
+      try {
+        if (!window.caches) return set;
+        const names = await caches.keys();
+        const name = names.find(n => n.endsWith(suffix));
+        if (!name) return set;
+        const cache = await caches.open(name);
+        const requests = await cache.keys();
+        requests.forEach(req => {
+          try {
+            const u = new URL(req.url);
+            set.add(u.origin + u.pathname);
+          } catch (_) { set.add(req.url); }
+        });
+      } catch (_) {}
+      return set;
+    }
+    function stripSearch(url) {
+      try {
+        const u = new URL(url);
+        return u.origin + u.pathname;
+      } catch (_) { return url; }
+    }
+    async function swActive() {
+      try {
+        if (!('serviceWorker' in navigator)) return false;
+        if (navigator.serviceWorker.controller) return true;
+        const reg = await navigator.serviceWorker.getRegistration();
+        return !!(reg && reg.active);
+      } catch (_) { return false; }
+    }
+
+    /* --- UI: rep-panel status + offline chip --- */
+    function ensureUi() {
+      try {
+        if (!document.getElementById('synergyOfflineStyles')) {
+          const style = document.createElement('style');
+          style.id = 'synergyOfflineStyles';
+          style.textContent =
+            '#synergyOfflineStatus{margin-top:12px;font-size:0.82rem;' +
+            'font-weight:800;line-height:1.6;color:#e2e8f0}' +
+            '#synergyOfflineBarWrap{height:6px;border-radius:99px;' +
+            'background:#1e293b;margin-top:6px;overflow:hidden}' +
+            '#synergyOfflineBar{height:100%;width:0%;' +
+            'border-radius:99px;background:linear-gradient(90deg,' +
+            '#ff7828,#22c55e);transition:width 0.4s}' +
+            '#synergyOfflineChip{position:fixed;left:12px;' +
+            'bottom:calc(84px + env(safe-area-inset-bottom,0px));' +
+            'z-index:9000;background:rgba(15,23,42,0.92);' +
+            'color:#fdba74;border:1px solid rgba(255,120,40,0.55);' +
+            'border-radius:99px;padding:6px 12px;font-size:0.78rem;' +
+            'font-weight:900;pointer-events:none;display:none}';
+          document.head.appendChild(style);
+        }
+        const panel = document.getElementById('synergyRepPanel');
+        if (panel && !statusEl) {
+          statusEl = document.createElement('div');
+          statusEl.id = 'synergyOfflineStatus';
+          statusEl.setAttribute('role', 'status');
+          statusEl.setAttribute('aria-live', 'polite');
+          const text = document.createElement('div');
+          text.id = 'synergyOfflineStatusText';
+          const wrap = document.createElement('div');
+          wrap.id = 'synergyOfflineBarWrap';
+          barEl = document.createElement('div');
+          barEl.id = 'synergyOfflineBar';
+          wrap.appendChild(barEl);
+          statusEl.appendChild(text);
+          statusEl.appendChild(wrap);
+          const status = document.getElementById('synergyRepStatus');
+          if (status && status.parentNode === panel) {
+            panel.insertBefore(statusEl, status);
+          } else {
+            panel.appendChild(statusEl);
+          }
+        }
+        if (!chipEl && document.body) {
+          chipEl = document.createElement('div');
+          chipEl.id = 'synergyOfflineChip';
+          chipEl.textContent = '📴 وضع أوفلاين';
+          document.body.appendChild(chipEl);
+        }
+      } catch (_) {}
+    }
+    function render(state, progress) {
+      ensureUi();
+      try {
+        if (chipEl) {
+          chipEl.style.display = navigator.onLine ? 'none' : 'block';
+        }
+        if (!statusEl) return;
+        const text = document.getElementById(
+          'synergyOfflineStatusText');
+        if (!text) return;
+        let label;
+        let pct = 0;
+        if (progress && progress.total) {
+          label = '⏳ عم ينزّل للأوفلاين… الصور ' +
+            progress.done + '/' + progress.total;
+          pct = Math.round(progress.done / progress.total * 100);
+        } else if (!state || !state.supported || !state.swActive) {
+          label = '📴 الأوفلاين لسا ما جهز — افتح الموقع ' +
+            'أونلاين واستنى شوي';
+        } else if (state.ready) {
+          label = '📴 الأوفلاين: جاهز ✅ (الصور ' +
+            state.imagesCached + '/' + state.imagesTotal + ')';
+          pct = 100;
+        } else if (state.imagesTotal) {
+          label = '⏳ عم ينزّل للأوفلاين… الصور ' +
+            state.imagesCached + '/' + state.imagesTotal;
+          pct = Math.round(
+            state.imagesCached / state.imagesTotal * 100);
+        } else {
+          label = '📴 الأوفلاين لسا ما جهز — افتح الموقع ' +
+            'أونلاين واستنى شوي';
+        }
+        text.textContent = label;
+        if (barEl) barEl.style.width = pct + '%';
+      } catch (_) {}
+    }
+
+    /* Fully ready = SW active/controlling + shell cached +
+       catalog in localStorage cache + every current catalog
+       image in the SW image cache. Toasts once per image-set
+       hash, so a catalog change re-confirms after re-download. */
+    async function checkReadiness() {
+      const supported = !!('serviceWorker' in navigator &&
+        window.caches && /^https?:$/.test(window.location.protocol));
+      const urls = collectImageUrls();
+      const state = {
+        supported,
+        swActive: false,
+        shell: false,
+        catalog: catalogCached(),
+        imagesCached: 0,
+        imagesTotal: urls.length,
+        ready: false,
+        hash: hashUrls(urls)
+      };
+      if (supported) {
+        state.swActive = await swActive();
+        const shellSet = await cacheUrlSet('-shell');
+        try {
+          const root = new URL('./', window.location.href);
+          state.shell = shellSet.has(root.origin + root.pathname) ||
+            shellSet.has(root.origin + root.pathname + 'index.html');
+        } catch (_) {}
+        if (urls.length) {
+          const imageSet = await cacheUrlSet('-images');
+          state.imagesCached = urls.filter(
+            u => imageSet.has(stripSearch(u))).length;
+        }
+      }
+      state.ready = !!(state.supported && state.swActive &&
+        state.shell && state.catalog && state.imagesTotal &&
+        state.imagesCached >= state.imagesTotal);
+      lastState = state;
+      if (!prefetchRunning) render(state);
+      if (state.ready && storeGet(READY_KEY) !== state.hash) {
+        storeSet(READY_KEY, state.hash);
+        toast('✅ اكتمل التنزيل — الموقع جاهز يشتغل بدون نت');
+      }
+      return state;
+    }
+
     /* Background image prefetch so the whole catalog is available
        offline, not only images already viewed. ~171 images /
        ~11MB, so only for the verified rep or an installed
-       (standalone) app, only on a good connection, after idle. */
-    const maybePrefetchImages = () => {
+       (standalone) app, only on a good connection, after idle.
+       Reports live progress into the rep-panel status. */
+    const maybePrefetchImages = async () => {
       try {
-        if (!navigator.onLine) return;
+        if (prefetchRunning || !navigator.onLine) return;
         const conn = navigator.connection;
         if (conn && (conn.saveData ||
             /^(slow-)?2g$/.test(conn.effectiveType || ''))) return;
@@ -1929,37 +2161,85 @@
         const rep = window.__synergyRepLogin &&
           window.__synergyRepLogin.isLoggedIn();
         if (!installed && !rep) return;
-        if (typeof currentProducts === 'undefined' ||
-            !Array.isArray(currentProducts)) return;
-        const urls = new Set();
-        currentProducts.forEach(p => {
-          if (p && typeof p.image === 'string' && p.image &&
-              !p.image.startsWith('data:')) urls.add(p.image);
-          if (p && p.flavorImages) {
-            Object.values(p.flavorImages).forEach(v => {
-              if (typeof v === 'string' && v &&
-                  !v.startsWith('data:')) urls.add(v);
-            });
-          }
-        });
-        const list = [...urls];
+        const list = collectImageUrls();
+        if (!list.length) return;
+        if (prefetchDoneHash === hashUrls(list) &&
+            lastState && lastState.ready) return;
+        prefetchRunning = true;
         let cursor = 0;
+        let done = 0;
+        render(lastState, { done, total: list.length });
         const worker = async () => {
           while (cursor < list.length) {
             const url = list[cursor++];
             try { await fetch(url, { cache: 'force-cache' }); }
             catch (_) {}
+            done++;
+            if (done % 5 === 0 || done === list.length) {
+              render(lastState, { done, total: list.length });
+            }
           }
         };
-        Promise.all([worker(), worker(), worker()]).catch(() => {});
-      } catch (_) {}
+        await Promise.all([worker(), worker(), worker()]);
+        prefetchDoneHash = hashUrls(list);
+      } catch (_) {
+      } finally {
+        prefetchRunning = false;
+        await checkReadiness().catch(() => {});
+      }
     };
+
+    /* Bounded triggers only — no polling loops. */
     try {
-      const schedule = () => setTimeout(maybePrefetchImages, 6000);
+      let tries = 0;
+      const initialCheck = () => {
+        checkReadiness().then(state => {
+          tries++;
+          if (!state.imagesTotal && tries < 6) {
+            setTimeout(initialCheck, 3000);
+          }
+        }).catch(() => {});
+      };
+      const schedule = () => {
+        setTimeout(initialCheck, 2500);
+        setTimeout(maybePrefetchImages, 6000);
+        /* Catalog may swap in from the cloud after first paint;
+           one late re-check catches the final image set. */
+        setTimeout(() => checkReadiness().catch(() => {}), 20000);
+      };
       if (document.readyState === 'complete') schedule();
       else window.addEventListener('load', schedule);
+      window.addEventListener('online', () => {
+        render(lastState);
+        maybePrefetchImages();
+        checkReadiness().catch(() => {});
+      });
+      window.addEventListener('offline', () => {
+        render(lastState);
+        checkReadiness().catch(() => {});
+      });
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.addEventListener(
+          'controllerchange',
+          () => checkReadiness().catch(() => {}));
+      }
+      /* Opening the rep panel refreshes the status and, for a
+         logged-in rep, kicks off any missing image download. */
+      const repBtn = document.getElementById('synergyRepBtn');
+      if (repBtn) {
+        repBtn.addEventListener('click', () => {
+          checkReadiness().catch(() => {});
+          maybePrefetchImages();
+        });
+      }
     } catch (_) {}
-    window.__synergyOfflineSite = { maybePrefetchImages };
+    ensureUi();
+    render(null);
+    window.__synergyOfflineSite = {
+      maybePrefetchImages,
+      checkReadiness,
+      getState: () => lastState
+    };
   })();
   /* === offline site end === */
 
