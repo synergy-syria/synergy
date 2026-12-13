@@ -1755,6 +1755,31 @@
        for the toast — there is no push channel. */
     const ORDERS_LIST_REFRESH_MS = 2000;
     const ORDERS_WATCH_MS = 2000;
+    /* Every sync fetch gets a hard timeout: on a slow mobile
+       network a hanging fetch used to block the in-flight guard
+       forever, freezing the status on «⏳ عم يزامن» and stopping
+       all later ticks (2026-12-13). Abort + race fallback. */
+    function syncFetch(url, options, timeoutMs) {
+      options = options || {};
+      const ms = timeoutMs || 8000;
+      let controller = null;
+      try {
+        if (typeof AbortController !== 'undefined') {
+          controller = new AbortController();
+          options = Object.assign({}, options,
+            { signal: controller.signal });
+        }
+      } catch (_) { controller = null; }
+      let timer = null;
+      const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          try { if (controller) controller.abort(); } catch (_) {}
+          reject(new Error('انتهت مهلة الاتصال'));
+        }, ms);
+      });
+      return Promise.race([fetch(url, options), timeout])
+        .finally(() => { if (timer) clearTimeout(timer); });
+    }
     function ordersAuthHeaders() {
       return {
         apikey: SB_KEY,
@@ -1762,11 +1787,11 @@
       };
     }
     async function fetchRepOrders(select, limit) {
-      const response = await fetch(SB_URL +
+      const response = await syncFetch(SB_URL +
         '/rest/v1/orders?select=' + select +
         '&deleted=eq.false&order=created_at.desc&limit=' + limit, {
         headers: ordersAuthHeaders()
-      });
+      }, 8000);
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const rows = await response.json();
       return Array.isArray(rows) ? rows : [];
@@ -1844,11 +1869,11 @@
       if (!ids.length) return [];
       const quoted = ids.map(id =>
         '"' + String(id).replace(/"/g, '') + '"').join(',');
-      const response = await fetch(SB_URL +
+      const response = await syncFetch(SB_URL +
         '/rest/v1/orders?select=*&id=in.(' +
         encodeURIComponent(quoted) + ')', {
         headers: ordersAuthHeaders()
-      });
+      }, 20000);
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const rows = await response.json();
       return Array.isArray(rows) ? rows : [];
@@ -2060,6 +2085,41 @@
     let histLightTimer = null;
     let histLightInFlight = false;
     let histStatusText = '';
+    let histLastError = null;
+    let histLastSuccessAt = 0;
+    let histFailStreak = 0;
+    let histNextRetryAt = 0;
+    function histNoteFailure(error) {
+      histFailStreak++;
+      histLastError = {
+        message: (error && error.message) || String(error || ''),
+        at: Date.now()
+      };
+      const backoff = Math.min(30000,
+        2000 * Math.pow(2, histFailStreak - 1));
+      histNextRetryAt = Date.now() + backoff;
+      histSetStatus('⚠️ تعذّرت المزامنة، عم يعيد المحاولة');
+    }
+    function histNoteSuccess() {
+      histFailStreak = 0;
+      histNextRetryAt = 0;
+      histLastSuccessAt = Date.now();
+    }
+    function histShowDiagnostic() {
+      const fmt = ms => ms
+        ? ordersTimeLabel(new Date(ms)) : '—';
+      const msg = 'آخر مزامنة ناجحة: ' +
+        fmt(histLastSuccessAt ||
+          histReadState().lastSyncAt) +
+        (histLastError
+          ? ' · آخر خطأ ' + fmt(histLastError.at) + ': ' +
+            histLastError.message
+          : ' · ما في أخطاء مسجلة');
+      try {
+        if (typeof repToast === 'function') repToast(msg);
+        else if (typeof alert === 'function') alert(msg);
+      } catch (_) {}
+    }
     let histLoaded = false;
     let histLoadTries = 0;
     /* Explicit-delete intent only. Absence from the local list is
@@ -2204,6 +2264,15 @@
       return histPendingIds().length +
         Object.keys(histReadTombstones()).length;
     }
+    function histUnfitCount() {
+      const known = histReadState().known;
+      return (histLocalList() || []).filter(order => {
+        if (!order || order.id == null) return false;
+        const entry = known[String(order.id)];
+        return entry && entry.unfit &&
+          entry.h === histLocalHash(order);
+      }).length;
+    }
     function histSetStatus(text) {
       if (text === histStatusText) return;
       histStatusText = text;
@@ -2213,6 +2282,12 @@
             const el = document.getElementById(id);
             if (el && el.textContent !== text) {
               el.textContent = text;
+            }
+            if (el && !el.__histDiag) {
+              el.__histDiag = true;
+              el.style.cursor = 'pointer';
+              el.title = 'اكبس لعرض آخر خطأ وآخر مزامنة ناجحة';
+              el.addEventListener('click', histShowDiagnostic);
             }
           });
       } catch (_) {}
@@ -2224,13 +2299,19 @@
         return '📴 أوفلاين' + (pending
           ? ' — ' + pending + ' طلب بانتظار المزامنة' : '');
       }
-      if (pending) {
+      const last = histReadState().lastSyncAt;
+      if (pending && !last && !histLastSuccessAt) {
         return '⏳ ' + pending + ' طلب بانتظار المزامنة…';
       }
-      const last = histReadState().lastSyncAt;
+      /* Idle = synced, even with pending/unfit leftovers: those
+         are a note, not a perpetual «عم يزامن». */
+      const unfit = histUnfitCount();
       return '🔄 متزامن' + (last
         ? ' ' + ordersTimeLabel(new Date(last)).slice(0, 5)
-        : '');
+        : '') +
+        (pending ? ' · ' + pending + ' بانتظار المزامنة' : '') +
+        (unfit ? ' · ' + unfit + ' ما بينزامن (بدون مواد/كبير)'
+          : '');
     }
     function histEnsureStatusEl() {
       try {
@@ -2456,11 +2537,11 @@
       const rows = [];
       const pageSize = 1000;
       for (let offset = 0; ; offset += pageSize) {
-        const response = await fetch(SB_URL +
+        const response = await syncFetch(SB_URL +
           '/rest/v1/orders?select=*&order=created_at.desc' +
           '&limit=' + pageSize + '&offset=' + offset, {
           headers: ordersAuthHeaders()
-        });
+        }, 20000);
         if (!response.ok) {
           throw new Error('HTTP ' + response.status);
         }
@@ -2479,11 +2560,11 @@
         const chunk = unique.slice(i, i + 100);
         const quoted = chunk.map(id =>
           '"' + id.replace(/"/g, '') + '"').join(',');
-        const response = await fetch(SB_URL +
+        const response = await syncFetch(SB_URL +
           '/rest/v1/orders?select=*&id=in.(' +
           encodeURIComponent(quoted) + ')', {
           headers: ordersAuthHeaders()
-        });
+        }, 20000);
         if (!response.ok) {
           throw new Error('HTTP ' + response.status);
         }
@@ -2504,11 +2585,11 @@
         ? '&updated_at=gt.' +
           encodeURIComponent(new Date(watermark).toISOString())
         : '';
-      const response = await fetch(SB_URL +
+      const response = await syncFetch(SB_URL +
         '/rest/v1/orders?select=id,updated_at,deleted' + filter +
         '&order=updated_at.asc&limit=1000', {
         headers: ordersAuthHeaders()
-      });
+      }, 8000);
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const rows = await response.json();
       if (!Array.isArray(rows)) {
@@ -2521,26 +2602,41 @@
         const remoteU = Date.parse(row.updated_at || '') || 0;
         if (remoteU > maxU) maxU = remoteU;
         const entry = known[String(row.id)];
-        if (!entry || (entry.u || 0) < remoteU ||
-            Boolean(entry.d) !== Boolean(row.deleted)) {
+        /* Unfit local order (cannot enter the table): its remote
+           row must not retrigger a sync every tick forever. */
+        const unfitUnchanged = entry && entry.unfit &&
+          histSnapshot &&
+          histSnapshot[String(row.id)] === entry.h;
+        if (!unfitUnchanged &&
+            (!entry || (entry.u || 0) < remoteU ||
+            Boolean(entry.d) !== Boolean(row.deleted))) {
           changedIds.push(String(row.id));
         }
       });
-      if (fullLight) histLastFullLightAt = Date.now();
+      if (fullLight) {
+        histLastFullLightAt = Date.now();
+        /* Advance past everything just seen (even an empty DB)
+           so the next tick is a tiny watermark probe, not
+           another full reconciliation. The 5-minute fullLight
+           still catches anything clock skew might hide. */
+        if (!changedIds.length && maxU < Date.now()) {
+          maxU = Date.now();
+        }
+      }
       return { rows, changedIds, maxU };
     }
     async function histUpsertRows(rows) {
       const failed = [];
       for (let i = 0; i < rows.length; i += 50) {
         const chunk = rows.slice(i, i + 50);
-        const post = body => fetch(SB_URL +
+        const post = body => syncFetch(SB_URL +
           '/rest/v1/orders?on_conflict=id', {
           method: 'POST',
           headers: Object.assign({}, ordersAuthHeaders(), {
             Prefer: 'resolution=merge-duplicates,return=minimal'
           }),
           body: JSON.stringify(body)
-        });
+        }, 20000);
         try {
           const response = await post(chunk);
           if (!response.ok) throw new Error('HTTP ' +
@@ -2671,11 +2767,17 @@
               state.lastSyncAt = Date.now();
               histWriteState(state);
             }
+            histNoteSuccess();
             histSetStatus(histIdleStatus());
             return true;
           }
         }
-        histSetStatus('⏳ عم يزامن السجل…');
+        /* Only claim «عم يزامن» when there is real push/pull
+           work; idle checks keep the synced stamp. */
+        if (full || (changedIds && changedIds.length) ||
+            pendingIds.length || Object.keys(tombs).length) {
+          histSetStatus('⏳ عم يزامن السجل…');
+        }
         let remoteRows;
         if (full) {
           remoteRows = await histFetchAllOrders();
@@ -2966,10 +3068,13 @@
           state.lastSyncAt = nowMs;
           histStateCache = state;
         }
-        histSetStatus(failed.length
-          ? '⚠️ تعذرت مزامنة ' + failed.length +
-            ' طلب — بينعاد تلقائياً'
-          : histIdleStatus());
+        if (failed.length) {
+          histNoteFailure(new Error('تعذرت مزامنة ' +
+            failed.length + ' طلب'));
+        } else {
+          histNoteSuccess();
+          histSetStatus(histIdleStatus());
+        }
         if (ordersListOpen &&
             (safePushIds.length ||
               Object.keys(applyById).length ||
@@ -2978,8 +3083,10 @@
         }
         return !failed.length;
       } catch (error) {
-        histSetStatus('⚠️ تعذرت مزامنة السجل (' +
-          error.message + ') — الطلبات محفوظة على الجهاز');
+        /* Timeout/network/HTTP: clear in-flight (finally),
+           show retry state, back off the light tick. Local
+           orders are untouched — merge-only. */
+        histNoteFailure(error);
         return false;
       } finally {
         histSyncInFlight = false;
@@ -3020,6 +3127,7 @@
       finally { histLightInFlight = false; }
     }
     async function histLightCheckInner() {
+      if (Date.now() < histNextRetryAt) return false;
       if (histPendingCount() > 0) return syncHistory('pending');
       try {
         /* Idle tick: one tiny watermark probe (usually []).
@@ -3037,10 +3145,21 @@
         const state = histReadState();
         if (probe.maxU > (state.watermark || 0)) {
           state.watermark = probe.maxU;
+          state.lastSyncAt = Date.now();
           histWriteState(state);
+        } else {
+          state.lastSyncAt = Date.now();
+          histStateCache = state;
         }
+        histNoteSuccess();
+        /* Zero-change tick ends synced — refresh the stamp so
+           a stale «⏳ عم يزامن» never lingers. */
+        histSetStatus(histIdleStatus());
         return true;
-      } catch (_) { return false; }
+      } catch (error) {
+        histNoteFailure(error);
+        return false;
+      }
     }
     function onHistorySaved() {
       if (histSuppressHook) return;
@@ -3228,12 +3347,12 @@
     async function histFetchDeletedOrders() {
       const cutoff = new Date(
         Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-      const response = await fetch(SB_URL +
+      const response = await syncFetch(SB_URL +
         '/rest/v1/orders?select=*&deleted=eq.true' +
         '&updated_at=gte.' + encodeURIComponent(cutoff) +
         '&order=updated_at.desc&limit=200', {
         headers: ordersAuthHeaders()
-      });
+      }, 20000);
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const rows = await response.json();
       return Array.isArray(rows) ? rows : [];
