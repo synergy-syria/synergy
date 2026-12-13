@@ -975,6 +975,7 @@
       repSession = null;
       repVerified = false;
       stopOrderWatch();
+      stopHistorySync();
       stopOrdersAutoRefresh();
       if (autoPublishTimer) {
         clearTimeout(autoPublishTimer);
@@ -1091,6 +1092,7 @@
       storeSession(auth);
       repVerified = true;
       startOrderWatch();
+      startHistorySync();
       setRepMode(true);
       return auth;
     }
@@ -1103,6 +1105,7 @@
         storeSession(candidate);
         repVerified = true;
         startOrderWatch();
+        startHistorySync();
         updateRepUI();
         try { installCatalogHooks(); } catch (_) {}
         try { attemptPendingPublish(); } catch (_) {}
@@ -1116,6 +1119,7 @@
               storeSession(fresh);
               repVerified = true;
               startOrderWatch();
+              startHistorySync();
               updateRepUI();
               try { installCatalogHooks(); } catch (_) {}
               try { attemptPendingPublish(); } catch (_) {}
@@ -1812,9 +1816,12 @@
               .toLocaleString('ar');
           } catch (_) { return order.created_at || ''; }
         })();
+        const histMeta = lines[0] && lines[0]._synergyLocal;
         row.textContent =
-          (order.source === 'storefront' ? '🌐 الموقع' :
-            '📴 أوفلاين') + ' · ' +
+          (histMeta && histMeta.origin === 'rep-history'
+            ? '📜 السجل'
+            : order.source === 'storefront' ? '🌐 الموقع' :
+              '📴 أوفلاين') + ' · ' +
           (order.customer_name || 'زبون بدون اسم') + ' · ' +
           when + ' · ' + lines.length + ' صنف · ' +
           pieces + ' قطعة · $' +
@@ -1942,6 +1949,832 @@
       startOrdersAutoRefresh();
     }
 
+    /* ================= full order-history sync =================
+       Owner: "بدي سجل كلو يتزامن" — the WHOLE record, not just
+       storefront orders. The page's own history (ordersHistoryList,
+       localStorage synergy_orders_history_log_v1 + IndexedDB mirror;
+       0 current + 225 completed on his phone) was per-device only,
+       while synced orders lived in Supabase public.orders and only
+       showed in the rep-panel 📚 list. Now, for a verified admin:
+       - every local order (current + completed) pushes to
+         public.orders by id (upsert, chunked 50, idempotent);
+       - remote rows (storefront 🌐 / offline 📴 / other devices'
+         history) merge INTO the local record, deduped by id;
+       - deletions propagate both ways via the deleted tombstone;
+       - edits/completion/rename sync, last-write-wins on
+         updated_at vs the local _syncUpdatedAt stamp;
+       - auto-sync on login/session-restore, history-modal open,
+         local mutation (saveOrderHistoryToStorage hook, debounced),
+         back-online, and a 60s light check while verified.
+       Mapping (orders table: source check allows only
+       'storefront'/'offline', lines jsonb 1..500 items <=64KB, no
+       payload column): local-history orders use source='offline'
+       with the full order-level payload (isCompleted, completedAt,
+       totals, createdAt string, ...) in lines[0]._synergyLocal —
+       extra line fields are ignored by admin/rep renderers, piece
+       counts and line counts stay correct. Items keep every field
+       plus qty=orderedQty. Remote rows without that meta are
+       synthesized into local orders marked _syncSource.
+       Safety: merge-only (pull failure never wipes local), local
+       history backed up once before first merge, customers who
+       never log in trigger and see nothing. */
+    /* === history sync start === */
+    const HIST_STORAGE_KEY = 'synergy_orders_history_log_v1';
+    const HIST_STATE_KEY = 'synergy_history_sync_state_v1';
+    const HIST_TOMB_KEY = 'synergy_history_tombstones_v1';
+    const HIST_BACKUP_KEY =
+      'synergy_orders_history_backup_before_sync_v1';
+    const HIST_SYNC_DEBOUNCE_MS = 1500;
+    const HIST_LIGHT_CHECK_MS = 60000;
+    let histHookInstalled = false;
+    let histModalHookInstalled = false;
+    let histSnapshot = null;
+    let histSuppressHook = false;
+    let histSyncInFlight = false;
+    let histSyncQueued = false;
+    let histSyncTimer = null;
+    let histLightTimer = null;
+    let histStatusText = '';
+    let histLoaded = false;
+    let histLoadTries = 0;
+
+    function histLocalList() {
+      try {
+        return (typeof ordersHistoryList !== 'undefined' &&
+          Array.isArray(ordersHistoryList))
+          ? ordersHistoryList : null;
+      } catch (_) { return null; }
+    }
+    function histHash(order) {
+      try {
+        const text = JSON.stringify(order, (key, value) =>
+          key === '_syncUpdatedAt' ? undefined : value);
+        let hash = 5381;
+        for (let i = 0; i < text.length; i++) {
+          hash = ((hash << 5) + hash + text.charCodeAt(i)) >>> 0;
+        }
+        return hash.toString(36) + ':' + text.length;
+      } catch (_) { return ''; }
+    }
+    function histOrderTimestamp(order) {
+      const ts = Number(order && order.timestamp);
+      if (Number.isFinite(ts) && ts > 0) return ts;
+      const match = String((order && order.id) || '')
+        .match(/^ord_(\d{13})/);
+      if (match) return Number(match[1]);
+      const parsed = Date.parse((order && order.createdAt) || '');
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    }
+    function histEffectiveUpdated(order) {
+      const stamped = Number(order && order._syncUpdatedAt);
+      if (Number.isFinite(stamped) && stamped > 0) return stamped;
+      return histOrderTimestamp(order);
+    }
+    function histReadJson(key, fallback) {
+      try {
+        const parsed = JSON.parse(
+          window.localStorage.getItem(key) || 'null');
+        return parsed == null ? fallback : parsed;
+      } catch (_) { return fallback; }
+    }
+    function histWriteJson(key, value) {
+      try {
+        window.localStorage.setItem(key, JSON.stringify(value));
+      } catch (_) {}
+    }
+    function histReadState() {
+      const state = histReadJson(HIST_STATE_KEY, null);
+      if (!state || typeof state !== 'object' ||
+          !state.known || typeof state.known !== 'object') {
+        return { known: {}, lastSyncAt: 0 };
+      }
+      return state;
+    }
+    function histReadTombstones() {
+      const tombs = histReadJson(HIST_TOMB_KEY, null);
+      return (tombs && typeof tombs === 'object' &&
+        !Array.isArray(tombs)) ? tombs : {};
+    }
+    function histPendingCount() {
+      const list = histLocalList() || [];
+      const known = histReadState().known;
+      let pending = Object.keys(histReadTombstones()).length;
+      list.forEach(order => {
+        if (!order || order.id == null) return;
+        const entry = known[String(order.id)];
+        if (!entry || entry.h !== histHash(order)) pending++;
+      });
+      return pending;
+    }
+    function histSetStatus(text) {
+      histStatusText = text;
+      try {
+        ['synergyHistSyncStatus', 'synergyRepHistSyncStatus']
+          .forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = text;
+          });
+      } catch (_) {}
+    }
+    function histIdleStatus() {
+      const pending = histPendingCount();
+      if (typeof navigator !== 'undefined' &&
+          navigator.onLine === false) {
+        return '📴 أوفلاين' + (pending
+          ? ' — ' + pending + ' طلب بانتظار المزامنة' : '');
+      }
+      if (pending) {
+        return '⏳ ' + pending + ' طلب بانتظار المزامنة…';
+      }
+      const last = histReadState().lastSyncAt;
+      return '🔄 متزامن' + (last
+        ? ' ' + ordersTimeLabel(new Date(last)) : '');
+    }
+    function histEnsureStatusEl() {
+      try {
+        if (document.getElementById('synergyHistSyncStatus')) return;
+        const modal = document.getElementById('orderHistoryModal');
+        if (!modal) return;
+        const box = modal.querySelector('.modal-box') || modal;
+        const el = document.createElement('div');
+        el.id = 'synergyHistSyncStatus';
+        el.style.cssText = 'font-size:0.78rem;font-weight:800;' +
+          'color:#94a3b8;padding:6px 14px 0;text-align:right';
+        el.textContent = histStatusText || histIdleStatus();
+        const top = box.querySelector('.modal-top');
+        if (top && top.nextSibling) {
+          box.insertBefore(el, top.nextSibling);
+        } else {
+          box.appendChild(el);
+        }
+      } catch (_) {}
+    }
+    function histBackupOnce() {
+      try {
+        if (window.localStorage.getItem(HIST_BACKUP_KEY)) return;
+        const list = histLocalList();
+        if (!list || !list.length) return;
+        histWriteJson(HIST_BACKUP_KEY,
+          { at: Date.now(), orders: list });
+      } catch (_) {}
+    }
+    /* Local order -> orders row. Returns null when the order cannot
+       satisfy table constraints (no items / oversized lines). */
+    function histLocalToRow(order, updatedMs) {
+      try {
+        const items = Array.isArray(order.items) ? order.items : [];
+        if (!items.length || order.id == null) return null;
+        const meta = {
+          v: 1,
+          origin: order._syncSource ? 'synced' : 'rep-history',
+          name: order.name || '',
+          createdAt: order.createdAt || null,
+          timestamp: histOrderTimestamp(order) || null,
+          exchangeRate: Number(order.exchangeRate) || null,
+          sypRounding: order.sypRounding == null
+            ? null : order.sypRounding,
+          speciesCount: order.speciesCount == null
+            ? items.length : order.speciesCount,
+          totalPieces: order.totalPieces == null
+            ? null : order.totalPieces,
+          totalFullBoxes: order.totalFullBoxes == null
+            ? null : order.totalFullBoxes,
+          totalLoosePieces: order.totalLoosePieces == null
+            ? null : order.totalLoosePieces,
+          isCompleted: Boolean(order.isCompleted),
+          isDoneChecked: Boolean(order.isDoneChecked),
+          completedAt: order.completedAt || null,
+          updatedAtText: order.updatedAt || null,
+          phone: order._syncPhone || null,
+          notes: order._syncNotes || null
+        };
+        let lines = items.slice(0, 500).map((item, index) => {
+          const line = Object.assign({}, item, {
+            qty: Number(item.orderedQty) || 0
+          });
+          if (index === 0) line._synergyLocal = meta;
+          return line;
+        });
+        if (JSON.stringify(lines).length > 60000) {
+          /* Slim oversized orders to the fields the record needs
+             to render/reopen; still better than not syncing. */
+          lines = items.slice(0, 500).map((item, index) => {
+            const line = {
+              id: item.id, name: item.name, brand: item.brand,
+              pack: item.pack, unitPriceUSD: item.unitPriceUSD,
+              boxUSD: item.boxUSD, boxQty: item.boxQty,
+              unitTitle: item.unitTitle,
+              orderedQty: item.orderedQty,
+              qty: Number(item.orderedQty) || 0,
+              orderUnitMode: item.orderUnitMode,
+              flavorQuantities: item.flavorQuantities || {},
+              selectedFlavor: item.selectedFlavor || null,
+              qtyFormatted: item.qtyFormatted,
+              lineSYP: item.lineSYP, lineUSD: item.lineUSD
+            };
+            if (index === 0) line._synergyLocal = meta;
+            return line;
+          });
+          if (JSON.stringify(lines).length > 60000) return null;
+        }
+        const createdMs = histOrderTimestamp(order) || updatedMs;
+        const rate = Number(order.exchangeRate);
+        return {
+          id: String(order.id),
+          created_at: new Date(createdMs).toISOString(),
+          customer_name: String(order.name || '').slice(0, 120) ||
+            null,
+          customer_phone: order._syncPhone
+            ? String(order._syncPhone).slice(0, 40) : null,
+          notes: order._syncNotes
+            ? String(order._syncNotes).slice(0, 500)
+            : (order.isCompleted ? '✅ تم الطلب' : null),
+          lines,
+          total_usd: Math.min(1000000,
+            Math.max(0, Number(order.totalUSD) || 0)),
+          total_syp: Math.min(10000000000,
+            Math.max(0, Number(order.totalSYP) || 0)),
+          exchange_rate: (rate >= 1 && rate <= 1000000)
+            ? rate : null,
+          source: order._syncSource === 'storefront'
+            ? 'storefront' : 'offline',
+          deleted: false,
+          updated_at: new Date(updatedMs).toISOString(),
+          created_by: (repSession && repSession.user &&
+            repSession.user.id) || null
+        };
+      } catch (_) { return null; }
+    }
+    /* Orders row -> local order. Meta rows reconstruct the exact
+       local order; plain storefront/offline rows are synthesized
+       and marked with their source. */
+    function histRowToLocal(row) {
+      const lines = Array.isArray(row.lines) ? row.lines : [];
+      const meta = (lines[0] && lines[0]._synergyLocal) || null;
+      const updatedMs = Date.parse(row.updated_at || '') ||
+        Date.parse(row.created_at || '') || 0;
+      const items = lines.map(line => {
+        const item = Object.assign({}, line);
+        delete item._synergyLocal;
+        if (item.orderedQty == null) {
+          item.orderedQty = Number(line.qty) || 0;
+        }
+        delete item.qty;
+        return item;
+      });
+      if (meta) {
+        const order = {
+          id: row.id,
+          name: meta.name || row.customer_name || '',
+          createdAt: meta.createdAt || row.created_at,
+          timestamp: meta.timestamp ||
+            Date.parse(row.created_at || '') || 0,
+          exchangeRate: meta.exchangeRate ||
+            Number(row.exchange_rate) || 15600,
+          sypRounding: meta.sypRounding == null
+            ? 0 : meta.sypRounding,
+          speciesCount: meta.speciesCount == null
+            ? items.length : meta.speciesCount,
+          totalPieces: meta.totalPieces == null
+            ? items.reduce((sum, item) =>
+                sum + (Number(item.orderedQty) || 0), 0)
+            : meta.totalPieces,
+          totalFullBoxes: meta.totalFullBoxes,
+          totalLoosePieces: meta.totalLoosePieces,
+          totalSYP: Number(row.total_syp) || 0,
+          totalUSD: Number(row.total_usd) || 0,
+          isCompleted: Boolean(meta.isCompleted),
+          isDoneChecked: Boolean(meta.isDoneChecked),
+          completedAt: meta.completedAt || null,
+          items,
+          _syncUpdatedAt: updatedMs
+        };
+        if (meta.updatedAtText) order.updatedAt = meta.updatedAtText;
+        if (meta.origin === 'synced') {
+          order._syncSource = row.source || 'offline';
+        }
+        if (meta.phone) order._syncPhone = meta.phone;
+        if (meta.notes) order._syncNotes = meta.notes;
+        return order;
+      }
+      const rate = Number(row.exchange_rate) || 15600;
+      const createdMs = Date.parse(row.created_at || '') || 0;
+      const synthItems = items.map(line => {
+        const qty = Number(line.orderedQty) || 0;
+        const unit = Number(line.unitPriceUSD) || 0;
+        const boxQty = Number(line.boxQty) || 1;
+        const lineUSD = Number(line.lineUSD) || qty * unit;
+        return {
+          id: line.id,
+          name: line.name || '',
+          brand: line.brand || '',
+          pack: line.pack || '',
+          unitPriceUSD: unit,
+          boxUSD: Number(line.boxUSD) || unit * boxQty,
+          boxQty,
+          unitTitle: line.unitTitle || 'العلبة',
+          orderedQty: qty,
+          orderUnitMode: line.orderUnitMode || 'piece',
+          flavorQuantities: line.flavorQuantities || {},
+          selectedFlavor: line.selectedFlavor || null,
+          qtyFormatted: line.qtyFormatted || (qty + ' قطعة'),
+          lineSYP: Number(line.lineSYP) || lineUSD * rate,
+          lineUSD
+        };
+      });
+      return {
+        id: row.id,
+        name: (row.source === 'storefront' ? '🌐 ' : '📴 ') +
+          (row.customer_name || 'زبون بدون اسم'),
+        createdAt: createdMs
+          ? new Date(createdMs).toLocaleString('ar-SY')
+          : row.created_at,
+        timestamp: createdMs,
+        exchangeRate: rate,
+        sypRounding: 0,
+        speciesCount: synthItems.length,
+        totalPieces: synthItems.reduce((sum, item) =>
+          sum + (Number(item.orderedQty) || 0), 0),
+        totalFullBoxes: null,
+        totalLoosePieces: null,
+        totalSYP: Number(row.total_syp) || 0,
+        totalUSD: Number(row.total_usd) || 0,
+        isCompleted: false,
+        isDoneChecked: false,
+        completedAt: null,
+        items: synthItems,
+        _syncSource: row.source || 'offline',
+        _syncPhone: row.customer_phone || null,
+        _syncNotes: row.notes || null,
+        _syncUpdatedAt: updatedMs
+      };
+    }
+    async function histFetchAllOrders() {
+      const rows = [];
+      const pageSize = 1000;
+      for (let offset = 0; ; offset += pageSize) {
+        const response = await fetch(SB_URL +
+          '/rest/v1/orders?select=*&order=created_at.desc' +
+          '&limit=' + pageSize + '&offset=' + offset, {
+          headers: ordersAuthHeaders()
+        });
+        if (!response.ok) {
+          throw new Error('HTTP ' + response.status);
+        }
+        const page = await response.json();
+        if (!Array.isArray(page)) break;
+        rows.push.apply(rows, page);
+        if (page.length < pageSize) break;
+      }
+      return rows;
+    }
+    async function histUpsertRows(rows) {
+      const failed = [];
+      for (let i = 0; i < rows.length; i += 50) {
+        const chunk = rows.slice(i, i + 50);
+        const post = body => fetch(SB_URL +
+          '/rest/v1/orders?on_conflict=id', {
+          method: 'POST',
+          headers: Object.assign({}, ordersAuthHeaders(), {
+            Prefer: 'resolution=merge-duplicates,return=minimal'
+          }),
+          body: JSON.stringify(body)
+        });
+        try {
+          const response = await post(chunk);
+          if (!response.ok) throw new Error('HTTP ' +
+            response.status);
+        } catch (_) {
+          /* Isolate a bad row instead of losing the whole chunk. */
+          for (const row of chunk) {
+            try {
+              const single = await post([row]);
+              if (!single.ok) failed.push(String(row.id));
+            } catch (__) { failed.push(String(row.id)); }
+          }
+        }
+      }
+      return failed;
+    }
+    function histRefreshSnapshot() {
+      const list = histLocalList() || [];
+      histSnapshot = {};
+      list.forEach(order => {
+        if (order && order.id != null) {
+          histSnapshot[String(order.id)] = histHash(order);
+        }
+      });
+    }
+    function histApplyMerged(merged) {
+      try { ordersHistoryList = merged; } catch (_) { return false; }
+      histSuppressHook = true;
+      try {
+        if (typeof saveOrderHistoryToStorage === 'function') {
+          saveOrderHistoryToStorage();
+        }
+      } catch (_) {}
+      histSuppressHook = false;
+      histRefreshSnapshot();
+      try {
+        if (typeof updateOrderHistoryBadges === 'function') {
+          updateOrderHistoryBadges();
+        }
+      } catch (_) {}
+      try {
+        if (typeof renderOrderHistoryList === 'function') {
+          renderOrderHistoryList();
+        }
+      } catch (_) {}
+      return true;
+    }
+    async function syncHistory(reason) {
+      if (!repVerified || !repSession ||
+          !repSession.access_token) return false;
+      const list = histLocalList();
+      if (!list) return false;
+      if (!histLoaded) {
+        /* Page loads stored history async after DOMContentLoaded;
+           syncing the embedded defaults before that could overwrite
+           the owner's stored record. Wait for the load hook. */
+        if (histLoadTries++ > 20) {
+          histLoaded = true;
+        } else {
+          setTimeout(() => syncHistory(reason), 700);
+          return false;
+        }
+      }
+      if (typeof navigator !== 'undefined' &&
+          navigator.onLine === false) {
+        histSetStatus(histIdleStatus());
+        return false;
+      }
+      if (histSyncInFlight) {
+        histSyncQueued = true;
+        return false;
+      }
+      histSyncInFlight = true;
+      histSetStatus('⏳ عم يزامن السجل…');
+      try {
+        histBackupOnce();
+        const remoteRows = await histFetchAllOrders();
+        const state = histReadState();
+        const known = state.known;
+        const tombs = histReadTombstones();
+        const localById = {};
+        list.forEach(order => {
+          if (order && order.id != null) {
+            localById[String(order.id)] = order;
+          }
+        });
+        const remoteById = {};
+        remoteRows.forEach(row => {
+          remoteById[String(row.id)] = row;
+        });
+        const pushRows = [];
+        const pushIds = [];
+        const applyById = {};
+        const removeIds = {};
+        const newKnown = Object.assign({}, known);
+        const queuePush = (order, updatedMs) => {
+          const row = histLocalToRow(order, updatedMs);
+          if (!row) return false;
+          pushRows.push(row);
+          pushIds.push(String(order.id));
+          return true;
+        };
+        remoteRows.forEach(row => {
+          const id = String(row.id);
+          const local = localById[id];
+          const tombMs = Number(tombs[id]) || 0;
+          const remoteU = Date.parse(row.updated_at || '') ||
+            Date.parse(row.created_at || '') || 0;
+          if (row.deleted) {
+            if (local) {
+              const localChanged = !known[id] ||
+                known[id].h !== histHash(local);
+              if (localChanged &&
+                  histEffectiveUpdated(local) > remoteU) {
+                queuePush(local, histEffectiveUpdated(local));
+              } else {
+                removeIds[id] = true;
+                delete tombs[id];
+                newKnown[id] = { h: '', u: remoteU, d: 1 };
+              }
+            } else {
+              delete tombs[id];
+              newKnown[id] = { h: '', u: remoteU, d: 1 };
+            }
+            return;
+          }
+          if (tombMs) {
+            if (tombMs >= remoteU) {
+              /* Full row copy: upsert proposed row must satisfy
+                 the lines constraint even on conflict-update. */
+              const tombRow = Object.assign({}, row, {
+                deleted: true,
+                updated_at: new Date(tombMs).toISOString()
+              });
+              pushRows.push(tombRow);
+              pushIds.push(id);
+            } else {
+              delete tombs[id];
+              applyById[id] = histRowToLocal(row);
+            }
+            return;
+          }
+          if (!local) {
+            applyById[id] = histRowToLocal(row);
+            return;
+          }
+          const localHash = histHash(local);
+          const remoteLocal = histRowToLocal(row);
+          const remoteHash = histHash(remoteLocal);
+          if (localHash === remoteHash) {
+            newKnown[id] = {
+              h: localHash,
+              u: Math.max(remoteU,
+                (known[id] && known[id].u) || 0)
+            };
+            return;
+          }
+          const localChanged = !known[id] ||
+            known[id].h !== localHash;
+          const remoteChanged = !known[id] ||
+            known[id].h !== remoteHash ||
+            (known[id].u || 0) < remoteU;
+          if (localChanged && !remoteChanged) {
+            queuePush(local,
+              Math.max(histEffectiveUpdated(local), Date.now()));
+          } else if (remoteChanged && !localChanged) {
+            applyById[id] = remoteLocal;
+          } else if (histEffectiveUpdated(local) > remoteU) {
+            queuePush(local, histEffectiveUpdated(local));
+          } else {
+            applyById[id] = remoteLocal;
+          }
+        });
+        list.forEach(order => {
+          if (!order || order.id == null) return;
+          const id = String(order.id);
+          if (remoteById[id] || tombs[id]) return;
+          queuePush(order,
+            Math.max(histEffectiveUpdated(order), 1));
+        });
+        Object.keys(tombs).forEach(id => {
+          if (!remoteById[id] && !localById[id]) {
+            delete tombs[id];
+            delete newKnown[id];
+          }
+        });
+        const failed = pushRows.length
+          ? await histUpsertRows(pushRows) : [];
+        const failedSet = {};
+        failed.forEach(id => { failedSet[id] = true; });
+        pushIds.forEach(id => {
+          if (failedSet[id]) return;
+          const local = localById[id];
+          if (local && !tombs[id]) {
+            newKnown[id] = {
+              h: histHash(local),
+              u: Math.max(histEffectiveUpdated(local),
+                Date.now())
+            };
+          } else if (tombs[id]) {
+            newKnown[id] = { h: '', u: tombs[id], d: 1 };
+            delete tombs[id];
+          }
+        });
+        /* Merge pulls into the local list (never wipe on failure:
+           we only reach here after a successful fetch). */
+        let merged = list.filter(order =>
+          order && !removeIds[String(order.id)]);
+        Object.keys(applyById).forEach(id => {
+          const incoming = applyById[id];
+          const index = merged.findIndex(order =>
+            String(order.id) === id);
+          if (index !== -1) {
+            merged[index] = incoming;
+          } else {
+            const ts = histOrderTimestamp(incoming);
+            let insertAt = merged.findIndex(order =>
+              histOrderTimestamp(order) < ts);
+            if (insertAt === -1) insertAt = merged.length;
+            merged.splice(insertAt, 0, incoming);
+          }
+          newKnown[id] = {
+            h: histHash(incoming),
+            u: histEffectiveUpdated(incoming)
+          };
+        });
+        if (Object.keys(applyById).length ||
+            Object.keys(removeIds).length) {
+          histApplyMerged(merged);
+        } else {
+          histRefreshSnapshot();
+        }
+        histWriteJson(HIST_TOMB_KEY, tombs);
+        state.known = newKnown;
+        state.lastSyncAt = Date.now();
+        histWriteJson(HIST_STATE_KEY, state);
+        histSetStatus(failed.length
+          ? '⚠️ تعذرت مزامنة ' + failed.length +
+            ' طلب — بينعاد تلقائياً'
+          : histIdleStatus());
+        if (ordersListOpen) refreshRepOrders();
+        return !failed.length;
+      } catch (error) {
+        histSetStatus('⚠️ تعذرت مزامنة السجل (' +
+          error.message + ') — الطلبات محفوظة على الجهاز');
+        return false;
+      } finally {
+        histSyncInFlight = false;
+        if (histSyncQueued) {
+          histSyncQueued = false;
+          scheduleHistorySync();
+        }
+      }
+    }
+    function scheduleHistorySync() {
+      if (!repVerified) {
+        histSetStatus(histIdleStatus());
+        return false;
+      }
+      if (histSyncTimer) clearTimeout(histSyncTimer);
+      histSyncTimer = setTimeout(() => {
+        histSyncTimer = null;
+        syncHistory('mutation');
+      }, HIST_SYNC_DEBOUNCE_MS);
+      return true;
+    }
+    async function histLightCheck() {
+      if (!repVerified || !repSession ||
+          !repSession.access_token || document.hidden) {
+        return false;
+      }
+      if (histPendingCount() > 0) return syncHistory('pending');
+      try {
+        const response = await fetch(SB_URL +
+          '/rest/v1/orders?select=id,updated_at,deleted' +
+          '&order=updated_at.desc&limit=1000', {
+          headers: ordersAuthHeaders()
+        });
+        if (!response.ok) return false;
+        const rows = await response.json();
+        if (!Array.isArray(rows)) return false;
+        const known = histReadState().known;
+        const changed = rows.some(row => {
+          const entry = known[String(row.id)];
+          const remoteU = Date.parse(row.updated_at || '') || 0;
+          return !entry || (entry.u || 0) < remoteU ||
+            Boolean(entry.d) !== Boolean(row.deleted);
+        });
+        if (changed) return syncHistory('light-check');
+        return true;
+      } catch (_) { return false; }
+    }
+    function onHistorySaved() {
+      if (histSuppressHook) return;
+      if (!histLoaded) { histRefreshSnapshot(); return; }
+      const list = histLocalList();
+      if (!list) return;
+      if (!histSnapshot) {
+        histRefreshSnapshot();
+        return;
+      }
+      const now = Date.now();
+      const current = {};
+      let changed = false;
+      let addedOrChanged = 0;
+      list.forEach(order => {
+        if (!order || order.id == null) return;
+        const id = String(order.id);
+        const hash = histHash(order);
+        current[id] = hash;
+        if (histSnapshot[id] !== hash) {
+          order._syncUpdatedAt = now;
+          current[id] = histHash(order);
+          changed = true;
+          addedOrChanged++;
+        }
+      });
+      const removed = Object.keys(histSnapshot)
+        .filter(id => !(id in current));
+      /* Import signature (many removed + many added at once) is a
+         replace, not a mass delete: don't tombstone the rest. */
+      const isImport = removed.length >= 10 &&
+        addedOrChanged >= 10;
+      if (removed.length && !isImport) {
+        const tombs = histReadTombstones();
+        removed.forEach(id => { tombs[id] = now; });
+        histWriteJson(HIST_TOMB_KEY, tombs);
+        changed = true;
+      }
+      histSnapshot = current;
+      if (!changed) return;
+      /* Persist the _syncUpdatedAt stamps just written. */
+      histSuppressHook = true;
+      try {
+        if (typeof saveOrderHistoryToStorage === 'function') {
+          saveOrderHistoryToStorage();
+        }
+      } catch (_) {}
+      histSuppressHook = false;
+      histRefreshSnapshot();
+      scheduleHistorySync();
+    }
+    function installHistoryHooks() {
+      if (!histHookInstalled) {
+        try {
+          const original =
+            (typeof saveOrderHistoryToStorage === 'function')
+              ? saveOrderHistoryToStorage : null;
+          if (original && original.__synergyHistSyncHook) {
+            histHookInstalled = true;
+          } else if (original) {
+            const wrapper = function (...args) {
+              const result = original.apply(this, args);
+              try { onHistorySaved(); } catch (_) {}
+              return result;
+            };
+            wrapper.__synergyHistSyncHook = true;
+            saveOrderHistoryToStorage = wrapper;
+            histHookInstalled = true;
+            histRefreshSnapshot();
+          }
+        } catch (_) {}
+      }
+      try {
+        const loadOriginal =
+          (typeof loadOrderHistoryFromStorage === 'function')
+            ? loadOrderHistoryFromStorage : null;
+        if (!loadOriginal) {
+          histLoaded = true;
+        } else if (!loadOriginal.__synergyHistSyncHook) {
+          const loadWrapper = function (...args) {
+            const result = loadOriginal.apply(this, args);
+            histLoaded = true;
+            histRefreshSnapshot();
+            if (repVerified) syncHistory('history-loaded');
+            return result;
+          };
+          loadWrapper.__synergyHistSyncHook = true;
+          loadOrderHistoryFromStorage = loadWrapper;
+        }
+      } catch (_) { histLoaded = true; }
+      if (!histModalHookInstalled) {
+        try {
+          const original =
+            (typeof openOrderHistoryModal === 'function')
+              ? openOrderHistoryModal : null;
+          if (original && original.__synergyHistSyncHook) {
+            histModalHookInstalled = true;
+          } else if (original) {
+            const wrapper = function (...args) {
+              const result = original.apply(this, args);
+              try {
+                histEnsureStatusEl();
+                histSetStatus(histStatusText ||
+                  histIdleStatus());
+                if (repVerified) syncHistory('modal-open');
+              } catch (_) {}
+              return result;
+            };
+            wrapper.__synergyHistSyncHook = true;
+            openOrderHistoryModal = wrapper;
+            histModalHookInstalled = true;
+          }
+        } catch (_) {}
+      }
+      return histHookInstalled;
+    }
+    function startHistorySync() {
+      try { installHistoryHooks(); } catch (_) {}
+      histEnsureStatusEl();
+      syncHistory('login');
+      if (histLightTimer) clearInterval(histLightTimer);
+      histLightTimer = setInterval(histLightCheck,
+        HIST_LIGHT_CHECK_MS);
+    }
+    function stopHistorySync() {
+      if (histLightTimer) {
+        clearInterval(histLightTimer);
+        histLightTimer = null;
+      }
+      if (histSyncTimer) {
+        clearTimeout(histSyncTimer);
+        histSyncTimer = null;
+      }
+    }
+    try {
+      window.addEventListener('online', () => {
+        if (repVerified) syncHistory('online');
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && repVerified) histLightCheck();
+      });
+    } catch (_) {}
+    /* === history sync end === */
+
     function initRepUI() {
       if (document.getElementById('synergyRepBtn')) return;
       const style = document.createElement('style');
@@ -2004,6 +2837,9 @@
         'id="synergyRepOffline">⬇️ نسخة أوفلاين</button>' +
         '<button type="button" class="synergy-rep-ghost" ' +
         'id="synergyRepOrders">📚 سجل الطلبات</button>' +
+        '<div id="synergyRepHistSyncStatus" ' +
+        'style="font-size:0.78rem;font-weight:800;color:#94a3b8;' +
+        'margin-top:8px;text-align:right"></div>' +
         '<div id="synergyRepOrdersList" ' +
         'style="display:none;max-height:300px;overflow:auto;' +
         'margin-top:10px;text-align:right"></div>' +
@@ -2124,11 +2960,17 @@
       startOrderWatch,
       stopOrderWatch,
       ordersWatchActive: () => Boolean(ordersWatchTimer),
-      ordersAutoRefreshActive: () => Boolean(ordersRefreshTimer)
+      ordersAutoRefreshActive: () => Boolean(ordersRefreshTimer),
+      syncHistory,
+      scheduleHistorySync,
+      installHistoryHooks,
+      historySyncStatus: () => histStatusText,
+      historyPendingCount: histPendingCount
     };
 
     try { initRepUI(); } catch (_) { /* never break the storefront */ }
     try { installCatalogHooks(); } catch (_) {}
+    try { installHistoryHooks(); } catch (_) {}
     if (!catalogHookInstalled) {
       /* Page script may define saveProductsList after us in some
          builds; retry briefly, then give up silently (manual
