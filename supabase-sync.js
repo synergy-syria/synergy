@@ -4525,7 +4525,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-13.5';
+    const SITE_VERSION = '2026-12-13.6';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -4694,17 +4694,17 @@
       const style = document.createElement('style');
       style.id = 'synergyVersionStyles';
       style.textContent =
-        '#synergyVersionStamp{position:fixed;right:12px;' +
-        'bottom:calc(84px + env(safe-area-inset-bottom,0px));' +
-        'z-index:94;direction:rtl;display:inline-flex;' +
-        'align-items:center;gap:6px;min-height:36px;' +
-        'padding:5px 12px;border-radius:999px;' +
-        'border:1px solid rgba(255,120,40,0.45);' +
-        'background:rgba(15,23,42,0.82);color:#cbd5e1;' +
-        'font:inherit;font-size:0.72rem;font-weight:700;' +
-        'cursor:pointer;backdrop-filter:blur(6px);' +
-        'box-shadow:0 4px 14px rgba(0,0,0,0.3)}' +
-        '#synergyVersionStamp b{color:#fdba74;font-weight:900}' +
+        /* Owner 2026-12-13: stamp looked ugly — keep it a tiny,
+           quiet corner label; tap still fetches the latest. */
+        '#synergyVersionStamp{position:static;' +
+        'direction:rtl;display:inline-flex;vertical-align:middle;' +
+        'margin-inline-start:8px;' +
+        'align-items:center;gap:5px;min-height:22px;' +
+        'padding:2px 8px;border-radius:999px;border:0;' +
+        'background:rgba(15,23,42,0.35);color:rgba(203,213,225,0.75);' +
+        'font:inherit;font-size:0.62rem;font-weight:600;' +
+        'cursor:pointer;opacity:0.75}' +
+        '#synergyVersionStamp b{color:rgba(253,186,116,0.9);font-weight:800}' +
         '#synergyVersionStamp:disabled{opacity:0.6;cursor:wait}';
       document.head.appendChild(style);
       const pill = document.createElement('button');
@@ -4717,12 +4717,23 @@
       label.textContent = 'الإصدار ' + SITE_VERSION;
       const action = document.createElement('b');
       action.id = 'synergyVersionRefreshLabel';
-      action.textContent = '🔄 أحدث نسخة';
+      action.textContent = '🔄 تحديث';
       pill.appendChild(label);
       pill.appendChild(action);
       /* The whole pill is the tap target. */
       pill.addEventListener('click', () => { refreshToLatest(); });
-      document.body.appendChild(pill);
+      /* Owner 2026-12-13: «حكو فوق ناح الاسم» — beside the brand
+         name in the header, not floating over the catalog. */
+      const brandTitle = document.querySelector('.brand-title');
+      if (brandTitle && brandTitle.parentNode) {
+        brandTitle.parentNode.insertBefore(pill, brandTitle.nextSibling);
+      } else {
+        pill.style.position = 'fixed';
+        pill.style.left = '10px';
+        pill.style.bottom = '86px';
+        pill.style.zIndex = '94';
+        document.body.appendChild(pill);
+      }
 
       /* After a refresh lands on a newer version, say so once.
          First sight of the stamp just records the version. */
@@ -4772,7 +4783,43 @@
       repButton.className = 'btn-header';
       repButton.textContent = '🔐 دخول المندوب';
       repButton.title = 'دخول المندوب / الإدارة';
-      repButton.addEventListener('click', openRepPanel);
+      /* Owner 2026-12-13: «ما بدي ياها» — no menu on tap. A tap
+         toggles customer/rep mode directly (like the old file);
+         a long-press still opens the panel for the order record,
+         offline copy, recovery and logout. Logged-out tap opens
+         the login panel as before. */
+      let repLongPressTimer = null;
+      let repLongPressFired = false;
+      const repPressStart = () => {
+        repLongPressFired = false;
+        if (!repVerified) return;
+        repLongPressTimer = setTimeout(() => {
+          repLongPressFired = true;
+          openRepPanel();
+        }, 600);
+      };
+      const repPressEnd = () => {
+        if (repLongPressTimer) clearTimeout(repLongPressTimer);
+        repLongPressTimer = null;
+      };
+      repButton.addEventListener('pointerdown', repPressStart);
+      repButton.addEventListener('pointerup', repPressEnd);
+      repButton.addEventListener('pointerleave', repPressEnd);
+      repButton.addEventListener('contextmenu', event => {
+        if (repVerified) event.preventDefault();
+      });
+      repButton.addEventListener('click', () => {
+        if (repLongPressFired) { repLongPressFired = false; return; }
+        if (!repVerified) { openRepPanel(); return; }
+        setRepMode(!repModeActive);
+        try {
+          if (typeof showToast === 'function') {
+            showToast(repModeActive
+              ? '🧑‍💼 وضع المندوب مفعّل'
+              : '👁️ وضع الزبون');
+          }
+        } catch (_) {}
+      });
       const headerActions = document.querySelector('.header-actions');
       if (headerActions) headerActions.appendChild(repButton);
       else document.body.appendChild(repButton);
