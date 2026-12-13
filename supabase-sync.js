@@ -5,7 +5,14 @@
   const SESSION_KEY = 'synergy_supabase_admin_session_v1';
   const BUCKET = 'synergy-catalog';
   let session = null;
-  try { session = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); } catch (_) {}
+  /* Remembered-device session (localStorage) wins over the
+     tab-scoped one. Trusted devices only: anyone holding the
+     unlocked device can open rep mode until logout. */
+  try {
+    session = JSON.parse(
+      localStorage.getItem(SESSION_KEY) ||
+      sessionStorage.getItem(SESSION_KEY) || 'null');
+  } catch (_) {}
 
   const style = document.createElement('style');
   style.textContent = '#sbSyncDock{position:fixed;left:12px;bottom:105px;z-index:9999;direction:rtl;font-family:inherit}#sbSyncPanel{display:none;width:min(340px,calc(100vw - 24px));margin-bottom:8px;padding:14px;background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:15px;box-shadow:0 8px 32px #0003}#sbSyncPanel input{box-sizing:border-box;width:100%;margin:5px 0 9px;padding:10px;border:1px solid #cbd5e1;border-radius:9px;font:inherit}#sbSyncPanel button,#sbSyncMain{border:0;border-radius:9px;padding:9px 11px;margin:3px 2px;font:inherit;font-weight:800;cursor:pointer;background:#e2e8f0;color:#0f172a}#sbSyncPanel button.primary,#sbSyncMain{background:#0369a1;color:#fff}#sbSyncStatus{font-size:12px;line-height:1.6;margin:8px 0;color:#475569}#sbSyncMain{box-shadow:0 4px 16px #0003}';
@@ -55,12 +62,14 @@
         session = null;
         throw new Error('هذا الحساب غير مضاف إلى قائمة مديري الكتالوج.');
       }
-      sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
-      /* Keep the rep-mode editor (admin.html) session in sync so
-         opening it from here never asks for a second login. */
       try {
-        sessionStorage.setItem('synergy_admin_session',
+        localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+        /* Keep the rep-mode editor (admin.html) session in sync so
+           opening it from here never asks for a second login. */
+        localStorage.setItem('synergy_admin_session',
           JSON.stringify(session));
+        sessionStorage.removeItem(SESSION_KEY);
+        sessionStorage.removeItem('synergy_admin_session');
       } catch (_) {}
       showSession();
       status('تم تسجيل الدخول والتحقق من صلاحية الإدارة.');
@@ -74,8 +83,12 @@
 
   $('sbLogout').addEventListener('click', () => {
     session = null;
-    sessionStorage.removeItem(SESSION_KEY);
-    try { sessionStorage.removeItem('synergy_admin_session'); } catch (_) {}
+    try {
+      sessionStorage.removeItem(SESSION_KEY);
+      sessionStorage.removeItem('synergy_admin_session');
+      localStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem('synergy_admin_session');
+    } catch (_) {}
     showSession();
     $('sbPassword').value = '';
     status('تم تسجيل الخروج من المزامنة.');
@@ -871,6 +884,12 @@
   (function repLogin() {
     const EDITOR_SESSION_KEY = 'synergy_admin_session';
     let repSession = null;
+    /* Remember-this-device (owner request 2026-12-13): session
+       persists in localStorage across tab/browser closes and
+       rep mode auto-activates on load after re-verification.
+       Trusted device only — logout clears it completely. */
+    let repRememberDevice = true;
+    const REMEMBER_FLAG_KEY = 'synergy_rep_remember_v1';
     let repVerified = false;
     let repModeActive = false;
     /* Auth-recovery state (see rep auth recovery block):
@@ -941,25 +960,56 @@
       return error;
     };
     const readStoredSession = () => {
-      for (const key of [EDITOR_SESSION_KEY, SESSION_KEY]) {
-        try {
-          const parsed = JSON.parse(
-            window.sessionStorage.getItem(key) || 'null');
-          if (parsed && parsed.access_token &&
-              parsed.user && parsed.user.id) return parsed;
-        } catch (_) {}
+      /* Remembered (localStorage) first, then tab-scoped. The
+         source sets repRememberDevice so token rotation keeps
+         persisting to the same place. */
+      const sources = [
+        [window.localStorage, true],
+        [window.sessionStorage, false]
+      ];
+      for (const [storage, remembered] of sources) {
+        for (const key of [EDITOR_SESSION_KEY, SESSION_KEY]) {
+          try {
+            const parsed = JSON.parse(
+              storage.getItem(key) || 'null');
+            if (parsed && parsed.access_token &&
+                parsed.user && parsed.user.id) {
+              /* Legacy tab-scoped sessions (from before the
+                 checkbox existed) migrate to remembered on
+                 restore; only an explicit uncheck ('0') keeps
+                 sessionStorage-only behavior. */
+              let flag = null;
+              try {
+                flag = window.localStorage
+                  .getItem(REMEMBER_FLAG_KEY);
+              } catch (_) {}
+              repRememberDevice = remembered || flag !== '0';
+              return parsed;
+            }
+          } catch (_) {}
+        }
       }
       return null;
     };
-    const storeSession = auth => {
+    const storeSession = (auth, remember) => {
+      if (typeof remember === 'boolean') {
+        repRememberDevice = remember;
+      }
       repSession = auth;
       session = auth;
       repSessionExpired = false;
       repAuthRetryAfter = 0;
       try {
-        window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(auth));
-        window.sessionStorage.setItem(EDITOR_SESSION_KEY,
-          JSON.stringify(auth));
+        const keep = repRememberDevice
+          ? window.localStorage : window.sessionStorage;
+        const drop = repRememberDevice
+          ? window.sessionStorage : window.localStorage;
+        keep.setItem(SESSION_KEY, JSON.stringify(auth));
+        keep.setItem(EDITOR_SESSION_KEY, JSON.stringify(auth));
+        window.localStorage.setItem(REMEMBER_FLAG_KEY,
+          repRememberDevice ? '1' : '0');
+        drop.removeItem(SESSION_KEY);
+        drop.removeItem(EDITOR_SESSION_KEY);
       } catch (_) {}
       try { showSession(); } catch (_) {}
       /* Keep the realtime channel authenticated across token
@@ -1036,8 +1086,13 @@
       if (repModeActive) setRepMode(false);
       session = null;
       try {
-        window.sessionStorage.removeItem(SESSION_KEY);
-        window.sessionStorage.removeItem(EDITOR_SESSION_KEY);
+        for (const storage of
+            [window.sessionStorage, window.localStorage]) {
+          storage.removeItem(SESSION_KEY);
+          storage.removeItem(EDITOR_SESSION_KEY);
+        }
+        window.sessionStorage.removeItem('synergy_session_unlocked');
+        window.localStorage.removeItem(REMEMBER_FLAG_KEY);
       } catch (_) {}
       try { showSession(); } catch (_) {}
     };
@@ -1087,7 +1142,7 @@
        Fix: typed refresh results (network vs invalid), single-
        flight refresh shared by the proactive timer and 401
        handlers, store-before-verify so rotation always
-       persists to both sessionStorage keys, one retry after a
+       persists to both stored keys, one retry after a
        successful refresh, and a graceful terminal state
        («انتهت الجلسة، سجّل دخول المندوب من جديد») with polling
        stopped when the refresh token itself is dead. Local
@@ -1197,7 +1252,7 @@
           expireRepSession();
           return { ok: false, error: 'invalid' };
         }
-        /* Rotation persisted to BOTH sessionStorage keys (and
+        /* Rotation persisted to BOTH stored keys (and
            pushed to the realtime channel) before verify: a
            network blip in verify must not lose the new
            single-use refresh token. */
@@ -1269,7 +1324,7 @@
     }
     /* === rep auth recovery end === */
 
-    async function attemptRepLogin(email, password) {
+    async function attemptRepLogin(email, password, remember) {
       const cleanEmail = String(email || '').trim();
       if (!cleanEmail || !password) {
         throw repError('أدخل البريد وكلمة المرور.', 'missing');
@@ -1315,7 +1370,7 @@
          catalog_admins, exactly as admin.html requires. Nothing is
          stored unless this check passes. */
       await verifyRepAdmin(auth);
-      storeSession(auth);
+      storeSession(auth, remember !== false);
       repVerified = true;
       startOrderWatch();
       startHistorySync();
@@ -1332,6 +1387,8 @@
         repVerified = true;
         startOrderWatch();
         startHistorySync();
+        /* Remembered device: land straight in rep mode. */
+        if (repRememberDevice) setRepMode(true);
         updateRepUI();
         try { installCatalogHooks(); } catch (_) {}
         try { attemptPendingPublish(); } catch (_) {}
@@ -1352,6 +1409,7 @@
               repVerified = true;
               startOrderWatch();
               startHistorySync();
+              if (repRememberDevice) setRepMode(true);
               updateRepUI();
               try { installCatalogHooks(); } catch (_) {}
               try { attemptPendingPublish(); } catch (_) {}
@@ -4467,7 +4525,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-13.4';
+    const SITE_VERSION = '2026-12-13.5';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -4703,6 +4761,8 @@
         .synergy-rep-ghost{box-sizing:border-box;width:100%;min-height:46px;margin-top:9px;border-radius:12px;border:1.5px solid #334155;background:transparent;color:#e2e8f0;font:inherit;font-size:0.88rem;font-weight:800;cursor:pointer}
         #synergyRepStatus{min-height:1.4em;font-size:0.82rem;font-weight:700;line-height:1.6;margin-top:12px}
         #synergyRepWho{font-size:0.85rem;font-weight:800;color:#a7f3d0;word-break:break-all}
+        #synergyRepPanel .synergy-rep-remember{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:0.85rem;font-weight:800;color:#e2e8f0;cursor:pointer}
+        #synergyRepPanel .synergy-rep-remember input{width:20px;min-height:20px;accent-color:#ff7828}
       `;
       document.head.appendChild(style);
 
@@ -4734,6 +4794,9 @@
         '<label for="synergyRepPassword">كلمة المرور</label>' +
         '<input id="synergyRepPassword" type="password" ' +
         'autocomplete="current-password" required>' +
+        '<label class="synergy-rep-remember">' +
+        '<input id="synergyRepRemember" type="checkbox" checked>' +
+        'تذكّر هالجهاز</label>' +
         '<button type="submit" class="synergy-rep-primary" ' +
         'id="synergyRepSubmit">تسجيل الدخول وتفعيل وضع المندوب</button>' +
         '</form></div>' +
@@ -4836,7 +4899,10 @@
           submit.textContent = 'جارٍ التحقق...';
           repStatus('جارٍ التحقق من الحساب وصلاحية المندوب...');
           try {
-            await attemptRepLogin(email.value, password.value);
+            const remember =
+              document.getElementById('synergyRepRemember');
+            await attemptRepLogin(email.value, password.value,
+              !remember || remember.checked);
             password.value = '';
             repStatus('تم الدخول ✅ وضع المندوب مفعّل بنفس الصفحة.');
             submit.disabled = false;
@@ -4870,6 +4936,7 @@
         ? publishCatalogFromPage(message => repStatus(message))
         : Promise.resolve(false),
       isLoggedIn: () => repVerified,
+      rememberDevice: () => repRememberDevice,
       openPanel: openRepPanel,
       closePanel: closeRepPanel,
       generateOffline: generateOfflineCopy,
