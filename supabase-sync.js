@@ -306,15 +306,36 @@
       return true;
     });
   }
+  let orderFlushInFlight = false;
   async function flushOrderQueue() {
-    let queue = readOrderQueue();
-    if (!queue.length || !navigator.onLine) return;
-    const remaining = [];
-    for (const row of queue) {
-      try { await postStorefrontOrder(row); }
-      catch (_) { remaining.push(row); }
+    if (orderFlushInFlight || !navigator.onLine) return;
+    const queue = readOrderQueue();
+    if (!queue.length) return;
+    orderFlushInFlight = true;
+    try {
+      const remaining = [];
+      for (const row of queue) {
+        /* The anon INSERT policy only accepts created_at within
+           ±1 day, so an order queued longer than that (offline
+           customer, killed tab) would be rejected forever. Bump
+           stale timestamps to now on retry — the order still
+           reaches the record, just stamped at delivery time. */
+        const age = Date.now() - Date.parse(row.created_at || '');
+        if (!(age >= 0) || age > 12 * 60 * 60 * 1000) {
+          row.created_at = new Date().toISOString();
+          row.updated_at = row.created_at;
+        }
+        try { await postStorefrontOrder(row); }
+        catch (_) { remaining.push(row); }
+      }
+      /* Keep anything captured while this flush was running. */
+      const known = new Set(queue.map(row => row.id));
+      const arrived = readOrderQueue()
+        .filter(row => !known.has(row.id));
+      writeOrderQueue(remaining.concat(arrived));
+    } finally {
+      orderFlushInFlight = false;
     }
-    writeOrderQueue(remaining);
   }
   function fieldValue(ids, globalValue) {
     for (const id of ids) {
@@ -391,13 +412,21 @@
       return false;
     }
     lastCapturedOrder = { hash, at: now };
-    postStorefrontOrder(row).catch(() => {
-      const queue = readOrderQueue();
-      if (!queue.some(q => q.id === row.id)) {
-        queue.push(row);
-        writeOrderQueue(queue);
-      }
-    });
+    /* Write-ahead: persist BEFORE the fetch. Tapping send opens
+       WhatsApp and backgrounds/kills this page on phones, so a
+       queue-on-failure .catch may never run and the order would
+       be lost. The row is removed only after a confirmed insert
+       (409 counts: already saved), and flushOrderQueue retries
+       whatever is left on load / online / returning to the tab. */
+    const queue = readOrderQueue();
+    if (!queue.some(q => q.id === row.id)) {
+      queue.push(row);
+      writeOrderQueue(queue);
+    }
+    postStorefrontOrder(row).then(() => {
+      writeOrderQueue(readOrderQueue()
+        .filter(q => q.id !== row.id));
+    }).catch(() => { /* stays queued for the next flush */ });
     return true;
   }
   document.addEventListener('click', event => {
@@ -417,6 +446,12 @@
     } catch (_) { /* never break ordering */ }
   }, true);
   window.addEventListener('online', flushOrderQueue);
+  /* Returning from WhatsApp is the common retry moment: the send
+     tap backgrounds this page, so flush again when it resurfaces. */
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) flushOrderQueue();
+  });
+  window.addEventListener('pageshow', flushOrderQueue);
   flushOrderQueue();
   window.__synergyOrderCapture = {
     build: buildStorefrontOrder,
@@ -1668,6 +1703,71 @@
     function closeRepPanel() {
       if (repOverlay) repOverlay.classList.remove('active');
     }
+    /* Synced order record (website + offline) inside the rep
+       panel, so the owner can confirm storefront orders arrived
+       without leaving the site for admin.html. Read with the
+       verified admin session; RLS keeps it admin-only. */
+    async function toggleRepOrders() {
+      const list = document.getElementById('synergyRepOrdersList');
+      if (!list) return;
+      if (list.style.display !== 'none') {
+        list.style.display = 'none';
+        return;
+      }
+      list.style.display = 'block';
+      if (!repVerified || !repSession || !repSession.access_token) {
+        list.textContent = 'سجّل دخول المندوب أولاً.';
+        return;
+      }
+      list.textContent = '⏳ جارٍ تحميل سجل الطلبات…';
+      try {
+        const response = await fetch(SB_URL +
+          '/rest/v1/orders?select=*&deleted=eq.false' +
+          '&order=created_at.desc&limit=50', {
+          headers: {
+            apikey: SB_KEY,
+            Authorization: 'Bearer ' + repSession.access_token
+          }
+        });
+        if (!response.ok) {
+          throw new Error('HTTP ' + response.status);
+        }
+        const rows = await response.json();
+        if (!Array.isArray(rows) || !rows.length) {
+          list.textContent = 'ما في طلبات بالسجل بعد. طلبات ' +
+            'الزباين من الموقع بتظهر هون بس يكبسوا إرسال.';
+          return;
+        }
+        list.innerHTML = '';
+        rows.forEach(order => {
+          const lines = Array.isArray(order.lines) ? order.lines : [];
+          const pieces = lines.reduce((sum, line) =>
+            sum + (Number(line.qty) || 0), 0);
+          const row = document.createElement('div');
+          row.style.cssText = 'padding:8px 10px;margin:6px 0;' +
+            'background:#0b1120;border:1px solid #334155;' +
+            'border-radius:10px;font-size:0.82rem;line-height:1.7';
+          const when = (() => {
+            try {
+              return new Date(order.created_at)
+                .toLocaleString('ar');
+            } catch (_) { return order.created_at || ''; }
+          })();
+          row.textContent =
+            (order.source === 'storefront' ? '🌐 الموقع' :
+              '📴 أوفلاين') + ' · ' +
+            (order.customer_name || 'زبون بدون اسم') + ' · ' +
+            when + ' · ' + lines.length + ' صنف · ' +
+            pieces + ' قطعة · $' +
+            Number(order.total_usd || 0).toFixed(2) + ' · ' +
+            Number(order.total_syp || 0).toLocaleString('en-US') +
+            ' ل.س';
+          list.appendChild(row);
+        });
+      } catch (error) {
+        list.textContent = '⚠️ تعذر تحميل السجل: ' + error.message;
+      }
+    }
 
     function initRepUI() {
       if (document.getElementById('synergyRepBtn')) return;
@@ -1730,6 +1830,11 @@
         '<button type="button" class="synergy-rep-ghost" ' +
         'id="synergyRepOffline">⬇️ نسخة أوفلاين</button>' +
         '<button type="button" class="synergy-rep-ghost" ' +
+        'id="synergyRepOrders">📚 سجل الطلبات</button>' +
+        '<div id="synergyRepOrdersList" ' +
+        'style="display:none;max-height:300px;overflow:auto;' +
+        'margin-top:10px;text-align:right"></div>' +
+        '<button type="button" class="synergy-rep-ghost" ' +
         'id="synergyRepOpen">🛠️ فتح محرر الإدارة</button>' +
         '<button type="button" class="synergy-rep-ghost" ' +
         'id="synergyRepLogout">تسجيل خروج</button>' +
@@ -1782,6 +1887,8 @@
         });
       document.getElementById('synergyRepOffline')
         .addEventListener('click', () => { generateOfflineCopy(); });
+      document.getElementById('synergyRepOrders')
+        .addEventListener('click', () => { toggleRepOrders(); });
       document.getElementById('synergyRepOpen')
         .addEventListener('click', goToRepEditor);
       document.getElementById('synergyRepLogout')
