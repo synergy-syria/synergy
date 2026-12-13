@@ -897,6 +897,34 @@
        tiny id/updated_at query and re-renders only on change. */
     let repOrdersCache = {};
     let repOrdersSignature = '';
+    /* Realtime (Phoenix websocket) state — see realtime block
+       after history sync. Declared here because histIdleStatus
+       and the polling gates read rtJoined. */
+    let rtSocket = null;
+    let rtJoined = false;
+    let rtWanted = false;
+    let rtJoinRef = null;
+    let rtRefSeq = 0;
+    let rtHeartbeatTimer = null;
+    let rtHeartbeatRef = null;
+    let rtReconnectTimer = null;
+    let rtReconnectAttempts = 0;
+    let rtJoinTimer = null;
+    let rtSyncTimer = null;
+    let rtSyncChangedIds = {};
+    let rtSyncInsertId = null;
+    let rtTokenTimer = null;
+    let rtLastToken = '';
+    let rtLastError = '';
+    let lastOrdersWatchPollAt = 0;
+    let lastOrdersListRefreshAt = 0;
+    let lastHistLightAt = 0;
+    /* Polling is the fallback: 2s normally, relaxed to 15s
+       while the realtime socket is joined (events trigger an
+       immediate incremental sync instead). */
+    function rtPollIntervalMs() {
+      return rtJoined ? 15000 : 2000;
+    }
 
     const repError = (message, code) => {
       const error = new Error(message);
@@ -923,6 +951,10 @@
           JSON.stringify(auth));
       } catch (_) {}
       try { showSession(); } catch (_) {}
+      /* Keep the realtime channel authenticated across token
+         refreshes (access_token event) and schedule the next
+         refresh before expiry. No-op until the socket exists. */
+      try { rtOnSessionStored(auth); } catch (_) {}
     };
     /* Flip the page between customer view and rep mode in place.
        `isCustomerMode` is a top-level `let` in the page script, so it
@@ -1748,11 +1780,10 @@
          «🔔 طلب جديد» when a new order id appears, and refreshes
          the open list immediately. Stops on logout; first poll
          only seeds known ids (no toast for old orders).
-       Polling over Supabase Realtime: realtime needs the orders
-       table in the realtime publication (a DB change we cannot
-       make/verify from here) plus socket auth upkeep; a 2s
-       tiny query is predictable and RLS-safe. Site must be open
-       for the toast — there is no push channel. */
+       Polling stays as fallback (2s, relaxed to 15s while the
+       realtime socket below is joined — owner asked for true
+       instant updates 2026-12-13). Site must be open for the
+       toast — there is no push channel. */
     const ORDERS_LIST_REFRESH_MS = 2000;
     const ORDERS_WATCH_MS = 2000;
     /* Every sync fetch gets a hard timeout: on a slow mobile
@@ -1950,7 +1981,11 @@
       stopOrdersAutoRefresh();
       if (!ordersListOpen || !repVerified) return;
       ordersRefreshTimer = setInterval(() => {
-        if (!document.hidden) refreshRepOrders();
+        if (document.hidden) return;
+        if (Date.now() - lastOrdersListRefreshAt <
+            rtPollIntervalMs() - 250) return;
+        lastOrdersListRefreshAt = Date.now();
+        refreshRepOrders();
       }, ORDERS_LIST_REFRESH_MS);
     }
     function stopOrdersAutoRefresh() {
@@ -1963,6 +1998,9 @@
       if (!repVerified || !repSession ||
           !repSession.access_token || document.hidden ||
           ordersPollInFlight) return false;
+      if (Date.now() - lastOrdersWatchPollAt <
+          rtPollIntervalMs() - 250) return false;
+      lastOrdersWatchPollAt = Date.now();
       ordersPollInFlight = true;
       try { return await pollNewOrdersInner(); }
       finally { ordersPollInFlight = false; }
@@ -2306,7 +2344,8 @@
       /* Idle = synced, even with pending/unfit leftovers: those
          are a note, not a perpetual «عم يزامن». */
       const unfit = histUnfitCount();
-      return '🔄 متزامن' + (last
+      return (rtJoined ? '⚡ لحظي · ' : '') +
+        '🔄 متزامن' + (last
         ? ' ' + ordersTimeLabel(new Date(last)).slice(0, 5)
         : '') +
         (pending ? ' · ' + pending + ' بانتظار المزامنة' : '') +
@@ -3122,6 +3161,9 @@
           histLightInFlight) {
         return false;
       }
+      if (Date.now() - lastHistLightAt <
+          rtPollIntervalMs() - 250) return false;
+      lastHistLightAt = Date.now();
       histLightInFlight = true;
       try { return await histLightCheckInner(); }
       finally { histLightInFlight = false; }
@@ -3318,12 +3360,14 @@
     function startHistorySync() {
       try { installHistoryHooks(); } catch (_) {}
       histEnsureStatusEl();
+      try { startRealtimeOrders(); } catch (_) {}
       syncHistory('login');
       if (histLightTimer) clearInterval(histLightTimer);
       histLightTimer = setInterval(histLightCheck,
         HIST_LIGHT_CHECK_MS);
     }
     function stopHistorySync() {
+      try { stopRealtimeOrders(); } catch (_) {}
       if (histLightTimer) {
         clearInterval(histLightTimer);
         histLightTimer = null;
@@ -3457,6 +3501,408 @@
       }
     }
     /* === history sync end === */
+
+    /* ================= realtime order sync =================
+       Owner: "بدي تحديث لحظي" — true instant updates, not just
+       2s polling. Raw Phoenix websocket protocol (vsn 1.0.0,
+       JSON text frames) to Supabase Realtime, no supabase-js
+       CDN (the site must keep working offline; this socket is
+       purely an online accelerator):
+       - wss://<project>.supabase.co/realtime/v1/websocket
+         ?apikey=<publishable>&vsn=1.0.0
+       - phx_join on topic realtime:public:orders with
+         config.postgres_changes [{event:'*',schema:'public',
+         table:'orders'}] and the admin JWT as access_token.
+         Realtime checks that token against RLS, so only a
+         verified catalog admin receives order rows; anon (the
+         publishable key alone) has no select policy on orders
+         and receives nothing.
+       - postgres_changes events do NOT apply the payload
+         directly: they trigger the existing incremental
+         syncHistory (debounced 300ms, changed id passed), so
+         merge/tombstone/LWW logic stays the single path.
+       - heartbeat every 25s on topic phoenix; a missed reply
+         closes the socket. Reconnect backoff 1s→30s.
+       - token refresh: session is refreshed before expiry and
+         the new JWT is pushed with an access_token event.
+       - DB prerequisite: public.orders must be in the
+         supabase_realtime publication (see
+         supabase_realtime_orders.sql). Until then joins may
+         fail / system-error and the 2s polling fallback keeps
+         working exactly as before; once the SQL is run, the
+         reconnect loop picks realtime up without a reload.
+       - only while a verified admin session exists; logout
+         leaves the channel and closes the socket. */
+    /* === realtime orders start === */
+    const RT_TOPIC = 'realtime:public:orders';
+    const RT_HEARTBEAT_MS = 25000;
+    const RT_JOIN_TIMEOUT_MS = 10000;
+    const RT_SYNC_DEBOUNCE_MS = 300;
+    function rtNextRef() {
+      rtRefSeq += 1;
+      return String(rtRefSeq);
+    }
+    function rtSend(message) {
+      if (!rtSocket || rtSocket.readyState !== 1) return false;
+      try {
+        rtSocket.send(JSON.stringify(message));
+        return true;
+      } catch (_) { return false; }
+    }
+    function rtRefreshStatus() {
+      try {
+        if (histStatusText &&
+            histStatusText.indexOf('عم يزامن') !== -1) return;
+        histSetStatus(histIdleStatus());
+      } catch (_) {}
+    }
+    function rtTriggerSync(changedId, data) {
+      if (changedId != null) {
+        rtSyncChangedIds[String(changedId)] = true;
+        /* Remember an INSERT in this debounce batch even if an
+           UPDATE follows it, so the new-order toast still fires. */
+        if (data &&
+            String(data.type || '').toUpperCase() === 'INSERT') {
+          rtSyncInsertId = String(changedId);
+        }
+      }
+      if (rtSyncTimer) clearTimeout(rtSyncTimer);
+      rtSyncTimer = setTimeout(() => {
+        rtSyncTimer = null;
+        if (!repVerified) return;
+        const ids = Object.keys(rtSyncChangedIds);
+        const insertId = rtSyncInsertId;
+        rtSyncChangedIds = {};
+        rtSyncInsertId = null;
+        try {
+          syncHistory('realtime',
+            ids.length ? { changedIds: ids } : {});
+        } catch (_) {}
+        if (ordersListOpen) {
+          try { refreshRepOrders(); } catch (_) {}
+        }
+        /* New-order toast via the existing watch poll, unless
+           this insert is our own local order echoing back. */
+        if (insertId != null) {
+          const mine = (histLocalList() || []).some(order =>
+            order && String(order.id) === insertId);
+          if (!mine) {
+            lastOrdersWatchPollAt = 0;
+            try { pollNewOrders(); } catch (_) {}
+          }
+        }
+      }, RT_SYNC_DEBOUNCE_MS);
+    }
+    function rtScheduleReconnect() {
+      if (!rtWanted || !repVerified || rtReconnectTimer) return;
+      const delay = Math.min(30000,
+        1000 * Math.pow(2, rtReconnectAttempts));
+      rtReconnectAttempts += 1;
+      rtReconnectTimer = setTimeout(() => {
+        rtReconnectTimer = null;
+        if (rtWanted && repVerified) rtConnect();
+      }, delay);
+    }
+    function rtClearSocketTimers() {
+      if (rtHeartbeatTimer) {
+        clearInterval(rtHeartbeatTimer);
+        rtHeartbeatTimer = null;
+      }
+      if (rtJoinTimer) {
+        clearTimeout(rtJoinTimer);
+        rtJoinTimer = null;
+      }
+      rtHeartbeatRef = null;
+    }
+    function rtStartHeartbeat(socket) {
+      if (rtHeartbeatTimer) clearInterval(rtHeartbeatTimer);
+      rtHeartbeatTimer = setInterval(() => {
+        if (socket !== rtSocket) return;
+        if (rtHeartbeatRef) {
+          /* No reply to the last heartbeat: dead socket. */
+          rtLastError = 'heartbeat timeout';
+          try { socket.close(); } catch (_) {}
+          return;
+        }
+        const ref = rtNextRef();
+        if (rtSend({ topic: 'phoenix', event: 'heartbeat',
+            payload: {}, ref })) {
+          rtHeartbeatRef = ref;
+        }
+      }, RT_HEARTBEAT_MS);
+    }
+    function rtOnMessage(socket, event) {
+      if (socket !== rtSocket) return;
+      let msg = null;
+      try {
+        msg = JSON.parse(
+          typeof event.data === 'string' ? event.data : '');
+      } catch (_) { return; }
+      if (!msg || typeof msg !== 'object') return;
+      const payload = msg.payload || {};
+      if (msg.event === 'phx_reply') {
+        if (msg.topic === 'phoenix') {
+          if (msg.ref === rtHeartbeatRef) {
+            rtHeartbeatRef = null;
+          }
+          return;
+        }
+        if (msg.topic === RT_TOPIC &&
+            msg.ref === rtJoinRef) {
+          if (payload.status === 'ok') {
+            rtJoined = true;
+            rtReconnectAttempts = 0;
+            rtLastError = '';
+            if (rtJoinTimer) {
+              clearTimeout(rtJoinTimer);
+              rtJoinTimer = null;
+            }
+            rtRefreshStatus();
+            /* Catch up on anything missed while disconnected. */
+            rtTriggerSync(null, null);
+          } else {
+            rtJoined = false;
+            rtLastError = 'join rejected: ' +
+              JSON.stringify(payload.response || payload)
+                .slice(0, 200);
+            rtRefreshStatus();
+            try { socket.close(); } catch (_) {}
+          }
+        }
+        return;
+      }
+      if (msg.event === 'postgres_changes' &&
+          msg.topic === RT_TOPIC) {
+        const data = payload.data || payload;
+        const record = data.record || {};
+        const oldRecord = data.old_record || {};
+        rtTriggerSync(
+          record.id != null ? record.id : oldRecord.id, data);
+        return;
+      }
+      if (msg.event === 'system' &&
+          payload.extension === 'postgres_changes' &&
+          (payload.status === 'error' ||
+            payload.status === 'timeout')) {
+        /* e.g. orders not in the realtime publication yet:
+           fall back to 2s polling and keep retrying with
+           backoff so running the SQL needs no reload. */
+        rtJoined = false;
+        rtLastError = String(payload.message || payload.status);
+        rtRefreshStatus();
+        try { socket.close(); } catch (_) {}
+        return;
+      }
+      if ((msg.event === 'phx_error' ||
+            msg.event === 'phx_close') &&
+          msg.topic === RT_TOPIC) {
+        rtJoined = false;
+        rtRefreshStatus();
+        try { socket.close(); } catch (_) {}
+      }
+    }
+    function rtConnect() {
+      if (!rtWanted || !repVerified || !repSession ||
+          !repSession.access_token) return false;
+      if (typeof WebSocket === 'undefined') return false;
+      if (rtSocket && rtSocket.readyState <= 1) return true;
+      let socket;
+      try {
+        const url = SB_URL.replace(/^https:/i, 'wss:')
+          .replace(/^http:/i, 'ws:') +
+          '/realtime/v1/websocket?apikey=' +
+          encodeURIComponent(SB_KEY) + '&vsn=1.0.0';
+        socket = new WebSocket(url);
+      } catch (error) {
+        rtLastError = error.message || String(error);
+        rtScheduleReconnect();
+        return false;
+      }
+      rtSocket = socket;
+      rtJoined = false;
+      socket.onopen = () => {
+        if (socket !== rtSocket) return;
+        rtJoinRef = rtNextRef();
+        rtSend({
+          topic: RT_TOPIC,
+          event: 'phx_join',
+          payload: {
+            config: {
+              broadcast: { ack: false, self: false },
+              presence: { key: '' },
+              postgres_changes: [{
+                event: '*', schema: 'public', table: 'orders'
+              }]
+            },
+            access_token: repSession.access_token
+          },
+          ref: rtJoinRef,
+          join_ref: rtJoinRef
+        });
+        rtLastToken = repSession.access_token;
+        if (rtJoinTimer) clearTimeout(rtJoinTimer);
+        rtJoinTimer = setTimeout(() => {
+          rtJoinTimer = null;
+          if (socket === rtSocket && !rtJoined) {
+            rtLastError = 'join timeout';
+            try { socket.close(); } catch (_) {}
+          }
+        }, RT_JOIN_TIMEOUT_MS);
+        rtStartHeartbeat(socket);
+      };
+      socket.onmessage = event => rtOnMessage(socket, event);
+      socket.onerror = () => {
+        if (socket !== rtSocket) return;
+        rtLastError = 'websocket error';
+        try { socket.close(); } catch (_) {}
+      };
+      socket.onclose = () => {
+        if (socket !== rtSocket) return;
+        rtSocket = null;
+        rtJoined = false;
+        rtJoinRef = null;
+        rtClearSocketTimers();
+        rtRefreshStatus();
+        rtScheduleReconnect();
+      };
+      return true;
+    }
+    function startRealtimeOrders() {
+      if (!repVerified || !repSession ||
+          !repSession.access_token) return false;
+      rtWanted = true;
+      rtScheduleTokenRefresh();
+      if (rtReconnectTimer) {
+        clearTimeout(rtReconnectTimer);
+        rtReconnectTimer = null;
+      }
+      return rtConnect();
+    }
+    function stopRealtimeOrders() {
+      rtWanted = false;
+      rtJoined = false;
+      if (rtReconnectTimer) {
+        clearTimeout(rtReconnectTimer);
+        rtReconnectTimer = null;
+      }
+      if (rtSyncTimer) {
+        clearTimeout(rtSyncTimer);
+        rtSyncTimer = null;
+      }
+      if (rtTokenTimer) {
+        clearTimeout(rtTokenTimer);
+        rtTokenTimer = null;
+      }
+      rtSyncChangedIds = {};
+      rtSyncInsertId = null;
+      rtClearSocketTimers();
+      const socket = rtSocket;
+      rtSocket = null;
+      rtJoinRef = null;
+      rtLastToken = '';
+      if (socket) {
+        try {
+          if (socket.readyState === 1) {
+            socket.send(JSON.stringify({
+              topic: RT_TOPIC, event: 'phx_leave',
+              payload: {}, ref: rtNextRef()
+            }));
+          }
+        } catch (_) {}
+        try { socket.close(); } catch (_) {}
+      }
+      rtRefreshStatus();
+    }
+    /* ---- access-token upkeep ---- */
+    function rtSessionExpiryMs() {
+      if (!repSession) return 0;
+      const exp = Number(repSession.expires_at || 0);
+      if (exp > 0) return exp * 1000;
+      try {
+        const part = String(repSession.access_token || '')
+          .split('.')[1];
+        const json = JSON.parse(atob(
+          part.replace(/-/g, '+').replace(/_/g, '/')));
+        return Number(json.exp || 0) * 1000;
+      } catch (_) { return 0; }
+    }
+    function rtScheduleTokenRefresh(delayOverrideMs) {
+      if (rtTokenTimer) {
+        clearTimeout(rtTokenTimer);
+        rtTokenTimer = null;
+      }
+      if (!repSession || !repSession.refresh_token) return;
+      let delay = delayOverrideMs;
+      if (delay == null) {
+        const expiry = rtSessionExpiryMs();
+        if (!expiry) return;
+        /* Refresh a minute before expiry; a restored session
+           already near/past expiry refreshes almost at once. */
+        delay = Math.max(5000, expiry - Date.now() - 60000);
+      }
+      delay = Math.min(delay, 2147483647);
+      rtTokenTimer = setTimeout(() => {
+        rtTokenTimer = null;
+        rtRefreshToken();
+      }, delay);
+    }
+    async function rtRefreshToken() {
+      if (!repVerified || !repSession) return false;
+      const fresh = await refreshRepSession(repSession);
+      if (!repVerified) return false; /* logged out meanwhile */
+      if (!fresh) {
+        rtScheduleTokenRefresh(30000);
+        return false;
+      }
+      try {
+        await verifyRepAdmin(fresh);
+      } catch (error) {
+        if (error && error.repCode === 'network') {
+          rtScheduleTokenRefresh(30000);
+        } else {
+          clearStoredSession();
+          updateRepUI();
+        }
+        return false;
+      }
+      if (!repVerified) return false;
+      /* storeSession -> rtOnSessionStored pushes the new JWT
+         to the channel and schedules the next refresh. */
+      storeSession(fresh);
+      return true;
+    }
+    function rtOnSessionStored(auth) {
+      if (!auth || !auth.access_token) return;
+      if (auth.access_token !== rtLastToken) {
+        rtLastToken = auth.access_token;
+        if (rtSocket && rtSocket.readyState === 1 &&
+            rtJoinRef) {
+          rtSend({
+            topic: RT_TOPIC,
+            event: 'access_token',
+            payload: { access_token: auth.access_token },
+            ref: rtNextRef(),
+            join_ref: rtJoinRef
+          });
+        }
+      }
+      rtScheduleTokenRefresh();
+    }
+    try {
+      window.addEventListener('online', () => {
+        if (rtWanted && repVerified && !rtJoined) {
+          startRealtimeOrders();
+        }
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && rtWanted && repVerified &&
+            !rtJoined) {
+          startRealtimeOrders();
+        }
+      });
+    } catch (_) {}
+    /* === realtime orders end === */
+
 
     function initRepUI() {
       if (document.getElementById('synergyRepBtn')) return;
@@ -3661,7 +4107,17 @@
       restoreOrder: histRestoreOrder,
       toggleDeletedOrders,
       historySyncStatus: () => histStatusText,
-      historyPendingCount: histPendingCount
+      historyPendingCount: histPendingCount,
+      startRealtimeOrders,
+      stopRealtimeOrders,
+      realtimeStatus: () => ({
+        joined: rtJoined,
+        connected: Boolean(rtSocket &&
+          rtSocket.readyState === 1),
+        wanted: rtWanted,
+        attempts: rtReconnectAttempts,
+        lastError: rtLastError
+      })
     };
 
     try { initRepUI(); } catch (_) { /* never break the storefront */ }
