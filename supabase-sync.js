@@ -892,6 +892,11 @@
     let ordersFetchInFlight = false;
     let ordersPollInFlight = false;
     let knownOrderIds = null;
+    /* Rep orders list cache: id -> {u, row}; signature of the
+       last rendered id+updated_at list, so the 2s refresh is a
+       tiny id/updated_at query and re-renders only on change. */
+    let repOrdersCache = {};
+    let repOrdersSignature = '';
 
     const repError = (message, code) => {
       const error = new Error(message);
@@ -1835,6 +1840,19 @@
         list.appendChild(row);
       });
     }
+    async function fetchRepOrderRowsByIds(ids) {
+      if (!ids.length) return [];
+      const quoted = ids.map(id =>
+        '"' + String(id).replace(/"/g, '') + '"').join(',');
+      const response = await fetch(SB_URL +
+        '/rest/v1/orders?select=*&id=in.(' +
+        encodeURIComponent(quoted) + ')', {
+        headers: ordersAuthHeaders()
+      });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const rows = await response.json();
+      return Array.isArray(rows) ? rows : [];
+    }
     async function refreshRepOrders() {
       const list = document.getElementById('synergyRepOrdersList');
       if (!list || !ordersListOpen) return false;
@@ -1845,7 +1863,43 @@
       if (ordersFetchInFlight) return false;
       ordersFetchInFlight = true;
       try {
-        const rows = await fetchRepOrders('*', 50);
+        /* Incremental: tiny id/updated_at probe first; full rows
+           (with lines jsonb) only for new/changed ids, and no
+           DOM re-render at all when nothing changed. */
+        const probe = await fetchRepOrders('id,updated_at', 50);
+        const signature = probe.map(row =>
+          row.id + '@' + (row.updated_at || '')).join('|');
+        if (signature === repOrdersSignature &&
+            document.getElementById('synergyRepOrdersStamp')) {
+          const stamp =
+            document.getElementById('synergyRepOrdersStamp');
+          const label = 'آخر تحديث ' +
+            ordersTimeLabel(new Date());
+          if (stamp.textContent !== label) {
+            stamp.textContent = label;
+          }
+          return true;
+        }
+        const needIds = probe.filter(row => {
+          const cached = repOrdersCache[String(row.id)];
+          return !cached || cached.u !== (row.updated_at || '');
+        }).map(row => String(row.id));
+        const fetched = await fetchRepOrderRowsByIds(needIds);
+        fetched.forEach(row => {
+          repOrdersCache[String(row.id)] =
+            { u: row.updated_at || '', row };
+        });
+        const nextCache = {};
+        const rows = [];
+        probe.forEach(entry => {
+          const cached = repOrdersCache[String(entry.id)];
+          if (cached) {
+            nextCache[String(entry.id)] = cached;
+            rows.push(cached.row);
+          }
+        });
+        repOrdersCache = nextCache;
+        repOrdersSignature = signature;
         if (knownOrderIds) {
           rows.forEach(row => knownOrderIds.add(String(row.id)));
         }
@@ -2036,6 +2090,7 @@
         if (window.localStorage.getItem(
             'synergy_history_tomb_guard_v1')) return;
         window.localStorage.removeItem(HIST_TOMB_KEY);
+        histTombCache = {};
         window.localStorage.setItem(
           'synergy_history_tomb_guard_v1', '1');
       } catch (_) {}
@@ -2085,37 +2140,80 @@
         window.localStorage.setItem(key, JSON.stringify(value));
       } catch (_) {}
     }
+    /* In-memory caches: the 2s tick must not JSON.parse the
+       225-entry state or re-hash every order. Snapshot hashes
+       are maintained by the mutation hook / merge; state and
+       tombstones are read once and written through. */
+    let histStateCache = null;
+    let histTombCache = null;
     function histReadState() {
+      if (histStateCache) return histStateCache;
       const state = histReadJson(HIST_STATE_KEY, null);
-      if (!state || typeof state !== 'object' ||
-          !state.known || typeof state.known !== 'object') {
-        return { known: {}, lastSyncAt: 0 };
+      histStateCache = (!state || typeof state !== 'object' ||
+          !state.known || typeof state.known !== 'object')
+        ? { known: {}, lastSyncAt: 0, watermark: 0 }
+        : state;
+      if (!histStateCache.watermark) {
+        histStateCache.watermark = 0;
       }
-      return state;
+      return histStateCache;
+    }
+    function histWriteState(state) {
+      histStateCache = state;
+      histWriteJson(HIST_STATE_KEY, state);
     }
     function histReadTombstones() {
+      if (histTombCache) return histTombCache;
       const tombs = histReadJson(HIST_TOMB_KEY, null);
-      return (tombs && typeof tombs === 'object' &&
+      histTombCache = (tombs && typeof tombs === 'object' &&
         !Array.isArray(tombs)) ? tombs : {};
+      return histTombCache;
     }
-    function histPendingCount() {
+    function histWriteTombstones(tombs) {
+      histTombCache = tombs;
+      histWriteJson(HIST_TOMB_KEY, tombs);
+    }
+    function histLocalHash(order) {
+      const id = String(order && order.id);
+      if (histSnapshot && histSnapshot[id]) {
+        return histSnapshot[id];
+      }
+      const hash = histHash(order);
+      if (histSnapshot) histSnapshot[id] = hash;
+      return hash;
+    }
+    function histPendingIds() {
       const list = histLocalList() || [];
       const known = histReadState().known;
-      let pending = Object.keys(histReadTombstones()).length;
+      const pending = [];
       list.forEach(order => {
         if (!order || order.id == null) return;
         const entry = known[String(order.id)];
-        if (!entry || entry.h !== histHash(order)) pending++;
+        const hash = histLocalHash(order);
+        if (!entry || entry.h !== hash) {
+          /* Orders the table cannot accept (no items / oversized)
+             are marked unfit for this exact hash so they do not
+             retrigger a full sync every 2s forever. */
+          if (entry && entry.unfit && entry.h === hash) return;
+          pending.push(String(order.id));
+        }
       });
       return pending;
     }
+    function histPendingCount() {
+      return histPendingIds().length +
+        Object.keys(histReadTombstones()).length;
+    }
     function histSetStatus(text) {
+      if (text === histStatusText) return;
       histStatusText = text;
       try {
         ['synergyHistSyncStatus', 'synergyRepHistSyncStatus']
           .forEach(id => {
             const el = document.getElementById(id);
-            if (el) el.textContent = text;
+            if (el && el.textContent !== text) {
+              el.textContent = text;
+            }
           });
       } catch (_) {}
     }
@@ -2131,7 +2229,8 @@
       }
       const last = histReadState().lastSyncAt;
       return '🔄 متزامن' + (last
-        ? ' ' + ordersTimeLabel(new Date(last)) : '');
+        ? ' ' + ordersTimeLabel(new Date(last)).slice(0, 5)
+        : '');
     }
     function histEnsureStatusEl() {
       try {
@@ -2200,7 +2299,8 @@
         });
         if (JSON.stringify(lines).length > 60000) {
           /* Slim oversized orders to the fields the record needs
-             to render/reopen; still better than not syncing. */
+             to render/reopen; still better than not syncing.
+             (One stringify for the size check, not per-field.) */
           lines = items.slice(0, 500).map((item, index) => {
             const line = {
               id: item.id, name: item.name, brand: item.brand,
@@ -2371,6 +2471,64 @@
       }
       return rows;
     }
+    /* Full rows only for the ids that actually changed. */
+    async function histFetchOrdersByIds(ids) {
+      const rows = [];
+      const unique = Array.from(new Set(ids.map(String)));
+      for (let i = 0; i < unique.length; i += 100) {
+        const chunk = unique.slice(i, i + 100);
+        const quoted = chunk.map(id =>
+          '"' + id.replace(/"/g, '') + '"').join(',');
+        const response = await fetch(SB_URL +
+          '/rest/v1/orders?select=*&id=in.(' +
+          encodeURIComponent(quoted) + ')', {
+          headers: ordersAuthHeaders()
+        });
+        if (!response.ok) {
+          throw new Error('HTTP ' + response.status);
+        }
+        const page = await response.json();
+        if (Array.isArray(page)) rows.push.apply(rows, page);
+      }
+      return rows;
+    }
+    /* Tiny probe: id/updated_at/deleted only. With a watermark
+       it returns just rows changed since then (idle tick = one
+       tiny query, usually an empty array); fullLight re-checks
+       every id to catch updates that did not bump updated_at. */
+    let histLastFullLightAt = 0;
+    async function histLightProbe(fullLight) {
+      const state = histReadState();
+      const watermark = state.watermark || 0;
+      const filter = (!fullLight && watermark)
+        ? '&updated_at=gt.' +
+          encodeURIComponent(new Date(watermark).toISOString())
+        : '';
+      const response = await fetch(SB_URL +
+        '/rest/v1/orders?select=id,updated_at,deleted' + filter +
+        '&order=updated_at.asc&limit=1000', {
+        headers: ordersAuthHeaders()
+      });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const rows = await response.json();
+      if (!Array.isArray(rows)) {
+        return { rows: [], changedIds: [], maxU: watermark };
+      }
+      const known = state.known;
+      const changedIds = [];
+      let maxU = watermark;
+      rows.forEach(row => {
+        const remoteU = Date.parse(row.updated_at || '') || 0;
+        if (remoteU > maxU) maxU = remoteU;
+        const entry = known[String(row.id)];
+        if (!entry || (entry.u || 0) < remoteU ||
+            Boolean(entry.d) !== Boolean(row.deleted)) {
+          changedIds.push(String(row.id));
+        }
+      });
+      if (fullLight) histLastFullLightAt = Date.now();
+      return { rows, changedIds, maxU };
+    }
     async function histUpsertRows(rows) {
       const failed = [];
       for (let i = 0; i < rows.length; i += 50) {
@@ -2408,7 +2566,7 @@
         }
       });
     }
-    function histApplyMerged(merged) {
+    function histApplyMerged(merged, changedIds, removeIds) {
       try { ordersHistoryList = merged; } catch (_) { return false; }
       histSuppressHook = true;
       try {
@@ -2417,20 +2575,45 @@
         }
       } catch (_) {}
       histSuppressHook = false;
-      histRefreshSnapshot();
+      /* Snapshot: only changed/removed ids, not all 225 hashes. */
+      if (!histSnapshot) histSnapshot = {};
+      (removeIds || []).forEach(id => {
+        delete histSnapshot[String(id)];
+      });
+      const changedSet = {};
+      (changedIds || []).forEach(id => {
+        changedSet[String(id)] = true;
+      });
+      merged.forEach(order => {
+        if (order && order.id != null &&
+            changedSet[String(order.id)]) {
+          histSnapshot[String(order.id)] = histHash(order);
+        }
+      });
       try {
         if (typeof updateOrderHistoryBadges === 'function') {
           updateOrderHistoryBadges();
         }
       } catch (_) {}
+      /* Re-render the history list only when it is on screen;
+         rendering 225 rows into a hidden modal every sync was
+         pure phone-CPU waste. It renders fresh on open. */
       try {
-        if (typeof renderOrderHistoryList === 'function') {
+        const modal = document.getElementById('orderHistoryModal');
+        const visible = modal &&
+          (modal.classList.contains('active') ||
+            modal.style.display === 'block' ||
+            modal.style.display === 'flex');
+        if (visible &&
+            typeof renderOrderHistoryList === 'function') {
           renderOrderHistoryList();
         }
       } catch (_) {}
       return true;
     }
-    async function syncHistory(reason) {
+    let histQueuedOpts = null;
+    async function syncHistory(reason, opts) {
+      opts = opts || {};
       if (!repVerified || !repSession ||
           !repSession.access_token) return false;
       const list = histLocalList();
@@ -2441,7 +2624,7 @@
            the owner's stored record. Wait for the load hook —
            never force it: a defaults-only list must not sync. */
         histLoadTries++;
-        setTimeout(() => syncHistory(reason), 700);
+        setTimeout(() => syncHistory(reason, opts), 700);
         return false;
       }
       if (typeof navigator !== 'undefined' &&
@@ -2451,38 +2634,111 @@
       }
       if (histSyncInFlight) {
         histSyncQueued = true;
+        if (opts.changedIds && opts.changedIds.length) {
+          const prev = (histQueuedOpts &&
+            histQueuedOpts.changedIds) || [];
+          histQueuedOpts = {
+            changedIds: prev.concat(opts.changedIds),
+            lightMaxU: Math.max(
+              (histQueuedOpts && histQueuedOpts.lightMaxU) || 0,
+              opts.lightMaxU || 0)
+          };
+        }
         return false;
       }
       histSyncInFlight = true;
-      histSetStatus('⏳ عم يزامن السجل…');
       try {
         histBackupOnce();
-        const remoteRows = await histFetchAllOrders();
         const state = histReadState();
         const known = state.known;
         const tombs = histReadTombstones();
+        const pendingIds = histPendingIds();
+        const full = Boolean(opts.full) ||
+          (!state.watermark && !Object.keys(known).length);
+        let changedIds = opts.changedIds || null;
+        let lightMaxU = opts.lightMaxU || 0;
+        if (!full && !changedIds) {
+          /* Login/modal/panel/mutation entry points: probe first
+             so an idle open costs one tiny query, not a full
+             pull of every order with its lines. */
+          const probe = await histLightProbe(!state.watermark);
+          changedIds = probe.changedIds;
+          lightMaxU = probe.maxU;
+          if (!changedIds.length && !pendingIds.length &&
+              !Object.keys(tombs).length) {
+            if (lightMaxU > (state.watermark || 0)) {
+              state.watermark = lightMaxU;
+              state.lastSyncAt = Date.now();
+              histWriteState(state);
+            }
+            histSetStatus(histIdleStatus());
+            return true;
+          }
+        }
+        histSetStatus('⏳ عم يزامن السجل…');
+        let remoteRows;
+        if (full) {
+          remoteRows = await histFetchAllOrders();
+        } else {
+          const fetchIds = (changedIds || [])
+            .concat(pendingIds)
+            .concat(Object.keys(tombs));
+          remoteRows = fetchIds.length
+            ? await histFetchOrdersByIds(fetchIds) : [];
+        }
         const localById = {};
         const startHashes = {};
         list.forEach(order => {
           if (order && order.id != null) {
             localById[String(order.id)] = order;
-            startHashes[String(order.id)] = histHash(order);
+            startHashes[String(order.id)] = histLocalHash(order);
           }
         });
         const remoteById = {};
+        let maxRemoteU = lightMaxU;
         remoteRows.forEach(row => {
           remoteById[String(row.id)] = row;
+          const remoteU = Date.parse(row.updated_at || '') || 0;
+          if (remoteU > maxRemoteU) maxRemoteU = remoteU;
         });
         const pushRows = [];
         const pushIds = [];
+        const queuedIds = {};
+        const pushUpdatedById = {};
         const applyById = {};
         const removeIds = {};
         const newKnown = Object.assign({}, known);
+        let stateDirty = false;
+        const setKnown = (id, entry) => {
+          const prev = newKnown[id];
+          if (!prev || prev.h !== entry.h ||
+              prev.u !== entry.u ||
+              Boolean(prev.d) !== Boolean(entry.d) ||
+              Boolean(prev.unfit) !== Boolean(entry.unfit)) {
+            newKnown[id] = entry;
+            stateDirty = true;
+          }
+        };
         const queuePush = (order, updatedMs) => {
-          const row = histLocalToRow(order, updatedMs);
-          if (!row) return false;
+          const id = String(order.id);
+          if (queuedIds[id]) return true;
+          /* updated_at = now so other devices' watermark probes
+             see the change on their next 2s tick. */
+          const rowUpdated = Math.max(updatedMs || 0, Date.now(),
+            (state.watermark || 0) + 1);
+          const row = histLocalToRow(order, rowUpdated);
+          if (!row) {
+            setKnown(id, {
+              h: startHashes[id] || histHash(order),
+              u: (known[id] && known[id].u) || 0,
+              unfit: 1
+            });
+            return false;
+          }
+          queuedIds[id] = true;
           pushRows.push(row);
-          pushIds.push(String(order.id));
+          pushIds.push(id);
+          pushUpdatedById[id] = rowUpdated;
           return true;
         };
         remoteRows.forEach(row => {
@@ -2494,18 +2750,18 @@
           if (row.deleted) {
             if (local) {
               const localChanged = !known[id] ||
-                known[id].h !== histHash(local);
+                known[id].h !== startHashes[id];
               if (localChanged &&
                   histEffectiveUpdated(local) > remoteU) {
                 queuePush(local, histEffectiveUpdated(local));
               } else {
                 removeIds[id] = true;
                 delete tombs[id];
-                newKnown[id] = { h: '', u: remoteU, d: 1 };
+                setKnown(id, { h: '', u: remoteU, d: 1 });
               }
             } else {
               delete tombs[id];
-              newKnown[id] = { h: '', u: remoteU, d: 1 };
+              setKnown(id, { h: '', u: remoteU, d: 1 });
             }
             return;
           }
@@ -2517,8 +2773,12 @@
                 deleted: true,
                 updated_at: new Date(tombMs).toISOString()
               });
-              pushRows.push(tombRow);
-              pushIds.push(id);
+              if (!queuedIds[id]) {
+                queuedIds[id] = true;
+                pushRows.push(tombRow);
+                pushIds.push(id);
+                pushUpdatedById[id] = tombMs;
+              }
             } else {
               delete tombs[id];
               applyById[id] = histRowToLocal(row);
@@ -2529,15 +2789,21 @@
             applyById[id] = histRowToLocal(row);
             return;
           }
-          const localHash = histHash(local);
+          const localHash = startHashes[id];
+          /* Fast path: known state already matches both sides —
+             no row conversion, no hashing of the remote copy. */
+          if (known[id] && known[id].h === localHash &&
+              (known[id].u || 0) >= remoteU) {
+            return;
+          }
           const remoteLocal = histRowToLocal(row);
           const remoteHash = histHash(remoteLocal);
           if (localHash === remoteHash) {
-            newKnown[id] = {
+            setKnown(id, {
               h: localHash,
               u: Math.max(remoteU,
                 (known[id] && known[id].u) || 0)
-            };
+            });
             return;
           }
           const localChanged = !known[id] ||
@@ -2546,8 +2812,7 @@
             known[id].h !== remoteHash ||
             (known[id].u || 0) < remoteU;
           if (localChanged && !remoteChanged) {
-            queuePush(local,
-              Math.max(histEffectiveUpdated(local), Date.now()));
+            queuePush(local, histEffectiveUpdated(local));
           } else if (remoteChanged && !localChanged) {
             applyById[id] = remoteLocal;
           } else if (histEffectiveUpdated(local) > remoteU) {
@@ -2556,30 +2821,42 @@
             applyById[id] = remoteLocal;
           }
         });
-        list.forEach(order => {
-          if (!order || order.id == null) return;
-          const id = String(order.id);
-          if (remoteById[id] || tombs[id]) return;
-          queuePush(order,
-            Math.max(histEffectiveUpdated(order), 1));
-        });
-        Object.keys(tombs).forEach(id => {
-          if (!remoteById[id] && !localById[id]) {
-            delete tombs[id];
-            delete newKnown[id];
-          }
-        });
+        if (full) {
+          list.forEach(order => {
+            if (!order || order.id == null) return;
+            const id = String(order.id);
+            if (remoteById[id] || tombs[id]) return;
+            queuePush(order, histEffectiveUpdated(order));
+          });
+          Object.keys(tombs).forEach(id => {
+            if (!remoteById[id] && !localById[id]) {
+              delete tombs[id];
+              delete newKnown[id];
+              stateDirty = true;
+            }
+          });
+        } else {
+          /* Incremental: push only locally-pending orders that
+             the remote-row pass did not already handle. Absence
+             from the fetched subset means nothing (never a
+             deletion, never a reason to push everything). */
+          pendingIds.forEach(id => {
+            if (remoteById[id] || tombs[id] || queuedIds[id]) {
+              return;
+            }
+            const order = localById[id];
+            if (order) {
+              queuePush(order, histEffectiveUpdated(order));
+            }
+          });
+        }
         /* Race guard: orders added/edited locally while the fetch
            was in flight must not be overwritten by this sync's
-           stale snapshot. Skip pushing changed-since-start ids;
-           the queued follow-up sync handles them. */
-        const currentNow = histLocalList() || list;
-        const currentHashById = {};
-        currentNow.forEach(order => {
-          if (order && order.id != null) {
-            currentHashById[String(order.id)] = histHash(order);
-          }
-        });
+           stale snapshot. The mutation hook keeps histSnapshot
+           current, so comparing against it is O(pushes), not
+           O(all orders). Skip changed-since-start ids; the
+           queued follow-up sync handles them. */
+        const currentHashById = histSnapshot || startHashes;
         const safePushRows = [];
         const safePushIds = [];
         pushRows.forEach((row, index) => {
@@ -2602,13 +2879,12 @@
           if (failedSet[id]) return;
           const local = localById[id];
           if (local && !tombs[id]) {
-            newKnown[id] = {
-              h: histHash(local),
-              u: Math.max(histEffectiveUpdated(local),
-                Date.now())
-            };
+            setKnown(id, {
+              h: startHashes[id],
+              u: pushUpdatedById[id] || Date.now()
+            });
           } else if (tombs[id]) {
-            newKnown[id] = { h: '', u: tombs[id], d: 1 };
+            setKnown(id, { h: '', u: tombs[id], d: 1 });
             delete tombs[id];
           }
         });
@@ -2618,57 +2894,88 @@
            edited during the sync survive; a remote deletion only
            removes an order unchanged since sync start. */
         const latestList = histLocalList() || list;
+        const latestById = {};
+        latestList.forEach(order => {
+          if (order && order.id != null) {
+            latestById[String(order.id)] = order;
+          }
+        });
         let merged = latestList.filter(order => {
           if (!order) return false;
           const id = String(order.id);
           if (!removeIds[id]) return true;
           if (startHashes[id] &&
-              histHash(order) !== startHashes[id]) {
+              currentHashById[id] !== startHashes[id]) {
             histSyncQueued = true;
             return true;
           }
           return false;
         });
+        const mergedIndex = {};
+        merged.forEach((order, index) => {
+          if (order && order.id != null) {
+            mergedIndex[String(order.id)] = index;
+          }
+        });
         Object.keys(applyById).forEach(id => {
           const incoming = applyById[id];
-          const currentLocal = merged.find(order =>
-            String(order.id) === id);
-          if (currentLocal && startHashes[id] &&
-              histHash(currentLocal) !== startHashes[id]) {
+          if (latestById[id] && startHashes[id] &&
+              currentHashById[id] !== startHashes[id]) {
             histSyncQueued = true;
             return;
           }
-          const index = merged.findIndex(order =>
-            String(order.id) === id);
-          if (index !== -1) {
-            merged[index] = incoming;
+          if (id in mergedIndex) {
+            merged[mergedIndex[id]] = incoming;
           } else {
             const ts = histOrderTimestamp(incoming);
             let insertAt = merged.findIndex(order =>
               histOrderTimestamp(order) < ts);
             if (insertAt === -1) insertAt = merged.length;
             merged.splice(insertAt, 0, incoming);
+            /* Indexes after insertAt shifted; rebuild lazily by
+               clearing — applies are normally a handful. */
+            Object.keys(mergedIndex).forEach(key => {
+              if (mergedIndex[key] >= insertAt) {
+                mergedIndex[key]++;
+              }
+            });
+            mergedIndex[id] = insertAt;
           }
-          newKnown[id] = {
+          setKnown(id, {
             h: histHash(incoming),
             u: histEffectiveUpdated(incoming)
-          };
+          });
         });
         if (Object.keys(applyById).length ||
             Object.keys(removeIds).length) {
-          histApplyMerged(merged);
-        } else {
-          histRefreshSnapshot();
+          histApplyMerged(merged, Object.keys(applyById),
+            Object.keys(removeIds));
         }
-        histWriteJson(HIST_TOMB_KEY, tombs);
+        histWriteTombstones(tombs);
         state.known = newKnown;
-        state.lastSyncAt = Date.now();
-        histWriteJson(HIST_STATE_KEY, state);
+        if (maxRemoteU > (state.watermark || 0)) {
+          state.watermark = maxRemoteU;
+          stateDirty = true;
+        }
+        const nowMs = Date.now();
+        if (stateDirty || nowMs - (state.lastSyncAt || 0) >
+            60000) {
+          state.lastSyncAt = nowMs;
+          histWriteState(state);
+        } else {
+          state.lastSyncAt = nowMs;
+          histStateCache = state;
+        }
         histSetStatus(failed.length
           ? '⚠️ تعذرت مزامنة ' + failed.length +
             ' طلب — بينعاد تلقائياً'
           : histIdleStatus());
-        if (ordersListOpen) refreshRepOrders();
+        if (ordersListOpen &&
+            (safePushIds.length ||
+              Object.keys(applyById).length ||
+              Object.keys(removeIds).length)) {
+          refreshRepOrders();
+        }
         return !failed.length;
       } catch (error) {
         histSetStatus('⚠️ تعذرت مزامنة السجل (' +
@@ -2678,7 +2985,15 @@
         histSyncInFlight = false;
         if (histSyncQueued) {
           histSyncQueued = false;
-          scheduleHistorySync();
+          const queued = histQueuedOpts;
+          histQueuedOpts = null;
+          if (queued && queued.changedIds &&
+              queued.changedIds.length) {
+            setTimeout(() => syncHistory('queued', queued),
+              HIST_SYNC_DEBOUNCE_MS);
+          } else {
+            scheduleHistorySync();
+          }
         }
       }
     }
@@ -2707,22 +3022,23 @@
     async function histLightCheckInner() {
       if (histPendingCount() > 0) return syncHistory('pending');
       try {
-        const response = await fetch(SB_URL +
-          '/rest/v1/orders?select=id,updated_at,deleted' +
-          '&order=updated_at.desc&limit=1000', {
-          headers: ordersAuthHeaders()
-        });
-        if (!response.ok) return false;
-        const rows = await response.json();
-        if (!Array.isArray(rows)) return false;
-        const known = histReadState().known;
-        const changed = rows.some(row => {
-          const entry = known[String(row.id)];
-          const remoteU = Date.parse(row.updated_at || '') || 0;
-          return !entry || (entry.u || 0) < remoteU ||
-            Boolean(entry.d) !== Boolean(row.deleted);
-        });
-        if (changed) return syncHistory('light-check');
+        /* Idle tick: one tiny watermark probe (usually []).
+           Every 5 minutes a full id-only reconciliation catches
+           any update that did not bump updated_at. */
+        const fullLight = !histReadState().watermark ||
+          Date.now() - histLastFullLightAt > 5 * 60 * 1000;
+        const probe = await histLightProbe(fullLight);
+        if (probe.changedIds.length) {
+          return syncHistory('light-check', {
+            changedIds: probe.changedIds,
+            lightMaxU: probe.maxU
+          });
+        }
+        const state = histReadState();
+        if (probe.maxU > (state.watermark || 0)) {
+          state.watermark = probe.maxU;
+          histWriteState(state);
+        }
         return true;
       } catch (_) { return false; }
     }
@@ -2745,8 +3061,8 @@
         const hash = histHash(order);
         current[id] = hash;
         if (histSnapshot[id] !== hash) {
+          /* Hash excludes _syncUpdatedAt, so no re-hash needed. */
           order._syncUpdatedAt = now;
-          current[id] = histHash(order);
           changed = true;
           addedOrChanged++;
         }
@@ -2761,7 +3077,7 @@
       if (explicitRemoved.length) {
         const tombs = histReadTombstones();
         explicitRemoved.forEach(id => { tombs[id] = now; });
-        histWriteJson(HIST_TOMB_KEY, tombs);
+        histWriteTombstones(tombs);
         changed = true;
       } else if (removed.length) {
         changed = true;
@@ -2776,7 +3092,8 @@
         }
       } catch (_) {}
       histSuppressHook = false;
-      histRefreshSnapshot();
+      /* histSnapshot already = current; re-hashing all orders
+         here was a second full pass on every local save. */
       scheduleHistorySync();
     }
     function installHistoryHooks() {
@@ -2932,10 +3249,10 @@
       if (failed.length) return false;
       const tombs = histReadTombstones();
       delete tombs[String(row.id)];
-      histWriteJson(HIST_TOMB_KEY, tombs);
+      histWriteTombstones(tombs);
       const state = histReadState();
       delete state.known[String(row.id)];
-      histWriteJson(HIST_STATE_KEY, state);
+      histWriteState(state);
       /* Merge back into the local record immediately. */
       const local = histRowToLocal(restored);
       const list = (histLocalList() || []).slice();
