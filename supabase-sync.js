@@ -2468,5 +2468,644 @@
   })();
   /* === pwa install end === */
 
+  /* ================= Site QR (رمز QR للموقع) =================
+     Owner asked for the QR "من قلب الموقع": a header button for
+     everyone that opens a modal with a big QR of the storefront
+     URL, share + PNG download. The QR encoder below is embedded
+     (byte mode, error-correction level M, versions 1-10) so it
+     works fully offline in the installed app — no CDN, no
+     network. URL is location.origin + pathname so it stays
+     correct if the site ever moves. */
+  /* === site qr start === */
+  (function siteQr() {
+    /* ---- QR encoder (byte mode, EC level M, versions 1-10) ---- */
+    // Per version: [total codewords, EC codewords per block,
+    // [[block count, data codewords each], ...] groups]
+    const QR_TABLE_M = [
+      null,
+      [26, 10, [[1, 16]]],
+      [44, 16, [[1, 28]]],
+      [70, 26, [[1, 44]]],
+      [100, 18, [[2, 32]]],
+      [134, 24, [[2, 43]]],
+      [172, 16, [[4, 27]]],
+      [196, 18, [[4, 31]]],
+      [242, 22, [[2, 38], [2, 39]]],
+      [292, 22, [[3, 36], [2, 37]]],
+      [346, 26, [[4, 43], [1, 44]]]
+    ];
+    const QR_ALIGN = [
+      null, [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34],
+      [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]
+    ];
+    const QR_REMAINDER = [0, 0, 7, 7, 7, 7, 7, 0, 0, 0, 0];
+
+    // GF(256) tables, primitive polynomial x^8+x^4+x^3+x^2+1.
+    const GF_EXP = new Array(512);
+    const GF_LOG = new Array(256);
+    (function initGf() {
+      let x = 1;
+      for (let i = 0; i < 255; i++) {
+        GF_EXP[i] = x;
+        GF_LOG[x] = i;
+        x <<= 1;
+        if (x & 0x100) x ^= 0x11d;
+      }
+      for (let i = 255; i < 512; i++) GF_EXP[i] = GF_EXP[i - 255];
+    })();
+    function gfMul(a, b) {
+      return (a && b) ? GF_EXP[GF_LOG[a] + GF_LOG[b]] : 0;
+    }
+    function rsGenerator(degree) {
+      let poly = [1];
+      for (let i = 0; i < degree; i++) {
+        const next = new Array(poly.length + 1).fill(0);
+        for (let j = 0; j < poly.length; j++) {
+          next[j] ^= gfMul(poly[j], GF_EXP[i]);
+          next[j + 1] ^= poly[j];
+        }
+        poly = next;
+      }
+      return poly; // coefficients, lowest degree first
+    }
+    function rsEc(data, ecLen) {
+      const gen = rsGenerator(ecLen);
+      const res = new Array(ecLen).fill(0);
+      for (const byte of data) {
+        const factor = byte ^ res.shift();
+        res.push(0);
+        for (let i = 0; i < ecLen; i++) {
+          res[i] ^= gfMul(gen[ecLen - 1 - i], factor);
+        }
+      }
+      return res;
+    }
+
+    function utf8Bytes(text) {
+      const bytes = [];
+      for (const ch of String(text)) {
+        const cp = ch.codePointAt(0);
+        if (cp < 0x80) bytes.push(cp);
+        else if (cp < 0x800) {
+          bytes.push(0xc0 | (cp >> 6), 0x80 | (cp & 0x3f));
+        } else if (cp < 0x10000) {
+          bytes.push(0xe0 | (cp >> 12),
+            0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
+        } else {
+          bytes.push(0xf0 | (cp >> 18),
+            0x80 | ((cp >> 12) & 0x3f),
+            0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
+        }
+      }
+      return bytes;
+    }
+
+    function dataCapacity(version) {
+      return QR_TABLE_M[version][2]
+        .reduce((sum, [count, each]) => sum + count * each, 0);
+    }
+    function pickVersion(byteLen) {
+      for (let v = 1; v <= 10; v++) {
+        const lenBits = v >= 10 ? 16 : 8;
+        if (4 + lenBits + byteLen * 8 <= dataCapacity(v) * 8) {
+          return v;
+        }
+      }
+      throw new Error('النص طويل كتير لرمز QR');
+    }
+
+    function buildCodewords(bytes, version) {
+      const bits = [];
+      const push = (value, len) => {
+        for (let i = len - 1; i >= 0; i--) {
+          bits.push((value >> i) & 1);
+        }
+      };
+      push(0x4, 4); // byte mode
+      push(bytes.length, version >= 10 ? 16 : 8);
+      bytes.forEach(b => push(b, 8));
+      const capacityBits = dataCapacity(version) * 8;
+      push(0, Math.min(4, capacityBits - bits.length));
+      while (bits.length % 8) bits.push(0);
+      const pads = [0xec, 0x11];
+      for (let i = 0; bits.length < capacityBits; i++) {
+        push(pads[i % 2], 8);
+      }
+      const data = [];
+      for (let i = 0; i < bits.length; i += 8) {
+        let byte = 0;
+        for (let j = 0; j < 8; j++) byte = (byte << 1) | bits[i + j];
+        data.push(byte);
+      }
+      // Split into blocks, compute EC, interleave data then EC.
+      const [, ecLen, groups] = QR_TABLE_M[version];
+      const blocks = [];
+      let offset = 0;
+      for (const [count, each] of groups) {
+        for (let i = 0; i < count; i++) {
+          const block = data.slice(offset, offset + each);
+          offset += each;
+          blocks.push({ data: block, ec: rsEc(block, ecLen) });
+        }
+      }
+      const out = [];
+      const maxData = Math.max(...blocks.map(b => b.data.length));
+      for (let i = 0; i < maxData; i++) {
+        for (const b of blocks) {
+          if (i < b.data.length) out.push(b.data[i]);
+        }
+      }
+      for (let i = 0; i < ecLen; i++) {
+        for (const b of blocks) out.push(b.ec[i]);
+      }
+      return out;
+    }
+
+    function bchRemainder(value, generator, degree) {
+      let rem = value;
+      for (let i = 0; i < degree; i++) {
+        rem = (rem << 1) ^ (((rem >> (degree - 1)) & 1)
+          ? generator : 0);
+      }
+      return rem;
+    }
+    function formatBits(mask) {
+      const data = (0x0 << 3) | mask; // EC level M indicator = 00
+      const rem = bchRemainder(data, 0x537, 10);
+      return ((data << 10) | rem) ^ 0x5412;
+    }
+    function versionBits(version) {
+      const rem = bchRemainder(version, 0x1f25, 12);
+      return (version << 12) | rem;
+    }
+
+    function buildMatrix(version, codewords) {
+      const size = version * 4 + 17;
+      const modules = Array.from({ length: size },
+        () => new Array(size).fill(null));
+      const set = (x, y, dark) => {
+        if (x >= 0 && x < size && y >= 0 && y < size) {
+          modules[y][x] = !!dark;
+        }
+      };
+      // Timing patterns.
+      for (let i = 0; i < size; i++) {
+        set(i, 6, i % 2 === 0);
+        set(6, i, i % 2 === 0);
+      }
+      // Finder patterns with separators.
+      const finder = (cx, cy) => {
+        for (let dy = -4; dy <= 4; dy++) {
+          for (let dx = -4; dx <= 4; dx++) {
+            const dist = Math.max(Math.abs(dx), Math.abs(dy));
+            set(cx + dx, cy + dy, dist !== 2 && dist !== 4);
+          }
+        }
+      };
+      finder(3, 3);
+      finder(size - 4, 3);
+      finder(3, size - 4);
+      // Alignment patterns.
+      const centers = QR_ALIGN[version];
+      for (const cy of centers) {
+        for (const cx of centers) {
+          const corner = (cx === centers[0] && cy === centers[0]) ||
+            (cx === centers[0] && cy === centers[centers.length - 1]) ||
+            (cx === centers[centers.length - 1] &&
+              cy === centers[0]);
+          if (corner) continue;
+          for (let dy = -2; dy <= 2; dy++) {
+            for (let dx = -2; dx <= 2; dx++) {
+              set(cx + dx, cy + dy,
+                Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+            }
+          }
+        }
+      }
+      // Reserve format info areas (+ dark module).
+      for (let i = 0; i < 9; i++) {
+        if (modules[8][i] === null) modules[8][i] = false;
+        if (modules[i][8] === null) modules[i][8] = false;
+      }
+      for (let i = 0; i < 8; i++) {
+        modules[8][size - 1 - i] = false;
+        modules[size - 1 - i][8] = false;
+      }
+      modules[size - 8][8] = true; // dark module
+      // Version info areas.
+      if (version >= 7) {
+        for (let i = 0; i < 6; i++) {
+          for (let j = 0; j < 3; j++) {
+            modules[i][size - 11 + j] = false;
+            modules[size - 11 + j][i] = false;
+          }
+        }
+      }
+      // Data bits in zigzag, skipping column 6.
+      const bits = [];
+      codewords.forEach(byte => {
+        for (let i = 7; i >= 0; i--) bits.push((byte >> i) & 1);
+      });
+      for (let i = 0; i < QR_REMAINDER[version]; i++) bits.push(0);
+      let bitIndex = 0;
+      for (let right = size - 1; right >= 1; right -= 2) {
+        if (right === 6) right = 5;
+        for (let vert = 0; vert < size; vert++) {
+          for (let j = 0; j < 2; j++) {
+            const x = right - j;
+            const upward = ((right + 1) & 2) === 0;
+            const y = upward ? size - 1 - vert : vert;
+            if (modules[y][x] === null) {
+              modules[y][x] = bitIndex < bits.length
+                ? bits[bitIndex++] === 1 : false;
+            }
+          }
+        }
+      }
+      return modules;
+    }
+
+    const MASKS = [
+      (x, y) => (x + y) % 2 === 0,
+      (x, y) => y % 2 === 0,
+      x => x % 3 === 0,
+      (x, y) => (x + y) % 3 === 0,
+      (x, y) => (Math.floor(y / 2) + Math.floor(x / 3)) % 2 === 0,
+      (x, y) => ((x * y) % 2) + ((x * y) % 3) === 0,
+      (x, y) => (((x * y) % 2) + ((x * y) % 3)) % 2 === 0,
+      (x, y) => (((x + y) % 2) + ((x * y) % 3)) % 2 === 0
+    ];
+
+    function applyMaskAndFormat(base, version, mask) {
+      const size = base.length;
+      const modules = base.map(row => row.slice());
+      // Rebuild function-pattern map to know which cells are data:
+      // a cell is data iff it was null before data placement, which
+      // we recompute by masking only cells not in function areas.
+      const isFunction = functionMap(version);
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          if (!isFunction[y][x] && MASKS[mask](x, y)) {
+            modules[y][x] = !modules[y][x];
+          }
+        }
+      }
+      // Format info, both copies.
+      const bits = formatBits(mask);
+      const get = i => ((bits >> i) & 1) === 1;
+      for (let i = 0; i <= 5; i++) modules[i][8] = get(i);
+      modules[7][8] = get(6);
+      modules[8][8] = get(7);
+      modules[8][7] = get(8);
+      for (let i = 9; i < 15; i++) modules[8][14 - i] = get(i);
+      for (let i = 0; i < 8; i++) {
+        modules[8][size - 1 - i] = get(i);
+      }
+      for (let i = 8; i < 15; i++) {
+        modules[size - 15 + i][8] = get(i);
+      }
+      modules[size - 8][8] = true;
+      // Version info.
+      if (version >= 7) {
+        const vbits = versionBits(version);
+        for (let i = 0; i < 18; i++) {
+          const dark = ((vbits >> i) & 1) === 1;
+          modules[Math.floor(i / 3)][size - 11 + (i % 3)] = dark;
+          modules[size - 11 + (i % 3)][Math.floor(i / 3)] = dark;
+        }
+      }
+      return modules;
+    }
+
+    function functionMap(version) {
+      const size = version * 4 + 17;
+      const map = Array.from({ length: size },
+        () => new Array(size).fill(false));
+      const mark = (x, y) => {
+        if (x >= 0 && x < size && y >= 0 && y < size) map[y][x] = true;
+      };
+      for (let i = 0; i < size; i++) { mark(i, 6); mark(6, i); }
+      const finder = (cx, cy) => {
+        for (let dy = -4; dy <= 4; dy++) {
+          for (let dx = -4; dx <= 4; dx++) mark(cx + dx, cy + dy);
+        }
+      };
+      finder(3, 3);
+      finder(size - 4, 3);
+      finder(3, size - 4);
+      const centers = QR_ALIGN[version];
+      for (const cy of centers) {
+        for (const cx of centers) {
+          const corner = (cx === centers[0] && cy === centers[0]) ||
+            (cx === centers[0] && cy === centers[centers.length - 1]) ||
+            (cx === centers[centers.length - 1] &&
+              cy === centers[0]);
+          if (corner) continue;
+          for (let dy = -2; dy <= 2; dy++) {
+            for (let dx = -2; dx <= 2; dx++) mark(cx + dx, cy + dy);
+          }
+        }
+      }
+      for (let i = 0; i < 9; i++) { mark(i, 8); mark(8, i); }
+      for (let i = 0; i < 8; i++) {
+        mark(size - 1 - i, 8);
+        mark(8, size - 1 - i);
+      }
+      if (version >= 7) {
+        for (let i = 0; i < 6; i++) {
+          for (let j = 0; j < 3; j++) {
+            mark(size - 11 + j, i);
+            mark(i, size - 11 + j);
+          }
+        }
+      }
+      return map;
+    }
+
+    function penalty(modules) {
+      const size = modules.length;
+      let score = 0;
+      const runPenalty = line => {
+        let run = 1;
+        for (let i = 1; i <= line.length; i++) {
+          if (i < line.length && line[i] === line[i - 1]) run++;
+          else {
+            if (run >= 5) score += 3 + (run - 5);
+            run = 1;
+          }
+        }
+      };
+      for (let y = 0; y < size; y++) {
+        runPenalty(modules[y]);
+        runPenalty(modules.map(row => row[y]));
+      }
+      for (let y = 0; y < size - 1; y++) {
+        for (let x = 0; x < size - 1; x++) {
+          const c = modules[y][x];
+          if (c === modules[y][x + 1] && c === modules[y + 1][x] &&
+              c === modules[y + 1][x + 1]) score += 3;
+        }
+      }
+      const pattern = [true, false, true, true, true, false, true,
+        false, false, false, false];
+      const patternRev = pattern.slice().reverse();
+      const matchAt = (line, at, pat) =>
+        pat.every((v, i) => line[at + i] === v);
+      for (let y = 0; y < size; y++) {
+        const row = modules[y];
+        const col = modules.map(r => r[y]);
+        for (let i = 0; i + 11 <= size; i++) {
+          if (matchAt(row, i, pattern) ||
+              matchAt(row, i, patternRev)) score += 40;
+          if (matchAt(col, i, pattern) ||
+              matchAt(col, i, patternRev)) score += 40;
+        }
+      }
+      let dark = 0;
+      modules.forEach(row => row.forEach(c => { if (c) dark++; }));
+      const percent = dark * 100 / (size * size);
+      score += Math.floor(Math.abs(percent - 50) / 5) * 10;
+      return score;
+    }
+
+    function encodeQr(text) {
+      const bytes = utf8Bytes(text);
+      const version = pickVersion(bytes.length);
+      const codewords = buildCodewords(bytes, version);
+      const base = buildMatrix(version, codewords);
+      let best = null;
+      let bestScore = Infinity;
+      for (let mask = 0; mask < 8; mask++) {
+        const candidate = applyMaskAndFormat(base, version, mask);
+        const score = penalty(candidate);
+        if (score < bestScore) {
+          bestScore = score;
+          best = { version, mask, modules: candidate };
+        }
+      }
+      return best;
+    }
+
+    /* ---- UI ---- */
+    const SITE_NAME = 'سينرجي للتوزيع';
+    function siteUrl() {
+      try {
+        if (window.location.protocol === 'http:' ||
+            window.location.protocol === 'https:') {
+          return window.location.origin + window.location.pathname;
+        }
+      } catch (_) {}
+      return 'https://essa332211-source.github.io/' +
+        'synergy-catalog-site/';
+    }
+    function toast(message) {
+      try {
+        if (typeof showToast === 'function') showToast(message);
+      } catch (_) {}
+    }
+
+    let overlay = null;
+    let canvas = null;
+    let currentQr = null;
+
+    function drawQr(targetCanvas, qr, withCaption) {
+      const modules = qr.modules;
+      const count = modules.length;
+      const quiet = 4;
+      const scale = withCaption ? 24 : 16;
+      const qrSize = (count + quiet * 2) * scale;
+      const captionH = withCaption ? 150 : 0;
+      targetCanvas.width = qrSize;
+      targetCanvas.height = qrSize + captionH;
+      const ctx = targetCanvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, targetCanvas.width, targetCanvas.height);
+      ctx.fillStyle = '#0b1120';
+      for (let y = 0; y < count; y++) {
+        for (let x = 0; x < count; x++) {
+          if (modules[y][x]) {
+            ctx.fillRect((x + quiet) * scale, (y + quiet) * scale,
+              scale, scale);
+          }
+        }
+      }
+      if (withCaption) {
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#0b1120';
+        ctx.font = '900 54px sans-serif';
+        ctx.fillText(SITE_NAME, qrSize / 2, qrSize + 62);
+        ctx.fillStyle = '#ea580c';
+        ctx.font = '700 30px sans-serif';
+        ctx.fillText(siteUrl().replace(/^https?:\/\//, ''),
+          qrSize / 2, qrSize + 112);
+      }
+      return targetCanvas;
+    }
+
+    function openQr() {
+      if (!overlay) return;
+      try {
+        currentQr = encodeQr(siteUrl());
+        drawQr(canvas, currentQr, false);
+        const urlEl = document.getElementById('synergyQrUrl');
+        if (urlEl) urlEl.textContent = siteUrl();
+      } catch (_) {
+        toast('⚠️ ما قدرنا نولّد رمز QR');
+        return;
+      }
+      overlay.style.display = 'flex';
+      overlay.classList.add('active');
+    }
+    function closeQr() {
+      if (!overlay) return;
+      overlay.style.display = 'none';
+      overlay.classList.remove('active');
+    }
+
+    async function copyLink() {
+      const url = siteUrl();
+      try {
+        if (window.navigator.clipboard &&
+            window.navigator.clipboard.writeText) {
+          await window.navigator.clipboard.writeText(url);
+          toast('✅ اننسخ رابط الموقع');
+          return 'clipboard';
+        }
+        throw new Error('no clipboard');
+      } catch (_) {
+        try {
+          const area = document.createElement('textarea');
+          area.value = url;
+          area.style.position = 'fixed';
+          area.style.opacity = '0';
+          document.body.appendChild(area);
+          area.select();
+          document.execCommand('copy');
+          area.remove();
+          toast('✅ اننسخ رابط الموقع');
+          return 'execCommand';
+        } catch (__) {
+          toast('⚠️ ما قدرنا ننسخ الرابط');
+          return 'failed';
+        }
+      }
+    }
+    async function shareSite() {
+      const url = siteUrl();
+      if (window.navigator.share) {
+        try {
+          await window.navigator.share({
+            title: SITE_NAME,
+            text: 'كتالوج ' + SITE_NAME + ' — اطلب من الموقع مباشرة',
+            url
+          });
+          return 'shared';
+        } catch (error) {
+          if (error && error.name === 'AbortError') return 'aborted';
+          return copyLink();
+        }
+      }
+      return copyLink();
+    }
+    function downloadQr() {
+      try {
+        const qr = currentQr || encodeQr(siteUrl());
+        const out = document.createElement('canvas');
+        drawQr(out, qr, true);
+        const link = document.createElement('a');
+        link.download = 'synergy-site-qr.png';
+        link.href = out.toDataURL('image/png');
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        toast('✅ نزلت صورة رمز QR');
+        return 'downloaded';
+      } catch (_) {
+        toast('⚠️ ما قدرنا ننزّل الصورة');
+        return 'failed';
+      }
+    }
+
+    try {
+      if (!document.getElementById('synergyQrBtn')) {
+        const style = document.createElement('style');
+        style.id = 'synergyQrStyles';
+        style.textContent = `
+          #synergyQrBtn{white-space:nowrap;padding:6px 10px !important;font-size:0.82rem !important;font-weight:900;border-color:rgba(255,120,40,0.55) !important}
+          #synergyQrOverlay{z-index:10002;display:none;align-items:center;justify-content:center}
+          #synergyQrPanel{width:min(360px,calc(100vw - 24px));background:linear-gradient(160deg,#0f172a,#1e293b);color:#f8fafc;border:1px solid rgba(255,120,40,0.45);border-radius:18px;padding:20px 18px;direction:rtl;font-family:inherit;box-shadow:0 18px 50px rgba(0,0,0,0.5);text-align:center}
+          #synergyQrPanel h2{font-size:1.05rem;font-weight:900;margin:0 0 12px}
+          #synergyQrCanvas{width:min(280px,72vw);height:auto;background:#fff;border-radius:14px;padding:8px;box-sizing:border-box}
+          #synergyQrName{font-size:1rem;font-weight:900;margin-top:12px}
+          #synergyQrUrl{font-size:0.72rem;color:#fdba74;direction:ltr;word-break:break-all;margin-top:2px}
+        `;
+        document.head.appendChild(style);
+
+        const qrButton = document.createElement('button');
+        qrButton.type = 'button';
+        qrButton.id = 'synergyQrBtn';
+        qrButton.className = 'btn-header';
+        qrButton.textContent = '📷 QR';
+        qrButton.title = 'رمز QR للموقع';
+        qrButton.setAttribute('aria-label', 'رمز QR للموقع');
+        qrButton.addEventListener('click', openQr);
+        const headerActions = document.querySelector('.header-actions');
+        if (headerActions) {
+          const repBtn = document.getElementById('synergyRepBtn');
+          if (repBtn && repBtn.parentNode === headerActions) {
+            headerActions.insertBefore(qrButton, repBtn);
+          } else {
+            headerActions.appendChild(qrButton);
+          }
+        } else {
+          document.body.appendChild(qrButton);
+        }
+
+        overlay = document.createElement('div');
+        overlay.id = 'synergyQrOverlay';
+        overlay.className = 'modal-overlay';
+        overlay.innerHTML =
+          '<section id="synergyQrPanel" role="dialog" ' +
+          'aria-modal="true" aria-label="رمز QR للموقع">' +
+          '<h2>امسح الرمز لفتح كتالوج سينرجي</h2>' +
+          '<canvas id="synergyQrCanvas" width="656" ' +
+          'height="656"></canvas>' +
+          '<div id="synergyQrName">' + SITE_NAME + '</div>' +
+          '<div id="synergyQrUrl"></div>' +
+          '<button type="button" class="synergy-rep-primary" ' +
+          'id="synergyQrShare">📤 مشاركة</button>' +
+          '<button type="button" class="synergy-rep-ghost" ' +
+          'id="synergyQrDownload">⬇️ تنزيل الصورة</button>' +
+          '<button type="button" class="synergy-rep-ghost" ' +
+          'id="synergyQrClose">إغلاق</button>' +
+          '</section>';
+        document.body.appendChild(overlay);
+        canvas = document.getElementById('synergyQrCanvas');
+        overlay.addEventListener('click', event => {
+          if (event.target === overlay) closeQr();
+        });
+        document.addEventListener('keydown', event => {
+          if (event.key === 'Escape') closeQr();
+        });
+        document.getElementById('synergyQrClose')
+          .addEventListener('click', closeQr);
+        document.getElementById('synergyQrShare')
+          .addEventListener('click', () => { shareSite(); });
+        document.getElementById('synergyQrDownload')
+          .addEventListener('click', downloadQr);
+      }
+    } catch (_) { /* QR must never break the storefront */ }
+
+    window.__synergyQR = {
+      encode: encodeQr,
+      open: openQr,
+      close: closeQr,
+      share: shareSite,
+      download: downloadQr,
+      getUrl: siteUrl
+    };
+  })();
+  /* === site qr end === */
+
   showSession();
 })();
