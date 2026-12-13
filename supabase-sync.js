@@ -2008,6 +2008,38 @@
     let histStatusText = '';
     let histLoaded = false;
     let histLoadTries = 0;
+    /* Explicit-delete intent only. Absence from the local list is
+       NEVER a deletion by itself: a device that has not pulled an
+       order yet, a stale/reloaded list, or a merge race must not
+       tombstone orders created elsewhere (2026-12-13 incident:
+       today's orders vanished from both devices). Only ids marked
+       here by the page's own delete/clear actions may tombstone. */
+    const histExplicitDeletes = {};
+    function histMarkExplicitDelete(ids) {
+      const expires = Date.now() + 2 * 60 * 1000;
+      (Array.isArray(ids) ? ids : [ids]).forEach(id => {
+        if (id != null) histExplicitDeletes[String(id)] = expires;
+      });
+    }
+    function histIsExplicitDelete(id) {
+      const expires = histExplicitDeletes[String(id)] || 0;
+      if (expires && expires > Date.now()) return true;
+      delete histExplicitDeletes[String(id)];
+      return false;
+    }
+    /* Tombstones persisted by the pre-guard build may be bogus
+       absence-deletions; drop them once so they cannot delete
+       anything on the next sync. Genuine explicit deletes made
+       after this build recreate their tombstones. */
+    function histGuardLegacyTombstones() {
+      try {
+        if (window.localStorage.getItem(
+            'synergy_history_tomb_guard_v1')) return;
+        window.localStorage.removeItem(HIST_TOMB_KEY);
+        window.localStorage.setItem(
+          'synergy_history_tomb_guard_v1', '1');
+      } catch (_) {}
+    }
 
     function histLocalList() {
       try {
@@ -2404,15 +2436,13 @@
       const list = histLocalList();
       if (!list) return false;
       if (!histLoaded) {
-        /* Page loads stored history async after DOMContentLoaded;
+        /* Page loads stored history after DOMContentLoaded;
            syncing the embedded defaults before that could overwrite
-           the owner's stored record. Wait for the load hook. */
-        if (histLoadTries++ > 20) {
-          histLoaded = true;
-        } else {
-          setTimeout(() => syncHistory(reason), 700);
-          return false;
-        }
+           the owner's stored record. Wait for the load hook —
+           never force it: a defaults-only list must not sync. */
+        histLoadTries++;
+        setTimeout(() => syncHistory(reason), 700);
+        return false;
       }
       if (typeof navigator !== 'undefined' &&
           navigator.onLine === false) {
@@ -2432,9 +2462,11 @@
         const known = state.known;
         const tombs = histReadTombstones();
         const localById = {};
+        const startHashes = {};
         list.forEach(order => {
           if (order && order.id != null) {
             localById[String(order.id)] = order;
+            startHashes[String(order.id)] = histHash(order);
           }
         });
         const remoteById = {};
@@ -2537,11 +2569,36 @@
             delete newKnown[id];
           }
         });
-        const failed = pushRows.length
-          ? await histUpsertRows(pushRows) : [];
+        /* Race guard: orders added/edited locally while the fetch
+           was in flight must not be overwritten by this sync's
+           stale snapshot. Skip pushing changed-since-start ids;
+           the queued follow-up sync handles them. */
+        const currentNow = histLocalList() || list;
+        const currentHashById = {};
+        currentNow.forEach(order => {
+          if (order && order.id != null) {
+            currentHashById[String(order.id)] = histHash(order);
+          }
+        });
+        const safePushRows = [];
+        const safePushIds = [];
+        pushRows.forEach((row, index) => {
+          const id = pushIds[index];
+          const changedDuringSync = !tombs[id] &&
+            startHashes[id] &&
+            currentHashById[id] !== startHashes[id];
+          if (changedDuringSync) {
+            histSyncQueued = true;
+            return;
+          }
+          safePushRows.push(row);
+          safePushIds.push(id);
+        });
+        const failed = safePushRows.length
+          ? await histUpsertRows(safePushRows) : [];
         const failedSet = {};
         failed.forEach(id => { failedSet[id] = true; });
-        pushIds.forEach(id => {
+        safePushIds.forEach(id => {
           if (failedSet[id]) return;
           const local = localById[id];
           if (local && !tombs[id]) {
@@ -2555,12 +2612,32 @@
             delete tombs[id];
           }
         });
-        /* Merge pulls into the local list (never wipe on failure:
-           we only reach here after a successful fetch). */
-        let merged = list.filter(order =>
-          order && !removeIds[String(order.id)]);
+        /* Merge pulls into the CURRENT local list, not the stale
+           snapshot from sync start (never wipe on failure: we only
+           reach here after a successful fetch). Orders added or
+           edited during the sync survive; a remote deletion only
+           removes an order unchanged since sync start. */
+        const latestList = histLocalList() || list;
+        let merged = latestList.filter(order => {
+          if (!order) return false;
+          const id = String(order.id);
+          if (!removeIds[id]) return true;
+          if (startHashes[id] &&
+              histHash(order) !== startHashes[id]) {
+            histSyncQueued = true;
+            return true;
+          }
+          return false;
+        });
         Object.keys(applyById).forEach(id => {
           const incoming = applyById[id];
+          const currentLocal = merged.find(order =>
+            String(order.id) === id);
+          if (currentLocal && startHashes[id] &&
+              histHash(currentLocal) !== startHashes[id]) {
+            histSyncQueued = true;
+            return;
+          }
           const index = merged.findIndex(order =>
             String(order.id) === id);
           if (index !== -1) {
@@ -2676,14 +2753,17 @@
       });
       const removed = Object.keys(histSnapshot)
         .filter(id => !(id in current));
-      /* Import signature (many removed + many added at once) is a
-         replace, not a mass delete: don't tombstone the rest. */
-      const isImport = removed.length >= 10 &&
-        addedOrChanged >= 10;
-      if (removed.length && !isImport) {
+      /* Only explicit delete/clear actions tombstone. Any other
+         absence (stale list, reload race, not-yet-pulled order,
+         import replace) just schedules a sync, which pulls the
+         order back from the DB instead of deleting it everywhere. */
+      const explicitRemoved = removed.filter(histIsExplicitDelete);
+      if (explicitRemoved.length) {
         const tombs = histReadTombstones();
-        removed.forEach(id => { tombs[id] = now; });
+        explicitRemoved.forEach(id => { tombs[id] = now; });
         histWriteJson(HIST_TOMB_KEY, tombs);
+        changed = true;
+      } else if (removed.length) {
         changed = true;
       }
       histSnapshot = current;
@@ -2700,6 +2780,41 @@
       scheduleHistorySync();
     }
     function installHistoryHooks() {
+      histGuardLegacyTombstones();
+      /* Mark explicit delete intent from the page's own actions;
+         these are the ONLY removals allowed to tombstone. */
+      try {
+        if (typeof deleteHistoryOrder === 'function' &&
+            !deleteHistoryOrder.__synergyHistSyncHook) {
+          const originalDelete = deleteHistoryOrder;
+          const deleteWrapper = function (orderId) {
+            histMarkExplicitDelete([orderId]);
+            return originalDelete.apply(this, arguments);
+          };
+          deleteWrapper.__synergyHistSyncHook = true;
+          deleteHistoryOrder = deleteWrapper;
+        }
+      } catch (_) {}
+      try {
+        if (typeof confirmClearAllOrderHistory === 'function' &&
+            !confirmClearAllOrderHistory.__synergyHistSyncHook) {
+          const originalClear = confirmClearAllOrderHistory;
+          const clearWrapper = function () {
+            try {
+              const isCompTab =
+                (typeof activeOrderHistoryTab !== 'undefined' &&
+                  activeOrderHistoryTab === 'completed');
+              histMarkExplicitDelete((histLocalList() || [])
+                .filter(order => order &&
+                  Boolean(order.isCompleted) === isCompTab)
+                .map(order => order.id));
+            } catch (_) {}
+            return originalClear.apply(this, arguments);
+          };
+          clearWrapper.__synergyHistSyncHook = true;
+          confirmClearAllOrderHistory = clearWrapper;
+        }
+      } catch (_) {}
       if (!histHookInstalled) {
         try {
           const original =
@@ -2790,6 +2905,121 @@
         if (!document.hidden && repVerified) histLightCheck();
       });
     } catch (_) {}
+
+    /* ---- recovery: restore tombstoned orders (last 7 days) ---- */
+    let deletedListOpen = false;
+    async function histFetchDeletedOrders() {
+      const cutoff = new Date(
+        Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+      const response = await fetch(SB_URL +
+        '/rest/v1/orders?select=*&deleted=eq.true' +
+        '&updated_at=gte.' + encodeURIComponent(cutoff) +
+        '&order=updated_at.desc&limit=200', {
+        headers: ordersAuthHeaders()
+      });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const rows = await response.json();
+      return Array.isArray(rows) ? rows : [];
+    }
+    async function histRestoreOrder(row) {
+      if (!repVerified || !repSession ||
+          !repSession.access_token) return false;
+      const restored = Object.assign({}, row, {
+        deleted: false,
+        updated_at: new Date().toISOString()
+      });
+      const failed = await histUpsertRows([restored]);
+      if (failed.length) return false;
+      const tombs = histReadTombstones();
+      delete tombs[String(row.id)];
+      histWriteJson(HIST_TOMB_KEY, tombs);
+      const state = histReadState();
+      delete state.known[String(row.id)];
+      histWriteJson(HIST_STATE_KEY, state);
+      /* Merge back into the local record immediately. */
+      const local = histRowToLocal(restored);
+      const list = (histLocalList() || []).slice();
+      const index = list.findIndex(order =>
+        String(order.id) === String(row.id));
+      if (index !== -1) list[index] = local;
+      else list.unshift(local);
+      histApplyMerged(list);
+      syncHistory('restore');
+      return true;
+    }
+    async function toggleDeletedOrders() {
+      const box = document.getElementById('synergyRepDeletedList');
+      if (!box) return;
+      if (deletedListOpen) {
+        deletedListOpen = false;
+        box.style.display = 'none';
+        return;
+      }
+      deletedListOpen = true;
+      box.style.display = 'block';
+      if (!repVerified || !repSession ||
+          !repSession.access_token) {
+        box.textContent = 'سجّل دخول المندوب أولاً.';
+        return;
+      }
+      box.textContent = '⏳ جارٍ تحميل المحذوفات…';
+      try {
+        const rows = await histFetchDeletedOrders();
+        box.innerHTML = '';
+        if (!rows.length) {
+          box.textContent =
+            'ما في طلبات محذوفة بآخر 7 أيام.';
+          return;
+        }
+        rows.forEach(row => {
+          const lines = Array.isArray(row.lines) ? row.lines : [];
+          const item = document.createElement('div');
+          item.style.cssText = 'padding:8px 10px;margin:6px 0;' +
+            'background:#0b1120;border:1px solid #334155;' +
+            'border-radius:10px;font-size:0.82rem;line-height:1.7';
+          const when = (() => {
+            try {
+              return new Date(row.created_at)
+                .toLocaleString('ar');
+            } catch (_) { return row.created_at || ''; }
+          })();
+          const label = document.createElement('div');
+          label.textContent =
+            (row.customer_name || 'زبون بدون اسم') + ' · ' +
+            when + ' · ' + lines.length + ' صنف · $' +
+            Number(row.total_usd || 0).toFixed(2);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = '♻️ استرجاع';
+          btn.style.cssText = 'border:1.5px solid #ff7828;' +
+            'background:transparent;color:#ffb37a;' +
+            'border-radius:9px;padding:5px 14px;font:inherit;' +
+            'font-size:0.82rem;font-weight:800;cursor:pointer;' +
+            'margin-top:4px';
+          btn.addEventListener('click', async () => {
+            btn.disabled = true;
+            btn.textContent = '⏳ عم يسترجع…';
+            const ok = await histRestoreOrder(row);
+            if (ok) {
+              item.remove();
+              if (!box.children.length) {
+                box.textContent =
+                  'ما في طلبات محذوفة بآخر 7 أيام.';
+              }
+            } else {
+              btn.disabled = false;
+              btn.textContent = '⚠️ فشل — جرّب مرة تانية';
+            }
+          });
+          item.appendChild(label);
+          item.appendChild(btn);
+          box.appendChild(item);
+        });
+      } catch (error) {
+        box.textContent =
+          '⚠️ تعذر تحميل المحذوفات: ' + error.message;
+      }
+    }
     /* === history sync end === */
 
     function initRepUI() {
@@ -2861,6 +3091,11 @@
         'style="display:none;max-height:300px;overflow:auto;' +
         'margin-top:10px;text-align:right"></div>' +
         '<button type="button" class="synergy-rep-ghost" ' +
+        'id="synergyRepDeleted">♻️ استرجاع المحذوفات</button>' +
+        '<div id="synergyRepDeletedList" ' +
+        'style="display:none;max-height:300px;overflow:auto;' +
+        'margin-top:10px;text-align:right"></div>' +
+        '<button type="button" class="synergy-rep-ghost" ' +
         'id="synergyRepOpen">🛠️ فتح محرر الإدارة</button>' +
         '<button type="button" class="synergy-rep-ghost" ' +
         'id="synergyRepLogout">تسجيل خروج</button>' +
@@ -2915,6 +3150,10 @@
         .addEventListener('click', () => { generateOfflineCopy(); });
       document.getElementById('synergyRepOrders')
         .addEventListener('click', () => { toggleRepOrders(); });
+      document.getElementById('synergyRepDeleted')
+        .addEventListener('click', () => {
+          toggleDeletedOrders();
+        });
       document.getElementById('synergyRepOpen')
         .addEventListener('click', goToRepEditor);
       document.getElementById('synergyRepLogout')
@@ -2981,6 +3220,10 @@
       syncHistory,
       scheduleHistorySync,
       installHistoryHooks,
+      markExplicitDelete: histMarkExplicitDelete,
+      fetchDeletedOrders: histFetchDeletedOrders,
+      restoreOrder: histRestoreOrder,
+      toggleDeletedOrders,
       historySyncStatus: () => histStatusText,
       historyPendingCount: histPendingCount
     };
