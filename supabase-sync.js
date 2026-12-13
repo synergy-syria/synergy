@@ -568,8 +568,9 @@
       };
       showCompanyTabs();
 
-      /* Default exchange rate 15600 (owner-set 2026-12-12): apply once
-         per visitor so a later manual change is respected. */
+      /* Default exchange rate 15600 (Damascus market 2026-12-13,
+         buy 15625 / sell 15675): apply once per visitor so a later
+         manual change is respected. */
       try {
         if (!localStorage.getItem('synergy_rate_default_15600_v1')) {
           localStorage.setItem('synergy_exchange_rate_val', '15600');
@@ -884,6 +885,12 @@
     let autoPublishQueued = false;
     let pendingRetryActive = false;
     let generatingOffline = false;
+    /* Order-record live sync state (see order sync section). */
+    let ordersListOpen = false;
+    let ordersRefreshTimer = null;
+    let ordersWatchTimer = null;
+    let ordersFetchInFlight = false;
+    let knownOrderIds = null;
 
     const repError = (message, code) => {
       const error = new Error(message);
@@ -967,6 +974,8 @@
     const clearStoredSession = () => {
       repSession = null;
       repVerified = false;
+      stopOrderWatch();
+      stopOrdersAutoRefresh();
       if (autoPublishTimer) {
         clearTimeout(autoPublishTimer);
         autoPublishTimer = null;
@@ -1081,6 +1090,7 @@
       await verifyRepAdmin(auth);
       storeSession(auth);
       repVerified = true;
+      startOrderWatch();
       setRepMode(true);
       return auth;
     }
@@ -1092,6 +1102,7 @@
         await verifyRepAdmin(candidate);
         storeSession(candidate);
         repVerified = true;
+        startOrderWatch();
         updateRepUI();
         try { installCatalogHooks(); } catch (_) {}
         try { attemptPendingPublish(); } catch (_) {}
@@ -1104,6 +1115,7 @@
               await verifyRepAdmin(fresh);
               storeSession(fresh);
               repVerified = true;
+              startOrderWatch();
               updateRepUI();
               try { installCatalogHooks(); } catch (_) {}
               try { attemptPendingPublish(); } catch (_) {}
@@ -1693,6 +1705,10 @@
     function openRepPanel() {
       if (!repOverlay) return;
       updateRepUI();
+      if (ordersListOpen && repVerified) {
+        refreshRepOrders();
+        startOrdersAutoRefresh();
+      }
       repStatus('');
       repOverlay.classList.add('active');
       if (!repVerified) {
@@ -1702,71 +1718,228 @@
     }
     function closeRepPanel() {
       if (repOverlay) repOverlay.classList.remove('active');
+      stopOrdersAutoRefresh();
     }
-    /* Synced order record (website + offline) inside the rep
-       panel, so the owner can confirm storefront orders arrived
-       without leaving the site for admin.html. Read with the
-       verified admin session; RLS keeps it admin-only. */
+    /* ================= order record live sync =================
+       Owner: "السجل ما عم يزامن بسرعة". Diagnosis: the customer
+       insert already fires immediately on the send tap (write-ahead
+       queue + keepalive fetch, no debounce), so arrival in the DB
+       is as fast as the customer's connection. The perceived delay
+       was on the rep side: this list fetched once when opened and
+       never updated, with no new-order signal. Fix:
+       - list auto-refreshes every 15s while open (and on return
+         to the tab / back online), with «آخر تحديث HH:MM:SS» and
+         a manual 🔄 تحديث button;
+       - a light 30s poll (id/created_at/customer_name/source,
+         limit 5) while a verified admin session exists toasts
+         «🔔 طلب جديد» when a new order id appears, and refreshes
+         the open list immediately. Stops on logout; first poll
+         only seeds known ids (no toast for old orders).
+       Polling over Supabase Realtime: realtime needs the orders
+       table in the realtime publication (a DB change we cannot
+       make/verify from here) plus socket auth upkeep; a 30s
+       tiny query is predictable and RLS-safe. Site must be open
+       for the toast — there is no push channel. */
+    const ORDERS_LIST_REFRESH_MS = 15000;
+    const ORDERS_WATCH_MS = 30000;
+    function ordersAuthHeaders() {
+      return {
+        apikey: SB_KEY,
+        Authorization: 'Bearer ' + repSession.access_token
+      };
+    }
+    async function fetchRepOrders(select, limit) {
+      const response = await fetch(SB_URL +
+        '/rest/v1/orders?select=' + select +
+        '&deleted=eq.false&order=created_at.desc&limit=' + limit, {
+        headers: ordersAuthHeaders()
+      });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const rows = await response.json();
+      return Array.isArray(rows) ? rows : [];
+    }
+    function ordersTimeLabel(date) {
+      try {
+        return date.toLocaleTimeString('ar', { hour12: false });
+      } catch (_) {
+        return date.toTimeString().slice(0, 8);
+      }
+    }
+    function renderRepOrders(list, rows, errorMessage) {
+      list.innerHTML = '';
+      const head = document.createElement('div');
+      head.style.cssText = 'display:flex;align-items:center;' +
+        'justify-content:space-between;gap:8px;margin:2px 0 6px';
+      const stamp = document.createElement('span');
+      stamp.id = 'synergyRepOrdersStamp';
+      stamp.style.cssText = 'font-size:0.78rem;color:#94a3b8;' +
+        'font-weight:700';
+      stamp.textContent = errorMessage
+        ? '⚠️ تعذر التحديث: ' + errorMessage
+        : 'آخر تحديث ' + ordersTimeLabel(new Date());
+      const refreshBtn = document.createElement('button');
+      refreshBtn.type = 'button';
+      refreshBtn.id = 'synergyRepOrdersRefresh';
+      refreshBtn.textContent = '🔄 تحديث';
+      refreshBtn.style.cssText = 'border:1.5px solid #334155;' +
+        'background:transparent;color:#e2e8f0;border-radius:9px;' +
+        'padding:5px 12px;font:inherit;font-size:0.8rem;' +
+        'font-weight:800;cursor:pointer';
+      refreshBtn.addEventListener('click', () => {
+        refreshRepOrders();
+      });
+      head.appendChild(stamp);
+      head.appendChild(refreshBtn);
+      list.appendChild(head);
+      if (!rows || !rows.length) {
+        const empty = document.createElement('div');
+        empty.textContent = 'ما في طلبات بالسجل بعد. طلبات ' +
+          'الزباين من الموقع بتظهر هون بس يكبسوا إرسال.';
+        list.appendChild(empty);
+        return;
+      }
+      rows.forEach(order => {
+        const lines = Array.isArray(order.lines) ? order.lines : [];
+        const pieces = lines.reduce((sum, line) =>
+          sum + (Number(line.qty) || 0), 0);
+        const row = document.createElement('div');
+        row.style.cssText = 'padding:8px 10px;margin:6px 0;' +
+          'background:#0b1120;border:1px solid #334155;' +
+          'border-radius:10px;font-size:0.82rem;line-height:1.7';
+        const when = (() => {
+          try {
+            return new Date(order.created_at)
+              .toLocaleString('ar');
+          } catch (_) { return order.created_at || ''; }
+        })();
+        row.textContent =
+          (order.source === 'storefront' ? '🌐 الموقع' :
+            '📴 أوفلاين') + ' · ' +
+          (order.customer_name || 'زبون بدون اسم') + ' · ' +
+          when + ' · ' + lines.length + ' صنف · ' +
+          pieces + ' قطعة · $' +
+          Number(order.total_usd || 0).toFixed(2) + ' · ' +
+          Number(order.total_syp || 0).toLocaleString('en-US') +
+          ' ل.س';
+        list.appendChild(row);
+      });
+    }
+    async function refreshRepOrders() {
+      const list = document.getElementById('synergyRepOrdersList');
+      if (!list || !ordersListOpen) return false;
+      if (!repVerified || !repSession || !repSession.access_token) {
+        list.textContent = 'سجّل دخول المندوب أولاً.';
+        return false;
+      }
+      if (ordersFetchInFlight) return false;
+      ordersFetchInFlight = true;
+      try {
+        const rows = await fetchRepOrders('*', 50);
+        if (knownOrderIds) {
+          rows.forEach(row => knownOrderIds.add(String(row.id)));
+        }
+        renderRepOrders(list, rows, '');
+        return true;
+      } catch (error) {
+        /* Keep whatever is already shown; only the stamp reports
+           the failure so a flaky connection doesn't blank the
+           record the owner is reading. */
+        const stamp =
+          document.getElementById('synergyRepOrdersStamp');
+        if (stamp) {
+          stamp.textContent = '⚠️ تعذر التحديث: ' + error.message;
+        } else {
+          renderRepOrders(list, [], error.message);
+        }
+        return false;
+      } finally {
+        ordersFetchInFlight = false;
+      }
+    }
+    function startOrdersAutoRefresh() {
+      stopOrdersAutoRefresh();
+      if (!ordersListOpen || !repVerified) return;
+      ordersRefreshTimer = setInterval(() => {
+        if (!document.hidden) refreshRepOrders();
+      }, ORDERS_LIST_REFRESH_MS);
+    }
+    function stopOrdersAutoRefresh() {
+      if (ordersRefreshTimer) {
+        clearInterval(ordersRefreshTimer);
+        ordersRefreshTimer = null;
+      }
+    }
+    async function pollNewOrders() {
+      if (!repVerified || !repSession ||
+          !repSession.access_token || document.hidden) return false;
+      let rows;
+      try {
+        rows = await fetchRepOrders(
+          'id,created_at,customer_name,source', 5);
+      } catch (_) { return false; }
+      const ids = rows.map(row => String(row.id));
+      if (!knownOrderIds) {
+        knownOrderIds = new Set(ids);
+        return true;
+      }
+      const fresh = rows.filter(row =>
+        !knownOrderIds.has(String(row.id)));
+      ids.forEach(id => knownOrderIds.add(id));
+      if (fresh.length) {
+        const newest = fresh[0];
+        repToast('🔔 طلب جديد ' +
+          (newest.source === 'storefront' ? 'من الموقع' :
+            'أوفلاين') + ': ' +
+          (newest.customer_name || 'زبون بدون اسم') +
+          (fresh.length > 1
+            ? ' (+' + (fresh.length - 1) + ' طلبات تانية)' : ''));
+        if (ordersListOpen) refreshRepOrders();
+      }
+      return true;
+    }
+    function startOrderWatch() {
+      stopOrderWatch();
+      if (!repVerified) return;
+      pollNewOrders();
+      ordersWatchTimer = setInterval(pollNewOrders, ORDERS_WATCH_MS);
+    }
+    function stopOrderWatch() {
+      if (ordersWatchTimer) {
+        clearInterval(ordersWatchTimer);
+        ordersWatchTimer = null;
+      }
+      knownOrderIds = null;
+    }
+    try {
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden || !repVerified) return;
+        pollNewOrders();
+        if (ordersListOpen) refreshRepOrders();
+      });
+      window.addEventListener('online', () => {
+        if (!repVerified) return;
+        pollNewOrders();
+        if (ordersListOpen) refreshRepOrders();
+      });
+    } catch (_) {}
     async function toggleRepOrders() {
       const list = document.getElementById('synergyRepOrdersList');
       if (!list) return;
-      if (list.style.display !== 'none') {
+      if (ordersListOpen) {
+        ordersListOpen = false;
         list.style.display = 'none';
+        stopOrdersAutoRefresh();
         return;
       }
+      ordersListOpen = true;
       list.style.display = 'block';
       if (!repVerified || !repSession || !repSession.access_token) {
         list.textContent = 'سجّل دخول المندوب أولاً.';
         return;
       }
       list.textContent = '⏳ جارٍ تحميل سجل الطلبات…';
-      try {
-        const response = await fetch(SB_URL +
-          '/rest/v1/orders?select=*&deleted=eq.false' +
-          '&order=created_at.desc&limit=50', {
-          headers: {
-            apikey: SB_KEY,
-            Authorization: 'Bearer ' + repSession.access_token
-          }
-        });
-        if (!response.ok) {
-          throw new Error('HTTP ' + response.status);
-        }
-        const rows = await response.json();
-        if (!Array.isArray(rows) || !rows.length) {
-          list.textContent = 'ما في طلبات بالسجل بعد. طلبات ' +
-            'الزباين من الموقع بتظهر هون بس يكبسوا إرسال.';
-          return;
-        }
-        list.innerHTML = '';
-        rows.forEach(order => {
-          const lines = Array.isArray(order.lines) ? order.lines : [];
-          const pieces = lines.reduce((sum, line) =>
-            sum + (Number(line.qty) || 0), 0);
-          const row = document.createElement('div');
-          row.style.cssText = 'padding:8px 10px;margin:6px 0;' +
-            'background:#0b1120;border:1px solid #334155;' +
-            'border-radius:10px;font-size:0.82rem;line-height:1.7';
-          const when = (() => {
-            try {
-              return new Date(order.created_at)
-                .toLocaleString('ar');
-            } catch (_) { return order.created_at || ''; }
-          })();
-          row.textContent =
-            (order.source === 'storefront' ? '🌐 الموقع' :
-              '📴 أوفلاين') + ' · ' +
-            (order.customer_name || 'زبون بدون اسم') + ' · ' +
-            when + ' · ' + lines.length + ' صنف · ' +
-            pieces + ' قطعة · $' +
-            Number(order.total_usd || 0).toFixed(2) + ' · ' +
-            Number(order.total_syp || 0).toLocaleString('en-US') +
-            ' ل.س';
-          list.appendChild(row);
-        });
-      } catch (error) {
-        list.textContent = '⚠️ تعذر تحميل السجل: ' + error.message;
-      }
+      await refreshRepOrders();
+      startOrdersAutoRefresh();
     }
 
     function initRepUI() {
@@ -1945,7 +2118,13 @@
       autoPublishNow: () => runAutoPublish(false),
       attemptPendingPublish,
       isPublishPending: () => !!readPublishPending(),
-      installCatalogHooks
+      installCatalogHooks,
+      refreshOrders: refreshRepOrders,
+      pollNewOrders,
+      startOrderWatch,
+      stopOrderWatch,
+      ordersWatchActive: () => Boolean(ordersWatchTimer),
+      ordersAutoRefreshActive: () => Boolean(ordersRefreshTimer)
     };
 
     try { initRepUI(); } catch (_) { /* never break the storefront */ }
