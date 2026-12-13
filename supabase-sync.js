@@ -1963,5 +1963,230 @@
   })();
   /* === offline site end === */
 
+  /* ================= PWA install (تنزيل التطبيق) =================
+     Owner asked for "خاصية التنزيل متل التطبيق". Manifest +
+     icons + SW already deployed, so this only adds the install
+     UX: capture beforeinstallprompt, a small header chip for
+     everyone (only when installable, dismissible for 30 days),
+     and an always-available button in the rep panel. Where the
+     prompt is unavailable (iOS Safari, already installed,
+     criteria not met yet) the rep button shows Arabic manual
+     instructions instead. Nothing here blocks the storefront. */
+  /* === pwa install start === */
+  (function pwaInstall() {
+    const DISMISS_KEY = 'synergy_install_dismissed_at_v1';
+    const INSTALLED_KEY = 'synergy_install_done_v1';
+    const DISMISS_MS = 30 * 24 * 60 * 60 * 1000;
+    let deferredPrompt = null;
+    let chip = null;
+    let repInstallBtn = null;
+    let overlay = null;
+
+    const store = {
+      get(key) {
+        try { return window.localStorage.getItem(key); }
+        catch (_) { return null; }
+      },
+      set(key, value) {
+        try { window.localStorage.setItem(key, value); }
+        catch (_) {}
+      }
+    };
+    function isStandalone() {
+      try {
+        return !!((window.matchMedia &&
+          window.matchMedia('(display-mode: standalone)').matches) ||
+          window.navigator.standalone === true);
+      } catch (_) { return false; }
+    }
+    function isDismissed() {
+      const at = Number(store.get(DISMISS_KEY) || 0);
+      return !!at && (Date.now() - at) < DISMISS_MS;
+    }
+    function toast(message) {
+      try {
+        if (typeof showToast === 'function') showToast(message);
+      } catch (_) {}
+    }
+    function updateChip() {
+      if (!chip) return;
+      const show = !!deferredPrompt && !isStandalone() &&
+        !isDismissed() && !store.get(INSTALLED_KEY);
+      chip.style.display = show ? 'inline-flex' : 'none';
+    }
+    function updateRepButton() {
+      if (!repInstallBtn) return;
+      repInstallBtn.textContent = isStandalone()
+        ? '📲 التطبيق مثبّت على جهازك'
+        : '📲 تنزيل التطبيق';
+    }
+    function dismissChip() {
+      store.set(DISMISS_KEY, String(Date.now()));
+      updateChip();
+    }
+    function showInstructions() {
+      if (!overlay) return;
+      overlay.style.display = 'flex';
+      overlay.classList.add('active');
+    }
+    function hideInstructions() {
+      if (!overlay) return;
+      overlay.style.display = 'none';
+      overlay.classList.remove('active');
+    }
+    async function promptInstall() {
+      if (isStandalone()) {
+        toast('📲 التطبيق مثبّت وعم تستخدمه هلق');
+        return 'standalone';
+      }
+      if (!deferredPrompt) {
+        showInstructions();
+        return 'instructions';
+      }
+      const promptEvent = deferredPrompt;
+      deferredPrompt = null;
+      updateChip();
+      try {
+        promptEvent.prompt();
+        const choice = await promptEvent.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          store.set(INSTALLED_KEY, '1');
+          toast('✅ عم يتنزّل التطبيق…');
+          return 'accepted';
+        }
+        /* Declined the native prompt: don't nag for 30 days. */
+        dismissChip();
+        return 'dismissed';
+      } catch (_) {
+        showInstructions();
+        return 'instructions';
+      }
+    }
+
+    try {
+      /* iOS home-screen icon + standalone hints (no manifest
+         change needed, so no zip re-upload). */
+      if (!document.querySelector('link[rel="apple-touch-icon"]')) {
+        const icon = document.createElement('link');
+        icon.rel = 'apple-touch-icon';
+        icon.href = './icons/icon-192.png';
+        document.head.appendChild(icon);
+      }
+      if (!document.querySelector(
+          'meta[name="mobile-web-app-capable"]')) {
+        const meta = document.createElement('meta');
+        meta.name = 'mobile-web-app-capable';
+        meta.content = 'yes';
+        document.head.appendChild(meta);
+      }
+    } catch (_) {}
+
+    try {
+      const style = document.createElement('style');
+      style.id = 'synergyInstallStyles';
+      style.textContent = `
+        #synergyInstallChip{display:none;align-items:center;gap:2px;white-space:nowrap;border:1.5px solid rgba(255,120,40,0.65);border-radius:999px;background:linear-gradient(135deg,#ff7828,#ea580c);padding:2px 4px 2px 10px}
+        #synergyInstallChip button{border:0;background:transparent;color:#fff;font:inherit;font-size:0.8rem;font-weight:900;cursor:pointer;padding:6px 2px;min-height:36px}
+        #synergyInstallDismiss{opacity:0.85;font-size:0.95rem !important;padding:6px 8px !important}
+        #synergyInstallOverlay{z-index:10001;display:none;align-items:center;justify-content:center}
+        #synergyInstallPanel{width:min(360px,calc(100vw - 24px));background:linear-gradient(160deg,#0f172a,#1e293b);color:#f8fafc;border:1px solid rgba(255,120,40,0.45);border-radius:18px;padding:20px 18px;direction:rtl;font-family:inherit;box-shadow:0 18px 50px rgba(0,0,0,0.5)}
+        #synergyInstallPanel h2{font-size:1.05rem;font-weight:900;margin:0 0 8px}
+        #synergyInstallPanel p{font-size:0.85rem;color:#e2e8f0;line-height:1.8;margin:0 0 10px}
+      `;
+      document.head.appendChild(style);
+
+      chip = document.createElement('span');
+      chip.id = 'synergyInstallChip';
+      const chipBtn = document.createElement('button');
+      chipBtn.type = 'button';
+      chipBtn.id = 'synergyInstallBtn';
+      chipBtn.textContent = '📲 تنزيل التطبيق';
+      chipBtn.title = 'ثبّت سينرجي كتطبيق على جهازك';
+      chipBtn.addEventListener('click', () => { promptInstall(); });
+      const chipDismiss = document.createElement('button');
+      chipDismiss.type = 'button';
+      chipDismiss.id = 'synergyInstallDismiss';
+      chipDismiss.textContent = '✕';
+      chipDismiss.title = 'إخفاء';
+      chipDismiss.setAttribute('aria-label', 'إخفاء زر تنزيل التطبيق');
+      chipDismiss.addEventListener('click', dismissChip);
+      chip.appendChild(chipBtn);
+      chip.appendChild(chipDismiss);
+      const headerActions = document.querySelector('.header-actions');
+      if (headerActions) headerActions.appendChild(chip);
+      else document.body.appendChild(chip);
+
+      overlay = document.createElement('div');
+      overlay.id = 'synergyInstallOverlay';
+      overlay.className = 'modal-overlay';
+      overlay.innerHTML =
+        '<section id="synergyInstallPanel" role="dialog" ' +
+        'aria-modal="true" aria-label="تنزيل التطبيق">' +
+        '<h2>📲 تنزيل التطبيق</h2>' +
+        '<p><strong>أندرويد (Chrome):</strong> كبس ⋮ فوق، ' +
+        'وبعدين «تثبيت التطبيق» أو «إضافة إلى الشاشة ' +
+        'الرئيسية».</p>' +
+        '<p><strong>آيفون (Safari):</strong> كبس زر المشاركة ' +
+        '⬆️، وبعدين «إضافة إلى الشاشة الرئيسية».</p>' +
+        '<p>بعد التثبيت بيصير عندك أيقونة سينرجي على الشاشة، ' +
+        'وبيفتح متل أي تطبيق وبيشتغل بدون نت.</p>' +
+        '<button type="button" class="synergy-rep-ghost" ' +
+        'id="synergyInstallClose">إغلاق</button>' +
+        '</section>';
+      document.body.appendChild(overlay);
+      overlay.addEventListener('click', event => {
+        if (event.target === overlay) hideInstructions();
+      });
+      const closeBtn = document.getElementById('synergyInstallClose');
+      if (closeBtn) closeBtn.addEventListener('click',
+        hideInstructions);
+
+      /* Always-available button in the rep panel (outside the
+         login/session views), right above the status line. */
+      const panel = document.getElementById('synergyRepPanel');
+      if (panel && !document.getElementById('synergyRepInstall')) {
+        repInstallBtn = document.createElement('button');
+        repInstallBtn.type = 'button';
+        repInstallBtn.id = 'synergyRepInstall';
+        repInstallBtn.className = 'synergy-rep-ghost';
+        repInstallBtn.addEventListener('click',
+          () => { promptInstall(); });
+        const status = document.getElementById('synergyRepStatus');
+        if (status && status.parentNode === panel) {
+          panel.insertBefore(repInstallBtn, status);
+        } else {
+          panel.appendChild(repInstallBtn);
+        }
+        updateRepButton();
+      }
+    } catch (_) { /* install UX must never break the storefront */ }
+
+    try {
+      window.addEventListener('beforeinstallprompt', event => {
+        event.preventDefault();
+        deferredPrompt = event;
+        updateChip();
+        updateRepButton();
+      });
+      window.addEventListener('appinstalled', () => {
+        deferredPrompt = null;
+        store.set(INSTALLED_KEY, '1');
+        updateChip();
+        updateRepButton();
+        toast('✅ تم تنزيل التطبيق — بتلاقيه على شاشتك الرئيسية');
+      });
+    } catch (_) {}
+
+    updateChip();
+    window.__synergyInstall = {
+      promptInstall,
+      dismissChip,
+      showInstructions,
+      isStandalone,
+      hasPrompt: () => !!deferredPrompt
+    };
+  })();
+  /* === pwa install end === */
+
   showSession();
 })();
