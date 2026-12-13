@@ -2342,9 +2342,17 @@
           'انتهت الجلسة، سجّل دخول المندوب من جديد');
         return;
       }
+      let pendingNote = '';
+      try {
+        const pending = histPendingCount();
+        if (pending) {
+          pendingNote = ' — ' + pending + ' بانتظار المزامنة';
+        }
+      } catch (_) {}
       histSetStatus('⚠️ تعذّرت مزامنة السجل' +
         (histLastError.message
           ? ' (' + histLastError.message + ')' : '') +
+        pendingNote +
         ' — الطلبات محفوظة على الجهاز، عم يعيد المحاولة');
     }
     function histNoteSuccess() {
@@ -2410,16 +2418,93 @@
           ? ordersHistoryList : null;
       } catch (_) { return null; }
     }
+    /* Canonical hash: the local order and its round-trip through
+       the orders table (histLocalToRow -> histRowToLocal) must
+       hash IDENTICALLY, or every pulled/pushed order looks
+       locally changed forever and pending never clears (owner
+       screenshot 2026-12-13 21:01: 234 pending, stamp frozen).
+       The round-trip drops unknown fields, turns undefined into
+       null/false/0 defaults, adds _syncSource/_syncPhone, and
+       rewrites item qty<->orderedQty, so hashing the raw local
+       object can never match the reconstructed copy. Hash the
+       canonical projection instead, with sorted keys (key order
+       differs between page-built and reconstructed orders) and
+       sync-only stamps stripped. Unfit orders (no items /
+       oversized) fall back to the canonical raw form. */
+    function histStableText(value, top) {
+      if (value === null || value === undefined) return 'null';
+      if (typeof value === 'number') {
+        return Number.isFinite(value) ? String(value + 0) : 'null';
+      }
+      if (typeof value === 'boolean') return String(value);
+      if (typeof value === 'string') return JSON.stringify(value);
+      if (Array.isArray(value)) {
+        return '[' + value.map(item =>
+          histStableText(item, false)).join(',') + ']';
+      }
+      if (typeof value === 'object') {
+        const keys = Object.keys(value).filter(key =>
+          value[key] !== undefined &&
+          !(top && (key === '_syncUpdatedAt' ||
+            key === '_syncSource'))).sort();
+        return '{' + keys.map(key =>
+          JSON.stringify(key) + ':' +
+          histStableText(value[key], false)).join(',') + '}';
+      }
+      return 'null';
+    }
+    function histHashText(text) {
+      let hash = 5381;
+      for (let i = 0; i < text.length; i++) {
+        hash = ((hash << 5) + hash + text.charCodeAt(i)) >>> 0;
+      }
+      return hash.toString(36) + ':' + text.length;
+    }
+    function histCanonicalOrder(order) {
+      try {
+        const row = histLocalToRow(order,
+          histEffectiveUpdated(order) || 0);
+        return row ? histRowToLocal(row) : null;
+      } catch (_) { return null; }
+    }
     function histHash(order) {
+      try {
+        const canonical = histCanonicalOrder(order) || order;
+        return histHashText(histStableText(canonical, true));
+      } catch (_) { return ''; }
+    }
+    /* Pre-canonical hash, kept only to migrate stored sync
+       state: an order whose known hash matches the legacy hash
+       of its current local form is synced, not pending, so the
+       upgrade does not re-flood pending with all 230 orders. */
+    function histHashLegacy(order) {
       try {
         const text = JSON.stringify(order, (key, value) =>
           key === '_syncUpdatedAt' ? undefined : value);
-        let hash = 5381;
-        for (let i = 0; i < text.length; i++) {
-          hash = ((hash << 5) + hash + text.charCodeAt(i)) >>> 0;
-        }
-        return hash.toString(36) + ':' + text.length;
+        return histHashText(text);
       } catch (_) { return ''; }
+    }
+    let histHashMigratedFor = null;
+    function histMigrateKnownHashes() {
+      if (!histLoaded) return;
+      const list = histLocalList();
+      if (!list) return;
+      const state = histReadState();
+      if (histHashMigratedFor === state) return;
+      histHashMigratedFor = state;
+      let dirty = false;
+      list.forEach(order => {
+        if (!order || order.id == null) return;
+        const entry = state.known[String(order.id)];
+        if (!entry || !entry.h) return;
+        const current = histLocalHash(order);
+        if (entry.h !== current &&
+            entry.h === histHashLegacy(order)) {
+          entry.h = current;
+          dirty = true;
+        }
+      });
+      if (dirty) histWriteState(state);
     }
     function histOrderTimestamp(order) {
       const ts = Number(order && order.timestamp);
@@ -2490,6 +2575,7 @@
       return hash;
     }
     function histPendingIds() {
+      histMigrateKnownHashes();
       const list = histLocalList() || [];
       const known = histReadState().known;
       const pending = [];
@@ -2508,8 +2594,15 @@
       return pending;
     }
     function histPendingCount() {
-      return histPendingIds().length +
-        Object.keys(histReadTombstones()).length;
+      /* Union, not sum: a tombstoned id that is also locally
+         pending is one unsynced order, not two (234 pending
+         for 230 orders in the owner's screenshot). */
+      const ids = {};
+      histPendingIds().forEach(id => { ids[id] = true; });
+      Object.keys(histReadTombstones()).forEach(id => {
+        ids[id] = true;
+      });
+      return Object.keys(ids).length;
     }
     function histUnfitCount() {
       const known = histReadState().known;
@@ -2552,6 +2645,19 @@
       const last = histReadState().lastSyncAt;
       if (pending && !last && !histLastSuccessAt) {
         return '⏳ ' + pending + ' طلب بانتظار المزامنة…';
+      }
+      /* A failure newer than the last success must not hide
+         behind a stale «🔄 متزامن 16:38» stamp while hundreds
+         of orders sit pending: show the error + pending count
+         until a sync actually succeeds again. */
+      if (pending && histLastError &&
+          histLastError.at > Math.max(last || 0,
+            histLastSuccessAt || 0)) {
+        return '⚠️ تعذّرت مزامنة السجل' +
+          (histLastError.message
+            ? ' (' + histLastError.message + ')' : '') +
+          ' — ' + pending +
+          ' بانتظار المزامنة، عم يعيد المحاولة';
       }
       /* Idle = synced, even with pending/unfit leftovers: those
          are a note, not a perpetual «عم يزامن». */
@@ -2988,11 +3094,21 @@
       if (!histLoaded) {
         /* Page loads stored history after DOMContentLoaded;
            syncing the embedded defaults before that could overwrite
-           the owner's stored record. Wait for the load hook —
-           never force it: a defaults-only list must not sync. */
+           the owner's stored record. Wait for the load hook, but
+           cap the wait: if the page already loaded history before
+           our hook was installed, the hook never fires and sync
+           would retry silently forever behind a stale stamp.
+           After ~21s the list on screen is the loaded record
+           (a late load re-syncs via the wrapper, and absence
+           never tombstones), so proceed instead of freezing. */
         histLoadTries++;
-        setTimeout(() => syncHistory(reason, opts), 700);
-        return false;
+        if (histLoadTries > 30) {
+          histLoaded = true;
+          histRefreshSnapshot();
+        } else {
+          setTimeout(() => syncHistory(reason, opts), 700);
+          return false;
+        }
       }
       if (typeof navigator !== 'undefined' &&
           navigator.onLine === false) {
@@ -3003,7 +3119,17 @@
         /* Auth refresh recently failed on network: wait out
            the backoff instead of fetching with a dead token
            on every mutation/panel-open. Pending orders stay
-           local and sync after the window (light tick). */
+           local and sync after the window (light tick). This
+           gate must not be silent: it froze the status on an
+           old «متزامن» stamp with 234 pending and no error. */
+        if (!histLastError ||
+            Date.now() - histLastError.at > 30000) {
+          histLastError = {
+            message: 'تعذر تجديد جلسة الدخول',
+            at: Date.now()
+          };
+        }
+        histSetStatus(histIdleStatus());
         return false;
       }
       if (histSyncInFlight) {
@@ -3201,6 +3327,30 @@
             applyById[id] = remoteLocal;
           }
         });
+        /* Tombstones with no remote row can never clear in the
+           incremental path (only full sync dropped them), so
+           they counted pending forever and blocked the local
+           order from pushing. The fetch above asked for every
+           tomb id, so absence here is authoritative: no remote
+           + no local = done; no remote + local present = the
+           order is back, drop the tomb and let it push. A
+           delete that landed during the fetch (in start list,
+           gone from current list) keeps its tombstone. */
+        const currentIds = {};
+        (histLocalList() || []).forEach(order => {
+          if (order && order.id != null) {
+            currentIds[String(order.id)] = true;
+          }
+        });
+        Object.keys(tombs).forEach(id => {
+          if (remoteById[id]) return;
+          if (localById[id] && !currentIds[id]) return;
+          delete tombs[id];
+          if (!localById[id]) {
+            delete newKnown[id];
+            stateDirty = true;
+          }
+        });
         if (full) {
           list.forEach(order => {
             if (!order || order.id == null) return;
@@ -3338,12 +3488,16 @@
           stateDirty = true;
         }
         const nowMs = Date.now();
-        if (stateDirty || nowMs - (state.lastSyncAt || 0) >
-            60000) {
-          state.lastSyncAt = nowMs;
+        /* lastSyncAt is the last SUCCESS stamp: a sync with
+           failed pushes must not advance it, or the status
+           shows a fresh «متزامن» over pending orders and the
+           error-vs-stamp comparison in histIdleStatus loses. */
+        const prevSyncAt = state.lastSyncAt || 0;
+        if (!failed.length) state.lastSyncAt = nowMs;
+        if (stateDirty || (!failed.length &&
+            nowMs - prevSyncAt > 60000)) {
           histWriteState(state);
         } else {
-          state.lastSyncAt = nowMs;
           histStateCache = state;
         }
         if (failed.length) {
@@ -3408,7 +3562,12 @@
       finally { histLightInFlight = false; }
     }
     async function histLightCheckInner() {
-      if (Date.now() < histNextRetryAt) return false;
+      if (Date.now() < histNextRetryAt) {
+        /* Backoff after a failure: keep the error status
+           current instead of leaving a stale synced stamp. */
+        histSetStatus(histIdleStatus());
+        return false;
+      }
       if (histPendingCount() > 0) return syncHistory('pending');
       try {
         /* Idle tick: one tiny watermark probe (usually []).
@@ -4156,7 +4315,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-13.1';
+    const SITE_VERSION = '2026-12-13.2';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
