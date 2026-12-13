@@ -890,6 +890,7 @@
     let ordersRefreshTimer = null;
     let ordersWatchTimer = null;
     let ordersFetchInFlight = false;
+    let ordersPollInFlight = false;
     let knownOrderIds = null;
 
     const repError = (message, code) => {
@@ -1713,6 +1714,9 @@
         refreshRepOrders();
         startOrdersAutoRefresh();
       }
+      if (repVerified && typeof syncHistory === 'function') {
+        try { syncHistory('panel-open'); } catch (_) {}
+      }
       repStatus('');
       repOverlay.classList.add('active');
       if (!repVerified) {
@@ -1731,21 +1735,21 @@
        is as fast as the customer's connection. The perceived delay
        was on the rep side: this list fetched once when opened and
        never updated, with no new-order signal. Fix:
-       - list auto-refreshes every 15s while open (and on return
+       - list auto-refreshes every 2s while open (and on return
          to the tab / back online), with «آخر تحديث HH:MM:SS» and
          a manual 🔄 تحديث button;
-       - a light 30s poll (id/created_at/customer_name/source,
+       - a light 2s poll (id/created_at/customer_name/source,
          limit 5) while a verified admin session exists toasts
          «🔔 طلب جديد» when a new order id appears, and refreshes
          the open list immediately. Stops on logout; first poll
          only seeds known ids (no toast for old orders).
        Polling over Supabase Realtime: realtime needs the orders
        table in the realtime publication (a DB change we cannot
-       make/verify from here) plus socket auth upkeep; a 30s
+       make/verify from here) plus socket auth upkeep; a 2s
        tiny query is predictable and RLS-safe. Site must be open
        for the toast — there is no push channel. */
-    const ORDERS_LIST_REFRESH_MS = 15000;
-    const ORDERS_WATCH_MS = 30000;
+    const ORDERS_LIST_REFRESH_MS = 2000;
+    const ORDERS_WATCH_MS = 2000;
     function ordersAuthHeaders() {
       return {
         apikey: SB_KEY,
@@ -1878,7 +1882,13 @@
     }
     async function pollNewOrders() {
       if (!repVerified || !repSession ||
-          !repSession.access_token || document.hidden) return false;
+          !repSession.access_token || document.hidden ||
+          ordersPollInFlight) return false;
+      ordersPollInFlight = true;
+      try { return await pollNewOrdersInner(); }
+      finally { ordersPollInFlight = false; }
+    }
+    async function pollNewOrdersInner() {
       let rows;
       try {
         rows = await fetchRepOrders(
@@ -1984,8 +1994,8 @@
     const HIST_TOMB_KEY = 'synergy_history_tombstones_v1';
     const HIST_BACKUP_KEY =
       'synergy_orders_history_backup_before_sync_v1';
-    const HIST_SYNC_DEBOUNCE_MS = 1500;
-    const HIST_LIGHT_CHECK_MS = 60000;
+    const HIST_SYNC_DEBOUNCE_MS = 300;
+    const HIST_LIGHT_CHECK_MS = 2000;
     let histHookInstalled = false;
     let histModalHookInstalled = false;
     let histSnapshot = null;
@@ -1994,6 +2004,7 @@
     let histSyncQueued = false;
     let histSyncTimer = null;
     let histLightTimer = null;
+    let histLightInFlight = false;
     let histStatusText = '';
     let histLoaded = false;
     let histLoadTries = 0;
@@ -2608,9 +2619,15 @@
     }
     async function histLightCheck() {
       if (!repVerified || !repSession ||
-          !repSession.access_token || document.hidden) {
+          !repSession.access_token || document.hidden ||
+          histLightInFlight) {
         return false;
       }
+      histLightInFlight = true;
+      try { return await histLightCheckInner(); }
+      finally { histLightInFlight = false; }
+    }
+    async function histLightCheckInner() {
       if (histPendingCount() > 0) return syncHistory('pending');
       try {
         const response = await fetch(SB_URL +
