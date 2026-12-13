@@ -4303,10 +4303,14 @@
        - verified admin only (it lives in the session view);
        - offline: toast only, nothing destructive — the cached
          shell is exactly what keeps the site opening offline;
-       - online: toast, registration.update() so a new service
-         worker is picked up, delete ONLY shell caches
-         (synergy-sw-*-shell) so the reload fetches a fresh
-         shell, keep the images cache (synergy-sw-v1-images,
+       - online: toast, fetch the bare shell URLs with
+         cache:'reload' (Pages sends max-age=600; a ?v=
+         no-store probe left the bare script URL stale and
+         the SW re-cached it), unregister the service
+         worker(s) so the reload is not intercepted (the
+         next load re-registers it), delete ONLY shell
+         caches (synergy-sw-*-shell), keep the images cache
+         (synergy-sw-v1-images,
          ~11MB of product photos) and all of localStorage
          (catalog cache, order record, queues, session), then
          reload with a cache-busting ?v= stamp. */
@@ -4315,7 +4319,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-13.2';
+    const SITE_VERSION = '2026-12-13.3';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -4330,9 +4334,23 @@
     }
 
     /* Only replace the stale copy after the newest version is
-       successfully fetched: probe the sync script itself with
-       a cache-busting, no-store request first. If that fails
-       (net dropped, server error) keep the working copy. */
+       successfully fetched. Root cause of the stuck stamp
+       (owner on .1 while .2 was live): GitHub Pages serves
+       supabase-sync.js with Cache-Control: max-age=600, and
+       the old probe fetched a cache-busted ?v= URL with
+       no-store — that proved the new version exists but left
+       the bare-URL HTTP-cache entry (the one the page's
+       script tag loads) stale for up to 10 minutes. The
+       service worker's network-first fetch(request) then
+       answered from that stale HTTP cache and re-populated
+       the shell cache with the old script, so deleting the
+       shell cache alone never helped.
+       Fix: fetch the BARE shell URLs with cache:'reload',
+       which bypasses the HTTP cache AND stores the fresh
+       response in it, so the reload's script tag and any
+       SW fetch both see the newest copy. If the sync script
+       fetch fails (net dropped, server error) keep the
+       working copy and delete nothing. */
     async function fetchLatestVersion() {
       if (typeof fetch !== 'function') return true;
       let timer = null;
@@ -4342,16 +4360,26 @@
             !base.pathname.endsWith('.html')) {
           base.pathname += '/';
         }
-        const url = new URL('supabase-sync.js', base.href);
-        url.searchParams.set('v', String(Date.now()));
-        const opts = { cache: 'no-store' };
+        const opts = { cache: 'reload' };
         if (typeof AbortController === 'function') {
           const ctrl = new AbortController();
           opts.signal = ctrl.signal;
           timer = setTimeout(() => ctrl.abort(), 8000);
         }
-        const resp = await fetch(url.href, opts);
-        return Boolean(resp && resp.ok);
+        const scriptUrl =
+          new URL('supabase-sync.js', base.href);
+        const resp = await fetch(scriptUrl.href, opts);
+        if (!resp || !resp.ok) return false;
+        /* Best-effort: refresh the HTTP cache for the rest
+           of the shell too (exact bare URLs the SW install
+           and the page request). Failures here must not
+           block the refresh — the script already landed. */
+        const shellPaths = ['./', 'index.html',
+          'supabase-config.js', 'manifest.webmanifest'];
+        await Promise.all(shellPaths.map(path =>
+          fetch(new URL(path, base.href).href,
+            { cache: 'reload' }).catch(() => null)));
+        return true;
       } catch (_) {
         return false;
       } finally {
@@ -4396,13 +4424,30 @@
         return false;
       }
       try {
+        /* Unregister the service worker(s) so the reload
+           navigation is not intercepted by a worker whose
+           network-first fetch can still answer from a stale
+           HTTP cache / shell. Offline is not lost: the
+           offlineSite block re-registers ./sw.js on every
+           load, and the fresh SW install re-caches the shell
+           (from the just-refreshed HTTP cache) while the
+           images cache below is kept. */
         if ('serviceWorker' in navigator) {
-          const registration =
-            await navigator.serviceWorker.getRegistration();
-          if (registration) await registration.update();
+          const sw = navigator.serviceWorker;
+          let registrations = [];
+          if (typeof sw.getRegistrations === 'function') {
+            registrations = await sw.getRegistrations();
+          } else if (typeof sw.getRegistration ===
+              'function') {
+            const registration = await sw.getRegistration();
+            if (registration) registrations = [registration];
+          }
+          await Promise.all(registrations.map(registration =>
+            registration.unregister().catch(() => false)));
         }
-      } catch (_) { /* a failed SW check must not block the
-                       shell refresh + reload below */ }
+      } catch (_) { /* unregister failure must not block the
+                       shell refresh + reload below; the HTTP
+                       cache is already fresh either way */ }
       try {
         if (window.caches) {
           const names = await caches.keys();
