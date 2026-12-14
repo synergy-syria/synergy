@@ -233,6 +233,48 @@
   // blocking first paint on a slow network, and store the fresh copy for
   // the next visit. First visit (no cache) waits up to 4s, then falls back
   // to the catalog embedded in the page.
+  /* Pectol correction (essa, 2026-12-14): the large Damel Pectol box
+     holds 24 sachets, not 38. Box price stays $5; unit price is
+     re-derived ($5 / 24). Applied to cached/fresh cloud catalog and,
+     via the interval below, to the embedded fallback. The next rep
+     publish writes the corrected values back to catalog_state. */
+  const fixLargePectolBox = products => {
+    if (!Array.isArray(products)) return false;
+    let changed = false;
+    products.forEach(p => {
+      if (!p || (p.id !== '118_0' && p.id !== '118_1')) return;
+      if (!String(p.name || '').includes('بيكتول')) return;
+      const before = JSON.stringify([p.name, p.pack, p.customBoxQty]);
+      p.name = String(p.name).replace('38 ظرف', '24 ظرف');
+      p.pack = 'الطرد: 12 علبة / العلبة: 24 ظرف';
+      p.packDetail = p.pack;
+      p.piecesBox = 24;
+      p.customBoxQty = 24;
+      p.minSaleQty = 24;
+      p.minSaleNote = '24 قطعة (علبة)';
+      p.unitPriceUSD = 0.2083;
+      if (JSON.stringify([p.name, p.pack, p.customBoxQty]) !== before) changed = true;
+    });
+    return changed;
+  };
+  window.__synergyFixLargePectolBox = fixLargePectolBox;
+  let pectolFixTries = 0;
+  const pectolFixTimer = setInterval(() => {
+    pectolFixTries += 1;
+    try {
+      if (typeof currentProducts !== 'undefined' &&
+          Array.isArray(currentProducts) && currentProducts.length) {
+        if (fixLargePectolBox(currentProducts) &&
+            typeof onFilterOrSortChanged === 'function') {
+          onFilterOrSortChanged(true);
+        }
+        clearInterval(pectolFixTimer);
+        return;
+      }
+    } catch (_) {}
+    if (pectolFixTries > 40) clearInterval(pectolFixTimer);
+  }, 500);
+
   if (!window.__synergyCloudCatalogPromise) {
     const CACHE_KEY = 'synergy_cloud_catalog_cache_v1';
     let cached = null;
@@ -240,6 +282,7 @@
       const parsed = JSON.parse(window.localStorage.getItem(CACHE_KEY) || 'null');
       if (parsed && Array.isArray(parsed.products) && parsed.products.length) {
         cached = parsed.products;
+        fixLargePectolBox(cached);
       }
     } catch (_) {}
     const writeCache = products => {
@@ -264,6 +307,7 @@
       const rows = await response.json();
       const products = rows && rows[0] && rows[0].payload && rows[0].payload.products;
       if (!Array.isArray(products) || !products.length) return null;
+      fixLargePectolBox(products);
       writeCache(products);
       return products;
     }).catch(error => {
@@ -4525,7 +4569,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-14.8';
+    const SITE_VERSION = '2026-12-14.9';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
