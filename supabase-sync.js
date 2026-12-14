@@ -4884,7 +4884,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-14.27';
+    const SITE_VERSION = '2026-12-14.28';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -7876,6 +7876,37 @@
     }
   })();
   /* === recent searches end === */
+
+  /* ================= stepper tap feedback =================
+     Quantity steppers are the most-tapped controls in the
+     catalog. Give each tap instant visible press feedback and,
+     on phones that support it, a tiny haptic tick, so the
+     customer feels the quantity change registered. Pure UI:
+     no quantities, prices or orders are touched here. */
+  /* === stepper tap feedback start === */
+  (function stepperTapFeedback() {
+    try {
+      const style = document.createElement('style');
+      style.id = 'synergyStepperTapStyles';
+      style.textContent =
+        '.btn-stepper,.btn-qty-step{transition:transform 0.08s ease}' +
+        '.btn-stepper:active,.btn-qty-step:active{' +
+        'transform:scale(0.88)}' +
+        '@media (prefers-reduced-motion: reduce){' +
+        '.btn-stepper,.btn-qty-step{transition:none}' +
+        '.btn-stepper:active,.btn-qty-step:active{transform:none}}';
+      document.head.appendChild(style);
+      document.addEventListener('pointerdown', event => {
+        try {
+          const btn = event.target && event.target.closest &&
+            event.target.closest('.btn-stepper,.btn-qty-step');
+          if (btn && navigator.vibrate) navigator.vibrate(8);
+        } catch (_) {}
+      }, { capture: true, passive: true });
+      window.__synergyStepperTapFeedback = true;
+    } catch (_) { /* never break the storefront */ }
+  })();
+  /* === stepper tap feedback end === */
 
   showSession();
 })();
