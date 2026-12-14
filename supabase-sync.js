@@ -582,6 +582,11 @@
           .modal-overlay,.bottom-sheet-overlay{overscroll-behavior:contain}
           @media (max-width:640px){input,select,textarea{font-size:16px !important}}
           @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0.01ms !important;animation-iteration-count:1 !important;transition-duration:0.01ms !important;scroll-behavior:auto !important}}
+
+          html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+          .price-usd-val,.box-usd-val,.price-syp-val,.box-syp-val,.cart-syp-total,.input-qty-box{font-variant-numeric:tabular-nums}
+          ::selection{background:rgba(255,120,40,0.35)}
+          @media (min-width:641px){*{scrollbar-width:thin}}
           @media (max-width:380px){
             #mainCartFloatingBar .wa-btn-label{display:none !important}
           }
@@ -679,6 +684,9 @@
       }
       const scanImages = () => {
         if (!grid) return;
+        grid.querySelectorAll('input.input-qty-box:not([aria-label])').forEach(el=>el.setAttribute('aria-label','الكمية'));
+        grid.querySelectorAll('.btn-stepper:not([aria-label])').forEach(el=>{const t=(el.textContent||'').trim();el.setAttribute('aria-label',t.includes('-')||t.includes('−')?'إنقاص الكمية':'زيادة الكمية');});
+        const cartBar=document.getElementById('mainCartFloatingBar'); if(cartBar&&!cartBar.getAttribute('aria-live'))cartBar.setAttribute('aria-live','polite');
         grid.querySelectorAll('img.product-hero-img').forEach(img => {
           if (img.dataset.uxObserved) return;
           img.dataset.uxObserved = '1';
@@ -4737,7 +4745,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-14.17';
+    const SITE_VERSION = '2026-12-14.18';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
