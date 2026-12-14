@@ -4525,7 +4525,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-14.7';
+    const SITE_VERSION = '2026-12-14.8';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -6763,6 +6763,48 @@
     }
   })();
   /* === search keyboard end === */
+
+  /* ================= company tab scroll (تبويب الشركة) =================
+     The tabs bar is sticky, so a customer deep in the list could
+     tap a company and stay deep — landing mid-list (or past the
+     end of a short company) instead of on its first items.
+     After a real company-tab tap, jump back to the top of the
+     grid, just under the sticky controls. Only tabs that call
+     selectCompanyTab; rep tools sharing the class are untouched.
+     Pure UI: no data, no prices, no orders touched. */
+  /* === company tab scroll start === */
+  (function companyTabScroll() {
+    try {
+      document.addEventListener('click', (event) => {
+        try {
+          const btn = event.target.closest &&
+            event.target.closest('button.company-tab');
+          if (!btn) return;
+          const handler = btn.getAttribute('onclick') || '';
+          if (!handler.includes('selectCompanyTab')) return;
+          /* Let the page's own handler re-render first. */
+          setTimeout(() => {
+            try {
+              const grid = document.getElementById('productsGrid');
+              if (!grid) return;
+              const controls =
+                document.getElementById('topControlsSection');
+              const offset = 64 + (controls
+                ? controls.getBoundingClientRect().height : 0);
+              const target = Math.max(0,
+                grid.getBoundingClientRect().top +
+                (window.scrollY || 0) - offset - 4);
+              if ((window.scrollY || 0) > target + 8) {
+                window.scrollTo({ top: target, behavior: 'auto' });
+              }
+            } catch (_) { /* never break the storefront */ }
+          }, 60);
+        } catch (_) { /* never break the storefront */ }
+      });
+      window.__synergyTabScroll = true;
+    } catch (_) { /* never break the storefront */ }
+  })();
+  /* === company tab scroll end === */
 
   showSession();
 })();
