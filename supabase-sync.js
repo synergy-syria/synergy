@@ -4525,7 +4525,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-14.5';
+    const SITE_VERSION = '2026-12-14.6';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -6656,6 +6656,74 @@
     window.__synergyShowAll = { scan };
   })();
   /* === empty search show-all end === */
+
+  /* ================= result count (عدد المواد المعروضة) =================
+     The customer had no idea how many items a search or company
+     tab actually matched. Small muted line under the search row:
+     «عرض X مادة», read from the page's own filtered list (the
+     grid renders in chunks, so counting cards would undercount).
+     Updates on every grid re-render. Pure UI: no data, no
+     prices, no orders touched. */
+  /* === result count start === */
+  (function resultCount() {
+    let observing = false;
+    function update() {
+      try {
+        const grid = document.getElementById('productsGrid');
+        const input = document.getElementById('searchInput');
+        if (!grid || !input) return false;
+        let label = document.getElementById('synergyResultCount');
+        if (!label) {
+          const row = input.closest('.search-and-sort-row') ||
+            input.parentElement;
+          if (!row || !row.parentElement) return false;
+          if (!document.getElementById('synergyResultCountStyles')) {
+            const style = document.createElement('style');
+            style.id = 'synergyResultCountStyles';
+            style.textContent =
+              '#synergyResultCount{font-size:0.8rem;font-weight:700;' +
+              'color:var(--text-muted,#888);padding:2px 4px 0;' +
+              'min-height:1.1em}';
+            document.head.appendChild(style);
+          }
+          label = document.createElement('div');
+          label.id = 'synergyResultCount';
+          label.setAttribute('aria-live', 'polite');
+          row.parentElement.insertBefore(label, row.nextSibling);
+        }
+        if (!observing && 'MutationObserver' in window) {
+          observing = true;
+          new MutationObserver(update).observe(grid, { childList: true });
+        }
+        let count = null;
+        try {
+          if (typeof currentFilteredItems !== 'undefined' &&
+              Array.isArray(currentFilteredItems)) {
+            count = currentFilteredItems.length;
+          }
+        } catch (_) { count = null; }
+        const loading = !!document.getElementById('initialBrowserHintBox');
+        const text = (!loading && count !== null)
+          ? 'عرض ' + count + ' مادة' : '';
+        if (label.textContent !== text) label.textContent = text;
+        return true;
+      } catch (_) { return true; /* never break the storefront */ }
+    }
+    if (!update()) {
+      let tries = 0;
+      const timer = setInterval(() => {
+        if (update() || ++tries > 20) clearInterval(timer);
+      }, 500);
+    }
+    /* Catalog may finish loading after the grid settles. */
+    let ticks = 0;
+    const poll = setInterval(() => {
+      update();
+      if (++ticks > 20) clearInterval(poll);
+    }, 1000);
+    window.__synergyResultCount = { update };
+  })();
+  /* === result count end === */
 
   showSession();
 })();
