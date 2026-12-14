@@ -4818,7 +4818,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-14.22';
+    const SITE_VERSION = '2026-12-14.23';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -7561,6 +7561,115 @@
     boot();
   })();
   /* === invoice image pages end === */
+
+  /* ================= how to order (كيف بطلب؟) =================
+     Owner liked the idea («ظريفة فكرت الزر»): a prominent
+     «كيف بطلب؟» pill for customers opening a simple 3-step guide.
+     First visit the pill pulses until opened once. Customer mode
+     only (hidden in rep mode). Pure UI, no data touched. */
+  /* === how to order start === */
+  (function howToOrder() {
+    try {
+      const SEEN_KEY = 'synergy_howto_seen_v1';
+      const style = document.createElement('style');
+      style.id = 'synergyHowtoStyle';
+      style.textContent = `
+#synergyHowtoBtn{position:fixed;inset-inline-start:12px;bottom:92px;z-index:95;border:none;border-radius:999px;background:linear-gradient(135deg,#ff7828,#ea580c);color:#fff;font:inherit;font-size:0.92rem;font-weight:900;padding:11px 18px;box-shadow:0 8px 22px rgba(234,88,12,0.45);cursor:pointer;touch-action:manipulation}
+#synergyHowtoBtn:active{transform:scale(0.96)}
+#synergyHowtoBtn.synergy-howto-pulse{animation:synergyHowtoPulse 1.6s ease-in-out infinite}
+@keyframes synergyHowtoPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+@media (prefers-reduced-motion:reduce){#synergyHowtoBtn.synergy-howto-pulse{animation:none}}
+#synergyHowtoOverlay{position:fixed;inset:0;z-index:10003;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,0.72);padding:16px}
+#synergyHowtoPanel{width:min(380px,100%);background:linear-gradient(160deg,#0f172a,#1e293b);color:#f8fafc;border:1px solid rgba(255,120,40,0.45);border-radius:20px;padding:22px 20px;direction:rtl;font-family:inherit;box-shadow:0 18px 50px rgba(0,0,0,0.5)}
+#synergyHowtoPanel h2{font-size:1.2rem;font-weight:900;margin:0 0 16px;text-align:center}
+.synergy-howto-step{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:13px 14px;margin-bottom:10px}
+.synergy-howto-num{flex-shrink:0;width:36px;height:36px;border-radius:999px;background:linear-gradient(135deg,#ff7828,#ea580c);color:#fff;font-weight:900;font-size:1.05rem;display:flex;align-items:center;justify-content:center}
+.synergy-howto-step b{display:block;font-size:1rem}
+.synergy-howto-step span{font-size:0.85rem;color:#cbd5e1}
+#synergyHowtoClose{width:100%;border:none;border-radius:12px;background:linear-gradient(135deg,#ff7828,#ea580c);color:#fff;font:inherit;font-size:1rem;font-weight:900;padding:13px;margin-top:6px;cursor:pointer}
+`;
+      (document.head || document.documentElement).appendChild(style);
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'synergyHowtoBtn';
+      btn.textContent = '❓ كيف بطلب؟';
+      btn.setAttribute('aria-label', 'كيف بطلب؟ شرح الطلب بثلاث خطوات');
+      let seen = false;
+      try { seen = Boolean(window.localStorage.getItem(SEEN_KEY)); }
+      catch (_) {}
+      if (!seen) btn.classList.add('synergy-howto-pulse');
+
+      const overlay = document.createElement('div');
+      overlay.id = 'synergyHowtoOverlay';
+      overlay.innerHTML =
+        '<section id="synergyHowtoPanel" role="dialog" ' +
+        'aria-modal="true" aria-label="كيف بطلب؟">' +
+        '<h2>الطلب سهل، ٣ خطوات 👇</h2>' +
+        '<div class="synergy-howto-step">' +
+        '<div class="synergy-howto-num">١</div><div>' +
+        '<b>🛒 اختر المادة</b>' +
+        '<span>تصفّح الشركات أو ابحث عن المادة يلي بدك ياها</span>' +
+        '</div></div>' +
+        '<div class="synergy-howto-step">' +
+        '<div class="synergy-howto-num">٢</div><div>' +
+        '<b>🔢 حدّد الكمية</b>' +
+        '<span>اكتب الكمية تحت كل مادة، والسعر بيبين بالدولار والليرة</span>' +
+        '</div></div>' +
+        '<div class="synergy-howto-step">' +
+        '<div class="synergy-howto-num">٣</div><div>' +
+        '<b>📤 ابعت الطلب</b>' +
+        '<span>اكبس زر الإرسال تحت، وبيوصلنا طلبك واتساب مباشرة</span>' +
+        '</div></div>' +
+        '<button type="button" id="synergyHowtoClose">' +
+        'يلا نبلّش ✅</button></section>';
+
+      function close() { overlay.style.display = 'none'; }
+      btn.addEventListener('click', () => {
+        overlay.style.display = 'flex';
+        btn.classList.remove('synergy-howto-pulse');
+        try { window.localStorage.setItem(SEEN_KEY, '1'); } catch (_) {}
+      });
+      overlay.addEventListener('click', event => {
+        if (event.target === overlay) close();
+      });
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') close();
+      });
+
+      function mount() {
+        if (!document.body) return false;
+        if (!document.getElementById('synergyHowtoBtn')) {
+          document.body.appendChild(btn);
+          document.body.appendChild(overlay);
+          const closeBtn =
+            document.getElementById('synergyHowtoClose');
+          if (closeBtn) closeBtn.addEventListener('click', close);
+        }
+        /* Customers only: hide while rep mode is active. */
+        const syncVisibility = () => {
+          let customer = true;
+          try {
+            customer = (typeof isCustomerMode === 'undefined') ||
+              Boolean(isCustomerMode);
+          } catch (_) {}
+          btn.style.display = customer ? '' : 'none';
+          if (!customer) close();
+        };
+        syncVisibility();
+        setInterval(syncVisibility, 1500);
+        window.__synergyHowto = true;
+        return true;
+      }
+      if (!mount()) {
+        let tries = 0;
+        const retry = setInterval(() => {
+          if (mount() || ++tries > 20) clearInterval(retry);
+        }, 500);
+      }
+    } catch (_) { /* never break the storefront */ }
+  })();
+  /* === how to order end === */
 
   showSession();
 })();
