@@ -4818,7 +4818,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-14.21';
+    const SITE_VERSION = '2026-12-14.22';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -7356,6 +7356,211 @@
     } catch (_) { /* never break the storefront */ }
   })();
   /* === record items display end === */
+
+  /* ================= invoice image pages (دقة صورة الفاتورة) =================
+     Owner: «بس ابعتها لصورة وتكون كتيرة المواد بتطلع دقة زبالة».
+     One very tall PNG gets crushed by WhatsApp's photo resize
+     (longest side capped), so text turns to mush on long orders.
+     For orders over 14 items, render the same HD canvas then slice
+     it into page-height images at row borders and share/download
+     them as several crisp pages. Short orders keep the original
+     single-image flow untouched. No data/prices/rate/orders. */
+  /* === invoice image pages start === */
+  (function invoiceImagePages() {
+    const PAGE_ITEMS_MIN = 15;
+    function toast(msg) {
+      try { if (typeof showToast === 'function') showToast(msg); }
+      catch (_) {}
+    }
+    function findCutY(canvas, targetY) {
+      /* Nearest full-width row-border line (#cbd5e1) to targetY. */
+      try {
+        const ctx = canvas.getContext('2d');
+        const from = Math.max(0, targetY - 500);
+        const h = Math.min(canvas.height - from, 1000);
+        const data = ctx.getImageData(0, from, canvas.width, h).data;
+        let best = null;
+        for (let y = 0; y < h; y++) {
+          let hit = 0, total = 0;
+          for (let x = 0; x < canvas.width; x += 8) {
+            const i = (y * canvas.width + x) * 4;
+            total++;
+            if (Math.abs(data[i] - 203) < 14 &&
+                Math.abs(data[i + 1] - 213) < 14 &&
+                Math.abs(data[i + 2] - 225) < 14) hit++;
+          }
+          if (total && hit / total > 0.72) {
+            const absY = from + y;
+            if (best === null ||
+                Math.abs(absY - targetY) < Math.abs(best - targetY)) {
+              best = absY;
+            }
+          }
+        }
+        return best;
+      } catch (_) { return null; }
+    }
+    function sliceCanvas(canvas) {
+      const pageH = Math.round(canvas.width * 1.25);
+      if (canvas.height <= pageH * 1.15) return [canvas];
+      const parts = [];
+      let y = 0;
+      while (y < canvas.height) {
+        let end = Math.min(canvas.height, y + pageH);
+        if (end < canvas.height) {
+          const cut = findCutY(canvas, end);
+          if (cut && cut > y + pageH * 0.45) end = cut;
+        }
+        const part = document.createElement('canvas');
+        part.width = canvas.width;
+        part.height = end - y;
+        const pctx = part.getContext('2d');
+        pctx.fillStyle = '#ffffff';
+        pctx.fillRect(0, 0, part.width, part.height);
+        pctx.drawImage(canvas, 0, y, canvas.width, end - y,
+          0, 0, canvas.width, end - y);
+        parts.push(part);
+        y = end;
+      }
+      return parts;
+    }
+    function toBlob(canvas) {
+      return new Promise(resolve => {
+        try {
+          if (canvas.toBlob) {
+            canvas.toBlob(b => resolve(b), 'image/png');
+          } else resolve(null);
+        } catch (_) { resolve(null); }
+      });
+    }
+    async function makePageFiles(ord, opts) {
+      const canvas = await renderInvoiceToCanvasAsync(ord, {
+        phone: opts && opts.phone !== undefined ? opts.phone : '',
+        notes: opts && opts.notes !== undefined ? opts.notes : ''
+      });
+      const parts = sliceCanvas(canvas);
+      const base = (typeof getSanitizedInvoiceFileName === 'function')
+        ? getSanitizedInvoiceFileName('png', ord, true)
+        : 'فاتورة_سينرجي_HD.png';
+      const files = [];
+      for (let i = 0; i < parts.length; i++) {
+        const blob = await toBlob(parts[i]);
+        if (!blob) continue;
+        const name = parts.length > 1
+          ? base.replace(/\.png$/i, '_صفحة' + (i + 1) + '.png')
+          : base;
+        files.push({ blob, file: new File([blob], name,
+          { type: 'image/png' }), name });
+      }
+      return files;
+    }
+    function install() {
+      let ok = true;
+      try {
+        const origShare = window.shareInvoiceImageToWhatsApp;
+        if (typeof origShare === 'function' &&
+            !origShare.__synergyInvoicePages) {
+          const shareWrapper = async function (ord, opts = {}) {
+            if (!ord || !Array.isArray(ord.items) ||
+                ord.items.length < PAGE_ITEMS_MIN ||
+                typeof renderInvoiceToCanvasAsync !== 'function') {
+              return origShare.apply(this, arguments);
+            }
+            try {
+              toast('⏳ جارٍ تجهيز صور الفاتورة بدقة عالية…');
+              const pages = await makePageFiles(ord, opts);
+              if (!pages.length) throw new Error('no pages');
+              const files = pages.map(p => p.file);
+              if (navigator.canShare &&
+                  navigator.canShare({ files })) {
+                try {
+                  await navigator.share({
+                    title: 'فاتورة سينرجي - ' + (ord.name || 'زبون'),
+                    files
+                  });
+                  try { triggerHaptic(25); } catch (_) {}
+                  toast('✅ انبعتت الفاتورة ' + pages.length +
+                    ' صور واضحة');
+                  return;
+                } catch (shareErr) {
+                  if (shareErr && shareErr.name === 'AbortError') {
+                    return;
+                  }
+                }
+              }
+              pages.forEach(p => {
+                try { downloadBlob(p.blob, p.name); } catch (_) {}
+              });
+              const summary = (typeof formatHistoryOrderSummaryText ===
+                'function') ? formatHistoryOrderSummaryText(ord) : '';
+              const phone = (typeof normalizeWhatsAppPhone ===
+                'function')
+                ? normalizeWhatsAppPhone(
+                    opts.phone || opts.fallbackPhone || '') : '';
+              window.open(phone
+                ? 'https://wa.me/' + phone + '?text=' +
+                  encodeURIComponent(summary)
+                : 'https://wa.me/?text=' +
+                  encodeURIComponent(summary),
+                '_blank', 'noopener,noreferrer');
+              toast('🖼️ انحفظت الفاتورة ' + pages.length +
+                ' صور واضحة — أرفقها بالواتساب');
+            } catch (err) {
+              if (err && err.name === 'AbortError') return;
+              return origShare.apply(this, arguments);
+            }
+          };
+          shareWrapper.__synergyInvoicePages = true;
+          window.shareInvoiceImageToWhatsApp = shareWrapper;
+        } else if (typeof origShare !== 'function') ok = false;
+      } catch (_) { ok = false; }
+      try {
+        const origDl = window.downloadHistoryOrderInvoiceImage;
+        if (typeof origDl === 'function' &&
+            !origDl.__synergyInvoicePages) {
+          const dlWrapper = async function (orderId) {
+            let ord = null;
+            try {
+              ord = (typeof ordersHistoryList !== 'undefined' &&
+                Array.isArray(ordersHistoryList))
+                ? ordersHistoryList.find(o =>
+                    String(o.id) === String(orderId)) : null;
+            } catch (_) {}
+            if (!ord || !Array.isArray(ord.items) ||
+                ord.items.length < PAGE_ITEMS_MIN ||
+                typeof renderInvoiceToCanvasAsync !== 'function') {
+              return origDl.apply(this, arguments);
+            }
+            try {
+              toast('⏳ جارٍ تجهيز صور الفاتورة بدقة عالية…');
+              const pages = await makePageFiles(ord, {
+                phone: ord.phone || '', notes: ord.notes || ''
+              });
+              if (!pages.length) throw new Error('no pages');
+              pages.forEach(p => {
+                try { downloadBlob(p.blob, p.name); } catch (_) {}
+              });
+              try { triggerHaptic(22); } catch (_) {}
+              toast('✅ انحفظت الفاتورة ' + pages.length +
+                ' صور واضحة');
+            } catch (_) {
+              return origDl.apply(this, arguments);
+            }
+          };
+          dlWrapper.__synergyInvoicePages = true;
+          window.downloadHistoryOrderInvoiceImage = dlWrapper;
+        } else if (typeof origDl !== 'function') ok = false;
+      } catch (_) { ok = false; }
+      return ok;
+    }
+    let tries = 0;
+    const boot = () => {
+      if (!install() && ++tries < 20) setTimeout(boot, 500);
+      else window.__synergyInvoicePages = true;
+    };
+    boot();
+  })();
+  /* === invoice image pages end === */
 
   showSession();
 })();
