@@ -4525,7 +4525,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-14.4';
+    const SITE_VERSION = '2026-12-14.5';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -6606,6 +6606,12 @@
           new MutationObserver(scan).observe(grid, { childList: true });
         }
         if (!input.value || !input.value.trim()) return true;
+        /* The page itself may already show a «عرض كل المواد»
+           button in this state — never stack a duplicate. */
+        const existing = Array.from(grid.querySelectorAll('button'))
+          .some(b => !b.classList.contains('synergy-show-all-btn') &&
+            b.textContent && b.textContent.includes('عرض كل المواد'));
+        if (existing) return true;
         Array.from(grid.children).forEach(el => {
           if (!el.textContent ||
               !el.textContent.includes('لا توجد قطع مطابقة في هذا التبويب') ||
