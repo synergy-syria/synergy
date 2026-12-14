@@ -4525,7 +4525,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-14.1';
+    const SITE_VERSION = '2026-12-14.2';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -6457,6 +6457,64 @@
     };
   })();
   /* === customer reach end === */
+
+  /* ================= back to top (⬆️ لفوق) =================
+     The catalog is one long list (170+ products); after scrolling
+     deep, getting back to search/companies meant a long swipe.
+     Small round button bottom-right (cart bar sits bottom-left,
+     offline chip above it), appears only after scrolling down,
+     hides while a sheet/modal is open. Pure UI: no data, no
+     prices, no orders touched. */
+  /* === back to top start === */
+  (function backToTop() {
+    try {
+      if (document.getElementById('synergyTopBtn')) return;
+      const style = document.createElement('style');
+      style.id = 'synergyTopStyles';
+      style.textContent =
+        '#synergyTopBtn{position:fixed;right:12px;' +
+        'bottom:calc(84px + env(safe-area-inset-bottom,0px));' +
+        'z-index:9000;width:44px;height:44px;border-radius:50%;' +
+        'border:1px solid rgba(255,120,40,0.55);' +
+        'background:rgba(15,23,42,0.92);color:#fdba74;' +
+        'font-size:1.15rem;font-weight:900;cursor:pointer;' +
+        'box-shadow:0 4px 16px rgba(0,0,0,0.35);' +
+        'opacity:0;pointer-events:none;transform:translateY(10px);' +
+        'transition:opacity 0.25s,transform 0.25s}' +
+        '#synergyTopBtn.synergy-top-show{opacity:1;' +
+        'pointer-events:auto;transform:none}' +
+        'body.synergy-overlay-open #synergyTopBtn{opacity:0 !important;' +
+        'pointer-events:none !important}';
+      document.head.appendChild(style);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'synergyTopBtn';
+      btn.textContent = '⬆️';
+      btn.title = 'ارجع لفوق';
+      btn.setAttribute('aria-label', 'ارجع لأعلى الصفحة');
+      btn.addEventListener('click', () => {
+        const reduce = window.matchMedia &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+      });
+      document.body.appendChild(btn);
+      let ticking = false;
+      function update() {
+        ticking = false;
+        btn.classList.toggle('synergy-top-show',
+          (window.scrollY || 0) > 600);
+      }
+      window.addEventListener('scroll', () => {
+        if (!ticking) {
+          ticking = true;
+          window.requestAnimationFrame(update);
+        }
+      }, { passive: true });
+      update();
+      window.__synergyTop = { button: btn, update };
+    } catch (_) { /* back-to-top must never break the storefront */ }
+  })();
+  /* === back to top end === */
 
   showSession();
 })();
