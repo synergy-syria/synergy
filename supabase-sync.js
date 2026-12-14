@@ -4525,7 +4525,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-13.6';
+    const SITE_VERSION = '2026-12-14.1';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -6289,6 +6289,174 @@
     };
   })();
   /* === site qr end === */
+
+  /* ================= customer reach (SEO + share) =================
+     Goal: best site, reach all customers. The deployed HTML
+     ships with only a <title> — no description/OG/canonical —
+     and root index.html does not deploy, so inject them here.
+     Note: JS-injected tags help search engines that render JS
+     and in-browser sharing; WhatsApp/Facebook link previews
+     read static HTML only, so a static head in the deployed
+     zip remains the full fix for previews. Share button sits
+     next to the QR button, visible to customers, one tap. */
+  /* === customer reach start === */
+  (function customerReach() {
+    const SITE_NAME = 'سينرجي للتوزيع';
+    const DESCRIPTION = 'كتالوج سينرجي للتوزيع بالجملة — ' +
+      'شوف المواد والأسعار بالدولار والليرة واطلب مباشرة ' +
+      'من الموقع، وبيوصلك الطلب واتساب.';
+    function siteUrl() {
+      try {
+        const u = new URL(window.location.href);
+        if (!/^https?:$/.test(u.protocol)) throw new Error('x');
+        let path = u.pathname;
+        if (!path.endsWith('/')) {
+          path = path.replace(/[^/]*$/, '');
+        }
+        return u.origin + path;
+      } catch (_) {
+        return 'https://essa332211-source.github.io/' +
+          'synergy-catalog-site/';
+      }
+    }
+    function setMeta(attr, key, content) {
+      let el = document.head.querySelector(
+        'meta[' + attr + '="' + key + '"]');
+      if (!el) {
+        el = document.createElement('meta');
+        el.setAttribute(attr, key);
+        document.head.appendChild(el);
+      }
+      if (!el.getAttribute('content')) {
+        el.setAttribute('content', content);
+      }
+      return el;
+    }
+    function injectMeta() {
+      const url = siteUrl();
+      const title = SITE_NAME + ' — كتالوج الجملة والطلب المباشر';
+      if (!document.title ||
+          document.title.indexOf(SITE_NAME) === -1) {
+        document.title = title;
+      }
+      setMeta('name', 'description', DESCRIPTION);
+      setMeta('name', 'theme-color', '#0f172a');
+      setMeta('property', 'og:type', 'website');
+      setMeta('property', 'og:site_name', SITE_NAME);
+      setMeta('property', 'og:title', title);
+      setMeta('property', 'og:description', DESCRIPTION);
+      setMeta('property', 'og:url', url);
+      setMeta('property', 'og:image', url + 'icons/icon-512.png');
+      setMeta('property', 'og:locale', 'ar_SY');
+      setMeta('name', 'twitter:card', 'summary');
+      setMeta('name', 'twitter:title', title);
+      setMeta('name', 'twitter:description', DESCRIPTION);
+      setMeta('name', 'twitter:image',
+        url + 'icons/icon-512.png');
+      if (!document.head.querySelector('link[rel="canonical"]')) {
+        const link = document.createElement('link');
+        link.rel = 'canonical';
+        link.href = url;
+        document.head.appendChild(link);
+      }
+    }
+    function toast(message) {
+      try {
+        if (typeof showToast === 'function') showToast(message);
+      } catch (_) {}
+    }
+    async function copyLink() {
+      const url = siteUrl();
+      try {
+        if (window.navigator.clipboard &&
+            window.navigator.clipboard.writeText) {
+          await window.navigator.clipboard.writeText(url);
+          toast('✅ اننسخ رابط الموقع');
+          return 'clipboard';
+        }
+        throw new Error('no clipboard');
+      } catch (_) {
+        try {
+          const area = document.createElement('textarea');
+          area.value = url;
+          area.style.position = 'fixed';
+          area.style.opacity = '0';
+          document.body.appendChild(area);
+          area.select();
+          document.execCommand('copy');
+          area.remove();
+          toast('✅ اننسخ رابط الموقع');
+          return 'execCommand';
+        } catch (__) {
+          toast('⚠️ ما قدرنا ننسخ الرابط');
+          return 'failed';
+        }
+      }
+    }
+    async function shareSite() {
+      const url = siteUrl();
+      if (window.navigator.share) {
+        try {
+          await window.navigator.share({
+            title: SITE_NAME,
+            text: DESCRIPTION,
+            url
+          });
+          return 'shared';
+        } catch (error) {
+          if (error && error.name === 'AbortError') {
+            return 'aborted';
+          }
+          return copyLink();
+        }
+      }
+      return copyLink();
+    }
+    try { injectMeta(); } catch (_) {}
+    try {
+      if (!document.getElementById('synergyShareBtn')) {
+        const style = document.createElement('style');
+        style.id = 'synergyShareStyles';
+        style.textContent =
+          '#synergyShareBtn{white-space:nowrap;' +
+          'padding:6px 10px !important;' +
+          'font-size:0.82rem !important;font-weight:900;' +
+          'border-color:rgba(255,120,40,0.55) !important}';
+        document.head.appendChild(style);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'synergyShareBtn';
+        btn.className = 'btn-header';
+        btn.textContent = '📤 مشاركة الموقع';
+        btn.title = 'شارك الموقع مع زبون';
+        btn.setAttribute('aria-label', 'مشاركة الموقع');
+        btn.addEventListener('click', () => { shareSite(); });
+        const headerActions =
+          document.querySelector('.header-actions');
+        const qrBtn = document.getElementById('synergyQrBtn');
+        if (headerActions && qrBtn &&
+            qrBtn.parentNode === headerActions) {
+          headerActions.insertBefore(btn, qrBtn);
+        } else if (headerActions) {
+          const repBtn =
+            document.getElementById('synergyRepBtn');
+          if (repBtn && repBtn.parentNode === headerActions) {
+            headerActions.insertBefore(btn, repBtn);
+          } else {
+            headerActions.appendChild(btn);
+          }
+        } else {
+          document.body.appendChild(btn);
+        }
+      }
+    } catch (_) { /* share must never break the storefront */ }
+    window.__synergyReach = {
+      share: shareSite,
+      getUrl: siteUrl,
+      injectMeta
+    };
+  })();
+  /* === customer reach end === */
 
   showSession();
 })();
