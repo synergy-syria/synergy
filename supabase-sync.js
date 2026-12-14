@@ -389,9 +389,10 @@
       writeSheetQueue(remaining.concat(arrived));
     } finally { sheetFlushInFlight = false; }
   }
-  function captureSheetOrder(row) {
+  function captureSheetPayload(payload) {
     try {
-      const payload = sheetPayload(row);
+      if (!payload || !payload.id || !payload.customer ||
+          !Array.isArray(payload.items) || !payload.items.length) return;
       const queue = readSheetQueue();
       if (!queue.some(q => q.id === payload.id)) {
         queue.push(payload);
@@ -399,8 +400,46 @@
       }
       postSheetOrder(payload).then(() => {
         writeSheetQueue(readSheetQueue().filter(q => q.id !== payload.id));
-      }).catch(() => { /* stays queued */ });
+      }).catch(() => { /* stays queued for online/pageshow flush */ });
     } catch (_) { /* never break ordering */ }
+  }
+  function captureSheetOrder(row) {
+    captureSheetPayload(sheetPayload(row));
+  }
+  /* Completed rep sale («تم الطلب») -> same second-copy Sheet, so
+     daily sales/invoice count are readable there. Same order id
+     as any storefront copy, so the Sheet dedupes and a sale is
+     never counted twice. Time is the completion moment (the
+     order's completedAt is an Arabic locale string). */
+  function captureCompletedSheetOrder(order) {
+    try {
+      if (!order || order.id == null) return;
+      const items = (Array.isArray(order.items) ? order.items : [])
+        .filter(i => i && (Number(i.orderedQty) || Number(i.qty)) > 0)
+        .slice(0, 200)
+        .map(i => ({
+          name: String(i.name || '').slice(0, 200),
+          qty: Number(i.orderedQty) || Number(i.qty) || 0
+        }));
+      if (!items.length) return;
+      const sum = key => (Array.isArray(order.items) ? order.items : [])
+        .reduce((total, i) => total + (Number(i && i[key]) || 0), 0);
+      const totalUsd = Number(order.totalUSD) || sum('lineUSD');
+      let totalSyp = Number(order.totalSYP) || sum('lineSYP');
+      if (!totalSyp && totalUsd) {
+        totalSyp = totalUsd * (Number(order.exchangeRate) || 15600);
+      }
+      const customer = String(order.name || '')
+        .replace(/^[🌐📴]\s*/, '').trim().slice(0, 120) || 'زبون';
+      captureSheetPayload({
+        id: String(order.id),
+        customer,
+        items,
+        totalUsd: Math.round(totalUsd * 100) / 100,
+        totalSyp: Math.round(totalSyp),
+        time: new Date().toISOString()
+      });
+    } catch (_) { /* never break completion */ }
   }
 
   function readOrderQueue() {
@@ -1100,7 +1139,11 @@
         const wrapper = function (...args) {
           const before = snapshotCompleted();
           const result = original.apply(this, args);
-          maybeClearCart(newlyCompleted(before));
+          const done = newlyCompleted(before);
+          /* Daily-sales copy: each newly completed invoice goes
+             to the Sheet (queued offline, deduped by id there). */
+          done.forEach(captureCompletedSheetOrder);
+          maybeClearCart(done);
           return result;
         };
         wrapper.__synergyClearAfterDone = true;
@@ -4841,7 +4884,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-14.24';
+    const SITE_VERSION = '2026-12-14.25';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
