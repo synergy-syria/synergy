@@ -911,6 +911,101 @@
     } catch (_) { /* presentation only — never break the storefront */ }
   })();
 
+  /* ===== تصفير السلة بعد «تم الطلب» (owner request 2026-12-14) =====
+     When an order is moved to «تم الطلب» (single card button or the
+     bulk move), zero the cart quantities automatically — but only
+     when the completed order is the one currently open in the cart
+     (or the cart carries its name), so marking an old order done
+     never wipes a different customer's unsaved cart. Order history
+     itself is untouched. */
+  (function clearCartAfterCompleted() {
+    function newlyCompleted(before) {
+      try {
+        if (typeof ordersHistoryList === 'undefined' ||
+            !Array.isArray(ordersHistoryList)) return [];
+        return ordersHistoryList.filter(o => o && o.isCompleted &&
+          before.get(String(o.id)) === false);
+      } catch (_) { return []; }
+    }
+    function snapshotCompleted() {
+      const map = new Map();
+      try {
+        if (typeof ordersHistoryList !== 'undefined' &&
+            Array.isArray(ordersHistoryList)) {
+          ordersHistoryList.forEach(o => {
+            if (o) map.set(String(o.id), Boolean(o.isCompleted));
+          });
+        }
+      } catch (_) {}
+      return map;
+    }
+    function maybeClearCart(done) {
+      if (!done.length) return;
+      try {
+        if (typeof currentProducts === 'undefined' ||
+            !Array.isArray(currentProducts)) return;
+        const editingId = (typeof currentEditingHistoryOrderId !==
+          'undefined' && currentEditingHistoryOrderId != null)
+          ? String(currentEditingHistoryOrderId) : null;
+        const cartName = (typeof currentOrderName !== 'undefined')
+          ? String(currentOrderName || '').trim() : '';
+        const isOpenOrder = done.some(o =>
+          (editingId && String(o.id) === editingId) ||
+          (!editingId && cartName &&
+            String(o.name || '').trim() === cartName));
+        if (!isOpenOrder) return;
+        if (!currentProducts.some(p => p &&
+            Number(p.orderedQty) > 0)) return;
+        currentProducts.forEach(p => {
+          if (!p) return;
+          p.orderedQty = 0;
+          p.flavorQuantities = {};
+        });
+        try { currentOrderName = ''; } catch (_) {}
+        try { currentEditingHistoryOrderId = null; } catch (_) {}
+        if (typeof saveCurrentOrderMeta === 'function') {
+          saveCurrentOrderMeta();
+        }
+        if (typeof syncOrderNameUI === 'function') syncOrderNameUI();
+        if (typeof saveOrders === 'function') saveOrders();
+        if (typeof renderCatalog === 'function') renderCatalog();
+        if (typeof updateHubTotals === 'function') updateHubTotals();
+        if (typeof renderQuickCartDrawer === 'function') {
+          renderQuickCartDrawer();
+        }
+        if (typeof showToast === 'function') {
+          showToast('🧹 تم تصفير السلة');
+        }
+      } catch (_) { /* never break the completion flow */ }
+    }
+    function hook(name) {
+      try {
+        const original = (typeof window[name] === 'function')
+          ? window[name] : null;
+        if (!original || original.__synergyClearAfterDone) return false;
+        const wrapper = function (...args) {
+          const before = snapshotCompleted();
+          const result = original.apply(this, args);
+          maybeClearCart(newlyCompleted(before));
+          return result;
+        };
+        wrapper.__synergyClearAfterDone = true;
+        window[name] = wrapper;
+        return true;
+      } catch (_) { return false; }
+    }
+    /* Page functions are global declarations; they exist by the time
+       this injected script runs, but retry briefly just in case. */
+    let tries = 0;
+    const install = () => {
+      const a = hook('moveSingleOrderToCompleted');
+      const b = hook('moveDoneOrdersToCompletedList');
+      if ((!a || !b) && ++tries < 20) setTimeout(install, 500);
+    };
+    install();
+    window.__synergyClearCartAfterCompleted = { maybeClearCart };
+  })();
+
   /* ================= representative (مندوب) login =================
      Essa wants to flip from customer mode to rep mode IN THIS PAGE,
      like the old file, instead of being taken to admin.html. The
@@ -4572,7 +4667,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-14.11';
+    const SITE_VERSION = '2026-12-14.12';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
