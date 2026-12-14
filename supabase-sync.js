@@ -4884,7 +4884,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-14.26';
+    const SITE_VERSION = '2026-12-14.27';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -7742,7 +7742,9 @@
      the last few successful searches on this device only and
      show them as tappable chips under the search box while it is
      empty; one tap re-runs the search, ✕ forgets them all.
-     Pure UI + localStorage: no data, prices or orders touched. */
+     New customers with no history yet get popular-search chips
+     instead (بحثات شائعة), so a first visit still starts with
+     one tap. Pure UI + localStorage: no data or orders touched. */
   /* === recent searches start === */
   (function recentSearches() {
     const KEY = 'synergyRecentSearches';
@@ -7792,18 +7794,22 @@
         } else {
           row.parentElement.insertBefore(box, row.nextSibling);
         }
+        const POPULAR = ['قهوة', 'علكة', 'كاستانيا',
+          'بسكويت', 'مينتوس', 'شوكولا'];
         function render() {
           const list = load();
           const empty = !(input.value && input.value.trim());
+          const popular = list.length === 0;
+          const terms = popular ? POPULAR : list;
           box.textContent = '';
-          box.classList.toggle('synergy-recent-show',
-            empty && list.length > 0);
-          if (!empty || !list.length) return;
+          box.classList.toggle('synergy-recent-show', empty);
+          if (!empty) return;
           const label = document.createElement('span');
           label.className = 'synergy-recent-label';
-          label.textContent = '🕘 آخر بحثاتك:';
+          label.textContent = popular
+            ? '🔥 بحثات شائعة:' : '🕘 آخر بحثاتك:';
           box.appendChild(label);
-          list.forEach(term => {
+          terms.forEach(term => {
             const chip = document.createElement('button');
             chip.type = 'button';
             chip.textContent = term;
@@ -7823,13 +7829,15 @@
             });
             box.appendChild(chip);
           });
-          const clear = document.createElement('button');
-          clear.type = 'button';
-          clear.className = 'synergy-recent-clear';
-          clear.textContent = '✕ مسح';
-          clear.setAttribute('aria-label', 'مسح آخر البحثات');
-          clear.addEventListener('click', () => { save([]); render(); });
-          box.appendChild(clear);
+          if (!popular) {
+            const clear = document.createElement('button');
+            clear.type = 'button';
+            clear.className = 'synergy-recent-clear';
+            clear.textContent = '✕ مسح';
+            clear.setAttribute('aria-label', 'مسح آخر البحثات');
+            clear.addEventListener('click', () => { save([]); render(); });
+            box.appendChild(clear);
+          }
         }
         let timer = null;
         input.addEventListener('input', () => {
