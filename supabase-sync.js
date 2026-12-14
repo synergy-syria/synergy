@@ -4525,7 +4525,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-14.3';
+    const SITE_VERSION = '2026-12-14.4';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -6585,6 +6585,71 @@
     }
   })();
   /* === clear search end === */
+
+  /* ================= empty search: show all (عرض كل المواد) =================
+     A search with no matches left the customer on a dead-end
+     «لا توجد قطع مطابقة» message. Add one clear button inside
+     that empty state (only while the search box has text, the
+     case clearing actually fixes) that empties the search and
+     re-runs the normal filter. Pure UI: no data, no prices,
+     no orders touched. */
+  /* === empty search show-all start === */
+  (function emptySearchShowAll() {
+    let observing = false;
+    function scan() {
+      try {
+        const grid = document.getElementById('productsGrid');
+        const input = document.getElementById('searchInput');
+        if (!grid || !input) return false;
+        if (!observing && 'MutationObserver' in window) {
+          observing = true;
+          new MutationObserver(scan).observe(grid, { childList: true });
+        }
+        if (!input.value || !input.value.trim()) return true;
+        Array.from(grid.children).forEach(el => {
+          if (!el.textContent ||
+              !el.textContent.includes('لا توجد قطع مطابقة في هذا التبويب') ||
+              el.querySelector('.synergy-show-all-btn')) return;
+          if (!document.getElementById('synergyShowAllStyles')) {
+            const style = document.createElement('style');
+            style.id = 'synergyShowAllStyles';
+            style.textContent =
+              '.synergy-show-all-btn{display:block;margin:14px auto 4px;' +
+              'padding:10px 22px;border:none;border-radius:999px;' +
+              'background:#ea580c;color:#fff;font-size:1rem;' +
+              'font-weight:800;cursor:pointer;min-height:44px}';
+            document.head.appendChild(style);
+          }
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'synergy-show-all-btn';
+          btn.textContent = 'عرض كل المواد';
+          btn.addEventListener('click', () => {
+            input.value = '';
+            if (window.__synergySearchClear &&
+                typeof window.__synergySearchClear.update === 'function') {
+              window.__synergySearchClear.update();
+            }
+            if (typeof window.onFilterOrSortChanged === 'function') {
+              window.onFilterOrSortChanged(true);
+            } else {
+              input.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+          });
+          el.appendChild(btn);
+        });
+        return true;
+      } catch (_) { return true; /* never break the storefront */ }
+    }
+    if (!scan()) {
+      let tries = 0;
+      const timer = setInterval(() => {
+        if (scan() || ++tries > 20) clearInterval(timer);
+      }, 500);
+    }
+    window.__synergyShowAll = { scan };
+  })();
+  /* === empty search show-all end === */
 
   showSession();
 })();
