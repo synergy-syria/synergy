@@ -4727,7 +4727,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-14.14';
+    const SITE_VERSION = '2026-12-14.15';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -7048,6 +7048,129 @@
     } catch (_) { /* never break the storefront */ }
   })();
   /* === quantity keypad end === */
+
+  /* ================= Arabic search retry (بحث عربي) =================
+     Customers often type قهوه for قهوة or حلوي for حلوى and land
+     on «لا توجد قطع مطابقة». Only when a search yields zero
+     results, retry once with the common Arabic spelling variants
+     swapped (word-final ة/ه and ي/ى, hamza forms to ا, ؤ/ئ,
+     Arabic-Indic digits to Latin, diacritics/tatweel dropped).
+     If the retry also finds nothing, the customer's own text is
+     restored exactly. Each typed query is tried at most once, so
+     this can never loop. Pure UI: no data, prices, exchange rate
+     or orders touched. */
+  /* === arabic search retry start === */
+  (function arabicSearchRetry() {
+    try {
+      const tried = new Set();
+      let timer = null;
+      let busy = false;
+      function alternate(query) {
+        let q = String(query || '')
+          .replace(/[ً-ٰٟ]/g, '')
+          .replace(/ـ/g, '')
+          .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+          .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+          .replace(/[إأآٱ]/g, 'ا')
+          .replace(/ؤ/g, 'و')
+          .replace(/ئ/g, 'ي')
+          .replace(/\s+/g, ' ')
+          .trim();
+        /* One spelling fix at a time: إيتي -> ايتي must not also
+           swap its final ي, or the retry misses too. */
+        if (q !== String(query || '').trim()) return q;
+        q = q.split(' ').map(word => {
+          if (word.endsWith('ة')) return word.slice(0, -1) + 'ه';
+          if (word.endsWith('ه')) return word.slice(0, -1) + 'ة';
+          if (word.endsWith('ى')) return word.slice(0, -1) + 'ي';
+          if (word.endsWith('ي') && word.length > 2) {
+            return word.slice(0, -1) + 'ى';
+          }
+          return word;
+        }).join(' ');
+        return q;
+      }
+      function resultCount() {
+        try {
+          if (typeof currentFilteredItems !== 'undefined' &&
+              Array.isArray(currentFilteredItems)) {
+            return currentFilteredItems.length;
+          }
+        } catch (_) {}
+        return null;
+      }
+      function catalogReady() {
+        try {
+          return typeof currentProducts !== 'undefined' &&
+            Array.isArray(currentProducts) &&
+            currentProducts.length > 0;
+        } catch (_) { return false; }
+      }
+      function rerun(input) {
+        if (window.__synergySearchClear &&
+            typeof window.__synergySearchClear.update === 'function') {
+          window.__synergySearchClear.update();
+        }
+        if (typeof window.onFilterOrSortChanged === 'function') {
+          window.onFilterOrSortChanged(true);
+        } else {
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      }
+      function check() {
+        try {
+          if (busy) return;
+          const input = document.getElementById('searchInput');
+          if (!input || !catalogReady()) return;
+          const query = (input.value || '').trim();
+          if (!query || tried.has(query)) return;
+          if (resultCount() !== 0) return;
+          const alt = alternate(query);
+          tried.add(query);
+          if (!alt || alt === query) return;
+          busy = true;
+          input.value = alt;
+          rerun(input);
+          setTimeout(() => {
+            try {
+              /* Restore the customer's text if the retry also
+                 found nothing and they have not typed since. */
+              if (resultCount() === 0 && input.value === alt) {
+                input.value = query;
+                rerun(input);
+              }
+            } catch (_) { /* never break the storefront */ }
+            busy = false;
+          }, 350);
+        } catch (_) { busy = false; }
+      }
+      function schedule() {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(check, 450);
+      }
+      function init() {
+        const input = document.getElementById('searchInput');
+        const grid = document.getElementById('productsGrid');
+        if (!input || !grid) return false;
+        if (input.dataset.synergyArabicRetry) return true;
+        input.dataset.synergyArabicRetry = '1';
+        input.addEventListener('input', schedule);
+        if ('MutationObserver' in window) {
+          new MutationObserver(schedule)
+            .observe(grid, { childList: true });
+        }
+        window.__synergyArabicSearch = { alternate, check };
+        return true;
+      }
+      if (!init()) {
+        let tries = 0;
+        const retry = setInterval(() => {
+          if (init() || ++tries > 20) clearInterval(retry);
+        }, 500);
+      }
+    } catch (_) { /* search retry must never break the storefront */ }
+  })();
+  /* === arabic search retry end === */
 
   showSession();
 })();
