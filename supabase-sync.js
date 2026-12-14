@@ -4884,7 +4884,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-14.28';
+    const SITE_VERSION = '2026-12-14.29';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -7907,6 +7907,109 @@
     } catch (_) { /* never break the storefront */ }
   })();
   /* === stepper tap feedback end === */
+
+  /* ================= Chrome hint (جرّبه بجوجل كروم) =================
+     Owner: customers where the site hangs should be told to try
+     Google Chrome, and forced to Chrome if possible. A web page
+     cannot force-exit WhatsApp's in-app browser reliably, but on
+     Android auto-redirects via intent:// to Chrome (no button).
+     Small dismissible hint under the search row, customers only.
+     Pure UI: no data or orders touched. */
+  /* === chrome hint start === */
+  (function chromeHint() {
+    try {
+      const KEY = 'synergy_chrome_hint_dismissed_v1';
+      try { if (window.localStorage.getItem(KEY)) return; } catch (_) {}
+      const ua = navigator.userAgent || '';
+      const isAndroid = /Android/i.test(ua);
+      const inApp = /FBAN|FBAV|Instagram|WhatsApp|Line\/|MicroMessenger/i.test(ua);
+      const otherBrowser = /SamsungBrowser|EdgA|OPR\/|YaBrowser|MiuiBrowser/i.test(ua);
+      const isChrome = /Chrome\/\d+/i.test(ua) && !inApp && !otherBrowser;
+      /* Auto-open in Chrome on Android non-Chrome browsers (owner:
+         «مو زر»). WhatsApp in-app may block intent links, so the
+         note below stays as fallback. Guarded against loops: one
+         attempt per session, and at most once a day on this device
+         if Chrome is missing/blocked and we land back here. */
+      if (isAndroid && !isChrome) {
+        try {
+          const TRY_KEY = 'synergy_chrome_redirect_try_v1';
+          const last = Number(window.localStorage.getItem(TRY_KEY) || 0);
+          const triedSession =
+            window.sessionStorage.getItem(TRY_KEY) === '1';
+          if (!triedSession && Date.now() - last > 86400000) {
+            window.sessionStorage.setItem(TRY_KEY, '1');
+            window.localStorage.setItem(TRY_KEY, String(Date.now()));
+            const target = window.location.href.split('#')[0];
+            const noScheme = target.replace(/^https?:\/\//i, '');
+            window.location.href = 'intent://' + noScheme +
+              '#Intent;scheme=https;package=com.android.chrome;' +
+              'S.browser_fallback_url=' +
+              encodeURIComponent(target) + ';end';
+          }
+        } catch (_) {}
+      }
+      function init() {
+        try {
+          const input = document.getElementById('searchInput');
+          if (!input) return false;
+          if (document.getElementById('synergyChromeHint')) return true;
+          const row = input.closest('.search-and-sort-row') || input.parentElement;
+          if (!row || !row.parentElement) return false;
+          const style = document.createElement('style');
+          style.id = 'synergyChromeHintStyles';
+          style.textContent =
+            '#synergyChromeHint{display:flex;flex-wrap:wrap;gap:6px;' +
+            'align-items:center;padding:6px 4px 0;font-size:0.78rem;' +
+            'font-weight:700;color:var(--text-muted,#888)}' +
+            '#synergyChromeHint button{border:none;background:none;' +
+            'color:var(--text-muted,#888);padding:5px 6px;cursor:pointer;' +
+            'font:inherit}';
+          document.head.appendChild(style);
+          const box = document.createElement('div');
+          box.id = 'synergyChromeHint';
+          const text = document.createElement('span');
+          text.textContent = '💡 إذا علّق الموقع عندك، جرّبه بجوجل كروم';
+          box.appendChild(text);
+          const dismiss = document.createElement('button');
+          dismiss.type = 'button';
+          dismiss.textContent = '✕';
+          dismiss.setAttribute('aria-label', 'إخفاء التنبيه');
+          dismiss.addEventListener('click', () => {
+            box.style.display = 'none';
+            try { window.localStorage.setItem(KEY, '1'); } catch (_) {}
+          });
+          box.appendChild(dismiss);
+          const recent = document.getElementById('synergyRecentSearches');
+          if (recent && recent.parentElement === row.parentElement) {
+            row.parentElement.insertBefore(box, recent.nextSibling);
+          } else {
+            row.parentElement.insertBefore(box, row.nextSibling);
+          }
+          const syncVisibility = () => {
+            let customer = true;
+            try {
+              customer = (typeof isCustomerMode === 'undefined') ||
+                Boolean(isCustomerMode);
+            } catch (_) {}
+            if (box.style.display !== 'none' || customer) {
+              box.style.display = customer ? '' : 'none';
+            }
+          };
+          syncVisibility();
+          setInterval(syncVisibility, 1500);
+          window.__synergyChromeHint = true;
+          return true;
+        } catch (_) { return true; }
+      }
+      if (!init()) {
+        let tries = 0;
+        const retry = setInterval(() => {
+          if (init() || ++tries > 20) clearInterval(retry);
+        }, 500);
+      }
+    } catch (_) { /* never break the storefront */ }
+  })();
+  /* === chrome hint end === */
 
   showSession();
 })();
