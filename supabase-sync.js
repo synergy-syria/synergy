@@ -234,8 +234,8 @@
   // the next visit. First visit (no cache) waits up to 4s, then falls back
   // to the catalog embedded in the page.
   /* Pectol correction (essa, 2026-12-14): the large Damel Pectol box
-     holds 24 sachets, not 38. Box price stays $5; unit price is
-     re-derived ($5 / 24). Applied to cached/fresh cloud catalog and,
+     holds 24 sachets, not 38, and costs $6 (unit $6 / 24 = $0.25).
+     Applied to cached/fresh cloud catalog and,
      via the interval below, to the embedded fallback. The next rep
      publish writes the corrected values back to catalog_state. */
   const fixLargePectolBox = products => {
@@ -244,7 +244,8 @@
     products.forEach(p => {
       if (!p || (p.id !== '118_0' && p.id !== '118_1')) return;
       if (!String(p.name || '').includes('بيكتول')) return;
-      const before = JSON.stringify([p.name, p.pack, p.customBoxQty]);
+      const before = JSON.stringify([p.name, p.pack, p.customBoxQty,
+        p.customBoxPriceUSD, p.unitPriceUSD]);
       p.name = String(p.name).replace('38 ظرف', '24 ظرف');
       p.pack = 'الطرد: 12 علبة / العلبة: 24 ظرف';
       p.packDetail = p.pack;
@@ -252,8 +253,10 @@
       p.customBoxQty = 24;
       p.minSaleQty = 24;
       p.minSaleNote = '24 قطعة (علبة)';
-      p.unitPriceUSD = 0.2083;
-      if (JSON.stringify([p.name, p.pack, p.customBoxQty]) !== before) changed = true;
+      p.customBoxPriceUSD = 6;
+      p.unitPriceUSD = 0.25;
+      if (JSON.stringify([p.name, p.pack, p.customBoxQty,
+        p.customBoxPriceUSD, p.unitPriceUSD]) !== before) changed = true;
     });
     return changed;
   };
@@ -4569,7 +4572,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-14.9';
+    const SITE_VERSION = '2026-12-14.10';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
