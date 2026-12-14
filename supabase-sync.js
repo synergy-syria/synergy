@@ -334,7 +334,74 @@
      visit / when back online. Double-clicks are deduped by content
      hash within a short window, and by primary key on retry. */
   const ORDER_QUEUE_KEY = 'synergy_storefront_order_queue_v1';
+  /* Second copy: private Google Sheet via Apps Script (append-only,
+     dedupes by id). Fire-and-forget, own retry queue, never blocks
+     WhatsApp or the Supabase record. */
+  const SHEET_ENDPOINT = 'https://script.google.com/macros/s/AKfycbwBfkUPLRfjQRaqbjFO8YZTXp2fDYu-H2e4SHyiaUMv-wvQMaANVd3IJ_MObf0tT_fjVg/exec';
+  const SHEET_QUEUE_KEY = 'synergy_sheet_order_queue_v1';
   let lastCapturedOrder = { hash: '', at: 0 };
+  function readSheetQueue() {
+    try {
+      const q = JSON.parse(window.localStorage.getItem(SHEET_QUEUE_KEY) || '[]');
+      return Array.isArray(q) ? q : [];
+    } catch (_) { return []; }
+  }
+  function writeSheetQueue(queue) {
+    try {
+      window.localStorage.setItem(SHEET_QUEUE_KEY, JSON.stringify(queue.slice(-50)));
+    } catch (_) {}
+  }
+  function sheetPayload(row) {
+    return {
+      id: row.id,
+      customer: row.customer_name || 'زبون الموقع',
+      items: (row.lines || []).map(l => ({ name: l.name, qty: l.qty })),
+      totalUsd: row.total_usd,
+      totalSyp: row.total_syp,
+      time: row.created_at
+    };
+  }
+  function postSheetOrder(payload) {
+    /* text/plain + no-cors avoids CORS preflight; opaque response,
+       endpoint dedupes by id so retries are safe. */
+    return fetch(SHEET_ENDPOINT, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+      keepalive: true
+    }).then(() => true);
+  }
+  let sheetFlushInFlight = false;
+  async function flushSheetQueue() {
+    if (sheetFlushInFlight || !navigator.onLine) return;
+    const queue = readSheetQueue();
+    if (!queue.length) return;
+    sheetFlushInFlight = true;
+    try {
+      const remaining = [];
+      for (const payload of queue) {
+        try { await postSheetOrder(payload); }
+        catch (_) { remaining.push(payload); }
+      }
+      const known = new Set(queue.map(p => p.id));
+      const arrived = readSheetQueue().filter(p => !known.has(p.id));
+      writeSheetQueue(remaining.concat(arrived));
+    } finally { sheetFlushInFlight = false; }
+  }
+  function captureSheetOrder(row) {
+    try {
+      const payload = sheetPayload(row);
+      const queue = readSheetQueue();
+      if (!queue.some(q => q.id === payload.id)) {
+        queue.push(payload);
+        writeSheetQueue(queue);
+      }
+      postSheetOrder(payload).then(() => {
+        writeSheetQueue(readSheetQueue().filter(q => q.id !== payload.id));
+      }).catch(() => { /* stays queued */ });
+    } catch (_) { /* never break ordering */ }
+  }
 
   function readOrderQueue() {
     try {
@@ -487,6 +554,7 @@
       writeOrderQueue(readOrderQueue()
         .filter(q => q.id !== row.id));
     }).catch(() => { /* stays queued for the next flush */ });
+    captureSheetOrder(row);
     return true;
   }
   document.addEventListener('click', event => {
@@ -505,14 +573,15 @@
       captureStorefrontOrder();
     } catch (_) { /* never break ordering */ }
   }, true);
-  window.addEventListener('online', flushOrderQueue);
+  window.addEventListener('online', () => { flushOrderQueue(); flushSheetQueue(); });
   /* Returning from WhatsApp is the common retry moment: the send
      tap backgrounds this page, so flush again when it resurfaces. */
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) flushOrderQueue();
+    if (!document.hidden) { flushOrderQueue(); flushSheetQueue(); }
   });
-  window.addEventListener('pageshow', flushOrderQueue);
+  window.addEventListener('pageshow', () => { flushOrderQueue(); flushSheetQueue(); });
   flushOrderQueue();
+  flushSheetQueue();
   window.__synergyOrderCapture = {
     build: buildStorefrontOrder,
     capture: captureStorefrontOrder,
@@ -592,7 +661,10 @@
           }
           /* --- prices + ease of ordering (2026-12-12) --- */
           .catalog-grid:not(.xl-feed-view):not(.list-view) .price-syp-val,
-          .catalog-grid:not(.xl-feed-view):not(.list-view) .box-syp-val{font-size:0.78rem !important;font-weight:800 !important;line-height:1.25 !important}
+          .catalog-grid:not(.xl-feed-view):not(.list-view) .box-syp-val{font-size:0.95rem !important;font-weight:900 !important;line-height:1.25 !important}
+          .catalog-grid:not(.xl-feed-view):not(.list-view) .price-usd-val,
+          .catalog-grid:not(.xl-feed-view):not(.list-view) .box-usd-val{font-size:1.05rem !important;font-weight:900 !important;line-height:1.2 !important}
+          .min-sale-badge{font-size:0.62rem !important;padding:2px 6px !important;line-height:1.25 !important;border-radius:6px !important}
           body.dark-theme .price-syp-val,body.dark-theme .box-syp-val{color:#cbd5e1 !important}
           body:not(.dark-theme) .price-syp-val,body:not(.dark-theme) .box-syp-val{color:#334155 !important}
           body.customer-mode .price-col-unit,body.customer-mode .price-col-box{min-height:58px;border-radius:10px}
@@ -617,9 +689,10 @@
           body:not(.dark-theme) #mainRateBar .rate-hint{color:#475569 !important}
           @media (max-width:640px){
             .catalog-grid:not(.xl-feed-view):not(.list-view) .price-usd-val,
-            .catalog-grid:not(.xl-feed-view):not(.list-view) .box-usd-val{font-size:0.9rem !important}
+            .catalog-grid:not(.xl-feed-view):not(.list-view) .box-usd-val{font-size:1.08rem !important;font-weight:900 !important}
             .catalog-grid:not(.xl-feed-view):not(.list-view) .price-syp-val,
-            .catalog-grid:not(.xl-feed-view):not(.list-view) .box-syp-val{font-size:0.74rem !important}
+            .catalog-grid:not(.xl-feed-view):not(.list-view) .box-syp-val{font-size:0.94rem !important;font-weight:900 !important}
+            .min-sale-badge{font-size:0.6rem !important;padding:1px 5px !important}
             .btn-stepper{width:44px !important;height:44px !important;min-width:44px;min-height:44px}
             .stepper-bar{height:44px !important;min-height:44px}
             .input-qty-box{min-height:44px;font-size:1rem !important}
@@ -4745,7 +4818,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-14.18';
+    const SITE_VERSION = '2026-12-14.20';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
