@@ -4572,7 +4572,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-14.10';
+    const SITE_VERSION = '2026-12-14.11';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -6852,6 +6852,47 @@
     } catch (_) { /* never break the storefront */ }
   })();
   /* === company tab scroll end === */
+
+  /* ================= quantity keypad (خانة الكمية) =================
+     Quantity boxes are type=number with no inputmode, so phones
+     open the full keyboard and typing appends to the existing 0.
+     Give them the numeric keypad and select the current value on
+     focus so typing replaces it. Cards re-render in chunks, so a
+     MutationObserver tags new boxes. Pure UI: no data, prices,
+     exchange rate or orders touched. */
+  /* === quantity keypad start === */
+  (function quantityKeypad() {
+    try {
+      const tag = root => {
+        try {
+          (root.querySelectorAll
+            ? root.querySelectorAll('input.input-qty-box')
+            : []).forEach(el => {
+              if (!el.getAttribute('inputmode')) {
+                el.setAttribute('inputmode', 'decimal');
+              }
+            });
+        } catch (_) { /* never break the storefront */ }
+      };
+      tag(document);
+      new MutationObserver(mutations => {
+        mutations.forEach(m => m.addedNodes.forEach(node => {
+          if (node.nodeType === 1) tag(node);
+        }));
+      }).observe(document.body, { childList: true, subtree: true });
+      document.addEventListener('focusin', event => {
+        try {
+          const el = event.target;
+          if (el && el.classList &&
+              el.classList.contains('input-qty-box')) {
+            setTimeout(() => { try { el.select(); } catch (_) {} }, 0);
+          }
+        } catch (_) { /* never break the storefront */ }
+      });
+      window.__synergyQtyKeypad = true;
+    } catch (_) { /* never break the storefront */ }
+  })();
+  /* === quantity keypad end === */
 
   showSession();
 })();
