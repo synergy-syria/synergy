@@ -4525,7 +4525,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-14.6';
+    const SITE_VERSION = '2026-12-14.7';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -6724,6 +6724,45 @@
     window.__synergyResultCount = { update };
   })();
   /* === result count end === */
+
+  /* ================= search keyboard (كيبورد البحث) =================
+     On phones the keyboard covered the results and its Enter key
+     did nothing useful. Give the search box a «بحث» enter key,
+     stop autocorrect mangling product names, and close the
+     keyboard on Enter so the customer sees the matches.
+     Pure UI: no data, no prices, no orders touched. */
+  /* === search keyboard start === */
+  (function searchKeyboard() {
+    function init() {
+      try {
+        const input = document.getElementById('searchInput');
+        if (!input) return false;
+        if (input.dataset.synergyKeyboard) return true;
+        input.dataset.synergyKeyboard = '1';
+        input.setAttribute('enterkeyhint', 'search');
+        input.setAttribute('autocomplete', 'off');
+        input.setAttribute('autocorrect', 'off');
+        input.setAttribute('autocapitalize', 'off');
+        input.setAttribute('spellcheck', 'false');
+        input.setAttribute('aria-label', 'ابحث عن مادة');
+        input.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            input.blur();
+          }
+        });
+        window.__synergySearchKeyboard = { input };
+        return true;
+      } catch (_) { return true; /* never break the storefront */ }
+    }
+    if (!init()) {
+      let tries = 0;
+      const timer = setInterval(() => {
+        if (init() || ++tries > 20) clearInterval(timer);
+      }, 500);
+    }
+  })();
+  /* === search keyboard end === */
 
   showSession();
 })();
