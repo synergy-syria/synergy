@@ -4818,7 +4818,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-14.20';
+    const SITE_VERSION = '2026-12-14.21';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -7313,6 +7313,49 @@
     } catch (_) { /* never break the storefront */ }
   })();
   /* === company tab reveal end === */
+
+  /* ================= record items display (أصناف السجل) =================
+     Owner: «بس افتح الاصناف بالسجل بيطلعو بطريقة بشعة». Opening
+     an order's items in the record showed the full invoice sheet:
+     banner + meta + a 5-column table squeezed on the phone.
+     Display-only restyle scoped to .history-invoice-img-wrap:
+     hide the redundant banner/meta (the card already shows name,
+     date, totals) and turn each table row into a clean stacked
+     line — name, qty badge, unit price, line total aligned.
+     Invoice studio, print and HD image render elsewhere and are
+     untouched. No data, prices, rate or orders touched. */
+  /* === record items display start === */
+  (function recordItemsDisplay() {
+    try {
+      const style = document.createElement('style');
+      style.id = 'synergyRecordItemsStyle';
+      style.textContent = `
+.history-invoice-img-wrap{padding:10px !important;overflow:hidden !important}
+.history-invoice-img-wrap .inv-header-banner,
+.history-invoice-img-wrap .inv-meta-grid{display:none !important}
+.history-invoice-img-wrap .inv-table{display:block !important;width:100% !important;margin:0 !important;font-size:0.9rem !important}
+.history-invoice-img-wrap .inv-table thead{display:none !important}
+.history-invoice-img-wrap .inv-table tbody{display:block !important}
+.history-invoice-img-wrap .inv-table tr{display:grid !important;grid-template-columns:26px 1fr auto;grid-template-areas:"num name total" "num qty unit";column-gap:8px;row-gap:3px;align-items:center;padding:9px 8px;border-bottom:1px solid #e2e8f0;border-radius:10px}
+.history-invoice-img-wrap .inv-table tr:nth-child(even){background:#f8fafc}
+.history-invoice-img-wrap .inv-table tr:last-child{border-bottom:none}
+.history-invoice-img-wrap .inv-table td{display:block !important;border:none !important;background:transparent !important;padding:0 !important;white-space:normal !important;word-break:break-word !important;line-height:1.45 !important}
+.history-invoice-img-wrap .inv-table td:nth-child(1){grid-area:num;align-self:start;text-align:center;font-size:0.78rem;font-weight:800;color:#94a3b8;background:#f1f5f9 !important;border-radius:999px;padding:2px 0 !important}
+.history-invoice-img-wrap .inv-table td:nth-child(2){grid-area:name;font-size:0.92rem}
+.history-invoice-img-wrap .inv-table td:nth-child(3){grid-area:qty;justify-self:start;font-size:0.85rem;font-weight:900;color:#ea580c;background:rgba(255,120,40,0.12) !important;border-radius:999px;padding:1px 10px !important;white-space:nowrap !important}
+.history-invoice-img-wrap .inv-table td:nth-child(4){grid-area:unit;justify-self:end;text-align:left;font-size:0.8rem;font-weight:700;color:#64748b;white-space:nowrap !important;font-variant-numeric:tabular-nums}
+.history-invoice-img-wrap .inv-table td:nth-child(4)::before{content:"القطعة: ";font-weight:700;color:#94a3b8}
+.history-invoice-img-wrap .inv-table td:nth-child(4) div{display:inline !important}
+.history-invoice-img-wrap .inv-table td:nth-child(4) div + div::before{content:" · "}
+.history-invoice-img-wrap .inv-table td:nth-child(5){grid-area:total;justify-self:end;text-align:left;font-size:0.98rem;font-weight:900;color:#059669;white-space:nowrap !important;font-variant-numeric:tabular-nums}
+.history-invoice-img-wrap .inv-table td:nth-child(5) div + div{font-size:0.75rem !important}
+.history-invoice-img-wrap .inv-totals-box{margin-top:10px !important}
+`;
+      (document.head || document.documentElement).appendChild(style);
+      window.__synergyRecordItems = true;
+    } catch (_) { /* never break the storefront */ }
+  })();
+  /* === record items display end === */
 
   showSession();
 })();
