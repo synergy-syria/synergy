@@ -4727,7 +4727,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-14.13';
+    const SITE_VERSION = '2026-12-14.14';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -6504,9 +6504,9 @@
   /* === customer reach start === */
   (function customerReach() {
     const SITE_NAME = 'سينرجي للتوزيع';
-    const DESCRIPTION = 'كتالوج سينرجي للتوزيع بالجملة — ' +
+    const DESCRIPTION = 'كتالوج سينرجي — ' +
       'شوف المواد والأسعار بالدولار والليرة واطلب مباشرة ' +
-      'من الموقع، وبيوصلك الطلب واتساب.';
+      'من الموقع.';
     function siteUrl() {
       try {
         const u = new URL(window.location.href);
