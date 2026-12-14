@@ -4727,7 +4727,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-14.15';
+    const SITE_VERSION = '2026-12-14.16';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -7171,6 +7171,57 @@
     } catch (_) { /* search retry must never break the storefront */ }
   })();
   /* === arabic search retry end === */
+
+  /* ================= company tab reveal (تبويب الشركة) =================
+     On phones the company tabs are one swipeable row, so the tab
+     a customer taps is often half-cut at the edge — after the
+     list re-renders they cannot see which company they picked.
+     If the tapped tab is not fully inside the tabs row, scroll
+     the row (never the page) just enough to reveal it whole.
+     Fully visible tabs do nothing, so there is no jitter.
+     Only tabs that call selectCompanyTab; rep tools sharing
+     the class are untouched. Pure UI: no data, prices,
+     exchange rate or orders touched. */
+  /* === company tab reveal start === */
+  (function companyTabReveal() {
+    try {
+      document.addEventListener('click', (event) => {
+        try {
+          const btn = event.target.closest &&
+            event.target.closest('button.company-tab');
+          if (!btn) return;
+          const handler = btn.getAttribute('onclick') || '';
+          if (!handler.includes('selectCompanyTab')) return;
+          const row = btn.closest('.company-tabs-container');
+          if (!row || row.scrollWidth <= row.clientWidth) return;
+          /* Let the page's own handler mark it active first. */
+          setTimeout(() => {
+            try {
+              const btnRect = btn.getBoundingClientRect();
+              const rowRect = row.getBoundingClientRect();
+              const margin = 8;
+              let delta = 0;
+              if (btnRect.left < rowRect.left + margin) {
+                delta = btnRect.left - (rowRect.left + margin);
+              } else if (btnRect.right > rowRect.right - margin) {
+                delta = btnRect.right - (rowRect.right - margin);
+              }
+              if (!delta) return;
+              const reduceMotion = window.matchMedia &&
+                window.matchMedia(
+                  '(prefers-reduced-motion: reduce)').matches;
+              row.scrollBy({
+                left: delta,
+                behavior: reduceMotion ? 'auto' : 'smooth'
+              });
+            } catch (_) { /* never break the storefront */ }
+          }, 80);
+        } catch (_) { /* never break the storefront */ }
+      });
+      window.__synergyTabReveal = true;
+    } catch (_) { /* never break the storefront */ }
+  })();
+  /* === company tab reveal end === */
 
   showSession();
 })();
