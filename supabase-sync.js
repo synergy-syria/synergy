@@ -4525,7 +4525,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-14.2';
+    const SITE_VERSION = '2026-12-14.3';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -6515,6 +6515,76 @@
     } catch (_) { /* back-to-top must never break the storefront */ }
   })();
   /* === back to top end === */
+
+  /* ================= clear search (✕ مسح البحث) =================
+     After searching, clearing meant selecting all text by hand.
+     Small ✕ inside the search box (left side; the 🔍 sits right
+     in RTL), shown only while there is text. Tap clears the box,
+     re-runs the normal filter, and keeps focus for the next
+     search. Pure UI: no data, no prices, no orders touched. */
+  /* === clear search start === */
+  (function clearSearch() {
+    function init() {
+      try {
+        const input = document.getElementById('searchInput');
+        if (!input || document.getElementById('synergySearchClear')) {
+          return !!input;
+        }
+        const wrap = input.parentElement;
+        if (!wrap) return false;
+        if (getComputedStyle(wrap).position === 'static') {
+          wrap.style.position = 'relative';
+        }
+        const style = document.createElement('style');
+        style.id = 'synergySearchClearStyles';
+        style.textContent =
+          '#synergySearchClear{position:absolute;left:6px;top:50%;' +
+          'transform:translateY(-50%);width:34px;height:34px;' +
+          'border:none;border-radius:50%;cursor:pointer;' +
+          'background:rgba(255,120,40,0.16);color:#ea580c;' +
+          'font-size:1rem;font-weight:900;line-height:1;' +
+          'display:none;align-items:center;justify-content:center;' +
+          'z-index:5;padding:0}' +
+          '#synergySearchClear.synergy-clear-show{display:flex}' +
+          '#searchInput.synergy-has-text{padding-left:46px !important}';
+        document.head.appendChild(style);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'synergySearchClear';
+        btn.textContent = '✕';
+        btn.title = 'مسح البحث';
+        btn.setAttribute('aria-label', 'مسح البحث');
+        wrap.appendChild(btn);
+        function update() {
+          const has = !!(input.value && input.value.trim());
+          btn.classList.toggle('synergy-clear-show', has);
+          input.classList.toggle('synergy-has-text', has);
+        }
+        btn.addEventListener('click', () => {
+          input.value = '';
+          update();
+          if (typeof window.onFilterOrSortChanged === 'function') {
+            window.onFilterOrSortChanged(true);
+          } else {
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+          input.focus();
+        });
+        input.addEventListener('input', update);
+        input.addEventListener('change', update);
+        update();
+        window.__synergySearchClear = { button: btn, update };
+        return true;
+      } catch (_) { return true; /* never break the storefront */ }
+    }
+    if (!init()) {
+      let tries = 0;
+      const timer = setInterval(() => {
+        if (init() || ++tries > 20) clearInterval(timer);
+      }, 500);
+    }
+  })();
+  /* === clear search end === */
 
   showSession();
 })();
