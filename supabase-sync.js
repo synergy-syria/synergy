@@ -4884,7 +4884,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-14.25';
+    const SITE_VERSION = '2026-12-14.26';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -7736,6 +7736,138 @@
     } catch (_) { /* never break the storefront */ }
   })();
   /* === how to order end === */
+
+  /* ================= recent searches (آخر بحثاتك) =================
+     Repeat customers search the same items every order. Remember
+     the last few successful searches on this device only and
+     show them as tappable chips under the search box while it is
+     empty; one tap re-runs the search, ✕ forgets them all.
+     Pure UI + localStorage: no data, prices or orders touched. */
+  /* === recent searches start === */
+  (function recentSearches() {
+    const KEY = 'synergyRecentSearches';
+    function load() {
+      try {
+        const list = JSON.parse(window.localStorage.getItem(KEY) || '[]');
+        return Array.isArray(list)
+          ? list.filter(s => typeof s === 'string' && s.trim()).slice(0, 5)
+          : [];
+      } catch (_) { return []; }
+    }
+    function save(list) {
+      try { window.localStorage.setItem(KEY, JSON.stringify(list)); }
+      catch (_) {}
+    }
+    function init() {
+      try {
+        const input = document.getElementById('searchInput');
+        if (!input) return false;
+        if (document.getElementById('synergyRecentSearches')) return true;
+        const row = input.closest('.search-and-sort-row') ||
+          input.parentElement;
+        if (!row || !row.parentElement) return false;
+        const style = document.createElement('style');
+        style.id = 'synergyRecentSearchStyles';
+        style.textContent =
+          '#synergyRecentSearches{display:none;flex-wrap:wrap;gap:6px;' +
+          'align-items:center;padding:4px 4px 0}' +
+          '#synergyRecentSearches.synergy-recent-show{display:flex}' +
+          '#synergyRecentSearches .synergy-recent-label{' +
+          'font-size:0.75rem;font-weight:700;color:var(--text-muted,#888)}' +
+          '#synergyRecentSearches button{border:1px solid ' +
+          'rgba(234,88,12,0.35);background:rgba(255,120,40,0.10);' +
+          'color:#ea580c;border-radius:999px;padding:5px 12px;' +
+          'font-size:0.82rem;font-weight:800;cursor:pointer;' +
+          'min-height:32px;max-width:100%;overflow:hidden;' +
+          'text-overflow:ellipsis;white-space:nowrap}' +
+          '#synergyRecentSearches .synergy-recent-clear{' +
+          'border:none;background:none;color:var(--text-muted,#888);' +
+          'padding:5px 6px}';
+        document.head.appendChild(style);
+        const box = document.createElement('div');
+        box.id = 'synergyRecentSearches';
+        const count = document.getElementById('synergyResultCount');
+        if (count && count.parentElement === row.parentElement) {
+          row.parentElement.insertBefore(box, count.nextSibling);
+        } else {
+          row.parentElement.insertBefore(box, row.nextSibling);
+        }
+        function render() {
+          const list = load();
+          const empty = !(input.value && input.value.trim());
+          box.textContent = '';
+          box.classList.toggle('synergy-recent-show',
+            empty && list.length > 0);
+          if (!empty || !list.length) return;
+          const label = document.createElement('span');
+          label.className = 'synergy-recent-label';
+          label.textContent = '🕘 آخر بحثاتك:';
+          box.appendChild(label);
+          list.forEach(term => {
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.textContent = term;
+            chip.setAttribute('aria-label', 'ابحث عن ' + term);
+            chip.addEventListener('click', () => {
+              input.value = term;
+              if (window.__synergySearchClear &&
+                  typeof window.__synergySearchClear.update === 'function') {
+                window.__synergySearchClear.update();
+              }
+              if (typeof window.onFilterOrSortChanged === 'function') {
+                window.onFilterOrSortChanged(true);
+              } else {
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+              }
+              render();
+            });
+            box.appendChild(chip);
+          });
+          const clear = document.createElement('button');
+          clear.type = 'button';
+          clear.className = 'synergy-recent-clear';
+          clear.textContent = '✕ مسح';
+          clear.setAttribute('aria-label', 'مسح آخر البحثات');
+          clear.addEventListener('click', () => { save([]); render(); });
+          box.appendChild(clear);
+        }
+        let timer = null;
+        input.addEventListener('input', () => {
+          render();
+          if (timer) clearTimeout(timer);
+          timer = setTimeout(() => {
+            try {
+              const term = (input.value || '').trim().slice(0, 40);
+              if (term.length < 2) return;
+              let found = true;
+              try {
+                if (typeof currentFilteredItems !== 'undefined' &&
+                    Array.isArray(currentFilteredItems)) {
+                  found = currentFilteredItems.length > 0;
+                }
+              } catch (_) {}
+              if (!found) return;
+              const list = load().filter(s =>
+                s.toLowerCase() !== term.toLowerCase());
+              list.unshift(term);
+              save(list.slice(0, 5));
+            } catch (_) {}
+          }, 1500);
+        });
+        input.addEventListener('focus', render);
+        render();
+        window.__synergyRecentSearches = { render, load };
+        return true;
+      } catch (_) { return true; /* never break the storefront */ }
+    }
+    if (!init()) {
+      let tries = 0;
+      const retry = setInterval(() => {
+        if (init() || ++tries > 20) clearInterval(retry);
+      }, 500);
+    }
+  })();
+  /* === recent searches end === */
 
   showSession();
 })();
