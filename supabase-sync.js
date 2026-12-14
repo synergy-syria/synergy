@@ -574,6 +574,14 @@
             .company-tab{flex:0 0 auto}
             .floating-quick-top-pill{font-size:0.7rem !important;padding:5px 9px !important}
           }
+
+          /* --- batch polish (2026-12-14.17, owner: all at once) --- */
+          button,.company-tab,.price-col-unit,.price-col-box,.btn-stepper{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+          button:focus-visible,.company-tab:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid rgba(255,120,40,0.65);outline-offset:2px}
+          img.product-hero-img{-webkit-user-drag:none;user-select:none}
+          .modal-overlay,.bottom-sheet-overlay{overscroll-behavior:contain}
+          @media (max-width:640px){input,select,textarea{font-size:16px !important}}
+          @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0.01ms !important;animation-iteration-count:1 !important;transition-duration:0.01ms !important;scroll-behavior:auto !important}}
           @media (max-width:380px){
             #mainCartFloatingBar .wa-btn-label{display:none !important}
           }
@@ -675,6 +683,8 @@
           if (img.dataset.uxObserved) return;
           img.dataset.uxObserved = '1';
           img.decoding = 'async';
+          if (!img.loading) img.loading = 'lazy';
+          if (!img.alt) { const t = img.closest('.product-card')?.querySelector('.card-title'); if (t && t.textContent.trim()) img.alt = t.textContent.trim(); }
           if (img.complete && img.naturalWidth > 0) markLoaded(img);
           else {
             img.addEventListener('load', () => markLoaded(img), { once: true });
@@ -4727,7 +4737,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-14.16';
+    const SITE_VERSION = '2026-12-14.17';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
