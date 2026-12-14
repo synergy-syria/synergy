@@ -1003,7 +1003,67 @@
       if ((!a || !b) && ++tries < 20) setTimeout(install, 500);
     };
     install();
-    window.__synergyClearCartAfterCompleted = { maybeClearCart };
+    /* «تم الطلب» button in the main interface, next to «✕ إنهاء» in
+       the active-invoice quick bar (owner request 2026-12-14):
+       saves any edits first, then completes + zeroes the cart. */
+    function completeOpenOrder() {
+      try {
+        if (typeof isCustomerMode !== 'undefined' && isCustomerMode) {
+          return;
+        }
+        let orderId = (typeof currentEditingHistoryOrderId !==
+          'undefined') ? currentEditingHistoryOrderId : null;
+        if (!orderId) {
+          if (typeof showToast === 'function') {
+            showToast('⚠️ ما في فاتورة مفتوحة');
+          }
+          return;
+        }
+        const hasQty = typeof currentProducts !== 'undefined' &&
+          Array.isArray(currentProducts) &&
+          currentProducts.some(p => p && Number(p.orderedQty) > 0);
+        if (hasQty &&
+            typeof commitOrderRecordToHistory === 'function') {
+          const ok = commitOrderRecordToHistory(
+            String(currentOrderName || '').trim(), false);
+          if (!ok) return;
+          orderId = currentEditingHistoryOrderId || orderId;
+        }
+        if (typeof window.moveSingleOrderToCompleted === 'function') {
+          window.moveSingleOrderToCompleted(orderId);
+        }
+      } catch (_) { /* never break the page */ }
+    }
+    function installButton() {
+      try {
+        if (document.getElementById('btnQuickCompleteOrder')) {
+          return true;
+        }
+        const exitBtn = document.querySelector(
+          '#activeInvoiceQuickBar .btn-quick-exit-inv');
+        if (!exitBtn || !exitBtn.parentNode) return false;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'btnQuickCompleteOrder';
+        btn.className = 'btn-quick-save-inv';
+        btn.style.background = 'rgba(16,185,129,0.92)';
+        btn.textContent = '✅ تم الطلب';
+        btn.title = 'نقل الفاتورة المفتوحة إلى تم الطلب وتصفير السلة';
+        btn.addEventListener('click', completeOpenOrder);
+        exitBtn.parentNode.insertBefore(btn, exitBtn);
+        return true;
+      } catch (_) { return false; }
+    }
+    let btnTries = 0;
+    const installBtn = () => {
+      if (!installButton() && ++btnTries < 20) {
+        setTimeout(installBtn, 500);
+      }
+    };
+    installBtn();
+    window.__synergyClearCartAfterCompleted = {
+      maybeClearCart, completeOpenOrder
+    };
   })();
 
   /* ================= representative (مندوب) login =================
@@ -4667,7 +4727,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-14.12';
+    const SITE_VERSION = '2026-12-14.13';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
