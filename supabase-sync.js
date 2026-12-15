@@ -4896,7 +4896,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-15.3';
+    const SITE_VERSION = '2026-12-15.4';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -5553,8 +5553,12 @@
       try {
         const parsed = JSON.parse(
           storeGet(CATALOG_CACHE_KEY) || 'null');
-        return !!(parsed && Array.isArray(parsed.products) &&
-          parsed.products.length);
+        if (!parsed || !Array.isArray(parsed.products) ||
+            !parsed.products.length) return false;
+        const priced = parsed.products.filter(p => p &&
+          (Number(p.unitPriceUSD) > 0 || Number(p.priceUSD) > 0 ||
+           Number(p.boxPriceUSD) > 0)).length;
+        return priced >= Math.ceil(parsed.products.length * 0.9);
       } catch (_) { return false; }
     }
     /* URL set of the SW cache whose name ends with suffix
@@ -5649,7 +5653,29 @@
       ensureUi();
       try {
         if (chipEl) {
-          chipEl.style.display = navigator.onLine ? 'none' : 'block';
+          const installed = window.matchMedia &&
+            window.matchMedia('(display-mode: standalone)').matches;
+          const rep = window.__synergyRepLogin &&
+            window.__synergyRepLogin.isLoggedIn();
+          if (!navigator.onLine) {
+            chipEl.textContent = state && state.ready
+              ? '📴 أوفلاين — جاهز ✅' : '📴 وضع أوفلاين';
+            chipEl.style.display = 'block';
+          } else if ((installed || rep) && progress && progress.total) {
+            chipEl.textContent = '⏳ عم ينزّل للأوفلاين… الصور ' +
+              progress.done + '/' + progress.total;
+            chipEl.style.display = 'block';
+          } else if ((installed || rep) && state && state.ready) {
+            chipEl.textContent = '📴 الأوفلاين: جاهز ✅ (الصور ' +
+              state.imagesCached + '/' + state.imagesTotal + ')';
+            chipEl.style.display = 'block';
+          } else if ((installed || rep) && state && state.imagesTotal) {
+            chipEl.textContent = '⏳ عم ينزّل للأوفلاين… الصور ' +
+              state.imagesCached + '/' + state.imagesTotal;
+            chipEl.style.display = 'block';
+          } else {
+            chipEl.style.display = 'none';
+          }
         }
         if (!statusEl) return;
         const text = document.getElementById(
@@ -5705,8 +5731,9 @@
         const shellSet = await cacheUrlSet('-shell');
         try {
           const root = new URL('./', window.location.href);
-          state.shell = shellSet.has(root.origin + root.pathname) ||
-            shellSet.has(root.origin + root.pathname + 'index.html');
+          state.shell = (shellSet.has(root.origin + root.pathname) ||
+            shellSet.has(root.origin + root.pathname + 'index.html')) &&
+            shellSet.has(root.origin + root.pathname + 'supabase-sync.js');
         } catch (_) {}
         if (urls.length) {
           const imageSet = await cacheUrlSet('-images');
@@ -5753,8 +5780,12 @@
         const worker = async () => {
           while (cursor < list.length) {
             const url = list[cursor++];
-            try { await fetch(url, { cache: 'force-cache' }); }
-            catch (_) {}
+            for (let attempt = 0; attempt < 2; attempt++) {
+              try {
+                const res = await fetch(url);
+                if (res && (res.ok || res.type === 'opaque')) break;
+              } catch (_) {}
+            }
             done++;
             if (done % 5 === 0 || done === list.length) {
               render(lastState, { done, total: list.length });
@@ -5786,7 +5817,7 @@
         setTimeout(maybePrefetchImages, 6000);
         /* Catalog may swap in from the cloud after first paint;
            one late re-check catches the final image set. */
-        setTimeout(() => checkReadiness().catch(() => {}), 20000);
+        setTimeout(() => { checkReadiness().catch(() => {}); maybePrefetchImages(); }, 20000);
       };
       if (document.readyState === 'complete') schedule();
       else window.addEventListener('load', schedule);
