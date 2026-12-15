@@ -8844,17 +8844,20 @@
 /* === no plus-one-box button guard end === */
 
 /* === orders + distribution areas (owner approved 2026-12-15) ===
-   «انا باخد طلبيات» + WhatsApp 0937 281 077. Areas only:
-   «ايام توزيع بتختلف» — no fixed day schedule published.
-   Injected after the welcome strip. Static, non-floating
-   (owner disliked floating badges), idempotent. Remove this
-   block to revert. */
+   «انا باخد طلبيات» + WhatsApp 0937 281 077. Owner's own
+   day classification (2026-12-15). Injected after the welcome
+   strip. Static, non-floating (owner disliked floating
+   badges), idempotent. Remove this block to revert. */
 (function () {
   'use strict';
   var WA_LINK = 'https://wa.me/963937281077?text=' +
     encodeURIComponent('يسعد أوقاتكم، بدي أطلب من كتالوج سينرجي');
-  var AREAS = 'التل، منين، صيدنايا، معرة، حلبون، دريج، النبك، ' +
-    'دير عطية، قارة، يبرود، قطيفة، معضمية، جيرود، رحيبة، ضمير، الغوطة';
+  var DAYS = [
+    ['الثلاثاء', 'التل، منين، صيدنايا، معرة، حلبون، دريج'],
+    ['الخميس', 'النبك، دير عطية، قارة، يبرود'],
+    ['السبت', 'قطيفة وما حولها'],
+    ['الأحد', 'دوما، حرستا']
+  ];
 
   function installCss() {
     if (document.getElementById('synergy-contact-css')) return;
@@ -8874,8 +8877,8 @@
       '#synergyContact .sc-num{direction:ltr;unicode-bidi:embed}' +
       '#synergyContact .sc-areas{margin:12px 0 0;font-size:0.9rem;' +
       'line-height:1.8}' +
-      '#synergyContact .sc-note{margin:6px 0 0;font-size:0.85rem;' +
-      'line-height:1.6;opacity:0.85}';
+      '#synergyContact .sc-day{display:block}' +
+      '#synergyContact .sc-areas b.sc-head{display:block}';
     (document.head || document.documentElement).appendChild(style);
   }
 
@@ -8896,14 +8899,19 @@
     var areas = document.createElement('p');
     areas.className = 'sc-areas';
     var b = document.createElement('b');
-    b.textContent = 'مناطق التوزيع: ';
+    b.className = 'sc-head';
+    b.textContent = 'مناطق وأيام التوزيع:';
     areas.appendChild(b);
-    areas.appendChild(document.createTextNode(AREAS));
+    DAYS.forEach(function (d) {
+      var line = document.createElement('span');
+      line.className = 'sc-day';
+      var day = document.createElement('b');
+      day.textContent = d[0] + ': ';
+      line.appendChild(day);
+      line.appendChild(document.createTextNode(d[1]));
+      areas.appendChild(line);
+    });
     section.appendChild(areas);
-    var note = document.createElement('p');
-    note.className = 'sc-note';
-    note.textContent = 'أيام التوزيع بتختلف حسب المنطقة، اسألنا واتساب.';
-    section.appendChild(note);
     return section;
   }
 
