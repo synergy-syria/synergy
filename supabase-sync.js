@@ -8534,9 +8534,35 @@
     }
   }
 
+  // Force-visible override (2026-12-15): عيسى confirmed from the stock
+  // report that these 3 products are in stock and approved returning
+  // them from hiding («رجّع التلاتة من الإخفاء»). Their cloud records
+  // still carry isHidden=true (no admin write from here), so customer
+  // render/search treats exactly these ids as visible. Reversible:
+  // delete this list (or unhide them in admin and delete it). The
+  // other hidden products stay hidden.
+  var FORCE_VISIBLE_IDS = {
+    '1795526297792': true, // ايتي داريلو ويفر مغطى ومحشي بشوكلا داكنة 50غ
+    '114_2': true,         // دامل / رأس بيكتول + فيتامين C - ليمون
+    '114_3': true          // دامل / رأس بيكتول + فيتامين C - نعنع (يوكاليبتوس)
+  };
+
   function visibleOnly(products) {
-    return (Array.isArray(products) ? products : [])
-      .filter(function (p) { return p && !p.isHidden; });
+    var out = [];
+    (Array.isArray(products) ? products : []).forEach(function (p) {
+      if (!p) return;
+      if (!p.isHidden) { out.push(p); return; }
+      if (FORCE_VISIBLE_IDS[String(p.id)]) {
+        // Copy with isHidden cleared so no «🙈 مخفية» badge renders
+        // (and the purge below does not remove the card). The full
+        // list in memory is never mutated.
+        var copy = {};
+        for (var k in p) copy[k] = p[k];
+        copy.isHidden = false;
+        out.push(copy);
+      }
+    });
+    return out;
   }
 
   function withVisibleOnly(fn, thisArg, args) {
