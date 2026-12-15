@@ -8565,7 +8565,64 @@
     return out;
   }
 
+  // Added flavors (2026-12-15): عيسى approved adding the 8 new أحب
+  // 415غ flavors from the stock report («ضيفون ك نكهات»). No admin
+  // write path from here, so they are cloned from the existing
+  // sibling products (أحب قطتي دجاج 246_0 / أحب كلبي عجل 246_1) with
+  // identical price/pack/category/brand/image, stable ids, and
+  // injected into the full list before every render so search,
+  // counter and cart work like the siblings. A later rep publish
+  // writes them into the cloud catalog as regular products.
+  // Reversible: remove this block (and, if already rep-published,
+  // delete/hide them in admin).
+  var AHAB_FLAVORS = [
+    ['ahab-cat-turkey-kidney-415', '246_0', 'أحب قطتي (حبش وكلى)', 182.01],
+    ['ahab-cat-lamb-415', '246_0', 'أحب قطتي (خروف)', 182.02],
+    ['ahab-cat-beef-415', '246_0', 'أحب قطتي (عجل)', 182.03],
+    ['ahab-cat-fish-415', '246_0', 'أحب قطتي (سمك)', 182.04],
+    ['ahab-cat-tuna-415', '246_0', 'أحب قطتي (تونا)', 182.05],
+    ['ahab-dog-lamb-415', '246_1', 'أحب كلبي (خروف)', 183.01],
+    ['ahab-dog-chicken-415', '246_1', 'أحب كلبي (دجاج)', 183.02],
+    ['ahab-dog-turkey-415', '246_1', 'أحب كلبي (حبش)', 183.03]
+  ];
+
+  function ensureAhabFlavors(products) {
+    if (!Array.isArray(products) || !products.length) return;
+    AHAB_FLAVORS.forEach(function (def) {
+      var id = def[0], templateId = def[1], flavor = def[2];
+      var name = 'طعام حيوانات / قطع لحم علبة تنك 415 غ - ' + flavor;
+      var exists = products.some(function (p) {
+        return p && (String(p.id) === id || p.name === name);
+      });
+      if (exists) return;
+      var template = null;
+      for (var i = 0; i < products.length; i++) {
+        if (products[i] && String(products[i].id) === templateId) {
+          template = products[i];
+          break;
+        }
+      }
+      if (!template) return;
+      var clone = JSON.parse(JSON.stringify(template));
+      clone.id = id;
+      clone.name = name;
+      clone._srcFlavor = flavor;
+      clone.sortOrder = def[3];
+      clone.isHidden = false;
+      clone.orderedQty = 0;
+      clone.selectedFlavor = null;
+      clone.flavorQuantities = {};
+      products.push(clone);
+    });
+  }
+
   function withVisibleOnly(fn, thisArg, args) {
+    try {
+      if (typeof currentProducts !== 'undefined' &&
+          Array.isArray(currentProducts)) {
+        ensureAhabFlavors(currentProducts);
+      }
+    } catch (_) {}
     if (repViewing()) return fn.apply(thisArg, args);
     try {
       if (typeof isCustomerMode !== 'undefined') isCustomerMode = true;
