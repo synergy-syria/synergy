@@ -4884,7 +4884,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-14.29';
+    const SITE_VERSION = '2026-12-15.1';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -8010,6 +8010,111 @@
     } catch (_) { /* never break the storefront */ }
   })();
   /* === chrome hint end === */
+
+  /* ================= end of catalog (آخر المواد) =================
+     A customer who scrolled to the end of the list (or of a
+     filtered result) used to hit a dead end. Give that spot a
+     clear next step: search by name, or share the site with
+     another customer. Pure UI: no data or orders touched, and
+     the share button reuses the existing share control. */
+  /* === end of catalog start === */
+  (function endOfCatalog() {
+    function init() {
+      try {
+        const grid = document.getElementById('productsGrid');
+        if (!grid || !grid.parentElement) return false;
+        if (document.getElementById('synergyCatalogEnd')) return true;
+        const style = document.createElement('style');
+        style.id = 'synergyCatalogEndStyles';
+        style.textContent =
+          '#synergyCatalogEnd{margin:18px 10px 96px;padding:18px 14px;' +
+          'text-align:center;border:1px solid rgba(234,88,12,0.35);' +
+          'background:rgba(255,120,40,0.08);border-radius:16px}' +
+          '#synergyCatalogEnd .synergy-end-title{font-size:1rem;' +
+          'font-weight:900;margin-bottom:6px}' +
+          '#synergyCatalogEnd .synergy-end-sub{font-size:0.85rem;' +
+          'font-weight:700;color:var(--text-muted,#888);' +
+          'margin-bottom:14px;line-height:1.6}' +
+          '#synergyCatalogEnd .synergy-end-actions{display:flex;' +
+          'flex-wrap:wrap;gap:8px;justify-content:center}' +
+          '#synergyCatalogEnd button{border:1px solid ' +
+          'rgba(234,88,12,0.45);background:rgba(255,120,40,0.12);' +
+          'color:#ea580c;border-radius:999px;padding:10px 18px;' +
+          'font-size:0.9rem;font-weight:900;cursor:pointer;' +
+          'min-height:44px;font-family:inherit}';
+        document.head.appendChild(style);
+        const box = document.createElement('section');
+        box.id = 'synergyCatalogEnd';
+        box.setAttribute('aria-label', 'نهاية المواد المعروضة');
+        const title = document.createElement('div');
+        title.className = 'synergy-end-title';
+        title.textContent = 'وصلت لآخر المواد المعروضة ✅';
+        box.appendChild(title);
+        const sub = document.createElement('div');
+        sub.className = 'synergy-end-sub';
+        sub.textContent = 'ما لقيت اللي بدك ياه؟ ابحث بالاسم، ' +
+          'أو شارك الموقع مع زبون تاني.';
+        box.appendChild(sub);
+        const actions = document.createElement('div');
+        actions.className = 'synergy-end-actions';
+        const searchBtn = document.createElement('button');
+        searchBtn.type = 'button';
+        searchBtn.textContent = '🔍 ابحث عن مادة';
+        searchBtn.addEventListener('click', () => {
+          try {
+            const input = document.getElementById('searchInput');
+            if (input) {
+              input.scrollIntoView({ block: 'center' });
+              input.focus({ preventScroll: true });
+            } else {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+          } catch (_) {}
+        });
+        actions.appendChild(searchBtn);
+        const shareBtn = document.createElement('button');
+        shareBtn.type = 'button';
+        shareBtn.textContent = '📤 شارك الموقع';
+        shareBtn.addEventListener('click', () => {
+          try {
+            const existing =
+              document.getElementById('synergyShareBtn');
+            if (existing) { existing.click(); return; }
+            const url = window.location.href.split('#')[0];
+            if (navigator.share) {
+              navigator.share({
+                title: 'سينرجي للتوزيع', url
+              }).catch(() => {});
+            } else if (navigator.clipboard) {
+              navigator.clipboard.writeText(url).then(() => {
+                sub.textContent = '✅ اننسخ رابط الموقع';
+              }).catch(() => {});
+            }
+          } catch (_) {}
+        });
+        actions.appendChild(shareBtn);
+        box.appendChild(actions);
+        grid.parentElement.insertBefore(box, grid.nextSibling);
+        const syncVisibility = () => {
+          try {
+            box.style.display =
+              grid.querySelector('.product-card') ? '' : 'none';
+          } catch (_) {}
+        };
+        syncVisibility();
+        setInterval(syncVisibility, 1500);
+        window.__synergyCatalogEnd = true;
+        return true;
+      } catch (_) { return true; /* never break the storefront */ }
+    }
+    if (!init()) {
+      let tries = 0;
+      const retry = setInterval(() => {
+        if (init() || ++tries > 20) clearInterval(retry);
+      }, 500);
+    }
+  })();
+  /* === end of catalog end === */
 
   showSession();
 })();
