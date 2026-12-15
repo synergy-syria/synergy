@@ -8843,23 +8843,18 @@
 })();
 /* === no plus-one-box button guard end === */
 
-/* === contact + distribution areas (owner approved 2026-12-15) ===
-   WhatsApp 0937 281 077 + weekly route, injected after the
-   welcome strip. Static, non-floating (owner disliked floating
-   badges blocking the view), idempotent. Remove this block to
-   revert. */
+/* === orders + distribution areas (owner approved 2026-12-15) ===
+   «انا باخد طلبيات» + WhatsApp 0937 281 077. Areas only:
+   «ايام توزيع بتختلف» — no fixed day schedule published.
+   Injected after the welcome strip. Static, non-floating
+   (owner disliked floating badges), idempotent. Remove this
+   block to revert. */
 (function () {
   'use strict';
   var WA_LINK = 'https://wa.me/963937281077?text=' +
     encodeURIComponent('يسعد أوقاتكم، بدي أطلب من كتالوج سينرجي');
-  var DAYS = [
-    ['السبت والأحد', 'التل، منين، صيدنايا، معرة، حلبون، دريج'],
-    ['الاثنين', 'النبك'],
-    ['الثلاثاء', 'دير عطية، قارة، يبرود'],
-    ['الأربعاء', 'قطيفة، معضمية، جيرود، رحيبة، ضمير'],
-    ['الخميس', 'الغوطة'],
-    ['الجمعة', 'عطلة']
-  ];
+  var AREAS = 'التل، منين، صيدنايا، معرة، حلبون، دريج، النبك، ' +
+    'دير عطية، قارة، يبرود، قطيفة، معضمية، جيرود، رحيبة، ضمير، الغوطة';
 
   function installCss() {
     if (document.getElementById('synergy-contact-css')) return;
@@ -8877,21 +8872,19 @@
       'font-weight:900;font-size:1rem;text-decoration:none}' +
       '#synergyContact .sc-wa:active{background:#16a34a}' +
       '#synergyContact .sc-num{direction:ltr;unicode-bidi:embed}' +
-      '#synergyContact .sc-days{margin:12px 0 0;padding:0;list-style:none;' +
-      'display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;' +
-      'font-size:0.85rem;line-height:1.6}' +
-      '#synergyContact .sc-days b{font-weight:900}' +
-      '@media (max-width:420px){#synergyContact .sc-days{' +
-      'grid-template-columns:1fr}}';
+      '#synergyContact .sc-areas{margin:12px 0 0;font-size:0.9rem;' +
+      'line-height:1.8}' +
+      '#synergyContact .sc-note{margin:6px 0 0;font-size:0.85rem;' +
+      'line-height:1.6;opacity:0.85}';
     (document.head || document.documentElement).appendChild(style);
   }
 
   function build() {
     var section = document.createElement('section');
     section.id = 'synergyContact';
-    section.setAttribute('aria-label', 'تواصل ومناطق التوزيع');
+    section.setAttribute('aria-label', 'للطلبات ومناطق التوزيع');
     var h = document.createElement('h2');
-    h.textContent = '📞 تواصل ومناطق التوزيع';
+    h.textContent = '🛒 للطلبات — مناخد طلبيات واتساب';
     section.appendChild(h);
     var a = document.createElement('a');
     a.className = 'sc-wa';
@@ -8900,17 +8893,17 @@
     a.rel = 'noopener';
     a.innerHTML = '💬 اطلب واتساب <span class="sc-num">0937 281 077</span>';
     section.appendChild(a);
-    var ul = document.createElement('ul');
-    ul.className = 'sc-days';
-    DAYS.forEach(function (d) {
-      var li = document.createElement('li');
-      var b = document.createElement('b');
-      b.textContent = d[0] + ': ';
-      li.appendChild(b);
-      li.appendChild(document.createTextNode(d[1]));
-      ul.appendChild(li);
-    });
-    section.appendChild(ul);
+    var areas = document.createElement('p');
+    areas.className = 'sc-areas';
+    var b = document.createElement('b');
+    b.textContent = 'مناطق التوزيع: ';
+    areas.appendChild(b);
+    areas.appendChild(document.createTextNode(AREAS));
+    section.appendChild(areas);
+    var note = document.createElement('p');
+    note.className = 'sc-note';
+    note.textContent = 'أيام التوزيع بتختلف حسب المنطقة، اسألنا واتساب.';
+    section.appendChild(note);
     return section;
   }
 
@@ -8934,7 +8927,6 @@
 
   function run() {
     if (inject()) return;
-    /* Shell may render late; retry briefly, then observe. */
     var tries = 0;
     var timer = window.setInterval(function () {
       tries += 1;
@@ -8955,4 +8947,4 @@
   }
   window.__synergyContact = { inject: inject, waLink: WA_LINK };
 })();
-/* === contact + distribution areas end === */
+/* === orders + distribution areas end === */
