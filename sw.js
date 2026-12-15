@@ -19,9 +19,13 @@
      supabase-sync.js. */
 'use strict';
 
-const VERSION = 'synergy-sw-v1';
+/* Shell version bumps force a fresh shell cache on update.
+   The image cache name is FIXED (not derived from VERSION) so
+   downloaded product images survive every shell update and are
+   never re-downloaded (owner: «مابدي اضل تحمل الصور من جديد»). */
+const VERSION = 'synergy-sw-v2';
 const SHELL_CACHE = VERSION + '-shell';
-const IMAGE_CACHE = VERSION + '-images';
+const IMAGE_CACHE = 'synergy-sw-v1-images';
 const SHELL_URLS = [
   './',
   './index.html',
@@ -36,8 +40,17 @@ self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(SHELL_CACHE)
       .then(cache => Promise.all(SHELL_URLS.map(url =>
-        cache.add(url).catch(() => { /* one missing file must not
-                                        block offline entirely */ })
+        /* 'reload' bypasses the HTTP cache: precaching must
+           store the NEW shell, not a stale HTTP-cached copy
+           (GitHub Pages sends max-age=600). */
+        fetch(url, { cache: 'reload' })
+          .then(response => {
+            if (response && response.ok) {
+              return cache.put(url, response);
+            }
+          })
+          .catch(() => { /* one missing file must not
+                            block offline entirely */ })
       )))
       .then(() => self.skipWaiting())
   );
@@ -70,7 +83,12 @@ function isImageRequest(request, url) {
 async function networkFirst(request) {
   const cache = await caches.open(SHELL_CACHE);
   try {
-    const response = await fetch(request);
+    /* 'no-cache' revalidates with the server (ETag) instead of
+       serving the HTTP cache blindly: an installed app must
+       pick up a new shell on open, not up to 10 minutes later
+       (Pages max-age=600) or whenever the HTTP cache feels
+       like it. Offline still falls back to the shell cache. */
+    const response = await fetch(request, { cache: 'no-cache' });
     if (response && response.ok) {
       cache.put(request, response.clone()).catch(() => {});
     }

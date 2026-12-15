@@ -5592,8 +5592,51 @@
     try {
       if ('serviceWorker' in navigator &&
           /^https?:$/.test(window.location.protocol)) {
+        /* Installed app must not stay on an old version while
+           the website shows the new one (owner report
+           2026-12-15). Three pieces:
+           1. updateViaCache:'none' — the sw.js update check
+              never answers from the HTTP cache (Pages sends
+              max-age=600, which delayed updates).
+           2. registration.update() on load, when the app
+              returns to the foreground, and hourly while open.
+           3. One reload when a NEW worker takes control of a
+              page that already had a controller, so the open
+              app swaps to the new shell immediately. Guarded
+              by hadController + a session flag: first install
+              never reloads, and it can never loop. Cart/login/
+              orders live in localStorage and survive reload. */
+        const hadController =
+          !!navigator.serviceWorker.controller;
+        let swReloading = false;
+        navigator.serviceWorker.addEventListener(
+          'controllerchange', () => {
+            if (!hadController || swReloading) return;
+            try {
+              const last = Number(window.sessionStorage.getItem(
+                'synergy_sw_reloaded_v1') || 0);
+              if (Date.now() - last < 60000) return;
+              window.sessionStorage.setItem(
+                'synergy_sw_reloaded_v1', String(Date.now()));
+            } catch (_) {}
+            swReloading = true;
+            window.location.reload();
+          });
         navigator.serviceWorker
-          .register('./sw.js', { scope: './' })
+          .register('./sw.js',
+            { scope: './', updateViaCache: 'none' })
+          .then(registration => {
+            const checkForUpdate = () => {
+              registration.update().catch(() => {});
+            };
+            checkForUpdate();
+            document.addEventListener('visibilitychange', () => {
+              if (document.visibilityState === 'visible') {
+                checkForUpdate();
+              }
+            });
+            setInterval(checkForUpdate, 60 * 60 * 1000);
+          })
           .catch(() => { /* offline is an enhancement, never fatal */ });
       }
       /* Ask the browser to keep our caches (downloaded images)
