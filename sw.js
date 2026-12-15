@@ -23,6 +23,7 @@ const SHELL_URLS = [
   './',
   './index.html',
   './supabase-sync.js',
+  './catalog-loader.js',
   './supabase-config.js',
   './admin.html',
   './manifest.webmanifest'
