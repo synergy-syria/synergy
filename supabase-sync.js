@@ -5709,7 +5709,7 @@
             'z-index:9000;background:rgba(15,23,42,0.92);' +
             'color:#fdba74;border:1px solid rgba(255,120,40,0.55);' +
             'border-radius:99px;padding:6px 12px;font-size:0.78rem;' +
-            'font-weight:900;pointer-events:none;display:none}';
+            'font-weight:900;pointer-events:none;display:none!important}';
           document.head.appendChild(style);
         }
         const panel = document.getElementById('synergyRepPanel');
@@ -7807,7 +7807,7 @@
   /* ================= how to order (كيف بطلب؟) =================
      Owner liked the idea («ظريفة فكرت الزر»): a prominent
      «كيف بطلب؟» pill for customers opening a simple 3-step guide.
-     First visit the pill pulses until opened once. Customer mode
+     First visit only: pill shows once (pulsing), then stays hidden. Customer mode
      only (hidden in rep mode). Pure UI, no data touched. */
   /* === how to order start === */
   (function howToOrder() {
@@ -7840,7 +7840,8 @@
       let seen = false;
       try { seen = Boolean(window.localStorage.getItem(SEEN_KEY)); }
       catch (_) {}
-      if (!seen) btn.classList.add('synergy-howto-pulse');
+      const firstVisit = !seen;
+      if (firstVisit) btn.classList.add('synergy-howto-pulse');
 
       const overlay = document.createElement('div');
       overlay.id = 'synergyHowtoOverlay';
@@ -7895,10 +7896,15 @@
             customer = (typeof isCustomerMode === 'undefined') ||
               Boolean(isCustomerMode);
           } catch (_) {}
-          btn.style.display = customer ? '' : 'none';
+          btn.style.display = (customer && firstVisit) ? '' : 'none';
           if (!customer) close();
         };
         syncVisibility();
+        /* First visit only: shown this load, hidden from the next. */
+        if (firstVisit) {
+          try { window.localStorage.setItem(SEEN_KEY, '1'); }
+          catch (_) {}
+        }
         setInterval(syncVisibility, 1500);
         window.__synergyHowto = true;
         return true;
