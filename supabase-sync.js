@@ -741,7 +741,7 @@
             #mainCartFloatingBar .cart-syp-total{font-size:0.74rem !important}
           }
           /* --- smaller text, price stays biggest (2026-12-14.24) --- */
-          .card-title{font-size:0.86rem !important;line-height:1.35 !important}
+          .card-title{font-size:0.79rem !important;line-height:1.35 !important}
           .card-pack,.card-pack-badge{font-size:0.7rem !important;line-height:1.35 !important}
           .brand-title{font-size:1.02rem !important}
           .brand-subtitle{font-size:0.7rem !important}
@@ -757,7 +757,7 @@
           .catalog-grid:not(.xl-feed-view):not(.list-view) .price-syp-val,
           .catalog-grid:not(.xl-feed-view):not(.list-view) .box-syp-val{font-size:0.98rem !important;font-weight:900 !important;line-height:1.2 !important}
           @media (max-width:640px){
-            .card-title{font-size:0.84rem !important}
+            .card-title{font-size:0.77rem !important}
             .catalog-grid:not(.xl-feed-view):not(.list-view) .price-usd-val,
             .catalog-grid:not(.xl-feed-view):not(.list-view) .box-usd-val{font-size:1.16rem !important}
             .catalog-grid:not(.xl-feed-view):not(.list-view) .price-syp-val,
@@ -4884,7 +4884,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-15.1';
+    const SITE_VERSION = '2026-12-15.2';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
