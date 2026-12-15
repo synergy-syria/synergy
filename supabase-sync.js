@@ -4896,7 +4896,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-15.4';
+    const SITE_VERSION = '2026-12-15.5';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -8185,6 +8185,74 @@
     }
   })();
   /* === end of catalog end === */
+
+  /* ================= net notice (تنبيه النت) =================
+     In the market the connection drops mid-order and the customer
+     cannot tell whether the site froze or the net did. A small
+     pill (taps pass through it) says the net is out and work can
+     continue — orders and edits already queue on-device and sync
+     when it returns — then confirms «رجع النت» briefly on
+     reconnect. Pure UI: no data, prices, rate or orders touched. */
+  /* === net notice start === */
+  (function netNotice() {
+    try {
+      if (document.getElementById('synergyNetNotice')) return;
+      const style = document.createElement('style');
+      style.id = 'synergyNetNoticeStyles';
+      style.textContent =
+        '#synergyNetNotice{position:fixed;left:50%;' +
+        'transform:translateX(-50%) translateY(16px);' +
+        'bottom:calc(env(safe-area-inset-bottom,0px) + 148px);' +
+        'z-index:9000;max-width:92vw;width:max-content;' +
+        'padding:10px 16px;border-radius:999px;' +
+        'background:#111827;color:#fff;font-size:0.85rem;' +
+        'font-weight:800;line-height:1.5;text-align:center;' +
+        'border:1px solid rgba(255,120,40,0.65);' +
+        'box-shadow:0 10px 28px rgba(2,6,23,0.45);' +
+        'opacity:0;pointer-events:none;' +
+        'transition:opacity 0.25s ease,transform 0.25s ease}' +
+        '#synergyNetNotice.show{opacity:1;' +
+        'transform:translateX(-50%) translateY(0)}' +
+        '#synergyNetNotice.online{border-color:' +
+        'rgba(16,185,129,0.7)}';
+      document.head.appendChild(style);
+      const pill = document.createElement('div');
+      pill.id = 'synergyNetNotice';
+      pill.setAttribute('role', 'status');
+      pill.setAttribute('aria-live', 'polite');
+      document.body.appendChild(pill);
+      let hideTimer = null;
+      let wasOffline = false;
+      const showOffline = () => {
+        try {
+          wasOffline = true;
+          if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+          pill.classList.remove('online');
+          pill.textContent = '📴 انقطع النت — فيك تكمل تصفح ' +
+            'وتجهيز طلبك، وكلشي بينزامن بس يرجع النت';
+          pill.classList.add('show');
+        } catch (_) {}
+      };
+      const showOnline = () => {
+        try {
+          if (!wasOffline) return;
+          wasOffline = false;
+          pill.classList.add('online');
+          pill.textContent = '✅ رجع النت';
+          pill.classList.add('show');
+          if (hideTimer) clearTimeout(hideTimer);
+          hideTimer = setTimeout(() => {
+            pill.classList.remove('show');
+          }, 2500);
+        } catch (_) {}
+      };
+      window.addEventListener('offline', showOffline);
+      window.addEventListener('online', showOnline);
+      if (navigator.onLine === false) showOffline();
+      window.__synergyNetNotice = { showOffline, showOnline };
+    } catch (_) { /* never break the storefront */ }
+  })();
+  /* === net notice end === */
 
   showSession();
 })();
