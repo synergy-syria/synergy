@@ -4896,7 +4896,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-15.5';
+    const SITE_VERSION = '2026-12-15.6';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -7253,6 +7253,9 @@
               if (!el.getAttribute('inputmode')) {
                 el.setAttribute('inputmode', 'decimal');
               }
+              if (!el.getAttribute('enterkeyhint')) {
+                el.setAttribute('enterkeyhint', 'done');
+              }
             });
         } catch (_) { /* never break the storefront */ }
       };
@@ -7268,6 +7271,16 @@
           if (el && el.classList &&
               el.classList.contains('input-qty-box')) {
             setTimeout(() => { try { el.select(); } catch (_) {} }, 0);
+          }
+        } catch (_) { /* never break the storefront */ }
+      });
+      document.addEventListener('keydown', event => {
+        try {
+          const el = event.target;
+          if (event.key === 'Enter' && el && el.classList &&
+              el.classList.contains('input-qty-box')) {
+            event.preventDefault();
+            el.blur();
           }
         } catch (_) { /* never break the storefront */ }
       });
