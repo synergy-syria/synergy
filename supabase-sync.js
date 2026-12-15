@@ -9053,3 +9053,162 @@
 /* redeploy: Pages deploy step failed for 072cd8f, retrigger */
 
 /* redeploy: retrigger Pages for name spelling a5c7497 */
+
+/* ================= customer polish batch (2026-12-15) =================
+   عيسى: «حسن موقع». Audited first: meta/OG, share button, lazy
+   images, search clear, empty-search show-all, back-to-top,
+   focus-visible and reduced-motion already exist — not duplicated.
+   This batch adds only what was missing, pure UI, no data/prices/
+   names/orders touched, nothing floating over products:
+   1) bigger tap targets (cart actions 36px -> 44px, company tabs,
+      sort select, search input);
+   2) company-tabs edge fade so customers see the row scrolls;
+   3) popular-search suggestion chips in the no-results state;
+   4) share + back-to-top buttons inside the footer contact card.
+   Reversible: remove this block. */
+/* === customer polish batch start === */
+(function customerPolishBatch() {
+  try {
+    if (window.__synergyPolishBatch) return;
+    window.__synergyPolishBatch = true;
+
+    var style = document.createElement('style');
+    style.id = 'synergyPolishStyles';
+    style.textContent =
+      '#mainCartFloatingBar .cart-actions-group button{min-height:44px !important}' +
+      '.company-tab{min-height:42px}' +
+      '.sort-select{min-height:44px}' +
+      '#searchInput{min-height:44px}' +
+      '.company-tabs-container.synergy-fade-end{-webkit-mask-image:linear-gradient(to left,transparent 0,#000 28px);mask-image:linear-gradient(to left,transparent 0,#000 28px)}' +
+      '.company-tabs-container.synergy-fade-start{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 28px);mask-image:linear-gradient(to right,transparent 0,#000 28px)}' +
+      '.company-tabs-container.synergy-fade-both{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 28px,#000 calc(100% - 28px),transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 28px,#000 calc(100% - 28px),transparent 100%)}' +
+      '.synergy-suggest-wrap{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:14px auto 4px;max-width:420px}' +
+      '.synergy-suggest-chip{min-height:44px;padding:8px 16px;border-radius:999px;border:1.5px solid rgba(234,88,12,0.55);background:rgba(234,88,12,0.08);color:inherit;font:inherit;font-weight:800;cursor:pointer;touch-action:manipulation}' +
+      '.synergy-suggest-chip:active{transform:scale(0.97)}' +
+      '#synergyContact .sc-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px}' +
+      '#synergyContact .sc-actions button{min-height:44px;padding:8px 18px;border-radius:999px;border:1.5px solid rgba(34,197,94,0.55);background:transparent;color:inherit;font:inherit;font-weight:800;cursor:pointer;touch-action:manipulation}';
+    (document.head || document.documentElement).appendChild(style);
+
+    /* 2) Tabs edge fade. RTL: scroll starts at the right edge;
+       |scrollLeft| grows as the customer swipes toward the left. */
+    function updateTabsFade() {
+      try {
+        var row = document.querySelector('.company-tabs-container');
+        if (!row) return;
+        var max = row.scrollWidth - row.clientWidth;
+        row.classList.remove('synergy-fade-start',
+          'synergy-fade-end', 'synergy-fade-both');
+        if (max <= 4) return;
+        var pos = Math.abs(row.scrollLeft || 0);
+        var atStart = pos <= 4;
+        var atEnd = pos >= max - 4;
+        if (!atStart && !atEnd) row.classList.add('synergy-fade-both');
+        else if (atStart) row.classList.add('synergy-fade-end');
+        else if (atEnd) row.classList.add('synergy-fade-start');
+      } catch (_) {}
+    }
+
+    /* 3) No-results suggestions. */
+    var SUGGESTIONS = ['كومبو', 'مينتوس', 'مارشميلو', 'قهوة', 'شوكولا'];
+    function scanEmpty() {
+      try {
+        var grid = document.getElementById('productsGrid');
+        var input = document.getElementById('searchInput');
+        if (!grid || !input || !input.value.trim()) return;
+        Array.prototype.forEach.call(grid.children, function (el) {
+          if (!el.textContent ||
+              el.textContent.indexOf('لا توجد قطع مطابقة') === -1 ||
+              el.querySelector('.synergy-suggest-wrap')) return;
+          var wrap = document.createElement('div');
+          wrap.className = 'synergy-suggest-wrap';
+          wrap.setAttribute('aria-label', 'اقتراحات بحث');
+          SUGGESTIONS.forEach(function (word) {
+            var chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'synergy-suggest-chip';
+            chip.textContent = word;
+            chip.addEventListener('click', function () {
+              input.value = word;
+              if (window.__synergySearchClear &&
+                  typeof window.__synergySearchClear.update === 'function') {
+                window.__synergySearchClear.update();
+              }
+              if (typeof window.onFilterOrSortChanged === 'function') {
+                window.onFilterOrSortChanged(true);
+              } else {
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+              }
+            });
+            wrap.appendChild(chip);
+          });
+          el.appendChild(wrap);
+        });
+      } catch (_) {}
+    }
+
+    /* 4) Footer share + back-to-top (inside contact card). */
+    function ensureFooterActions() {
+      try {
+        var card = document.getElementById('synergyContact');
+        if (!card || card.querySelector('.sc-actions')) return;
+        var row = document.createElement('div');
+        row.className = 'sc-actions';
+        var share = document.createElement('button');
+        share.type = 'button';
+        share.textContent = '🔗 شارك الكتالوج';
+        share.setAttribute('aria-label', 'مشاركة الكتالوج');
+        share.addEventListener('click', function () {
+          var url = 'https://essa332211-source.github.io/synergy-catalog-site/';
+          var data = { title: 'سينرجي للتوزيع', text: 'كتالوج سينرجي للتوزيع — للطلبات واتساب 0937 281 077', url: url };
+          if (navigator.share) {
+            navigator.share(data).catch(function () {});
+          } else if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(url).then(function () {
+              if (typeof showToast === 'function') showToast('🔗 انتسخ رابط الكتالوج');
+            }).catch(function () {});
+          }
+        });
+        var top = document.createElement('button');
+        top.type = 'button';
+        top.textContent = '⬆️ ارجع لفوق';
+        top.setAttribute('aria-label', 'ارجع لأعلى الصفحة');
+        top.addEventListener('click', function () {
+          var reduce = window.matchMedia &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+        });
+        row.appendChild(share);
+        row.appendChild(top);
+        card.appendChild(row);
+      } catch (_) {}
+    }
+
+    function tick() { updateTabsFade(); scanEmpty(); ensureFooterActions(); }
+    var tries = 0;
+    var timer = window.setInterval(function () {
+      tick();
+      if (++tries > 40) window.clearInterval(timer);
+    }, 500);
+    document.addEventListener('scroll', function (e) {
+      if (e.target && e.target.classList &&
+          e.target.classList.contains('company-tabs-container')) {
+        updateTabsFade();
+      }
+    }, true);
+    window.addEventListener('resize', updateTabsFade);
+    try {
+      if (window.MutationObserver && document.body) {
+        var queued = false;
+        new MutationObserver(function () {
+          if (queued) return;
+          queued = true;
+          window.setTimeout(function () { queued = false; tick(); }, 120);
+        }).observe(document.body, { childList: true, subtree: true });
+      }
+    } catch (_) {}
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', tick);
+    } else { tick(); }
+  } catch (_) { /* never break the storefront */ }
+})();
+/* === customer polish batch end === */
