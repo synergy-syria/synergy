@@ -8586,6 +8586,82 @@
     ['ahab-dog-turkey-415', '246_1', 'أحب كلبي (حبش)', 183.03]
   ];
 
+  // Name spelling unification (2026-12-15): عيسى approved fixing
+  // product names («الاسماء زبطها»); prices untouched. Display-name
+  // override only — ids, pack sizes, flavors and prices unchanged.
+  // Applied in place before every render so cards, search, counter,
+  // cart and order text all use the corrected spelling; a later rep
+  // publish persists it to the cloud. Idempotent and reversible:
+  // remove this block (cloud names stay as they were until a publish).
+  function fixProductName(name) {
+    if (typeof name !== 'string') return name;
+    var n = name.replace(/\s+/g, ' ').trim();
+    n = n.replace(/شوكلة/g, 'شوكولا').replace(/شوكلا/g, 'شوكولا');
+    n = n.replace(/بالوز(?![\u0600-\u06FF])/g, 'باللوز');
+    n = n.replace(/(^|\s)ايتي(?=\s|\/|$)/g, '$1إيتي');
+    n = n.replace(/(^|\s)اركو(?=\s|\/|$)/g, '$1أركو');
+    n = n.replace(/النعنع/g, 'النعناع')
+         .replace(/بالنعنع/g, 'بالنعناع')
+         .replace(/(^|[^\u0600-\u06FF])نعنع(?![\u0600-\u06FF])/g, '$1نعناع');
+    n = n.replace(/\s+\.+\s+/g, ' ')
+         .replace(/-\s*-\s*/g, '- ')
+         .replace(/-\s*\.\s*/g, '- ')
+         .replace(/\s+/g, ' ').trim();
+    return n;
+  }
+
+  function fixProductNames(products) {
+    if (!Array.isArray(products)) return;
+    products.forEach(function (p) {
+      if (!p || String(p.id).indexOf('ahab-') === 0) return;
+      if (typeof p.name === 'string') p.name = fixProductName(p.name);
+      if (typeof p._srcFlavor === 'string') {
+        p._srcFlavor = fixProductName(p._srcFlavor);
+      }
+    });
+  }
+
+  // Search synonyms: customers typing the old spelling (شوكلا، نعنع،
+  // ايتي، اركو، بالوز) still find the corrected names.
+  function normalizeSearchQuery(q) {
+    if (typeof q !== 'string') return q;
+    return q.replace(/شوكلة/g, 'شوكولا')
+            .replace(/شوكلا/g, 'شوكولا')
+            .replace(/بالوز/g, 'باللوز')
+            .replace(/ايتي/g, 'إيتي')
+            .replace(/اركو/g, 'أركو')
+            .replace(/النعنع/g, 'النعناع')
+            .replace(/بالنعنع/g, 'بالنعناع')
+            .replace(/نعنع/g, 'نعناع');
+  }
+
+  function wrapSearch() {
+    try {
+      var original = window.onFilterOrSortChanged;
+      if (typeof original !== 'function') return false;
+      if (original.__synergyNameSearch) return true;
+      var wrapper = function () {
+        var result = original.apply(this, arguments);
+        try {
+          if (typeof searchQuery !== 'undefined' &&
+              typeof searchQuery === 'string') {
+            var normalized = normalizeSearchQuery(searchQuery);
+            if (normalized !== searchQuery) {
+              searchQuery = normalized;
+              if (typeof renderCatalog === 'function') renderCatalog();
+            }
+          }
+        } catch (_) {}
+        return result;
+      };
+      wrapper.__synergyNameSearch = true;
+      window.onFilterOrSortChanged = wrapper;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   function ensureAhabFlavors(products) {
     if (!Array.isArray(products) || !products.length) return;
     AHAB_FLAVORS.forEach(function (def) {
@@ -8620,6 +8696,7 @@
     try {
       if (typeof currentProducts !== 'undefined' &&
           Array.isArray(currentProducts)) {
+        fixProductNames(currentProducts);
         ensureAhabFlavors(currentProducts);
       }
     } catch (_) {}
@@ -8713,7 +8790,8 @@
     tries += 1;
     var a = wrap('renderCatalog');
     var b = wrap('buildCompanyTabs');
-    if ((a && b) || tries > 120) {
+    var c = wrapSearch();
+    if ((a && b && c) || tries > 120) {
       window.clearInterval(installTimer);
       // Re-render once the catalog data is present so any hidden
       // cards from the first paint disappear for customers.
