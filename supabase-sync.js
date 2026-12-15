@@ -649,6 +649,18 @@
        is swapped for a loading note only during the first seconds,
        only before any user interaction, and only while no products
        are loaded yet — genuine no-results are never hidden. */
+  /* Rep-adjustable product-name size (essa 2026-12-15): slider in
+     rep panel, saved per device; price size untouched. */
+  window.__synergyNameSize = (function () {
+    const KEY = 'synergy_name_size_v1';
+    const clamp = v => Math.min(1.10, Math.max(0.60, Math.round(v * 100) / 100));
+    let val = 0.86;
+    try { const raw = parseFloat(localStorage.getItem(KEY)); if (isFinite(raw)) val = clamp(raw); } catch (_) {}
+    const apply = v => { val = clamp(v); document.documentElement.style.setProperty('--synergy-name-size', val + 'rem'); return val; };
+    apply(val);
+    return { get: () => val, set: v => { const r = apply(v); try { localStorage.setItem(KEY, String(r)); } catch (_) {} return r; } };
+  })();
+
   (function customerUxFixes() {
     try {
       if (!document.getElementById('synergyCustomerUxStyles')) {
@@ -741,7 +753,7 @@
             #mainCartFloatingBar .cart-syp-total{font-size:0.74rem !important}
           }
           /* --- smaller text, price stays biggest (2026-12-14.24) --- */
-          .card-title{font-size:0.79rem !important;line-height:1.35 !important}
+          .card-title{font-size:var(--synergy-name-size,0.86rem) !important;line-height:1.35 !important}
           .card-pack,.card-pack-badge{font-size:0.7rem !important;line-height:1.35 !important}
           .brand-title{font-size:1.02rem !important}
           .brand-subtitle{font-size:0.7rem !important}
@@ -757,7 +769,7 @@
           .catalog-grid:not(.xl-feed-view):not(.list-view) .price-syp-val,
           .catalog-grid:not(.xl-feed-view):not(.list-view) .box-syp-val{font-size:0.98rem !important;font-weight:900 !important;line-height:1.2 !important}
           @media (max-width:640px){
-            .card-title{font-size:0.77rem !important}
+            .card-title{font-size:calc(var(--synergy-name-size,0.86rem) - 0.02rem) !important}
             .catalog-grid:not(.xl-feed-view):not(.list-view) .price-usd-val,
             .catalog-grid:not(.xl-feed-view):not(.list-view) .box-usd-val{font-size:1.16rem !important}
             .catalog-grid:not(.xl-feed-view):not(.list-view) .price-syp-val,
@@ -4884,7 +4896,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-15.2';
+    const SITE_VERSION = '2026-12-15.3';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -5133,6 +5145,13 @@
         #synergyRepWho{font-size:0.85rem;font-weight:800;color:#a7f3d0;word-break:break-all}
         #synergyRepPanel .synergy-rep-remember{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:0.85rem;font-weight:800;color:#e2e8f0;cursor:pointer}
         #synergyRepPanel .synergy-rep-remember input{width:20px;min-height:20px;accent-color:#ff7828}
+        .synergy-name-size{margin-top:14px;border:1.5px solid #334155;border-radius:12px;padding:10px 12px}
+        .synergy-name-size-head{display:flex;justify-content:space-between;align-items:center;font-size:0.85rem;font-weight:900}
+        .synergy-name-size-head span{color:#fdba74}
+        .synergy-name-size-row{display:flex;align-items:center;gap:8px;margin-top:8px;direction:ltr}
+        .synergy-name-size-row button{width:44px;height:44px;flex:0 0 44px;border:0;border-radius:10px;background:#334155;color:#fff;font:inherit;font-size:1.2rem;font-weight:900;cursor:pointer}
+        .synergy-name-size-row input{flex:1;min-height:44px;accent-color:#ff7828;padding:0;border:0;background:transparent}
+        .synergy-name-size-preview{margin-top:6px;font-weight:800;line-height:1.35}
       `;
       document.head.appendChild(style);
 
@@ -5210,6 +5229,16 @@
         '<div id="synergyRepWho"></div>' +
         '<button type="button" class="synergy-rep-primary" ' +
         'id="synergyRepToggle">🧑‍💼 تفعيل وضع المندوب</button>' +
+        '<div class="synergy-name-size">' +
+        '<div class="synergy-name-size-head">🔤 حجم اسم المادة' +
+        '<span id="synergyNameSizeVal"></span></div>' +
+        '<div class="synergy-name-size-row">' +
+        '<button type="button" id="synergyNameMinus" aria-label="تصغير">−</button>' +
+        '<input type="range" id="synergyNameRange" min="0.60" max="1.10" step="0.01" aria-label="حجم اسم المادة">' +
+        '<button type="button" id="synergyNamePlus" aria-label="تكبير">+</button></div>' +
+        '<div class="synergy-name-size-preview card-title">مثال: اسم المادة هيك بيطلع</div>' +
+        '<button type="button" class="synergy-rep-ghost" id="synergyNameReset">↩️ الحجم الافتراضي</button>' +
+        '</div>' +
         '<button type="button" class="synergy-rep-ghost" ' +
         'id="synergyRepPublish">⬆️ نشر التعديلات على الموقع</button>' +
         '<button type="button" class="synergy-rep-ghost" ' +
@@ -5257,6 +5286,16 @@
             : '👁️ عم تعرض وضع الزبون. جلستك لسا مسجلة.');
           if (repModeActive) closeRepPanel();
         });
+      (function wireNameSize() {
+        const range = document.getElementById('synergyNameRange');
+        const valEl = document.getElementById('synergyNameSizeVal');
+        const show = v => { range.value = v; valEl.textContent = Math.round(v / 0.86 * 100) + '%'; };
+        show(window.__synergyNameSize.get());
+        range.addEventListener('input', () => show(window.__synergyNameSize.set(parseFloat(range.value))));
+        document.getElementById('synergyNameMinus').addEventListener('click', () => show(window.__synergyNameSize.set(window.__synergyNameSize.get() - 0.02)));
+        document.getElementById('synergyNamePlus').addEventListener('click', () => show(window.__synergyNameSize.set(window.__synergyNameSize.get() + 0.02)));
+        document.getElementById('synergyNameReset').addEventListener('click', () => show(window.__synergyNameSize.set(0.86)));
+      })();
       document.getElementById('synergyRepPublish')
         .addEventListener('click', async () => {
           if (!repVerified) {
