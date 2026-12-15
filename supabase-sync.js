@@ -9425,3 +9425,5 @@
   } catch (_) { /* never break the storefront */ }
 })();
 /* === visit counter end === */
+
+/* redeploy retrigger 2026-12-15 visit counter */
