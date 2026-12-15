@@ -788,20 +788,112 @@
       };
       showCompanyTabs();
 
-      /* Default exchange rate 15900 (set by owner 2026-12-15):
-         apply once per visitor (new flag, so existing visitors move
-         from the previous 15600 default) so a later manual change
-         in the rate bar is respected. */
+      /* Default exchange rate 15900 (owner, 2026-12-15) — v2 guard.
+         The v1 one-time migration set 15900 on first load, but the
+         published page's own rate init (older zip index.html) runs
+         after this script and rewrites the stored/input rate back to
+         the old 15600 default; with the v1 flag already set, nothing
+         corrected it on reload, so customers flipped 15900 -> 15600.
+         This guard re-asserts the desired rate whenever the stored
+         or displayed value is the old default (15600, or the 13900
+         placeholder / empty) during page startup, and keeps checking
+         briefly for late async overwrites. A genuine manual change
+         (trusted input/change/click on the rate controls) is recorded
+         in synergy_rate_manual_v2 and respected, including a manual
+         choice of 15600 made after this migration. A pre-existing
+         stored value that is neither old default is treated as a
+         manual choice and left alone. */
       try {
-        if (!localStorage.getItem('synergy_rate_default_15900_v1')) {
-          localStorage.setItem('synergy_exchange_rate_val', '15900');
-          localStorage.setItem('synergy_rate_default_15900_v1', '1');
-          const rateInput = document.getElementById('exchangeRateInput');
-          if (rateInput) rateInput.value = '15900';
-          if (typeof onRateInputChanged === 'function') {
-            onRateInputChanged('15900');
+        const RATE_VAL_KEY = 'synergy_exchange_rate_val';
+        const RATE_MANUAL_KEY = 'synergy_rate_manual_v2';
+        const RATE_DEFAULT = 15900;
+        const RATE_OLD_DEFAULTS = [15600, 13900];
+        let rateGuardApplying = false;
+        const rateStored = () => {
+          const v = Number(localStorage.getItem(RATE_VAL_KEY));
+          return isFinite(v) && v > 0 ? v : 0;
+        };
+        const rateManual = () => {
+          const v = Number(localStorage.getItem(RATE_MANUAL_KEY));
+          return isFinite(v) && v > 0 ? v : 0;
+        };
+        const rateDesired = () => rateManual() || RATE_DEFAULT;
+        const applyRate = value => {
+          rateGuardApplying = true;
+          try {
+            localStorage.setItem(RATE_VAL_KEY, String(value));
+            localStorage.setItem('synergy_rate_default_15900_v1', '1');
+            localStorage.setItem('synergy_rate_default_15900_v2', '1');
+            const rateInput = document.getElementById('exchangeRateInput');
+            if (rateInput) rateInput.value = String(value);
+            if (typeof onRateInputChanged === 'function') {
+              onRateInputChanged(String(value));
+            }
+          } finally {
+            rateGuardApplying = false;
           }
-        }
+        };
+        const assertRate = () => {
+          try {
+            const desired = rateDesired();
+            const stored = rateStored();
+            const rateInput = document.getElementById('exchangeRateInput');
+            const shown = rateInput
+              ? Number(String(rateInput.value).replace(/[^\d.]/g, ''))
+              : 0;
+            const stale = v => !v || RATE_OLD_DEFAULTS.includes(v);
+            /* Respect a pre-existing non-default stored rate as manual. */
+            if (!rateManual() && stored && !stale(stored) &&
+                stored !== RATE_DEFAULT) {
+              localStorage.setItem(RATE_MANUAL_KEY, String(stored));
+              return;
+            }
+            if (desired !== RATE_OLD_DEFAULTS[0] &&
+                (stale(stored) || RATE_OLD_DEFAULTS.includes(shown))) {
+              if (stored !== desired || shown !== desired) {
+                applyRate(desired);
+              }
+            }
+          } catch (_) {}
+        };
+        const noteManualRate = () => {
+          if (rateGuardApplying) return;
+          try {
+            const rateInput = document.getElementById('exchangeRateInput');
+            const v = rateInput
+              ? Number(String(rateInput.value).replace(/[^\d.]/g, ''))
+              : rateStored();
+            if (isFinite(v) && v > 0) {
+              localStorage.setItem(RATE_MANUAL_KEY, String(v));
+              localStorage.setItem(RATE_VAL_KEY, String(v));
+            }
+          } catch (_) {}
+        };
+        document.addEventListener('input', event => {
+          if (event.isTrusted && event.target &&
+              event.target.id === 'exchangeRateInput') noteManualRate();
+        }, { capture: true, passive: true });
+        document.addEventListener('change', event => {
+          if (event.isTrusted && event.target &&
+              event.target.id === 'exchangeRateInput') noteManualRate();
+        }, { capture: true, passive: true });
+        document.addEventListener('click', event => {
+          if (!event.isTrusted || !event.target ||
+              !event.target.closest) return;
+          const btn = event.target.closest(
+            '.rate-step-btn, [onclick*="Rate"], [onclick*="rate"]');
+          if (btn) setTimeout(noteManualRate, 0);
+        }, { capture: true, passive: true });
+        assertRate();
+        document.addEventListener('DOMContentLoaded', assertRate);
+        window.addEventListener('load', assertRate);
+        window.addEventListener('pageshow', assertRate);
+        let rateGuardChecks = 0;
+        const rateGuardTimer = setInterval(() => {
+          rateGuardChecks += 1;
+          assertRate();
+          if (rateGuardChecks >= 60) clearInterval(rateGuardTimer);
+        }, 1000);
       } catch (_) {}
 
       if (tabsBar && 'MutationObserver' in window) {
