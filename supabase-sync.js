@@ -8842,3 +8842,117 @@
   };
 })();
 /* === no plus-one-box button guard end === */
+
+/* === contact + distribution areas (owner approved 2026-12-15) ===
+   WhatsApp 0937 281 077 + weekly route, injected after the
+   welcome strip. Static, non-floating (owner disliked floating
+   badges blocking the view), idempotent. Remove this block to
+   revert. */
+(function () {
+  'use strict';
+  var WA_LINK = 'https://wa.me/963937281077?text=' +
+    encodeURIComponent('يسعد أوقاتكم، بدي أطلب من كتالوج سينرجي');
+  var DAYS = [
+    ['السبت والأحد', 'التل، منين، صيدنايا، معرة، حلبون، دريج'],
+    ['الاثنين', 'النبك'],
+    ['الثلاثاء', 'دير عطية، قارة، يبرود'],
+    ['الأربعاء', 'قطيفة، معضمية، جيرود، رحيبة، ضمير'],
+    ['الخميس', 'الغوطة'],
+    ['الجمعة', 'عطلة']
+  ];
+
+  function installCss() {
+    if (document.getElementById('synergy-contact-css')) return;
+    var style = document.createElement('style');
+    style.id = 'synergy-contact-css';
+    style.textContent =
+      '#synergyContact{box-sizing:border-box;margin:10px;padding:14px;' +
+      'border-radius:16px;direction:rtl;font:inherit;' +
+      'background:rgba(34,197,94,0.08);' +
+      'border:1px solid rgba(34,197,94,0.35)}' +
+      '#synergyContact h2{margin:0 0 10px;font-size:1rem;font-weight:900}' +
+      '#synergyContact .sc-wa{display:flex;align-items:center;' +
+      'justify-content:center;gap:8px;min-height:50px;padding:10px 14px;' +
+      'border-radius:12px;background:#22c55e;color:#fff;' +
+      'font-weight:900;font-size:1rem;text-decoration:none}' +
+      '#synergyContact .sc-wa:active{background:#16a34a}' +
+      '#synergyContact .sc-num{direction:ltr;unicode-bidi:embed}' +
+      '#synergyContact .sc-days{margin:12px 0 0;padding:0;list-style:none;' +
+      'display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;' +
+      'font-size:0.85rem;line-height:1.6}' +
+      '#synergyContact .sc-days b{font-weight:900}' +
+      '@media (max-width:420px){#synergyContact .sc-days{' +
+      'grid-template-columns:1fr}}';
+    (document.head || document.documentElement).appendChild(style);
+  }
+
+  function build() {
+    var section = document.createElement('section');
+    section.id = 'synergyContact';
+    section.setAttribute('aria-label', 'تواصل ومناطق التوزيع');
+    var h = document.createElement('h2');
+    h.textContent = '📞 تواصل ومناطق التوزيع';
+    section.appendChild(h);
+    var a = document.createElement('a');
+    a.className = 'sc-wa';
+    a.href = WA_LINK;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.innerHTML = '💬 اطلب واتساب <span class="sc-num">0937 281 077</span>';
+    section.appendChild(a);
+    var ul = document.createElement('ul');
+    ul.className = 'sc-days';
+    DAYS.forEach(function (d) {
+      var li = document.createElement('li');
+      var b = document.createElement('b');
+      b.textContent = d[0] + ': ';
+      li.appendChild(b);
+      li.appendChild(document.createTextNode(d[1]));
+      ul.appendChild(li);
+    });
+    section.appendChild(ul);
+    return section;
+  }
+
+  function inject() {
+    if (!document.body) return false;
+    if (document.getElementById('synergyContact')) return true;
+    installCss();
+    var section = build();
+    var welcome = document.getElementById('customerWelcomeStrip');
+    if (welcome && welcome.parentNode) {
+      welcome.parentNode.insertBefore(section, welcome.nextSibling);
+      return true;
+    }
+    var header = document.querySelector('.app-header');
+    if (header && header.parentNode) {
+      header.parentNode.insertBefore(section, header.nextSibling);
+      return true;
+    }
+    return false;
+  }
+
+  function run() {
+    if (inject()) return;
+    /* Shell may render late; retry briefly, then observe. */
+    var tries = 0;
+    var timer = window.setInterval(function () {
+      tries += 1;
+      if (inject() || tries >= 20) window.clearInterval(timer);
+    }, 500);
+    try {
+      if (window.MutationObserver && document.body) {
+        new MutationObserver(function () { inject(); })
+          .observe(document.body, { childList: true, subtree: true });
+      }
+    } catch (_) {}
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', run);
+  } else {
+    run();
+  }
+  window.__synergyContact = { inject: inject, waLink: WA_LINK };
+})();
+/* === contact + distribution areas end === */
