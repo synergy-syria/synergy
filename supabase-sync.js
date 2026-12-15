@@ -7813,6 +7813,29 @@
   (function howToOrder() {
     try {
       const SEEN_KEY = 'synergy_howto_seen_v1';
+      /* Seen-flag in localStorage AND a cookie: the catalog cache
+         can fill localStorage quota, making setItem throw silently
+         (caught below) so the flag never persisted and the pill
+         reappeared on every load. The cookie is not subject to
+         that quota. Either store counts as seen. */
+      const readSeen = () => {
+        try {
+          if (window.localStorage.getItem(SEEN_KEY)) return true;
+        } catch (_) {}
+        try {
+          return document.cookie.split(';').some(part =>
+            part.trim().indexOf(SEEN_KEY + '=') === 0);
+        } catch (_) { return false; }
+      };
+      const markSeen = () => {
+        try { window.localStorage.setItem(SEEN_KEY, '1'); }
+        catch (_) {}
+        try {
+          document.cookie = SEEN_KEY +
+            '=1; max-age=31536000; path=/; SameSite=Lax';
+        } catch (_) {}
+      };
+      const seenBefore = readSeen();
       const style = document.createElement('style');
       style.id = 'synergyHowtoStyle';
       style.textContent = `
@@ -7830,6 +7853,10 @@
 .synergy-howto-step span{font-size:0.85rem;color:#cbd5e1}
 #synergyHowtoClose{width:100%;border:none;border-radius:12px;background:linear-gradient(135deg,#ff7828,#ea580c);color:#fff;font:inherit;font-size:1rem;font-weight:900;padding:13px;margin-top:6px;cursor:pointer}
 `;
+      if (seenBefore) {
+        style.textContent +=
+          '\n#synergyHowtoBtn{display:none!important}';
+      }
       (document.head || document.documentElement).appendChild(style);
 
       const btn = document.createElement('button');
@@ -7837,10 +7864,7 @@
       btn.id = 'synergyHowtoBtn';
       btn.textContent = '❓ كيف بطلب؟';
       btn.setAttribute('aria-label', 'كيف بطلب؟ شرح الطلب بثلاث خطوات');
-      let seen = false;
-      try { seen = Boolean(window.localStorage.getItem(SEEN_KEY)); }
-      catch (_) {}
-      const firstVisit = !seen;
+      const firstVisit = !seenBefore;
       if (firstVisit) btn.classList.add('synergy-howto-pulse');
 
       const overlay = document.createElement('div');
@@ -7871,7 +7895,7 @@
       btn.addEventListener('click', () => {
         overlay.style.display = 'flex';
         btn.classList.remove('synergy-howto-pulse');
-        try { window.localStorage.setItem(SEEN_KEY, '1'); } catch (_) {}
+        markSeen();
       });
       overlay.addEventListener('click', event => {
         if (event.target === overlay) close();
@@ -7896,16 +7920,21 @@
             customer = (typeof isCustomerMode === 'undefined') ||
               Boolean(isCustomerMode);
           } catch (_) {}
-          btn.style.display = (customer && firstVisit) ? '' : 'none';
+          if (customer && firstVisit) {
+            btn.style.removeProperty('display');
+          } else {
+            btn.style.setProperty('display', 'none', 'important');
+          }
           if (!customer) close();
         };
         syncVisibility();
         /* First visit only: shown this load, hidden from the next. */
-        if (firstVisit) {
-          try { window.localStorage.setItem(SEEN_KEY, '1'); }
-          catch (_) {}
-        }
+        if (firstVisit) markSeen();
         setInterval(syncVisibility, 1500);
+        try {
+          new MutationObserver(syncVisibility).observe(
+            document.body, { childList: true });
+        } catch (_) {}
         window.__synergyHowto = true;
         return true;
       }
