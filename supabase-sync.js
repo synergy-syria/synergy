@@ -5596,6 +5596,11 @@
           .register('./sw.js', { scope: './' })
           .catch(() => { /* offline is an enhancement, never fatal */ });
       }
+      /* Ask the browser to keep our caches (downloaded images)
+         instead of evicting them under storage pressure. */
+      if (navigator.storage && navigator.storage.persist) {
+        navigator.storage.persist().catch(() => {});
+      }
     } catch (_) {}
 
     function toast(message) {
@@ -5866,13 +5871,24 @@
         if (!list.length) return;
         if (prefetchDoneHash === hashUrls(list) &&
             lastState && lastState.ready) return;
+        /* Only download images that are NOT already in the SW
+           image cache. Fetching the whole set on every open
+           re-downloaded ~11MB each time («مابدي اضل تحمل
+           الصور من جديد»). */
         prefetchRunning = true;
+        const cachedSet = await cacheUrlSet('-images');
+        const missing = list.filter(
+          u => !cachedSet.has(stripSearch(u)));
+        if (!missing.length) {
+          prefetchDoneHash = hashUrls(list);
+          return;
+        }
         let cursor = 0;
         let done = 0;
-        render(lastState, { done, total: list.length });
+        render(lastState, { done, total: missing.length });
         const worker = async () => {
-          while (cursor < list.length) {
-            const url = list[cursor++];
+          while (cursor < missing.length) {
+            const url = missing[cursor++];
             for (let attempt = 0; attempt < 2; attempt++) {
               try {
                 const res = await fetch(url);
@@ -5880,8 +5896,8 @@
               } catch (_) {}
             }
             done++;
-            if (done % 5 === 0 || done === list.length) {
-              render(lastState, { done, total: list.length });
+            if (done % 5 === 0 || done === missing.length) {
+              render(lastState, { done, total: missing.length });
             }
           }
         };

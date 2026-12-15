@@ -9,7 +9,10 @@
      updates are never stuck behind a stale shell; offline reload
      serves the last shell.
    - Images (assets/images/*.webp + Supabase storage public
-     images): cache-first with stale-while-revalidate.
+     images): cache-first, served from cache with NO network
+     re-download (owner: «مابدي اضل تحمل الصور من جديد»).
+     A cached image is refreshed in the background only when
+     its stored copy is over a week old.
    - Supabase API/auth/orders/catalog_state: NEVER cached here.
      Catalog data offline comes from the existing localStorage
      cloud-catalog cache; writes go to the network or queue in
@@ -44,7 +47,10 @@ self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
       .then(names => Promise.all(names
-        .filter(name => name !== SHELL_CACHE && name !== IMAGE_CACHE)
+        /* Keep every *-images cache across versions: a shell
+           update must never wipe downloaded product images. */
+        .filter(name => name !== SHELL_CACHE &&
+          name !== IMAGE_CACHE && !name.endsWith('-images'))
         .map(name => caches.delete(name))))
       .then(() => self.clients.claim())
   );
@@ -81,25 +87,36 @@ async function networkFirst(request) {
   }
 }
 
+const IMAGE_REFRESH_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 async function imageCacheFirst(request, event) {
   const cache = await caches.open(IMAGE_CACHE);
   const cached = await cache.match(request, { ignoreSearch: true });
-  const refresh = fetch(request)
-    .then(response => {
-      if (response && (response.ok || response.type === 'opaque')) {
-        return cache.put(request, response.clone())
-          .catch(() => {}).then(() => response);
-      }
-      return response;
-    })
-    .catch(() => null);
   if (cached) {
-    if (event && event.waitUntil) event.waitUntil(refresh);
+    /* Serve from cache, no re-download. Only refresh in the
+       background when the stored copy is over a week old, so a
+       replaced product photo eventually updates. */
+    const storedAt = Date.parse(cached.headers.get('date') || '');
+    if (storedAt && Date.now() - storedAt > IMAGE_REFRESH_AGE_MS) {
+      const refresh = fetch(request)
+        .then(response => {
+          if (response && (response.ok || response.type === 'opaque')) {
+            return cache.put(request, response.clone()).catch(() => {});
+          }
+        })
+        .catch(() => {});
+      if (event && event.waitUntil) event.waitUntil(refresh);
+    }
     return cached;
   }
-  const response = await refresh;
-  if (response) return response;
-  return new Response('', { status: 504, statusText: 'Offline' });
+  try {
+    const response = await fetch(request);
+    if (response && (response.ok || response.type === 'opaque')) {
+      cache.put(request, response.clone()).catch(() => {});
+    }
+    return response;
+  } catch (_) {
+    return new Response('', { status: 504, statusText: 'Offline' });
+  }
 }
 
 self.addEventListener('fetch', event => {
