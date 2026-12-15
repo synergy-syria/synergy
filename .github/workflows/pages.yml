@@ -1,3 +1,25 @@
+# Corrected GitHub Pages workflow for the Synergy catalog.
+#
+# HOW TO APPLY (one paste): open .github/workflows/pages.yml on GitHub,
+# select all, replace with the content of THIS file, and commit to main.
+# Muse's GitHub App cannot edit workflow files (403), so this copy lives
+# in docs/ until it is pasted over the real workflow. After applying,
+# this docs/ copy can be deleted.
+#
+# What changed vs the current workflow:
+# 1. concurrency cancel-in-progress: false. Rapid successive pushes on
+#    2026-12-14 cancelled each other's deploys, which surfaced as
+#    repeated deploy failures/notifications. Queue instead of cancel.
+# 2. The catalog-payload injection no longer depends on one exact
+#    literal string (12 spaces + "const parseOnMain = () => {"). It
+#    matches the parser with a regex tolerant of indentation/spacing,
+#    so regenerating the zip with different formatting cannot break
+#    the deploy. It still fails loudly if no parser exists at all.
+# 3. catalog-loader.js, manifest.webmanifest and sw.js are copied from
+#    the repo root (overwriting any stale copies inside the zips), and
+#    catalog-loader.js is injected into <head> if missing, so the PWA
+#    shell and the early cloud-catalog loader are always the repo
+#    versions, not whatever was zipped last.
 name: Deploy Synergy Catalog to GitHub Pages
 run-name: Deploy Synergy Catalog (${{ github.sha }})
 
@@ -13,7 +35,7 @@ permissions:
 
 concurrency:
   group: "pages"
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -38,13 +60,27 @@ jobs:
           test -s site/admin.html
           cp supabase-config.js site/supabase-config.js
           test -s site/supabase-config.js
+          cp catalog-loader.js site/catalog-loader.js
+          test -s site/catalog-loader.js
+          cp manifest.webmanifest site/manifest.webmanifest
+          test -s site/manifest.webmanifest
+          cp sw.js site/sw.js
+          test -s site/sw.js
       - name: Add Supabase catalog synchronization
         run: |
           cp supabase-sync.js site/supabase-sync.js
           python - <<'PY'
+          import re
           from pathlib import Path
           page = Path("site/index.html")
           html = page.read_text(encoding="utf-8")
+
+          loader_tag = '<script src="./catalog-loader.js"></script>'
+          if "catalog-loader.js" not in html:
+              head = re.search(r"</head\s*>", html, re.IGNORECASE)
+              if head:
+                  html = html[:head.start()] + loader_tag + "\n" + html[head.start():]
+
           tag = '<script src="./supabase-sync.js"></script>'
           if tag not in html:
               if "</body>" not in html.lower():
@@ -52,24 +88,31 @@ jobs:
               pos = html.lower().rfind("</body>")
               html = html[:pos] + tag + "\n" + html[pos:]
 
-          # Prefer the canonical catalog_state snapshot after any legacy catalog_data fallback,
-          # but before the payload is parsed or the first catalog render occurs.
-          needle = "            const parseOnMain = () => {"
+          # Prefer the canonical catalog_state snapshot after any legacy
+          # catalog_data fallback, but before the payload is parsed or
+          # the first catalog render occurs. Match the parser tolerant
+          # of indentation/spacing instead of one exact literal string.
           if "window.__synergyCloudCatalogPromise" not in html:
-              if needle not in html:
-                  for term in ["defaultRawProducts", "initCatalogApp", "productsNode", "parseOnMain", "catalog_data"]:
+              match = re.search(
+                  r"^([ \t]*)const\s+parseOnMain\s*=\s*\(\)\s*=>\s*\{",
+                  html, re.MULTILINE)
+              if not match:
+                  for term in ["defaultRawProducts", "initCatalogApp",
+                               "productsNode", "parseOnMain", "catalog_data"]:
                       pos = html.find(term)
-                      print("DEBUG", term, pos, repr(html[max(0, pos-350):pos+1100] if pos >= 0 else ""))
+                      print("DEBUG", term, pos,
+                            repr(html[max(0, pos-350):pos+1100] if pos >= 0 else ""))
                   raise SystemExit("Could not find catalog payload parser in site/index.html")
-              injection = """            // Use the latest admin-published catalog_state snapshot as the final source of truth.
-                      const cloudProducts = window.__synergyCloudCatalogPromise
-                          ? await window.__synergyCloudCatalogPromise : null;
-                      if (Array.isArray(cloudProducts) && cloudProducts.length) {
-                          productsText = JSON.stringify(cloudProducts);
-                      }
-
-              """
-              html = html.replace(needle, injection + needle, 1)
+              indent = match.group(1)
+              injection = (
+                  indent + "// Use the latest admin-published catalog_state snapshot as the final source of truth.\n"
+                  + indent + "const cloudProducts = window.__synergyCloudCatalogPromise\n"
+                  + indent + "    ? await window.__synergyCloudCatalogPromise : null;\n"
+                  + indent + "if (Array.isArray(cloudProducts) && cloudProducts.length) {\n"
+                  + indent + "    productsText = JSON.stringify(cloudProducts);\n"
+                  + indent + "}\n\n"
+              )
+              html = html[:match.start()] + injection + html[match.start():]
 
           page.write_text(html, encoding="utf-8")
           PY
@@ -84,4 +127,3 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
-# Fresh deployment run: avoid reusing artifacts from previous attempts.
