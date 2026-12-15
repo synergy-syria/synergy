@@ -9335,3 +9335,93 @@
   } catch (_) { /* never break the storefront */ }
 })();
 /* === next distribution day end === */
+
+/* === visit counter start (2026-12-15, عيسى: «بين اذا حدا زار الموقع») ===
+   Privacy-friendly counting via Abacus (free, no account, no cookies).
+   Counts each browser once per day (Asia/Damascus), stores nothing about
+   the visitor on our side, and skips devices with an admin/rep session so
+   عيسى's own visits don't inflate the number. Shows a discreet
+   «زوار اليوم» line inside the footer contact card. Muse can read the
+   same numbers any time from the Abacus get endpoints below. */
+(function () {
+  try {
+    var NS = 'synergy-catalog-essa332211';
+    var API = 'https://abacus.jasoncameron.dev';
+
+    function damascusDay() {
+      try {
+        return new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Asia/Damascus',
+          year: 'numeric', month: '2-digit', day: '2-digit'
+        }).format(new Date());
+      } catch (_) {
+        return new Date().toISOString().slice(0, 10);
+      }
+    }
+
+    var day = damascusDay();
+    var dailyKey = 'visits-' + day;
+    var countedFlag = 'synergy_visit_counted_' + day;
+    var todayCount = null;
+
+    function isAdminDevice() {
+      try {
+        return !!(localStorage.getItem('synergy_admin_session') ||
+          localStorage.getItem('synergy_supabase_admin_session_v1'));
+      } catch (_) { return false; }
+    }
+
+    function render() {
+      try {
+        if (todayCount == null) return;
+        var card = document.getElementById('synergyContact');
+        if (!card) return;
+        var line = card.querySelector('.sc-visits');
+        if (!line) {
+          line = document.createElement('p');
+          line.className = 'sc-visits';
+          line.style.cssText = 'margin:10px 0 0;font-size:13px;opacity:.75;text-align:center';
+          card.appendChild(line);
+        }
+        var text = '👀 زوار اليوم: ' + todayCount;
+        if (line.textContent !== text) line.textContent = text;
+      } catch (_) { /* never break the storefront */ }
+    }
+
+    function fetchCount(path) {
+      return fetch(API + path, { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          return j && typeof j.value === 'number' ? j.value : null;
+        })
+        .catch(function () { return null; });
+    }
+
+    function start() {
+      var already = false;
+      try { already = !!localStorage.getItem(countedFlag); } catch (_) {}
+      if (!already && !isAdminDevice()) {
+        fetchCount('/hit/' + NS + '/' + dailyKey).then(function (v) {
+          if (v != null) {
+            todayCount = v;
+            try { localStorage.setItem(countedFlag, '1'); } catch (_) {}
+            render();
+          }
+        });
+        fetchCount('/hit/' + NS + '/total-visits');
+      } else {
+        fetchCount('/get/' + NS + '/' + dailyKey).then(function (v) {
+          if (v != null) { todayCount = v; render(); }
+        });
+      }
+      window.setInterval(render, 5000);
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', start);
+    } else {
+      start();
+    }
+  } catch (_) { /* never break the storefront */ }
+})();
+/* === visit counter end === */
