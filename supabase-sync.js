@@ -9341,11 +9341,12 @@
    Counts each browser once per day (Asia/Damascus), stores nothing about
    the visitor on our side, and skips devices with an admin/rep session so
    عيسى's own visits don't inflate the number. Shows a discreet
-   «زوار اليوم» line inside the footer contact card. Muse can read the
-   same numbers any time from the Abacus get endpoints below. */
+   «زوار اليوم» line ONLY on devices with an admin/rep session
+   (عيسى: «بس الي يبين عدد زوار») — never on the customer page.
+   Muse can read the same numbers any time from the Abacus get endpoints. */
 (function () {
   try {
-    var NS = 'synergy-catalog-essa332211';
+    var NS = 'synergy-visits-6ab29dcfafbe4881';
     var API = 'https://abacus.jasoncameron.dev';
 
     function damascusDay() {
@@ -9374,6 +9375,7 @@
     function render() {
       try {
         if (todayCount == null) return;
+        if (!isAdminDevice()) return; /* count is private to عيسى */
         var card = document.getElementById('synergyContact');
         if (!card) return;
         var line = card.querySelector('.sc-visits');
