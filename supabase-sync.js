@@ -8923,9 +8923,10 @@
 
 /* === orders + distribution areas (owner approved 2026-12-15) ===
    «انا باخد طلبيات» + WhatsApp 0937 281 077. Owner's own
-   day classification (2026-12-15). Injected after the welcome
-   strip. Static, non-floating (owner disliked floating
-   badges), idempotent. Remove this block to revert. */
+   day classification (2026-12-15). Footer card after the
+   product grid (owner: «حطلي رقمي تحت بشكل مرتب»). Static,
+   non-floating (owner disliked floating badges), idempotent.
+   Remove this block to revert. */
 (function () {
   'use strict';
   var WA_LINK = 'https://wa.me/963937281077?text=' +
@@ -8942,21 +8943,28 @@
     var style = document.createElement('style');
     style.id = 'synergy-contact-css';
     style.textContent =
-      '#synergyContact{box-sizing:border-box;margin:10px;padding:14px;' +
-      'border-radius:16px;direction:rtl;font:inherit;' +
+      '#synergyContact{box-sizing:border-box;max-width:640px;' +
+      'margin:22px auto 120px;padding:20px 18px;text-align:center;' +
+      'border-radius:18px;direction:rtl;font:inherit;' +
       'background:rgba(34,197,94,0.08);' +
       'border:1px solid rgba(34,197,94,0.35)}' +
-      '#synergyContact h2{margin:0 0 10px;font-size:1rem;font-weight:900}' +
+      '#synergyContact h2{margin:0 0 14px;font-size:1.05rem;' +
+      'font-weight:900;text-align:center}' +
       '#synergyContact .sc-wa{display:flex;align-items:center;' +
-      'justify-content:center;gap:8px;min-height:50px;padding:10px 14px;' +
+      'justify-content:center;gap:8px;max-width:420px;margin:0 auto;' +
+      'min-height:52px;padding:10px 14px;' +
       'border-radius:12px;background:#22c55e;color:#fff;' +
       'font-weight:900;font-size:1rem;text-decoration:none}' +
       '#synergyContact .sc-wa:active{background:#16a34a}' +
       '#synergyContact .sc-num{direction:ltr;unicode-bidi:embed}' +
-      '#synergyContact .sc-areas{margin:12px 0 0;font-size:0.9rem;' +
-      'line-height:1.8}' +
-      '#synergyContact .sc-day{display:block}' +
-      '#synergyContact .sc-areas b.sc-head{display:block}';
+      '#synergyContact .sc-areas{margin:16px 0 0;font-size:0.92rem;' +
+      'line-height:1.9;text-align:center}' +
+      '#synergyContact .sc-day{display:grid;' +
+      'grid-template-columns:72px 1fr;gap:8px;max-width:460px;' +
+      'margin:0 auto;text-align:right}' +
+      '#synergyContact .sc-day b{color:#16a34a}' +
+      '#synergyContact .sc-areas b.sc-head{display:block;' +
+      'margin-bottom:4px}';
     (document.head || document.documentElement).appendChild(style);
   }
 
@@ -8995,24 +9003,31 @@
 
   function inject() {
     if (!document.body) return false;
-    if (document.getElementById('synergyContact')) return true;
     installCss();
+    // Footer placement: directly after the product grid. The grid
+    // element itself is stable (re-renders only replace its inner
+    // cards), so the card stays at the bottom through search
+    // filtering and re-renders, never duplicated.
+    var grid = document.getElementById('productsGrid');
+    var existing = document.getElementById('synergyContact');
+    if (existing) {
+      if (grid && grid.parentNode &&
+          existing.previousElementSibling !== grid) {
+        grid.parentNode.insertBefore(existing, grid.nextSibling);
+      }
+      return true;
+    }
     var section = build();
-    var welcome = document.getElementById('customerWelcomeStrip');
-    if (welcome && welcome.parentNode) {
-      welcome.parentNode.insertBefore(section, welcome.nextSibling);
+    if (grid && grid.parentNode) {
+      grid.parentNode.insertBefore(section, grid.nextSibling);
       return true;
     }
-    var header = document.querySelector('.app-header');
-    if (header && header.parentNode) {
-      header.parentNode.insertBefore(section, header.nextSibling);
-      return true;
-    }
-    return false;
+    document.body.appendChild(section);
+    return true;
   }
 
   function run() {
-    if (inject()) return;
+    inject();
     var tries = 0;
     var timer = window.setInterval(function () {
       tries += 1;
