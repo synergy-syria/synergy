@@ -9214,3 +9214,124 @@
 /* === customer polish batch end === */
 
 /* redeploy: retrigger Pages for customer polish f59e13a */
+
+/* ================= next distribution day (2026-12-15) =================
+   عيسى: «خليك عم تفكر». The footer already lists distribution
+   days; customers still had to work out which one is next. Add one
+   clear line inside the existing footer card — today's route, or
+   the nearest upcoming route — using Syria time, and highlight
+   that day's row. Static/in-flow, nothing floating, no product,
+   price, name or order data touched. Reversible: remove block. */
+/* === next distribution day start === */
+(function nextDistributionDay() {
+  try {
+    if (window.__synergyNextDistribution) return;
+    window.__synergyNextDistribution = true;
+
+    var SCHEDULE = [
+      { day: 0, name: 'الأحد', areas: 'دوما، حرستا' },
+      { day: 2, name: 'الثلاثاء', areas: 'التل، منين، صيدنايا، معرة، حلبون، دريج' },
+      { day: 4, name: 'الخميس', areas: 'النبك، دير عطية، قارة، يبرود' },
+      { day: 6, name: 'السبت', areas: 'قطيفة وما حولها' }
+    ];
+
+    function installCss() {
+      if (document.getElementById('synergy-next-distribution-css')) return;
+      var style = document.createElement('style');
+      style.id = 'synergy-next-distribution-css';
+      style.textContent =
+        '#synergyContact .sc-next{box-sizing:border-box;max-width:460px;' +
+        'margin:14px auto 0;padding:10px 12px;border-radius:12px;' +
+        'background:rgba(34,197,94,0.14);' +
+        'border:1px solid rgba(34,197,94,0.4);font-size:0.95rem;' +
+        'font-weight:900;line-height:1.7;text-align:center}' +
+        '#synergyContact .sc-day.sc-next-day{box-sizing:border-box;' +
+        'padding:2px 8px;border-radius:10px;' +
+        'background:rgba(34,197,94,0.14);font-weight:900}';
+      (document.head || document.documentElement).appendChild(style);
+    }
+
+    function syriaDayIndex() {
+      try {
+        var weekday = new Intl.DateTimeFormat('en-US', {
+          timeZone: 'Asia/Damascus', weekday: 'short'
+        }).format(new Date());
+        var map = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+        if (Object.prototype.hasOwnProperty.call(map, weekday)) {
+          return map[weekday];
+        }
+      } catch (_) {}
+      return new Date().getDay();
+    }
+
+    function nearestRoute() {
+      var today = syriaDayIndex();
+      var best = null;
+      SCHEDULE.forEach(function (route) {
+        var offset = (route.day - today + 7) % 7;
+        if (!best || offset < best.offset) {
+          best = { route: route, offset: offset };
+        }
+      });
+      return best;
+    }
+
+    function statusText(next) {
+      if (next.offset === 0) {
+        return '📍 توزيع اليوم (' + next.route.name + '): ' +
+          next.route.areas;
+      }
+      if (next.offset === 1) {
+        return '📍 أقرب توزيع بكرا (' + next.route.name + '): ' +
+          next.route.areas;
+      }
+      return '📍 أقرب توزيع يوم ' + next.route.name + ': ' +
+        next.route.areas;
+    }
+
+    function tick() {
+      try {
+        var card = document.getElementById('synergyContact');
+        if (!card) return;
+        installCss();
+        var next = nearestRoute();
+        var text = statusText(next);
+        var status = card.querySelector('.sc-next');
+        if (!status) {
+          status = document.createElement('p');
+          status.className = 'sc-next';
+          status.setAttribute('role', 'status');
+          var areas = card.querySelector('.sc-areas');
+          if (areas) card.insertBefore(status, areas);
+          else card.appendChild(status);
+        }
+        if (status.textContent !== text) status.textContent = text;
+
+        Array.prototype.forEach.call(
+          card.querySelectorAll('.sc-day'),
+          function (row) {
+            var label = row.querySelector('b');
+            var isNext = !!label &&
+              label.textContent.indexOf(next.route.name) === 0;
+            if (isNext && !row.classList.contains('sc-next-day')) {
+              row.classList.add('sc-next-day');
+              row.setAttribute('aria-current', 'date');
+            } else if (!isNext && row.classList.contains('sc-next-day')) {
+              row.classList.remove('sc-next-day');
+              row.removeAttribute('aria-current');
+            }
+          }
+        );
+      } catch (_) { /* never break the storefront */ }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', tick);
+    } else {
+      tick();
+    }
+    window.setInterval(tick, 5000);
+    window.__synergyNextDistributionTick = tick;
+  } catch (_) { /* never break the storefront */ }
+})();
+/* === next distribution day end === */
