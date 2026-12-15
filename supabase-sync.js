@@ -427,7 +427,7 @@
       const totalUsd = Number(order.totalUSD) || sum('lineUSD');
       let totalSyp = Number(order.totalSYP) || sum('lineSYP');
       if (!totalSyp && totalUsd) {
-        totalSyp = totalUsd * (Number(order.exchangeRate) || 15600);
+        totalSyp = totalUsd * (Number(order.exchangeRate) || 15900);
       }
       const customer = String(order.name || '')
         .replace(/^[🌐📴]\s*/, '').trim().slice(0, 120) || 'زبون';
@@ -516,7 +516,7 @@
       const items = currentProducts.filter(p => p && Number(p.orderedQty) > 0 && !p.isHidden);
       if (!items.length) return null;
       const rateValue = (typeof exchangeRate !== 'undefined' && Number(exchangeRate) > 0)
-        ? Number(exchangeRate) : 15600;
+        ? Number(exchangeRate) : 15900;
       let totalUSD = 0, totalSYP = 0;
       const lines = items.map(p => {
         let lineUSD = Number(p.orderedQty) * (Number(p.unitPriceUSD) || 0);
@@ -788,17 +788,18 @@
       };
       showCompanyTabs();
 
-      /* Default exchange rate 15600 (Damascus market 2026-12-13,
-         buy 15625 / sell 15675): apply once per visitor so a later
-         manual change is respected. */
+      /* Default exchange rate 15900 (set by owner 2026-12-15):
+         apply once per visitor (new flag, so existing visitors move
+         from the previous 15600 default) so a later manual change
+         in the rate bar is respected. */
       try {
-        if (!localStorage.getItem('synergy_rate_default_15600_v1')) {
-          localStorage.setItem('synergy_exchange_rate_val', '15600');
-          localStorage.setItem('synergy_rate_default_15600_v1', '1');
+        if (!localStorage.getItem('synergy_rate_default_15900_v1')) {
+          localStorage.setItem('synergy_exchange_rate_val', '15900');
+          localStorage.setItem('synergy_rate_default_15900_v1', '1');
           const rateInput = document.getElementById('exchangeRateInput');
-          if (rateInput) rateInput.value = '15600';
+          if (rateInput) rateInput.value = '15900';
           if (typeof onRateInputChanged === 'function') {
-            onRateInputChanged('15600');
+            onRateInputChanged('15900');
           }
         }
       } catch (_) {}
@@ -979,7 +980,7 @@
         const input = document.getElementById('exchangeRateInput');
         const fromInput = input ? Number(String(input.value)
           .replace(/[^\d.]/g, '')) : 0;
-        return fromInput > 0 ? fromInput : 15600;
+        return fromInput > 0 ? fromInput : 15900;
       };
       const parseDisplayedSYP = text => {
         const normalized = String(text || '')
@@ -2289,7 +2290,7 @@
             image: p.image ? (embedded.get(p.image) || '') : ''
           };
         });
-        let rate = 15600;
+        let rate = 15900;
         try {
           if (typeof exchangeRate !== 'undefined' &&
               Number(exchangeRate) > 0) rate = Number(exchangeRate);
@@ -3300,7 +3301,7 @@
           timestamp: meta.timestamp ||
             Date.parse(row.created_at || '') || 0,
           exchangeRate: meta.exchangeRate ||
-            Number(row.exchange_rate) || 15600,
+            Number(row.exchange_rate) || 15900,
           sypRounding: meta.sypRounding == null
             ? 0 : meta.sypRounding,
           speciesCount: meta.speciesCount == null
@@ -3327,7 +3328,7 @@
         if (meta.notes) order._syncNotes = meta.notes;
         return order;
       }
-      const rate = Number(row.exchange_rate) || 15600;
+      const rate = Number(row.exchange_rate) || 15900;
       const createdMs = Date.parse(row.created_at || '') || 0;
       const synthItems = items.map(line => {
         const qty = Number(line.orderedQty) || 0;
