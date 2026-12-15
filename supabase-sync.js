@@ -8488,3 +8488,87 @@
   };
 })();
 /* === customer visibility guard end === */
+
+/* === no plus-one-box button guard start === */
+// رنا's UI note: remove the «+1 علبة» button from item cards and the
+// item-details lightbox; keep only the quantity counter (+/−), with
+// the stepper buttons fixed/stable so they do not move when tapped.
+// The current catalog template already renders only the stepper, but
+// older published snapshots created a card min/box button
+// (id="card-min-btn-*", label like "+12 (العلبة)"). This guard removes
+// any such button wherever it appears (cards + lightbox) and pins the
+// stepper buttons to a fixed size so tapping never shifts layout.
+// It never touches the +/− counter itself or price columns.
+(function () {
+  'use strict';
+  if (window.__synergyNoPlusOneBoxGuard) return;
+  window.__synergyNoPlusOneBoxGuard = true;
+
+  var BOX_BUTTON_TEXT = /^\+\s*\d+\s*\(\s*(العلبة|الطرد|الرزمة|الكيس)\s*\)$/;
+  var PLUS_ONE_BOX_TEXT = /^\+\s*1\s*(علبة|طرد|رزمة|كيس)$/;
+
+  function isPlusOneBoxButton(el) {
+    if (!el || el.tagName !== 'BUTTON') return false;
+    if (el.classList && el.classList.contains('btn-stepper')) return false;
+    var id = el.id || '';
+    if (id.indexOf('card-min-btn-') === 0) return true;
+    var onclick = el.getAttribute ? (el.getAttribute('onclick') || '') : '';
+    if (onclick.indexOf('addBoxesQty(') !== -1) return true;
+    var text = (el.textContent || '').replace(/\s+/g, ' ').trim();
+    return BOX_BUTTON_TEXT.test(text) || PLUS_ONE_BOX_TEXT.test(text);
+  }
+
+  function purgePlusOneBoxButtons(root) {
+    var scope = root && root.querySelectorAll ? root : document;
+    var buttons = scope.querySelectorAll('button');
+    buttons.forEach(function (btn) {
+      if (isPlusOneBoxButton(btn) && btn.parentNode) {
+        btn.parentNode.removeChild(btn);
+      }
+    });
+  }
+
+  function installStableStepperCss() {
+    if (document.getElementById('synergy-stable-stepper-css')) return;
+    var style = document.createElement('style');
+    style.id = 'synergy-stable-stepper-css';
+    style.textContent =
+      '.stepper-bar{display:flex;align-items:center;gap:4px}' +
+      '.btn-stepper{flex:0 0 auto;width:44px;height:44px;' +
+      'min-width:44px;min-height:44px;touch-action:manipulation}' +
+      '.stepper-input-wrap{flex:1 1 auto;min-width:0}';
+    (document.head || document.documentElement).appendChild(style);
+  }
+
+  function run() {
+    try { installStableStepperCss(); } catch (_) {}
+    try { purgePlusOneBoxButtons(document); } catch (_) {}
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', run);
+  } else {
+    run();
+  }
+
+  try {
+    if (window.MutationObserver && document.body) {
+      var queued = false;
+      new MutationObserver(function () {
+        if (queued) return;
+        queued = true;
+        window.setTimeout(function () {
+          queued = false;
+          purgePlusOneBoxButtons(document);
+        }, 50);
+      }).observe(document.body, { childList: true, subtree: true });
+    }
+  } catch (_) {}
+
+  // Exposed for local logic tests; harmless in production.
+  window.__synergyNoPlusOneBox = {
+    isPlusOneBoxButton: isPlusOneBoxButton,
+    purgePlusOneBoxButtons: purgePlusOneBoxButtons
+  };
+})();
+/* === no plus-one-box button guard end === */
