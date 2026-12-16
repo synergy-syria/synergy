@@ -5043,7 +5043,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-15.6';
+    const SITE_VERSION = '2026-12-16.1';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -10492,7 +10492,7 @@
    timestamp guarded: never loops, never runs offline. */
 (function () {
   try {
-    var BUILD = 'synergy-sw-v12';
+    var BUILD = 'synergy-sw-v13';
     window.__synergyBuild = BUILD;
     var checking = false;
     function checkVersion() {
@@ -10647,3 +10647,157 @@
   } catch (_) { /* never break the storefront */ }
 })();
 /* === admin hidden-badge guard end === */
+/* === tablet layout + order-log redesign guard start ===
+   Owner 2026-12-16: tablet cards huge (zoom look), order log
+   ugly, save log numbers in cloud. Cloud: history already syncs
+   to Supabase orders (admin-only RLS) — summary below reads the
+   synced local list; export is copy/WhatsApp of today's numbers.
+   No names/prices touched. */
+(function () {
+  try {
+    var st = document.createElement('style');
+    st.id = 'synergyTabletLogStyle';
+    st.textContent = [
+      '@media (min-width:641px) and (max-width:899px){',
+      ' .catalog-grid:not(.xl-feed-view):not(.list-view){display:grid !important;grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:12px !important}',
+      ' .card-hero-image-stage{max-height:210px !important}',
+      '}',
+      '@media (min-width:900px) and (max-width:1400px){',
+      ' .catalog-grid:not(.xl-feed-view):not(.list-view){display:grid !important;grid-template-columns:repeat(4,minmax(0,1fr)) !important;gap:14px !important}',
+      ' .card-hero-image-stage{max-height:230px !important}',
+      '}',
+      '#orderHistoryModal{direction:rtl}',
+      '#orderHistoryModal .modal-content,#orderHistoryModal>div{max-width:min(760px,96vw) !important;border-radius:18px !important}',
+      '#orderHistoryModal button{min-height:44px !important;border-radius:12px !important;font-weight:800 !important;padding:8px 14px !important}',
+      '#orderHistoryModal input,#orderHistoryModal select{min-height:44px !important;border-radius:12px !important;font-size:1rem !important}',
+      '#synergyRepOrdersList>div{border-radius:14px !important}',
+      '.synergy-log-summary{background:linear-gradient(135deg,#0f766e,#059669);color:#fff;border-radius:16px;padding:14px;margin:10px 0;direction:rtl;font-family:inherit}',
+      '.synergy-log-summary .nums{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}',
+      '.synergy-log-summary .num{background:rgba(255,255,255,.16);border-radius:12px;padding:8px 12px;min-width:104px}',
+      '.synergy-log-summary .num b{display:block;font-size:1.25rem;line-height:1.2}',
+      '.synergy-log-summary .num span{font-size:.78rem;opacity:.92}',
+      '.synergy-log-summary .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}',
+      '.synergy-log-summary .acts button,.synergy-log-summary .acts a{min-height:44px;border:0;border-radius:12px;padding:10px 16px;font:inherit;font-weight:900;cursor:pointer;background:#fff;color:#065f46;text-decoration:none;display:inline-flex;align-items:center}',
+      '.synergy-log-summary .cloud{font-size:.8rem;opacity:.95;margin-top:8px}'
+    ].join('\n');
+    (document.head || document.documentElement).appendChild(st);
+
+    function damascusDay(ts) {
+      try {
+        return new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Asia/Damascus', year: 'numeric',
+          month: '2-digit', day: '2-digit'
+        }).format(new Date(ts));
+      } catch (_) { return new Date(ts).toDateString(); }
+    }
+    function orderTs(o) {
+      var t = Number(o && o.timestamp);
+      if (t > 0) return t;
+      var m = String((o && o.id) || '').match(/^ord_(\d{13})/);
+      if (m) return Number(m[1]);
+      var p = Date.parse((o && o.createdAt) || '');
+      return p > 0 ? p : 0;
+    }
+    function todayOrders() {
+      var list = [];
+      try {
+        if (typeof ordersHistoryList !== 'undefined' &&
+            Array.isArray(ordersHistoryList)) list = ordersHistoryList;
+      } catch (_) {}
+      var today = damascusDay(Date.now());
+      return list.filter(function (o) {
+        return o && orderTs(o) && damascusDay(orderTs(o)) === today;
+      });
+    }
+    function totals(orders) {
+      var usd = 0, syp = 0;
+      orders.forEach(function (o) {
+        var u = Number(o.totalUSD) || 0;
+        var s = Number(o.totalSYP) || 0;
+        if (!s && u) s = u * (Number(o.exchangeRate) || 15900);
+        usd += u; syp += s;
+      });
+      return { usd: usd, syp: syp };
+    }
+    function summaryText() {
+      var orders = todayOrders();
+      var done = orders.filter(function (o) { return o.isCompleted; });
+      var t = totals(done.length ? done : orders);
+      var lines = ['📒 سجل طلبات سينرجي — اليوم ' + damascusDay(Date.now()),
+        'الطلبات: ' + orders.length + ' (تم الطلب: ' + done.length + ')',
+        'المجموع: $' + t.usd.toFixed(2) + ' | ' +
+          Math.round(t.syp).toLocaleString('en-US') + ' ل.س', ''];
+      orders.forEach(function (o, i) {
+        lines.push((i + 1) + '. ' + String(o.name || 'زبون') +
+          ' — $' + (Number(o.totalUSD) || 0).toFixed(2) +
+          (o.isCompleted ? ' ✅' : ''));
+      });
+      return lines.join('\n');
+    }
+    function renderSummary(host) {
+      if (!host) return;
+      var orders = todayOrders();
+      var done = orders.filter(function (o) { return o.isCompleted; });
+      var t = totals(done.length ? done : orders);
+      var box = host.querySelector(':scope > .synergy-log-summary');
+      if (!box) {
+        box = document.createElement('div');
+        box.className = 'synergy-log-summary';
+        host.insertBefore(box, host.firstChild);
+      }
+      var html = '<b style="font-size:1.05rem">📒 ملخص اليوم</b>' +
+        '<div class="nums">' +
+        '<div class="num"><b>' + orders.length + '</b><span>طلب اليوم</span></div>' +
+        '<div class="num"><b>' + done.length + '</b><span>تم الطلب</span></div>' +
+        '<div class="num"><b>$' + t.usd.toFixed(2) + '</b><span>المجموع دولار</span></div>' +
+        '<div class="num"><b>' + Math.round(t.syp).toLocaleString('en-US') + '</b><span>المجموع ل.س</span></div>' +
+        '</div><div class="cloud">☁️ السجل بينحفظ وبينزامن بالسحابة لحاله</div>' +
+        '<div class="acts"><button type="button" class="synergy-log-copy">📋 انسخ الأرقام</button>' +
+        '<a class="synergy-log-wa" target="_blank" rel="noopener">💬 ابعت واتساب</a></div>';
+      if (box.__html !== html) {
+        box.__html = html;
+        box.innerHTML = html;
+        var wa = box.querySelector('.synergy-log-wa');
+        if (wa) wa.href = 'https://wa.me/?text=' +
+          encodeURIComponent(summaryText());
+        var cp = box.querySelector('.synergy-log-copy');
+        if (cp) cp.addEventListener('click', function () {
+          var txt = summaryText();
+          function doneToast() {
+            try {
+              if (typeof showToast === 'function') {
+                showToast('📋 اننسخت أرقام السجل');
+              }
+            } catch (_) {}
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(txt).then(doneToast, doneToast);
+          } else { doneToast(); }
+        });
+      }
+    }
+    function scan() {
+      var modal = document.getElementById('orderHistoryModal');
+      if (modal && modal.offsetParent !== null) {
+        renderSummary(modal.querySelector('.modal-content') || modal);
+      }
+      var rep = document.getElementById('synergyRepOrdersList');
+      if (rep && rep.parentNode) renderSummary(rep.parentNode);
+    }
+    var queued = false;
+    function queue() {
+      if (queued) return;
+      queued = true;
+      window.setTimeout(function () { queued = false; scan(); }, 120);
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', queue);
+    } else { queue(); }
+    try {
+      new MutationObserver(queue).observe(document.documentElement,
+        { childList: true, subtree: true });
+    } catch (_) {}
+    window.setInterval(queue, 4000);
+  } catch (_) { /* never break the storefront */ }
+})();
+/* === tablet layout + order-log redesign guard end === */
