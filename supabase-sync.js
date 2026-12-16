@@ -5043,7 +5043,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-16.8';
+    const SITE_VERSION = '2026-12-16.9';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -11078,7 +11078,7 @@
    «بدي لكل المنتجات»: rep/admin button on every product
    card/details; canvas 1080x1920 with the product's REAL
    catalog image unchanged (contain, no crop/redesign), exact
-   name, piece/box price ل.س + $, pack text, orders phone.
+   name, pack text. No prices («بلا أسعار»), no phone number («شيل الرقم»).
    Combo keeps its approved فخامة image below.
    «إذا في عرض اعمل صورة مع شرح العرض», then «مو نفس يلي بعتها
    ما دخلها بالمنتج، بدي ما تغير تفاصيل»: for an offer with an
@@ -11114,7 +11114,6 @@
           'status-images/eti-combo-status.webp.b64.txt'
       }
     ];
-    var ORDERS_PHONE = '0937 281 077';
 
     function repMode() {
       try {
@@ -11354,11 +11353,11 @@
       ctx.shadowBlur=0; ctx.shadowOffsetY=0;
       ctx.lineWidth=5; ctx.strokeStyle='#ffe082';
       roundRect(ctx, 70, H-215, W-140, 160, 80); ctx.stroke();
-      ctx.fillStyle='#ffffff'; ctx.font='900 58px Arial, sans-serif';
-      ctx.fillText('للطلبات', W/2, H-148);
-      ctx.font='900 92px Arial, sans-serif'; ctx.direction='ltr';
+      /* Owner 2026-12-16 «شيل الرقم»: no phone number on
+         status images — footer text only. */
+      ctx.fillStyle='#ffffff'; ctx.font='900 84px Arial, sans-serif';
       ctx.shadowColor='rgba(0,0,0,0.4)'; ctx.shadowBlur=8; ctx.shadowOffsetY=4;
-      ctx.fillText(ORDERS_PHONE, W/2, H-62);
+      ctx.fillText('للطلبات واتساب', W/2, H-112);
       ctx.restore();
     }
     function pricePanel(ctx, W, y, rows) {
@@ -11400,8 +11399,8 @@
       }
       var afterTitle = goldTitle(ctx, W, lines, size, 330);
       var imgTop = Math.max(afterTitle + 26, 470);
-      /* Owner 2026-12-16 «وبلا أسعار»: no prices on status
-         images — name, pack text, brand, phone only. */
+      /* Owner 2026-12-16 «وبلا أسعار» + «شيل الرقم»: no prices
+         and no phone number on status images. */
       var rows = [];
       if (pr && pr.pack) {
         ctx.font = '800 48px Arial, sans-serif';
@@ -11434,7 +11433,7 @@
                 .replace(/[^a-zA-Z0-9_-]/g, ''),
               headline: title,
               offerLine: '', /* بلا أسعار */
-              note: 'للطلبات ' + ORDERS_PHONE
+              note: 'للطلبات واتساب'
             };
             resolve(shareBlob(blob, pseudo, 'png'));
           }, 'image/png');
@@ -11504,7 +11503,7 @@
               files: [file],
               title: offer.headline + ' — سينرجي للتوزيع',
               text: offer.headline + ': ' + offer.offerLine +
-                ' · ' + offer.note + ' · للطلبات ' + ORDERS_PHONE
+                ' · ' + offer.note + ' · للطلبات واتساب'
             }).then(function () { resolve(true); })
               .catch(function () { resolve(false); });
             return;
@@ -11535,7 +11534,7 @@
           files: [file],
           title: offer.headline + ' — سينرجي للتوزيع',
           text: offer.headline + ': ' + offer.offerLine +
-            ' · ' + offer.note + ' · للطلبات ' + ORDERS_PHONE
+            ' · ' + offer.note + ' · للطلبات واتساب'
         }).then(function () { return true; })
           .catch(function () { return false; });
       }
