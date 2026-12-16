@@ -25,8 +25,38 @@
   /* MUST match VERSION in sw.js, bump both together. A stale BUILD
      here makes every new session reload once (owner 2026-12-16:
      «عم يطول الموقع ليفتح» — BUILD was v13 vs deployed v33). */
-  var BUILD = 'synergy-sw-v36';
+  var BUILD = 'synergy-sw-v37';
   window.__synergyBuild = BUILD;
+
+  /* Site name (owner 2026-12-16: «غير اسم الموقع… سينرجي»):
+     display name is now «سينرجي» only. The page shell lives in a
+     zip, so rename the visible title/header here on every load. */
+  try {
+    document.title = 'سينرجي - كتالوج سينرجي';
+    var rename = function () {
+      document.querySelectorAll('.brand-title').forEach(function (el) {
+        el.childNodes.forEach(function (node) {
+          if (node.nodeType === 3 &&
+              node.textContent.indexOf('سينرجي للتوزيع') !== -1) {
+            node.textContent =
+              node.textContent.replace('سينرجي للتوزيع', 'سينرجي');
+          }
+        });
+      });
+      document.querySelectorAll(
+        '#customerWelcomeStrip strong').forEach(function (el) {
+        if (el.textContent.trim() === 'سينرجي للتوزيع') {
+          el.textContent = 'سينرجي';
+        }
+      });
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', rename);
+    } else {
+      rename();
+    }
+    window.setTimeout(rename, 1500);
+  } catch (_) {}
 
   var SB_URL = 'https://bxnthcgjqmfsbclgnohc.supabase.co';
   var SB_KEY = 'sb_publishable_Uz4sLkMCZQACedWAHDoTmg_rSTxwt1e';
