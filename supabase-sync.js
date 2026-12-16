@@ -5043,7 +5043,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-16.16';
+    const SITE_VERSION = '2026-12-16.17';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -11882,7 +11882,7 @@
   } catch (_) {}
 })();
 
-/* === Enhanced product images batch1 (owner approved 2026-12-16) ===
+/* === Enhanced product images batch1+2 (owner approved 2026-12-16) ===
    Same product photos, higher resolution, no details changed.
    Lazy: each HD file fetched only when its old image is on page. */
 (function () {
@@ -11891,7 +11891,11 @@
       '5b6d96b971a08b42.webp': 'hd-1794939902044.webp.b64.txt',
       '0bfdeefd7adc567e.webp': 'hd-26.webp.b64.txt',
       'bc2c1d25834890d7.webp': 'hd-1795182691805_0.webp.b64.txt',
-      '2a72a2779c6b69e0.webp': 'hd-1795526230286_0_0_0.webp.b64.txt'
+      '2a72a2779c6b69e0.webp': 'hd-1795526230286_0_0_0.webp.b64.txt',
+      'fe6e3463ba8d701e.webp': 'hd-82.webp.b64.txt',
+      '97931097e796b2fb.webp': 'hd-1796661336415.webp.b64.txt',
+      '3dbf019356247528.webp': 'hd-1795183324939_1.webp.b64.txt',
+      'c1a41a80e957e0ea.webp': 'hd-79_0.webp.b64.txt'
     };
     var BASE = 'https://raw.githubusercontent.com/' +
       'essa332211-source/synergy-catalog-site/main/product-images/';
