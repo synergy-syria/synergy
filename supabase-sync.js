@@ -9607,3 +9607,447 @@
 /* === structured WhatsApp order end === */
 
 /* redeploy retrigger 2026-12-16 structured order */
+
+/* === multi-word search + invoice preview sync (2026-12-16) ===
+   Live customer check after the structured WhatsApp order:
+   1) «كومبو إيتي» (words reversed vs the product name) found
+      nothing, while «كومبو» alone found it. Multi-word search
+      now matches every word separately, in any order (AND),
+      after the existing old-spelling normalization
+      (شوكلا/نعنع/ايتي/اركو). Single-word search is untouched,
+      hidden items stay hidden (the native render still runs
+      through the customer-visibility guard), names/prices
+      untouched.
+   2) «معاينة الفاتورة» showed the item and total but no
+      area/distribution-day line, and its customer-name field
+      was empty despite the cart name being filled. The preview
+      now mirrors the cart name + chosen area/day (same values
+      as the WhatsApp message), exactly once, updating in place
+      on reopen/reload. Reversible: delete this block. */
+(function () {
+  'use strict';
+  try {
+    if (window.__synergySearchInvoiceFix) return;
+    window.__synergySearchInvoiceFix = true;
+
+    /* ---------- shared Arabic normalization ---------- */
+    // Existing old-spelling synonyms (same as normalizeSearchQuery
+    // in the customer-visibility guard above).
+    function synonymNormalize(q) {
+      return String(q == null ? '' : q)
+        .replace(/شوكلة/g, 'شوكولا')
+        .replace(/شوكلا/g, 'شوكولا')
+        .replace(/بالوز/g, 'باللوز')
+        .replace(/ايتي/g, 'إيتي')
+        .replace(/اركو/g, 'أركو')
+        .replace(/النعنع/g, 'النعناع')
+        .replace(/بالنعنع/g, 'بالنعناع')
+        .replace(/نعنع/g, 'نعناع');
+    }
+    // Folded form for AND matching, applied identically to the
+    // query words and to product/card text: hamza forms, ة/ه,
+    // ى/ي, diacritics/tatweel and Arabic-Indic digits.
+    function fold(q) {
+      return synonymNormalize(q)
+        .replace(/[ً-ٰٟ]/g, '')
+        .replace(/ـ/g, '')
+        .replace(/[٠-٩]/g, function (d) {
+          return '٠١٢٣٤٥٦٧٨٩'.indexOf(d);
+        })
+        .replace(/[۰-۹]/g, function (d) {
+          return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d);
+        })
+        .replace(/[إأآٱ]/g, 'ا')
+        .replace(/ؤ/g, 'و')
+        .replace(/ئ/g, 'ي')
+        .replace(/ى/g, 'ي')
+        .replace(/ة/g, 'ه')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+    function queryWords(q) {
+      return fold(q).split(' ').filter(function (w) { return !!w; });
+    }
+    function productHaystack(p) {
+      if (!p) return '';
+      var parts = [p.name, p.brand, p.category, p._srcFlavor];
+      if (Array.isArray(p.flavors)) parts = parts.concat(p.flavors);
+      return fold(parts.filter(function (s) {
+        return typeof s === 'string';
+      }).join(' '));
+    }
+    function matchesAll(haystack, words) {
+      for (var i = 0; i < words.length; i++) {
+        if (haystack.indexOf(words[i]) === -1) return false;
+      }
+      return true;
+    }
+
+    /* ---------- 1) multi-word AND search ---------- */
+    var applying = false;
+    var activeWords = null; // folded words while AND results show
+
+    function currentQuery() {
+      try {
+        if (typeof searchQuery !== 'undefined' &&
+            typeof searchQuery === 'string' && searchQuery.trim()) {
+          return searchQuery;
+        }
+      } catch (_) {}
+      var input = document.getElementById('searchInput');
+      return input ? (input.value || '') : '';
+    }
+
+    function hideNonMatchingCards() {
+      if (!activeWords) return;
+      var grid = document.getElementById('productsGrid');
+      if (!grid) return;
+      Array.prototype.forEach.call(
+        grid.querySelectorAll('.product-card'), function (card) {
+          var ok = matchesAll(fold(card.textContent || ''), activeWords);
+          if (!ok && card.style.display !== 'none') {
+            card.style.display = 'none';
+            card.setAttribute('data-synergy-mw-hidden', '1');
+          } else if (ok &&
+              card.getAttribute('data-synergy-mw-hidden') === '1') {
+            card.style.display = '';
+            card.removeAttribute('data-synergy-mw-hidden');
+          }
+        });
+    }
+
+    var gridObserved = false;
+    function observeGrid() {
+      if (gridObserved || !window.MutationObserver) return;
+      var grid = document.getElementById('productsGrid');
+      if (!grid) return;
+      gridObserved = true;
+      // Chunked rendering appends more cards on scroll; hide the
+      // non-matching ones as they arrive.
+      new MutationObserver(function () { hideNonMatchingCards(); })
+        .observe(grid, { childList: true });
+    }
+
+    function updateResultCount(n) {
+      var label = document.getElementById('synergyResultCount');
+      if (label) {
+        var text = 'عرض ' + n + ' مادة';
+        if (label.textContent !== text) label.textContent = text;
+      }
+    }
+
+    function wrapRenderCatalog() {
+      var original = window.renderCatalog;
+      if (typeof original !== 'function') return false;
+      if (original.__synergyMultiWordSearch) return true;
+      var wrapper = function () {
+        var rawQuery = currentQuery();
+        var words = queryWords(rawQuery);
+        if (applying || words.length < 2) {
+          if (words.length < 2) activeWords = null;
+          return original.apply(this, arguments);
+        }
+        // Pick the rarest word (native spelling) so the page's own
+        // filter renders a small superset of the AND matches,
+        // respecting the company tab and hidden-item guard.
+        var nativeWords = synonymNormalize(rawQuery)
+          .replace(/\s+/g, ' ').trim().split(' ')
+          .filter(function (w) { return !!w; });
+        var products = [];
+        try {
+          if (typeof currentProducts !== 'undefined' &&
+              Array.isArray(currentProducts)) {
+            products = currentProducts;
+          }
+        } catch (_) {}
+        var rarest = null;
+        var rarestCount = Infinity;
+        nativeWords.forEach(function (w) {
+          var lw = w.toLowerCase();
+          var count = 0;
+          products.forEach(function (p) {
+            var hay = ((p && p.name) || '') + ' ' +
+              ((p && p.brand) || '') + ' ' +
+              ((p && p.category) || '');
+            if (hay.toLowerCase().indexOf(lw) !== -1) count++;
+          });
+          if (count > 0 && count < rarestCount) {
+            rarestCount = count;
+            rarest = w;
+          }
+        });
+        if (!rarest) {
+          // No word matches natively: let the page show its own
+          // empty state (and the Arabic-spelling retry run).
+          activeWords = null;
+          return original.apply(this, arguments);
+        }
+        applying = true;
+        var result;
+        try {
+          try { searchQuery = rarest; } catch (_) {}
+          result = original.apply(this, arguments);
+          var filtered = [];
+          try {
+            if (typeof currentFilteredItems !== 'undefined' &&
+                Array.isArray(currentFilteredItems)) {
+              filtered = currentFilteredItems;
+            }
+          } catch (_) {}
+          var matched = filtered.filter(function (p) {
+            return matchesAll(productHaystack(p), words);
+          });
+          if (!matched.length) {
+            // Native empty state for the full phrase.
+            activeWords = null;
+            try { searchQuery = synonymNormalize(rawQuery); }
+            catch (_) {}
+            result = original.apply(this, arguments);
+          } else {
+            activeWords = words;
+            try { currentFilteredItems = matched; } catch (_) {}
+            observeGrid();
+            hideNonMatchingCards();
+            updateResultCount(matched.length);
+          }
+        } finally {
+          try { searchQuery = synonymNormalize(rawQuery); }
+          catch (_) {}
+          applying = false;
+        }
+        return result;
+      };
+      wrapper.__synergyMultiWordSearch = true;
+      window.renderCatalog = wrapper;
+      return true;
+    }
+
+    // Safety net: if some search path bypasses renderCatalog and
+    // a multi-word query lands on zero while AND matches exist,
+    // re-render once per query through the wrapped renderer.
+    var lastForcedQuery = '';
+    var forceTimer = null;
+    function scheduleForceCheck() {
+      if (forceTimer) clearTimeout(forceTimer);
+      forceTimer = setTimeout(function () {
+        try {
+          var input = document.getElementById('searchInput');
+          if (!input) return;
+          var q = (input.value || '').trim();
+          var words = queryWords(q);
+          if (words.length < 2 || q === lastForcedQuery) return;
+          var count = null;
+          try {
+            if (typeof currentFilteredItems !== 'undefined' &&
+                Array.isArray(currentFilteredItems)) {
+              count = currentFilteredItems.length;
+            }
+          } catch (_) {}
+          if (count !== 0) return;
+          var any = false;
+          try {
+            if (typeof currentProducts !== 'undefined' &&
+                Array.isArray(currentProducts)) {
+              any = currentProducts.some(function (p) {
+                return p && !p.isHidden &&
+                  matchesAll(productHaystack(p), words);
+              });
+            }
+          } catch (_) {}
+          if (!any) return;
+          lastForcedQuery = q;
+          try { searchQuery = q; } catch (_) {}
+          if (typeof window.renderCatalog === 'function') {
+            window.renderCatalog();
+          }
+        } catch (_) {}
+      }, 600);
+    }
+
+    /* ---------- 2) invoice preview mirrors cart ---------- */
+    var AREAS = [
+      ['الثلاثاء', ['التل', 'منين', 'صيدنايا', 'معرة', 'حلبون', 'دريج']],
+      ['الخميس', ['النبك', 'دير عطية', 'قارة', 'يبرود']],
+      ['السبت', ['قطيفة وما حولها']],
+      ['الأحد', ['دوما', 'حرستا']]
+    ];
+    var OTHER = 'منطقة تانية';
+    function dayFor(area) {
+      try {
+        if (window.__synergyOrderArea &&
+            typeof window.__synergyOrderArea.dayFor === 'function') {
+          return window.__synergyOrderArea.dayFor(area);
+        }
+      } catch (_) {}
+      for (var i = 0; i < AREAS.length; i++) {
+        if (AREAS[i][1].indexOf(area) !== -1) return AREAS[i][0];
+      }
+      return area === OTHER ? 'حسب الاتفاق' : '';
+    }
+    function recall(key) {
+      try { return localStorage.getItem(key) || ''; }
+      catch (_) { return ''; }
+    }
+    function cartName() {
+      var inp = document.getElementById('currentOrderNameInput');
+      if (inp && inp.value.trim()) return inp.value.trim();
+      try {
+        if (typeof currentOrderName !== 'undefined' &&
+            String(currentOrderName || '').trim()) {
+          return String(currentOrderName).trim();
+        }
+      } catch (_) {}
+      return recall('synergy_order_name_v1').trim();
+    }
+    function cartArea() {
+      var sel = document.getElementById('synergyOrderArea');
+      if (sel && sel.value) return sel.value;
+      return recall('synergy_order_area_v1');
+    }
+    function viewingHistoryInvoice() {
+      try {
+        return typeof activeInvoiceOrderRecord !== 'undefined' &&
+          !!activeInvoiceOrderRecord &&
+          !!activeInvoiceOrderRecord._fromHistory;
+      } catch (_) { return false; }
+    }
+
+    var lastSyncedName = '';
+    function syncInvoicePreview() {
+      try {
+        var invName = document.getElementById('invCustomerNameInput');
+        if (!invName || viewingHistoryInvoice()) return;
+        // Name: fill when empty, or follow cart edits while the
+        // field still holds the value we last synced. A name the
+        // user typed into the preview itself is never overridden.
+        var name = cartName();
+        if (name && (!invName.value.trim() ||
+            invName.value.trim() === lastSyncedName)) {
+          if (invName.value !== name) {
+            invName.value = name;
+            try {
+              invName.dispatchEvent(
+                new Event('input', { bubbles: true }));
+              invName.dispatchEvent(
+                new Event('change', { bubbles: true }));
+            } catch (_) {}
+          }
+          lastSyncedName = name;
+        }
+        // Area/day line: one element, updated in place.
+        var lines = document.querySelectorAll(
+          '#synergyInvoiceAreaLine');
+        var line = lines.length ? lines[0] : null;
+        for (var i = 1; i < lines.length; i++) {
+          if (lines[i].parentNode) {
+            lines[i].parentNode.removeChild(lines[i]);
+          }
+        }
+        var area = cartArea();
+        var day = area ? dayFor(area) : '';
+        if (!area || !day) {
+          if (line && line.parentNode) {
+            line.parentNode.removeChild(line);
+          }
+          return;
+        }
+        var text = 'المنطقة: ' + area + ' | يوم التوزيع: ' + day;
+        if (!line) {
+          line = document.createElement('div');
+          line.id = 'synergyInvoiceAreaLine';
+          line.style.cssText = 'grid-column:1/-1;margin-top:6px;' +
+            'font-weight:800;font-size:0.92rem;line-height:1.6';
+          var meta = invName.closest
+            ? invName.closest('.inv-meta-grid') : null;
+          if (meta) {
+            meta.appendChild(line);
+          } else if (invName.parentNode) {
+            invName.parentNode.insertBefore(
+              line, invName.nextSibling);
+          } else {
+            return;
+          }
+        }
+        if (line.textContent !== text) line.textContent = text;
+      } catch (_) { /* never break ordering */ }
+    }
+
+    var syncTimer = null;
+    function scheduleSync() {
+      if (syncTimer) clearTimeout(syncTimer);
+      syncTimer = setTimeout(syncInvoicePreview, 80);
+    }
+
+    function start() {
+      observeGrid();
+      syncInvoicePreview();
+      var input = document.getElementById('searchInput');
+      if (input && !input.dataset.synergyMultiWord) {
+        input.dataset.synergyMultiWord = '1';
+        input.addEventListener('input', scheduleForceCheck);
+      }
+      try {
+        if (window.MutationObserver && document.body) {
+          new MutationObserver(scheduleSync).observe(document.body, {
+            childList: true, subtree: true
+          });
+        }
+      } catch (_) {}
+      document.addEventListener('click', function (event) {
+        try {
+          var btn = event.target && event.target.closest
+            ? event.target.closest('button,a') : null;
+          if (btn && btn.textContent &&
+              btn.textContent.indexOf('معاينة') !== -1) {
+            setTimeout(syncInvoicePreview, 50);
+            setTimeout(syncInvoicePreview, 300);
+            setTimeout(syncInvoicePreview, 800);
+          }
+        } catch (_) {}
+      }, true);
+      document.addEventListener('input', function (event) {
+        if (event.target &&
+            event.target.id === 'currentOrderNameInput') {
+          scheduleSync();
+        }
+      });
+      document.addEventListener('change', function (event) {
+        if (event.target &&
+            event.target.id === 'synergyOrderArea') {
+          scheduleSync();
+        }
+      });
+    }
+
+    var tries = 0;
+    var installTimer = window.setInterval(function () {
+      tries += 1;
+      var wrapped = false;
+      try { wrapped = wrapRenderCatalog(); } catch (_) {}
+      if (wrapped || tries > 120) window.clearInterval(installTimer);
+    }, 250);
+    try { wrapRenderCatalog(); } catch (_) {}
+
+    // Exposed for local logic tests; harmless in production.
+    window.__synergyMultiWordSearch = {
+      fold: fold,
+      queryWords: queryWords,
+      matchesAll: matchesAll,
+      productHaystack: productHaystack
+    };
+    window.__synergyInvoicePreviewSync = {
+      sync: syncInvoicePreview,
+      dayFor: dayFor
+    };
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', function () {
+        try { start(); } catch (_) {}
+      });
+    } else {
+      try { start(); } catch (_) {}
+    }
+  } catch (_) { /* never break the storefront */ }
+})();
+/* === multi-word search + invoice preview sync end === */
