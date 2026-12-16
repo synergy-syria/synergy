@@ -10307,7 +10307,7 @@
    preserving the customer's cart quantities; items that became
    hidden are zeroed out of the cart. On open we also apply the
    loader's fresh copy if it differs from what rendered from
-   cache. Rep/admin sessions are never overwritten mid-edit.
+   cache. Rep mode syncs too; only an open edit modal blocks the swap.
    No name/price changes of our own, no reload loops.
    Reversible: delete this block. */
 (function () {
@@ -10328,9 +10328,18 @@
       return { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY };
     }
     function repEditing() {
+      /* Owner 2026-12-16 («طبعا صلحها»): rep mode must sync the
+         catalog too — blocking all of rep mode left the phone on a
+         stale cache (9 hidden vs cloud/tablet 11). Only an actually
+         open product-edit modal blocks the swap, so an in-progress
+         edit is never overwritten mid-typing. */
       try {
-        if (typeof isCustomerMode !== 'undefined' &&
-            isCustomerMode === false) return true;
+        var modal = document.getElementById('productEditModal');
+        if (modal) {
+          var style = window.getComputedStyle(modal);
+          if (style && style.display !== 'none' &&
+              style.visibility !== 'hidden') return true;
+        }
       } catch (_) {}
       return false;
     }
