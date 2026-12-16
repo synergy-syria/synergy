@@ -5043,7 +5043,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-16.2';
+    const SITE_VERSION = '2026-12-16.3';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -10955,3 +10955,121 @@
   } catch (_) {}
 })();
 /* === order-log inside declutter end === */
+
+/* === invoice items grouped by company start ===
+   Owner 2026-12-16: «ترتيب المواد حسب الشركة بالفاتورة».
+   Invoice preview + order-log details: item rows sorted/grouped
+   by brand (text before « / ») with a company header. WhatsApp
+   order text: numbered lines regrouped under company headers,
+   renumbered. Totals/prices untouched. */
+(function () {
+  try {
+    var st = document.createElement('style');
+    st.id = 'synergyCompanyGroupStyle';
+    st.textContent = [
+      '.synergy-company-head{font-weight:900;background:#ecfdf5;color:#065f46;padding:6px 10px;border-radius:10px;margin:10px 0 4px;font-size:.95rem}',
+      'tr.synergy-company-head td{font-weight:900;background:#ecfdf5;color:#065f46;padding:6px 10px}'
+    ].join('\n');
+    (document.head || document.documentElement).appendChild(st);
+
+    function brandOf(text) {
+      var m = String(text || '').match(/^\s*(?:\d+[.)]\s*)?([^\/\n]{1,40}?)\s*\//);
+      return m ? m[1].trim() : '';
+    }
+    function regroupText(text) {
+      var lines = String(text || '').split('\n');
+      var idx = [];
+      lines.forEach(function (l, i) {
+        if (/^\s*\d+[.)]\s+/.test(l) && brandOf(l)) idx.push(i);
+      });
+      if (idx.length < 2) return text;
+      var items = idx.map(function (i) {
+        return { brand: brandOf(lines[i]),
+                 line: lines[i].replace(/^\s*\d+[.)]\s+/, '') };
+      });
+      var order = [];
+      items.forEach(function (it) {
+        if (order.indexOf(it.brand) === -1) order.push(it.brand);
+      });
+      var out = [], n = 0;
+      order.forEach(function (b) {
+        out.push('*' + b + '*');
+        items.filter(function (it) { return it.brand === b; })
+          .forEach(function (it) { out.push((++n) + '. ' + it.line); });
+      });
+      var head = lines.slice(0, idx[0]);
+      var tail = lines.slice(idx[idx.length - 1] + 1);
+      return head.concat(out, tail).join('\n');
+    }
+    var origOpen = window.open;
+    window.open = function (url) {
+      try {
+        if (typeof url === 'string' && url.indexOf('wa.me') !== -1 &&
+            url.indexOf('text=') !== -1) {
+          var parts = url.split('text=');
+          var decoded = decodeURIComponent(parts.slice(1).join('text='));
+          url = parts[0] + 'text=' +
+            encodeURIComponent(regroupText(decoded));
+        }
+      } catch (_) {}
+      return origOpen.apply(window, [url].concat(
+        Array.prototype.slice.call(arguments, 1)));
+    };
+
+    function sortRows(container) {
+      if (!container) return;
+      var rows = Array.prototype.slice.call(
+        container.querySelectorAll('tr, .inv-item, .invoice-item, [class*=order-item]'));
+      rows = rows.filter(function (r) {
+        return brandOf(r.textContent) &&
+          !r.classList.contains('synergy-company-head');
+      });
+      if (rows.length < 2) return;
+      var parent = rows[0].parentNode;
+      if (!parent || rows.some(function (r) { return r.parentNode !== parent; })) return;
+      var sig = rows.map(function (r) { return r.textContent.trim(); }).join('|');
+      if (parent.__synergyGroupSig === sig) return;
+      var order = [];
+      rows.forEach(function (r) {
+        var b = brandOf(r.textContent);
+        if (order.indexOf(b) === -1) order.push(b);
+      });
+      parent.querySelectorAll('.synergy-company-head').forEach(function (h) { h.remove(); });
+      var anchor = rows[rows.length - 1].nextSibling;
+      order.forEach(function (b) {
+        var head;
+        if (rows[0].tagName === 'TR') {
+          head = document.createElement('tr');
+          head.innerHTML = '<td colspan="10">' + b + '</td>';
+        } else {
+          head = document.createElement('div');
+          head.textContent = b;
+        }
+        head.className = 'synergy-company-head';
+        parent.insertBefore(head, anchor);
+        rows.filter(function (r) { return brandOf(r.textContent) === b; })
+          .forEach(function (r) { parent.insertBefore(r, anchor); });
+      });
+      parent.__synergyGroupSig =
+        Array.prototype.slice.call(parent.children)
+          .map(function (r) { return r.textContent.trim(); }).join('|');
+    }
+    function scan() {
+      var inv = document.getElementById('invCustomerNameInput');
+      if (inv) sortRows(inv.closest('.modal-overlay,.modal,section,div'));
+      sortRows(document.getElementById('orderHistoryModal'));
+    }
+    var queued = false;
+    function queue() {
+      if (queued) return; queued = true;
+      window.setTimeout(function () { queued = false; scan(); }, 200);
+    }
+    try {
+      new MutationObserver(queue).observe(document.documentElement,
+        { childList: true, subtree: true });
+    } catch (_) {}
+    window.setInterval(queue, 3000);
+    window.__synergyCompanyGroup = { regroupText: regroupText, brandOf: brandOf };
+  } catch (_) {}
+})();
+/* === invoice items grouped by company end === */
