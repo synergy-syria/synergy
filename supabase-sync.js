@@ -10428,7 +10428,7 @@
    timestamp guarded: never loops, never runs offline. */
 (function () {
   try {
-    var BUILD = 'synergy-sw-v9';
+    var BUILD = 'synergy-sw-v10';
     window.__synergyBuild = BUILD;
     var checking = false;
     function checkVersion() {
@@ -10483,3 +10483,103 @@
   } catch (_) { /* never break the storefront */ }
 })();
 /* === force-update stale shell guard end === */
+
+/* === admin hidden-badge guard (2026-12-16) ===
+   عيسى tablet photo: blue+green سمينت both shown with admin
+   controls (إخفاء/تعديل/حذف) = rep/admin mode, where hidden
+   items legitimately show — but the «🙈 مخفية» pill was too
+   small to notice, so it looked like a sync failure. In rep
+   mode only: make the badge big and explicit
+   («🙈 مخفية عن الزبائن»), dim the card with a dashed outline,
+   and add the badge if the page render missed it. Customer
+   view untouched (hidden cards are purged there anyway). */
+(function () {
+  try {
+    var FORCE_VISIBLE = {
+      '1795526297792': true, '114_2': true, '114_3': true
+    };
+    function repMode() {
+      try {
+        return typeof isCustomerMode !== 'undefined' &&
+          isCustomerMode === false;
+      } catch (_) { return false; }
+    }
+    function injectStyle() {
+      if (document.getElementById('synergy-hidden-badge-style')) return;
+      var st = document.createElement('style');
+      st.id = 'synergy-hidden-badge-style';
+      st.textContent =
+        '.hidden-status-pill,.badge-hidden{' +
+        'font-size:1rem !important;font-weight:900 !important;' +
+        'padding:8px 14px !important;border-radius:999px !important;' +
+        'background:#dc2626 !important;color:#fff !important;' +
+        'display:inline-flex !important;align-items:center;' +
+        'gap:6px;box-shadow:0 2px 8px rgba(220,38,38,.45)}' +
+        '.synergy-admin-hidden-card{opacity:.72 !important;' +
+        'outline:3px dashed #dc2626 !important;' +
+        'outline-offset:-3px}' +
+        '.synergy-admin-hidden-badge{' +
+        'display:flex;align-items:center;justify-content:center;' +
+        'gap:6px;background:#dc2626;color:#fff;font-weight:900;' +
+        'font-size:1rem;padding:10px 14px;border-radius:12px;' +
+        'margin:8px;min-height:44px;text-align:center}';
+      (document.head || document.documentElement).appendChild(st);
+    }
+    function hiddenTitles() {
+      var titles = {};
+      try {
+        if (typeof currentProducts !== 'undefined' &&
+            Array.isArray(currentProducts)) {
+          currentProducts.forEach(function (p) {
+            if (p && p.isHidden && !FORCE_VISIBLE[String(p.id)] &&
+                p.name) titles[String(p.name).trim()] = true;
+          });
+        }
+      } catch (_) {}
+      return titles;
+    }
+    function scan() {
+      if (!repMode() || !document.body) return;
+      injectStyle();
+      var titles = hiddenTitles();
+      document.querySelectorAll('.product-card').forEach(function (card) {
+        var pill = card.querySelector(
+          '.hidden-status-pill, .badge-hidden');
+        var titleEl = card.querySelector('.card-title');
+        var title = titleEl ? titleEl.textContent.trim() : '';
+        var isHiddenCard = !!pill || !!titles[title] ||
+          card.classList.contains('is-hidden-card');
+        if (!isHiddenCard) return;
+        card.classList.add('synergy-admin-hidden-card');
+        if (pill) {
+          if (pill.textContent.indexOf('عن الزبائن') === -1) {
+            pill.textContent = '🙈 مخفية عن الزبائن';
+          }
+        } else if (!card.querySelector('.synergy-admin-hidden-badge')) {
+          var badge = document.createElement('div');
+          badge.className = 'synergy-admin-hidden-badge';
+          badge.textContent = '🙈 مخفية عن الزبائن';
+          card.insertBefore(badge, card.firstChild);
+        }
+      });
+    }
+    var queued = false;
+    function queue() {
+      if (queued) return;
+      queued = true;
+      window.setTimeout(function () { queued = false; scan(); }, 80);
+    }
+    window.__synergyHiddenBadgeScan = scan;
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', queue);
+    } else {
+      queue();
+    }
+    try {
+      new MutationObserver(queue).observe(document.documentElement,
+        { childList: true, subtree: true });
+    } catch (_) {}
+    window.setInterval(queue, 3000);
+  } catch (_) { /* never break the storefront */ }
+})();
+/* === admin hidden-badge guard end === */
