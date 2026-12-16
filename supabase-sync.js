@@ -5043,7 +5043,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-16.4';
+    const SITE_VERSION = '2026-12-16.5';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -10492,7 +10492,7 @@
    timestamp guarded: never loops, never runs offline. */
 (function () {
   try {
-    var BUILD = 'synergy-sw-v13';
+    var BUILD = 'synergy-sw-v17';
     window.__synergyBuild = BUILD;
     var checking = false;
     function checkVersion() {
@@ -11075,14 +11075,18 @@
 /* === invoice items grouped by company end === */
 
 /* === WhatsApp status offer image (owner 2026-12-16) ===
-   «إذا في عرض اعمل صورة مع شرح العرض»: in rep/admin mode, an
-   offer product gets a «📸 صورة حالة واتساب» button that draws a
-   vertical 1080x1920 (9:16) share image on canvas — product
-   image, offer explanation, prices, «سينرجي للتوزيع», orders
-   number — then shares it (Web Share API) or downloads it.
-   Generic: add future offers to OFFERS below; prices are read
-   live from the card + exchange rate. Customers never see the
-   button. Reversible: delete this block. */
+   «إذا في عرض اعمل صورة مع شرح العرض», then «مو نفس يلي بعتها
+   ما دخلها بالمنتج، بدي ما تغير تفاصيل»: for an offer with an
+   approved image, the «📸 صورة حالة واتساب» button (rep/admin
+   mode only) shares/downloads THAT EXACT approved image — no
+   redraw, no changed details (format conversion webp->jpg only,
+   at native size, for WhatsApp). The approved combo image is
+   stored byte-exact (base64) in the repo at
+   status-images/eti-combo-status.webp.b64.txt and fetched on tap.
+   Future offers: set approvedImageUrl to their exact approved
+   image; without one, the fallback canvas uses the actual
+   product image + the exact offer details from OFFERS only.
+   Customers never see the button. Reversible: delete block. */
 (function () {
   'use strict';
   try {
@@ -11099,7 +11103,10 @@
         headline: 'عرض كومبو إيتي',
         offerLine: '10 علب + 2 مجانًا',
         buy: 10, free: 2, piecesPerBox: 24,
-        note: 'بلا حسم نقدي'
+        note: 'بلا حسم نقدي',
+        approvedImageUrl: 'https://raw.githubusercontent.com/' +
+          'essa332211-source/synergy-catalog-site/main/' +
+          'status-images/eti-combo-status.webp.b64.txt'
       }
     ];
     var ORDERS_PHONE = '0937 281 077';
@@ -11200,9 +11207,6 @@
       ctx.fillStyle = '#ffffff';
       ctx.font = '900 104px Arial, sans-serif';
       ctx.fillText('سينرجي للتوزيع', W / 2, 190);
-      ctx.font = '800 54px Arial, sans-serif';
-      ctx.fillStyle = '#ffd9ad';
-      ctx.fillText('أسعار جملة · طلبات واتساب', W / 2, 272);
 
       /* headline pill */
       ctx.fillStyle = '#ff8a00';
@@ -11296,14 +11300,89 @@
       });
     }
 
+    function shareBlob(blob, offer, ext) {
+      var file = null;
+      try {
+        file = new File([blob],
+          'synergy-' + offer.id + '-status.' + ext,
+          { type: blob.type || 'image/jpeg' });
+      } catch (_) {}
+      if (file && navigator.share && navigator.canShare &&
+          navigator.canShare({ files: [file] })) {
+        return navigator.share({
+          files: [file],
+          title: offer.headline + ' — سينرجي للتوزيع',
+          text: offer.headline + ': ' + offer.offerLine +
+            ' · ' + offer.note + ' · للطلبات ' + ORDERS_PHONE
+        }).then(function () { return true; })
+          .catch(function () { return false; });
+      }
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'synergy-' + offer.id + '-status.' + ext;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      return Promise.resolve(true);
+    }
+
+    /* Exact approved image: fetch stored bytes, convert format
+       only (webp -> jpg at native size) so WhatsApp accepts it.
+       No redraw of content, no detail changes. */
+    function approvedImageBlob(offer) {
+      return fetch(offer.approvedImageUrl, { cache: 'no-store' })
+        .then(function (r) {
+          if (!r.ok) throw new Error('approved image fetch');
+          return r.text();
+        }).then(function (text) {
+          var b64 = text.split('\n').filter(function (l) {
+            return l && l.charAt(0) !== '#';
+          }).join('').replace(/\s+/g, '');
+          var bin = atob(b64);
+          var bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) {
+            bytes[i] = bin.charCodeAt(i);
+          }
+          var webp = new Blob([bytes], { type: 'image/webp' });
+          return new Promise(function (resolve, reject) {
+            var url = URL.createObjectURL(webp);
+            var im = new Image();
+            im.onload = function () {
+              try {
+                var canvas = document.createElement('canvas');
+                canvas.width = im.naturalWidth;
+                canvas.height = im.naturalHeight;
+                canvas.getContext('2d').drawImage(im, 0, 0);
+                URL.revokeObjectURL(url);
+                canvas.toBlob(function (jpg) {
+                  if (jpg) resolve(jpg); else resolve(webp);
+                }, 'image/jpeg', 0.95);
+              } catch (e) { resolve(webp); }
+            };
+            im.onerror = function () {
+              URL.revokeObjectURL(url);
+              resolve(webp);
+            };
+            im.src = url;
+          });
+        });
+    }
+
     function makeStatusImage(offer, card, btn) {
       var old = btn.textContent;
       btn.disabled = true;
       btn.textContent = '⏳ عم تجهز الصورة...';
-      loadProductImage(card).then(function (img) {
-        var canvas = drawImage(offer, card, img);
-        return shareCanvas(canvas, offer);
-      }).then(function (ok) {
+      var job = offer.approvedImageUrl
+        ? approvedImageBlob(offer).then(function (blob) {
+            return shareBlob(blob, offer,
+              blob.type === 'image/webp' ? 'webp' : 'jpg');
+          })
+        : loadProductImage(card).then(function (img) {
+            return shareCanvas(drawImage(offer, card, img), offer);
+          });
+      job.then(function (ok) {
         btn.disabled = false;
         btn.textContent = old;
         toast(ok ? '📸 صورة الحالة جاهزة' :
