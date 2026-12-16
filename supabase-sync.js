@@ -10111,23 +10111,55 @@
         fmt(pieceEffective) + ' بدل ' + fmt(pieceNormal) +
         ' ل.س · بلا حسم نقدي</div>';
     }
+    var expanded = false;
     function badgeFor(titleEl, card) {
       var parent = titleEl.parentNode;
       if (!parent) return;
       var existing = parent.querySelector(
         ':scope > .synergy-combo-offer');
-      var html = offerHtml(card || parent);
+      var details = offerHtml(card || parent);
       if (!existing) {
         existing = document.createElement('div');
         existing.className = 'synergy-combo-offer';
-        existing.style.cssText =
-          'margin:8px 0 4px;padding:10px 12px;border-radius:14px;' +
-          'background:linear-gradient(135deg,#ff8a00,#e65100);' +
-          'color:#fff;text-align:center;' +
-          'box-shadow:0 4px 14px rgba(230,81,0,0.35)';
+        existing.style.cssText = 'margin:8px 0 4px';
         parent.insertBefore(existing, titleEl.nextSibling);
       }
-      if (existing.innerHTML !== html) existing.innerHTML = html;
+      var btn = existing.querySelector('.synergy-combo-offer-btn');
+      var body = existing.querySelector('.synergy-combo-offer-body');
+      if (!btn || !body) {
+        existing.innerHTML =
+          '<button type="button" class="synergy-combo-offer-btn" ' +
+          'aria-expanded="false" style="display:block;width:100%;' +
+          'min-height:44px;padding:10px 12px;border:0;cursor:pointer;' +
+          'border-radius:14px;background:linear-gradient(135deg,#ff8a00,#e65100);' +
+          'color:#fff;text-align:center;font-weight:900;font-size:0.98rem;' +
+          'box-shadow:0 4px 14px rgba(230,81,0,0.35)">' +
+          '🎁 عرض الكومبو ▾</button>' +
+          '<div class="synergy-combo-offer-body" hidden style="' +
+          'margin-top:6px;padding:10px 12px;border-radius:14px;' +
+          'background:linear-gradient(135deg,#ff8a00,#e65100);' +
+          'color:#fff;text-align:center;' +
+          'box-shadow:0 4px 14px rgba(230,81,0,0.35)"></div>';
+        btn = existing.querySelector('.synergy-combo-offer-btn');
+        body = existing.querySelector('.synergy-combo-offer-body');
+        btn.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          expanded = !expanded;
+          syncOffer(existing);
+        });
+      }
+      if (body.innerHTML !== details) body.innerHTML = details;
+      syncOffer(existing);
+    }
+    function syncOffer(root) {
+      var btn = root.querySelector('.synergy-combo-offer-btn');
+      var body = root.querySelector('.synergy-combo-offer-body');
+      if (!btn || !body) return;
+      body.hidden = !expanded;
+      btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+      var label = expanded ? '🎁 عرض الكومبو ▴' : '🎁 عرض الكومبو ▾';
+      if (btn.textContent !== label) btn.textContent = label;
     }
 
     function apply() {
@@ -10165,3 +10197,209 @@
   } catch (_) { /* never break the storefront */ }
 })();
 /* === combo offer badge end === */
+
+/* === instant catalog sync (owner 2026-12-16) ===
+   «خلي المزامنة فورية بس اخفي شغلة»: when the owner hides (or
+   unhides/edits) an item in admin and publishes, customer views
+   must update immediately instead of showing the stale
+   localStorage cache until the next visit.
+
+   How: poll the tiny catalog_state.updated_at stamp every 15s
+   while the page is visible (plus instantly on focus /
+   visibilitychange / online). Only when the stamp changes do we
+   fetch the full payload (no-store) and swap it in mid-session,
+   preserving the customer's cart quantities; items that became
+   hidden are zeroed out of the cart. On open we also apply the
+   loader's fresh copy if it differs from what rendered from
+   cache. Rep/admin sessions are never overwritten mid-edit.
+   No name/price changes of our own, no reload loops.
+   Reversible: delete this block. */
+(function () {
+  'use strict';
+  try {
+    if (window.__synergyInstantSync) return;
+    window.__synergyInstantSync = true;
+
+    var SB_URL = 'https://bxnthcgjqmfsbclgnohc.supabase.co';
+    var SB_KEY = 'sb_publishable_Uz4sLkMCZQACedWAHDoTmg_rSTxwt1e';
+    var CACHE_KEY = 'synergy_cloud_catalog_cache_v1';
+    var POLL_MS = 15000;
+    var lastStamp = null;
+    var checking = false;
+    var lastSignature = '';
+
+    function headers() {
+      return { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY };
+    }
+    function repEditing() {
+      try {
+        if (typeof isCustomerMode !== 'undefined' &&
+            isCustomerMode === false) return true;
+      } catch (_) {}
+      return false;
+    }
+    function signature(products) {
+      var h = 0;
+      var str = products.map(function (p) {
+        return p ? [p.id, p.isHidden ? 1 : 0, p.name,
+          p.unitPriceUSD, p.customBoxPriceUSD].join('|') : '';
+      }).join(';');
+      for (var i = 0; i < str.length; i++) {
+        h = ((h << 5) - h + str.charCodeAt(i)) | 0;
+      }
+      return products.length + ':' + h;
+    }
+    function writeCache(products) {
+      try {
+        window.localStorage.setItem(CACHE_KEY,
+          JSON.stringify({ savedAt: Date.now(), products: products }));
+      } catch (_) {
+        try {
+          var slim = products.map(function (p) {
+            if (p && typeof p.image === 'string' &&
+                p.image.indexOf('data:') === 0) {
+              var copy = {};
+              for (var k in p) copy[k] = p[k];
+              copy.image = '';
+              return copy;
+            }
+            return p;
+          });
+          window.localStorage.setItem(CACHE_KEY,
+            JSON.stringify({ savedAt: Date.now(), products: slim }));
+        } catch (__) {}
+      }
+    }
+    function applyProducts(products) {
+      if (!Array.isArray(products) || !products.length) return false;
+      if (repEditing()) return false;
+      try {
+        if (typeof window.__synergyFixLargePectolBox === 'function') {
+          window.__synergyFixLargePectolBox(products);
+        }
+      } catch (_) {}
+      var sig = signature(products);
+      if (sig === lastSignature) return false;
+      var old = [];
+      try {
+        if (typeof currentProducts !== 'undefined' &&
+            Array.isArray(currentProducts)) old = currentProducts;
+      } catch (_) {}
+      if (old.length && signature(old) === sig) {
+        lastSignature = sig;
+        return false;
+      }
+      var cartById = {};
+      old.forEach(function (p) {
+        if (p && (Number(p.orderedQty) > 0 || p.selectedFlavor ||
+            (p.flavorQuantities &&
+             Object.keys(p.flavorQuantities).length))) {
+          cartById[String(p.id)] = p;
+        }
+      });
+      products.forEach(function (p) {
+        if (!p) return;
+        var prev = cartById[String(p.id)];
+        if (p.isHidden) {
+          p.orderedQty = 0;
+          p.flavorQuantities = {};
+          p.selectedFlavor = null;
+        } else if (prev) {
+          p.orderedQty = prev.orderedQty;
+          p.flavorQuantities = prev.flavorQuantities;
+          p.selectedFlavor = prev.selectedFlavor;
+        }
+      });
+      try { currentProducts = products; } catch (_) { return false; }
+      lastSignature = sig;
+      writeCache(products);
+      try {
+        if (typeof rebuildProductIndex === 'function') {
+          rebuildProductIndex();
+        }
+      } catch (_) {}
+      try {
+        if (typeof buildCompanyTabs === 'function') buildCompanyTabs();
+      } catch (_) {}
+      try {
+        if (typeof renderCatalog === 'function') renderCatalog();
+      } catch (_) {}
+      return true;
+    }
+    function fetchPayload() {
+      return fetch(SB_URL +
+        '/rest/v1/catalog_state?select=payload,updated_at&id=eq.main',
+        { method: 'GET', headers: headers(), cache: 'no-store' })
+        .then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.json();
+        })
+        .then(function (rows) {
+          var row = rows && rows[0];
+          if (!row) return;
+          if (row.updated_at) lastStamp = row.updated_at;
+          var products = row.payload && row.payload.products;
+          applyProducts(products);
+        });
+    }
+    function check() {
+      if (checking || repEditing()) return;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      if (document.hidden) return;
+      checking = true;
+      fetch(SB_URL +
+        '/rest/v1/catalog_state?select=updated_at&id=eq.main',
+        { method: 'GET', headers: headers(), cache: 'no-store' })
+        .then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.json();
+        })
+        .then(function (rows) {
+          var stamp = rows && rows[0] && rows[0].updated_at;
+          if (!stamp) return null;
+          if (lastStamp === null) {
+            /* First check after open: adopt the stamp; the fresh
+               payload from the loader is applied separately. */
+            lastStamp = stamp;
+            return null;
+          }
+          if (stamp !== lastStamp) return fetchPayload();
+          return null;
+        })
+        .catch(function () {})
+        .then(function () { checking = false; });
+    }
+    function start() {
+      /* Apply the loader's fresh copy on open if the page rendered
+         from a stale cache (the old behaviour stored it for the
+         next visit only). */
+      try {
+        var fresh = window.__synergyCloudCatalogFreshPromise;
+        if (fresh && typeof fresh.then === 'function') {
+          fresh.then(function (products) {
+            if (products) {
+              /* Wait a beat so first render/cart restore settles. */
+              window.setTimeout(function () {
+                applyProducts(products);
+              }, 600);
+            }
+          }).catch(function () {});
+        }
+      } catch (_) {}
+      check();
+      window.setInterval(check, POLL_MS);
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) check();
+      });
+      window.addEventListener('focus', check);
+      window.addEventListener('online', check);
+      window.__synergyInstantSyncCheck = check;
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', start);
+    } else {
+      start();
+    }
+  } catch (_) { /* never break the storefront */ }
+})();
+/* === instant catalog sync end === */
