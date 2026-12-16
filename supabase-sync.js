@@ -9605,3 +9605,5 @@
   } catch (_) { /* never break ordering */ }
 })();
 /* === structured WhatsApp order end === */
+
+/* redeploy retrigger 2026-12-16 structured order */
