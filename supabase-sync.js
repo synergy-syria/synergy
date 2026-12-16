@@ -8547,10 +8547,22 @@
     '114_3': true          // دامل / رأس بيكتول + فيتامين C - نعنع (يوكاليبتوس)
   };
 
+  // Force-hidden override (2026-12-16): عيسى confirmed blue سمينت
+  // must not show to customers on any device («سمنت الزرقة لسه
+  // طالعة عالتاب»). Both variants are already isHidden=true in
+  // the cloud; this guard also covers stale device caches whose
+  // local copy predates the hide. Admin/rep still see them (this
+  // filter only runs in customer view). Reversible: delete list.
+  var FORCE_HIDDEN_IDS = {
+    '1795182691805_1': true, // سمينت عبوة معدن - بالنعناع الازرق
+    '1796233063226_1': true  // سمينت عبوة بلاستيك ضغط - بالنعناع الازرق
+  };
+
   function visibleOnly(products) {
     var out = [];
     (Array.isArray(products) ? products : []).forEach(function (p) {
       if (!p) return;
+      if (FORCE_HIDDEN_IDS[String(p.id)]) return;
       if (!p.isHidden) { out.push(p); return; }
       if (FORCE_VISIBLE_IDS[String(p.id)]) {
         // Copy with isHidden cleared so no «🙈 مخفية» badge renders
@@ -10358,10 +10370,12 @@
           var stamp = rows && rows[0] && rows[0].updated_at;
           if (!stamp) return null;
           if (lastStamp === null) {
-            /* First check after open: adopt the stamp; the fresh
-               payload from the loader is applied separately. */
+            /* First check after open: always fetch the payload once
+               and apply if it differs from what rendered (stale
+               tablet caches showed hidden items the phone did not).
+               applyProducts no-ops when signature matches. */
             lastStamp = stamp;
-            return null;
+            return fetchPayload();
           }
           if (stamp !== lastStamp) return fetchPayload();
           return null;
