@@ -5043,7 +5043,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-16.6';
+    const SITE_VERSION = '2026-12-16.7';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -11074,7 +11074,12 @@
 })();
 /* === invoice items grouped by company end === */
 
-/* === WhatsApp status offer image (owner 2026-12-16) ===
+/* === WhatsApp status image, ALL products (owner 2026-12-16) ===
+   «بدي لكل المنتجات»: rep/admin button on every product
+   card/details; canvas 1080x1920 with the product's REAL
+   catalog image unchanged (contain, no crop/redesign), exact
+   name, piece/box price ل.س + $, pack text, orders phone.
+   Combo keeps its approved فخامة image below.
    «إذا في عرض اعمل صورة مع شرح العرض», then «مو نفس يلي بعتها
    ما دخلها بالمنتج، بدي ما تغير تفاصيل»: for an offer with an
    approved image, the «📸 صورة حالة واتساب» button (rep/admin
@@ -11149,10 +11154,10 @@
       } catch (_) {}
     }
 
-    function loadProductImage(card) {
+    function loadProductImage(card, explicitSrc) {
       return new Promise(function (resolve) {
         var img = card ? card.querySelector('img') : null;
-        var src = img && (img.currentSrc || img.src);
+        var src = explicitSrc || (img && (img.currentSrc || img.src));
         if (!src) { resolve(null); return; }
         fetch(src).then(function (r) {
           if (!r.ok) throw new Error('img');
@@ -11170,6 +11175,165 @@
           im.onerror = function () { resolve(null); };
           im.src = src;
         });
+      });
+    }
+
+    function normName(x) {
+      return String(x || '').toLowerCase()
+        .replace(/[إأآ]/g, 'ا').replace(/ة/g, 'ه')
+        .replace(/شوكولا/g, 'شوكلا').replace(/نعناع/g, 'نعنع')
+        .replace(/[^\u0600-\u06FFa-z0-9.]+/g, ' ')
+        .replace(/\s+/g, ' ').trim();
+    }
+    function productForTitle(title) {
+      try {
+        if (typeof currentProducts === 'undefined' ||
+            !Array.isArray(currentProducts)) return null;
+        var nt = normName(title), best = null;
+        currentProducts.forEach(function (pr) {
+          if (!pr || !pr.name) return;
+          var np = normName(pr.name);
+          if (np === nt) best = pr;
+          else if (!best && nt && (np.indexOf(nt) !== -1 ||
+              nt.indexOf(np) !== -1)) best = pr;
+        });
+        return best;
+      } catch (_) { return null; }
+    }
+    function productPrices(pr) {
+      var unit = Number(pr && (pr.unitPriceUSD || pr.priceUSD)) || 0;
+      var qty = Number(pr && pr.customBoxQty) ||
+        Number(pr && pr.piecesBox) || 0;
+      if (!qty) {
+        var m = String((pr && pr.pack) || '')
+          .match(/(?:العلبة|الرزمة|الكيس)\s*:\s*(\d+)/);
+        if (m) qty = parseInt(m[1], 10);
+      }
+      var box = Number(pr && (pr.customBoxPriceUSD ||
+        pr.priceBox || pr.boxPriceUSD)) || 0;
+      if (!box && unit && qty > 1) box = unit * qty;
+      return { unit: unit, qty: qty, box: box };
+    }
+    function fmtUsd(n) {
+      return '$' + (Math.round(n * 1000) / 1000).toString();
+    }
+    function wrapLines(ctx, text, maxW, maxLines) {
+      var words = String(text || '').split(/\s+/), lines = [],
+        line = '';
+      words.forEach(function (w) {
+        var t = line ? line + ' ' + w : w;
+        if (ctx.measureText(t).width > maxW && line) {
+          lines.push(line); line = w;
+        } else line = t;
+      });
+      if (line) lines.push(line);
+      return lines.slice(0, maxLines);
+    }
+    function drawProductImage(pr, title, productImg) {
+      var W = 1080, H = 1920;
+      var canvas = document.createElement('canvas');
+      canvas.width = W; canvas.height = H;
+      var ctx = canvas.getContext('2d');
+      var grad = ctx.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, '#063d1e');
+      grad.addColorStop(0.55, '#0a5c2e');
+      grad.addColorStop(1, '#04290f');
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#ff8a00';
+      ctx.beginPath();
+      ctx.ellipse(W, 0, 520, 300, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(0, H, 560, 320, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.textAlign = 'center'; ctx.direction = 'rtl';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 104px Arial, sans-serif';
+      ctx.fillText('سينرجي للتوزيع', W / 2, 185);
+      var name = title || (pr && pr.name) || '';
+      var size = 84, lines = [];
+      while (size > 44) {
+        ctx.font = '900 ' + size + 'px Arial, sans-serif';
+        lines = wrapLines(ctx, name, W - 160, 3);
+        if (lines.length <= 3 &&
+            lines.every(function (l) {
+              return ctx.measureText(l).width <= W - 160;
+            })) break;
+        size -= 8;
+      }
+      ctx.fillStyle = '#ffd54d';
+      lines.forEach(function (l, i) {
+        ctx.fillText(l, W / 2, 320 + i * (size + 18));
+      });
+      var imgY = 320 + lines.length * (size + 18) + 30;
+      var imgH = 1210 - imgY;
+      ctx.fillStyle = '#ffffff';
+      roundRect(ctx, 110, imgY, W - 220, imgH, 48); ctx.fill();
+      if (productImg) {
+        var iw = productImg.naturalWidth || productImg.width;
+        var ih = productImg.naturalHeight || productImg.height;
+        var scale = Math.min((W - 300) / iw, (imgH - 70) / ih);
+        var dw = iw * scale, dh = ih * scale;
+        ctx.drawImage(productImg, (W - dw) / 2,
+          imgY + (imgH - dh) / 2, dw, dh);
+      }
+      var pr2 = productPrices(pr), r = rate();
+      ctx.fillStyle = '#ffffff';
+      roundRect(ctx, 90, 1240, W - 180, 360, 40); ctx.fill();
+      ctx.fillStyle = '#063d1e';
+      ctx.font = '900 80px Arial, sans-serif';
+      if (pr2.unit) {
+        ctx.fillText('القطعة ' + fmt(pr2.unit * r) + ' ل.س · ' +
+          fmtUsd(pr2.unit), W / 2, 1360);
+      }
+      if (pr2.box && pr2.qty > 1) {
+        ctx.fillStyle = '#e65100';
+        ctx.font = '900 76px Arial, sans-serif';
+        ctx.fillText('العلبة (' + pr2.qty + ') ' +
+          fmt(pr2.box * r) + ' ل.س · ' + fmtUsd(pr2.box),
+          W / 2, 1480);
+      }
+      if (pr && pr.pack) {
+        ctx.fillStyle = '#374151';
+        ctx.font = '800 48px Arial, sans-serif';
+        var packLines = wrapLines(ctx, String(pr.pack), W - 220, 1);
+        if (packLines[0]) ctx.fillText(packLines[0], W / 2, 1565);
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 84px Arial, sans-serif';
+      ctx.fillText('للطلبات ' + ORDERS_PHONE, W / 2, 1760);
+      ctx.font = '800 52px Arial, sans-serif';
+      ctx.fillText('أسعار جملة · طلبات واتساب', W / 2, 1855);
+      return canvas;
+    }
+    function makeProductStatus(pr, title, card, btn) {
+      var old = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '⏳ عم تجهز الصورة...';
+      var src = pr && typeof pr.image === 'string' && pr.image
+        ? pr.image : null;
+      loadProductImage(card, src).then(function (img) {
+        var canvas = drawProductImage(pr, title, img);
+        return new Promise(function (resolve) {
+          canvas.toBlob(function (blob) {
+            if (!blob) { resolve(false); return; }
+            var pr2 = productPrices(pr), r = rate();
+            var pseudo = {
+              id: 'product-' + String((pr && pr.id) || 'item')
+                .replace(/[^a-zA-Z0-9_-]/g, ''),
+              headline: title,
+              offerLine: pr2.unit
+                ? 'القطعة ' + fmt(pr2.unit * r) + ' ل.س' : '',
+              note: 'للطلبات ' + ORDERS_PHONE
+            };
+            resolve(shareBlob(blob, pseudo, 'png'));
+          }, 'image/png');
+        });
+      }).then(function (ok) {
+        btn.disabled = false; btn.textContent = old;
+        toast(ok ? '📸 صورة الحالة جاهزة' :
+          'ما قدرت جهز الصورة، جرّب مرة تانية');
+      }).catch(function () {
+        btn.disabled = false; btn.textContent = old;
+        toast('ما قدرت جهز الصورة، جرّب مرة تانية');
       });
     }
 
@@ -11400,14 +11564,29 @@
         document.querySelectorAll('.synergy-status-btn')
           .forEach(function (b) { if (!isRep) b.remove(); });
         if (!isRep) return;
-        document.querySelectorAll('.card-title').forEach(function (t) {
+        var targets = [];
+        document.querySelectorAll('.product-card .card-title')
+          .forEach(function (t) { targets.push(t); });
+        document.querySelectorAll(
+          '[class*="lightbox"] h1,[class*="lightbox"] h2,' +
+          '[id*="detail" i] h1,[id*="detail" i] h2,' +
+          '[class*="detail"] h1,[class*="detail"] h2')
+          .forEach(function (t) {
+            if (targets.indexOf(t) === -1 &&
+                productForTitle((t.textContent || '').trim())) {
+              targets.push(t);
+            }
+          });
+        targets.forEach(function (t) {
           var title = (t.textContent || '').trim();
+          if (!title) return;
           var offer = null;
           OFFERS.forEach(function (o) {
             if (!offer && o.match(title)) offer = o;
           });
-          if (!offer) return;
-          var card = t.closest('.product-card') || t.parentNode;
+          var card = t.closest('.product-card') ||
+            t.closest('[class*="lightbox"],[id*="detail" i],' +
+              '[class*="detail"],.modal') || t.parentNode;
           var host = t.parentNode;
           if (!host || host.querySelector(
               ':scope > .synergy-status-btn')) return;
@@ -11423,7 +11602,12 @@
           btn.addEventListener('click', function (ev) {
             ev.preventDefault();
             ev.stopPropagation();
-            makeStatusImage(offer, card, btn);
+            if (offer && offer.approvedImageUrl) {
+              makeStatusImage(offer, card, btn);
+            } else {
+              makeProductStatus(productForTitle(title), title,
+                card, btn);
+            }
           });
           var anchor = host.querySelector(
             ':scope > .synergy-combo-offer');
