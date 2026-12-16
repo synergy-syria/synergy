@@ -10640,7 +10640,29 @@
       return titles;
     }
     function scan() {
-      if (!repMode() || !document.body) return;
+      if (!document.body) return;
+      /* Normalize returned-from-hiding items in the live list too:
+         a device whose catalog swap was blocked (stale cache) still
+         counted بيكتول/داريلو hidden (tablet 11 vs phone 9). */
+      try {
+        if (typeof currentProducts !== 'undefined' &&
+            Array.isArray(currentProducts)) {
+          var changed = false;
+          currentProducts.forEach(function (p) {
+            if (p && p.isHidden && FORCE_VISIBLE[String(p.id)]) {
+              p.isHidden = false;
+              changed = true;
+            }
+          });
+          if (changed) {
+            if (typeof updateHiddenCountsUI === 'function') {
+              updateHiddenCountsUI();
+            }
+            if (typeof renderCatalog === 'function') renderCatalog();
+          }
+        }
+      } catch (_) {}
+      if (!repMode()) return;
       injectStyle();
       var titles = hiddenTitles();
       document.querySelectorAll('.product-card').forEach(function (card) {
