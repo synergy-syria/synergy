@@ -10052,18 +10052,13 @@
 })();
 /* === multi-word search + invoice preview sync end === */
 
-/* === combo offer badge + first product (owner 2026-12-16) ===
+/* === combo offer badge (owner 2026-12-16) ===
    إيتي كومبو 44.5غ: «10 علب + 2 مجانًا», adopted by عيسى.
-   - Attractive in-flow offer strip under the combo title (card
-     and detail), showing the saving computed from the live box
-     price and exchange rate. Nothing floating, no price/name
-     changes, idempotent.
-   - Combo is the first product in the default all-products
-     view only (empty search, default sort, «كل المواد» tab):
-     pinned in the data (head of list, lowest sortOrder, its
-     brand section first) plus a DOM move of its card/section
-     to the grid top, because sections render in chunks.
-     Search/filter/sort choices are never overridden.
+   Attractive in-flow offer strip under the combo title (card
+   and detail), showing the saving computed from the live box
+   price and exchange rate. Combo stays in its normal place
+   (owner: «والكومبو خليا مكانها») — no pinning/reordering.
+   Nothing floating, no price/name changes, idempotent.
    Reversible: delete this block. */
 (function () {
   'use strict';
@@ -10135,185 +10130,11 @@
       if (existing.innerHTML !== html) existing.innerHTML = html;
     }
 
-    var defaultSort = null;
-    function isDefaultView(grid) {
-      var search = document.getElementById('searchInput');
-      if (search && search.value.trim()) return false;
-      var sort = document.querySelector('.sort-select');
-      if (sort) {
-        if (defaultSort === null) defaultSort = sort.value;
-        if (sort.value !== defaultSort) return false;
-      }
-      // Company filter: only the «كل المواد» tab (or no active tab)
-      // counts as the default all-products view. (The grid renders
-      // in chunks, so card count cannot prove a full view.)
-      var activeTab = document.querySelector('.company-tab.active');
-      if (activeTab &&
-          (activeTab.textContent || '').indexOf('كل المواد') === -1) {
-        return false;
-      }
-      return true;
-    }
-
-    /* Pin combo first at the data level too: the catalog groups
-       cards into brand sections and renders in chunks, so moving
-       the DOM card alone fails when the combo card has not been
-       rendered yet or sits inside its section container. Moving
-       the product to the head of currentProducts, giving it the
-       lowest sortOrder, and putting its brand first in the
-       company order makes the native render itself place the
-       combo card first in the default view. No name/price/data
-       values change; search/filter/sort choices still win. */
-    function pinComboData() {
-      try {
-        if (typeof currentProducts === 'undefined' ||
-            !Array.isArray(currentProducts) ||
-            !currentProducts.length) return false;
-        var idx = -1;
-        for (var i = 0; i < currentProducts.length; i++) {
-          var prod = currentProducts[i];
-          if (prod && !prod.isHidden && isComboTitle(prod.name || '')) {
-            idx = i;
-            break;
-          }
-        }
-        if (idx === -1) return false;
-        var combo = currentProducts[idx];
-        if (idx > 0) {
-          currentProducts.splice(idx, 1);
-          currentProducts.unshift(combo);
-        }
-        var minOrder = Infinity;
-        currentProducts.forEach(function (prod) {
-          if (prod && typeof prod.sortOrder === 'number' &&
-              prod.sortOrder < minOrder) {
-            minOrder = prod.sortOrder;
-          }
-        });
-        if (isFinite(minOrder) &&
-            (typeof combo.sortOrder !== 'number' ||
-             combo.sortOrder > minOrder)) {
-          combo.sortOrder = minOrder - 1;
-        }
-        // Brand section first, preserving the rest of the order.
-        var brandOf = function (prod) {
-          return (prod && (prod.brand || prod.category)) || 'عام';
-        };
-        var comboBrand = brandOf(combo);
-        var brands = [];
-        currentProducts.forEach(function (prod) {
-          var b = brandOf(prod);
-          if (brands.indexOf(b) === -1) brands.push(b);
-        });
-        var order = [];
-        try {
-          var saved = JSON.parse(window.localStorage.getItem(
-            'synergy_custom_company_order_v1') || '[]');
-          if (Array.isArray(saved)) {
-            saved.forEach(function (b) {
-              if (brands.indexOf(b) !== -1 &&
-                  order.indexOf(b) === -1) order.push(b);
-            });
-          }
-        } catch (_) {}
-        brands.forEach(function (b) {
-          if (order.indexOf(b) === -1) order.push(b);
-        });
-        var at = order.indexOf(comboBrand);
-        if (at > 0) {
-          order.splice(at, 1);
-          order.unshift(comboBrand);
-        }
-        try {
-          var next = JSON.stringify(order);
-          if (window.localStorage.getItem(
-                'synergy_custom_company_order_v1') !== next) {
-            window.localStorage.setItem(
-              'synergy_custom_company_order_v1', next);
-          }
-        } catch (_) {}
-        return true;
-      } catch (_) {
-        return false;
-      }
-    }
-
-    /* DOM fallback: move the combo card (or its whole section
-       container) to the very top of the grid, whatever the
-       grouping markup is. */
-    function moveComboCardFirst(grid, comboCard) {
-      var firstCard = grid.querySelector('.product-card');
-      if (!firstCard || firstCard === comboCard) return;
-      var top = comboCard;
-      while (top.parentNode && top.parentNode !== grid) {
-        top = top.parentNode;
-      }
-      if (top.parentNode !== grid) return;
-      if (grid.firstElementChild !== top) {
-        grid.insertBefore(top, grid.firstElementChild);
-      }
-      if (top !== comboCard) {
-        var firstInSection = top.querySelector('.product-card');
-        if (firstInSection && firstInSection !== comboCard &&
-            firstInSection.parentNode) {
-          firstInSection.parentNode.insertBefore(
-            comboCard, firstInSection);
-        }
-      }
-    }
-
-    var renderWrapped = false;
-    var rerendered = false;
-    function wrapRender() {
-      try {
-        var original = window.renderCatalog;
-        if (typeof original !== 'function') return false;
-        if (original.__synergyComboFirst) {
-          renderWrapped = true;
-          return true;
-        }
-        var wrapper = function () {
-          try {
-            var grid = document.getElementById('productsGrid');
-            if (!grid || isDefaultView(grid)) pinComboData();
-          } catch (_) {}
-          var result = original.apply(this, arguments);
-          schedule();
-          return result;
-        };
-        wrapper.__synergyComboFirst = true;
-        window.renderCatalog = wrapper;
-        renderWrapped = true;
-        return true;
-      } catch (_) {
-        return false;
-      }
-    }
-
     function apply() {
       try {
-        var grid = document.getElementById('productsGrid');
-        var comboCard = null;
-        if (grid) {
-          var cards = grid.querySelectorAll('.product-card');
-          for (var i = 0; i < cards.length; i++) {
-            var t = cards[i].querySelector('.card-title');
-            if (t && isComboTitle(t.textContent)) {
-              comboCard = cards[i];
-              badgeFor(t, cards[i]);
-              break;
-            }
-          }
-          if (isDefaultView(grid)) {
-            pinComboData();
-            if (comboCard) moveComboCardFirst(grid, comboCard);
-          }
-        }
-        // Detail/lightbox title outside the grid gets the strip too.
         var titles = document.querySelectorAll('.card-title');
         titles.forEach(function (t) {
-          if (isComboTitle(t.textContent) &&
-              (!grid || !grid.contains(t))) {
+          if (isComboTitle(t.textContent)) {
             badgeFor(t, t.closest('.product-card') || t.parentNode);
           }
         });
@@ -10326,38 +10147,7 @@
       timer = setTimeout(apply, 120);
     }
     function start() {
-      wrapRender();
       apply();
-      // The first paint may predate this guard (combo deep in a
-      // later section/chunk): once data is present, re-render
-      // once so the pinned order paints from the top.
-      var tries = 0;
-      var bootTimer = setInterval(function () {
-        tries += 1;
-        wrapRender();
-        var grid = document.getElementById('productsGrid');
-        var ready = false;
-        try {
-          ready = typeof currentProducts !== 'undefined' &&
-            Array.isArray(currentProducts) &&
-            currentProducts.length > 0;
-        } catch (_) {}
-        if (ready && grid && isDefaultView(grid) && pinComboData()) {
-          var firstCard = grid.querySelector('.product-card');
-          var firstTitle = firstCard
-            ? firstCard.querySelector('.card-title') : null;
-          if (!rerendered &&
-              !(firstTitle && isComboTitle(firstTitle.textContent)) &&
-              typeof window.renderCatalog === 'function') {
-            rerendered = true;
-            try { window.renderCatalog(); } catch (_) {}
-          }
-          apply();
-          clearInterval(bootTimer);
-        } else if (tries > 60) {
-          clearInterval(bootTimer);
-        }
-      }, 400);
       try {
         if (window.MutationObserver && document.body) {
           new MutationObserver(schedule).observe(document.body, {
@@ -10374,4 +10164,4 @@
     window.__synergyComboOfferApply = apply;
   } catch (_) { /* never break the storefront */ }
 })();
-/* === combo offer badge + first product end === */
+/* === combo offer badge end === */
