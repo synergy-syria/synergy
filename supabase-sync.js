@@ -9429,3 +9429,179 @@
 /* === visit counter end === */
 
 /* redeploy retrigger 2026-12-15 visit counter */
+
+/* === structured WhatsApp order: name + area + distribution day ===
+   Customer cart already collects items/quantities/total and a name
+   field; this adds an area picker in the cart drawer (grouped by
+   distribution day), remembers name/area on the device, requires
+   both in customer mode before sending, and inserts
+   «المنطقة | يوم التوزيع» + SYP total into the composed WhatsApp
+   message. Prices/names untouched; hidden items already excluded
+   by sendOrderDirectlyToWhatsApp in customer mode. Reversible:
+   delete this block. */
+(function () {
+  try {
+    var AREAS = [
+      ['الثلاثاء', ['التل', 'منين', 'صيدنايا', 'معرة', 'حلبون', 'دريج']],
+      ['الخميس', ['النبك', 'دير عطية', 'قارة', 'يبرود']],
+      ['السبت', ['قطيفة وما حولها']],
+      ['الأحد', ['دوما', 'حرستا']]
+    ];
+    var OTHER = 'منطقة تانية';
+    var AREA_KEY = 'synergy_order_area_v1';
+    var NAME_KEY = 'synergy_order_name_v1';
+
+    function dayFor(area) {
+      for (var i = 0; i < AREAS.length; i++) {
+        if (AREAS[i][1].indexOf(area) !== -1) return AREAS[i][0];
+      }
+      return area === OTHER ? 'حسب الاتفاق' : '';
+    }
+    function customerMode() {
+      try { return typeof isCustomerMode === 'undefined' || !!isCustomerMode; }
+      catch (_) { return true; }
+    }
+    function store(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+    function recall(k) { try { return localStorage.getItem(k) || ''; } catch (_) { return ''; } }
+
+    function inject() {
+      var box = document.querySelector('#quickCartDrawer .order-name-box');
+      if (!box || document.getElementById('synergyOrderArea')) return !!box;
+      var wrap = document.createElement('div');
+      wrap.style.cssText = 'margin-top:8px';
+      var label = document.createElement('label');
+      label.htmlFor = 'synergyOrderArea';
+      label.textContent = '📍 المنطقة (يوم التوزيع بيطلع لحاله):';
+      label.style.cssText = 'display:block;font-weight:800;font-size:0.85rem;margin-bottom:4px';
+      var sel = document.createElement('select');
+      sel.id = 'synergyOrderArea';
+      sel.setAttribute('aria-label', 'اختر منطقتك');
+      sel.style.cssText = 'width:100%;min-height:44px;padding:10px 12px;border-radius:12px;' +
+        'border:1.5px solid var(--border-color,#e2e8f0);background:var(--bg-card,#fff);' +
+        'color:var(--text-primary,#0f172a);font-size:1rem;font-weight:700';
+      var ph = document.createElement('option');
+      ph.value = ''; ph.textContent = 'اختر منطقتك…';
+      sel.appendChild(ph);
+      AREAS.forEach(function (g) {
+        var og = document.createElement('optgroup');
+        og.label = 'توزيع ' + g[0];
+        g[1].forEach(function (a) {
+          var o = document.createElement('option');
+          o.value = a; o.textContent = a + ' — ' + g[0];
+          og.appendChild(o);
+        });
+        sel.appendChild(og);
+      });
+      var other = document.createElement('option');
+      other.value = OTHER; other.textContent = OTHER + ' — حسب الاتفاق';
+      sel.appendChild(other);
+      var saved = recall(AREA_KEY);
+      if (saved && dayFor(saved)) sel.value = saved;
+      sel.addEventListener('change', function () { store(AREA_KEY, sel.value); });
+      wrap.appendChild(label); wrap.appendChild(sel);
+      box.appendChild(wrap);
+
+      var nameInp = document.getElementById('currentOrderNameInput');
+      if (nameInp && customerMode()) {
+        if (!nameInp.value && recall(NAME_KEY)) {
+          nameInp.value = recall(NAME_KEY);
+          try { nameInp.dispatchEvent(new Event('input', { bubbles: true })); } catch (_) {}
+        }
+        nameInp.addEventListener('input', function () { store(NAME_KEY, nameInp.value.trim()); });
+      }
+      return true;
+    }
+
+    function missingField() {
+      var nameInp = document.getElementById('currentOrderNameInput');
+      var sel = document.getElementById('synergyOrderArea');
+      if (nameInp && !nameInp.value.trim()) return { el: nameInp, msg: '✍️ اكتب اسم المحل أو الزبون قبل الإرسال' };
+      if (sel && !sel.value) return { el: sel, msg: '📍 اختر منطقتك قبل الإرسال' };
+      return null;
+    }
+
+    function rewriteUrl(url) {
+      try {
+        var u = new URL(url);
+        if (!/wa\.me$/.test(u.hostname)) return url;
+        var sel = document.getElementById('synergyOrderArea');
+        var area = sel ? sel.value : recall(AREA_KEY);
+        var text = u.searchParams.get('text') || '';
+        if (!area || text.indexOf('المنطقة:') !== -1) return url;
+        var lines = text.split('\n');
+        var insertAt = Math.min(2, lines.length);
+        lines.splice(insertAt, 0, 'المنطقة: ' + area + ' | يوم التوزيع: ' + dayFor(area));
+        /* add SYP beside USD total from published prices */
+        try {
+          if (typeof currentProducts !== 'undefined' &&
+              typeof getProductOrderTotals === 'function' &&
+              typeof formatSYP === 'function') {
+            var totalSYP = 0;
+            currentProducts.forEach(function (p) {
+              if (p.orderedQty > 0 && (!customerMode() || !p.isHidden)) {
+                totalSYP += getProductOrderTotals(p).lineSYP || 0;
+              }
+            });
+            for (var i = lines.length - 1; i >= 0; i--) {
+              if (lines[i].indexOf('*المجموع:*') === 0 && lines[i].indexOf('ل.س') === -1) {
+                lines[i] += ' (' + formatSYP(totalSYP) + ')';
+                break;
+              }
+            }
+          }
+        } catch (_) {}
+        u.searchParams.set('text', lines.join('\n'));
+        return u.toString();
+      } catch (_) { return url; }
+    }
+
+    function wrapSend() {
+      if (typeof window.sendOrderDirectlyToWhatsApp !== 'function' ||
+          window.sendOrderDirectlyToWhatsApp.__synergyAreaWrapped) return;
+      var orig = window.sendOrderDirectlyToWhatsApp;
+      var wrapped = function () {
+        inject();
+        if (customerMode()) {
+          var hasItems = false;
+          try {
+            hasItems = typeof currentProducts !== 'undefined' &&
+              currentProducts.some(function (p) { return p.orderedQty > 0 && !p.isHidden; });
+          } catch (_) {}
+          var miss = hasItems ? missingField() : null;
+          if (miss) {
+            try { if (typeof openQuickCartDrawer === 'function') openQuickCartDrawer(); } catch (_) {}
+            if (typeof showToast === 'function') showToast(miss.msg);
+            setTimeout(function () {
+              try { miss.el.focus(); miss.el.scrollIntoView({ block: 'center' }); } catch (_) {}
+            }, 350);
+            return;
+          }
+        }
+        var realOpen = window.open;
+        window.open = function (url) {
+          var args = Array.prototype.slice.call(arguments);
+          args[0] = rewriteUrl(String(url || ''));
+          return realOpen.apply(window, args);
+        };
+        try { return orig.apply(this, arguments); }
+        finally { window.open = realOpen; }
+      };
+      wrapped.__synergyAreaWrapped = true;
+      window.sendOrderDirectlyToWhatsApp = wrapped;
+    }
+
+    function start() {
+      inject(); wrapSend();
+      var tries = 0;
+      var t = setInterval(function () {
+        inject(); wrapSend();
+        if (++tries > 20) clearInterval(t);
+      }, 1000);
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', start);
+    } else { start(); }
+    window.__synergyOrderArea = { dayFor: dayFor, rewriteUrl: rewriteUrl };
+  } catch (_) { /* never break ordering */ }
+})();
+/* === structured WhatsApp order end === */
