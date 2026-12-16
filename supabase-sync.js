@@ -5043,7 +5043,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-16.1';
+    const SITE_VERSION = '2026-12-16.2';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -10801,3 +10801,157 @@
   } catch (_) { /* never break the storefront */ }
 })();
 /* === tablet layout + order-log redesign guard end === */
+
+/* === order-log simplify guard start ===
+   Owner 2026-12-16: «كتير معجوق لسا، تم الطلب وسجل».
+   Drastic declutter, functions kept: compact one-line summary,
+   copy/WhatsApp/cloud behind «⋯ المزيد», تم الطلب primary big,
+   سجل secondary, rep-panel secondary actions behind one menu. */
+(function () {
+  try {
+    var st = document.createElement('style');
+    st.id = 'synergyLogSimpleStyle';
+    st.textContent = [
+      /* compact summary: one row, no big boxes */
+      '.synergy-log-summary{padding:10px 12px !important;border-radius:14px !important}',
+      '.synergy-log-summary>b{font-size:.95rem !important}',
+      '.synergy-log-summary .nums{gap:6px !important;margin-top:6px !important;flex-wrap:nowrap !important;overflow-x:auto}',
+      '.synergy-log-summary .num{min-width:0 !important;flex:1;padding:6px 8px !important;border-radius:10px !important;text-align:center}',
+      '.synergy-log-summary .num b{font-size:1rem !important;display:inline !important}',
+      '.synergy-log-summary .num span{font-size:.7rem !important;display:block}',
+      '.synergy-log-summary .cloud{display:none !important}',
+      '.synergy-log-summary .acts{display:none !important;margin-top:8px !important}',
+      '.synergy-log-summary.open .acts{display:flex !important}',
+      '.synergy-log-summary.open .cloud{display:block !important}',
+      '.synergy-log-more{float:left;background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:10px;min-height:36px;padding:6px 12px;font:inherit;font-weight:900;cursor:pointer}',
+      /* تم الطلب primary, neighbours quiet */
+      '#activeInvoiceQuickBar{display:flex !important;gap:8px !important;align-items:stretch !important}',
+      '#btnQuickCompleteOrder{flex:2 !important;min-height:52px !important;font-size:1.1rem !important;font-weight:900 !important;border-radius:14px !important;background:#059669 !important;color:#fff !important;border:0 !important}',
+      '#activeInvoiceQuickBar button:not(#btnQuickCompleteOrder){flex:1;opacity:.75;font-size:.85rem !important;border-radius:12px !important}',
+      /* log modal: calm, roomy list, quiet secondary buttons */
+      '#orderHistoryModal .modal-content,#orderHistoryModal>div{max-width:min(560px,96vw) !important;padding:12px !important}',
+      '#orderHistoryModal button{min-height:40px !important;padding:6px 10px !important;font-size:.9rem !important}',
+      '#synergyHistSyncStatus{font-size:.7rem !important;opacity:.7;padding:2px 4px !important}',
+      /* rep panel: سجل secondary clear, rest behind المزيد */
+      '#synergyRepOrders{border:2px solid #059669 !important;color:#065f46 !important;font-weight:900 !important;min-height:48px !important}',
+      '.synergy-panel-more{width:100%;min-height:44px;border:0;border-radius:12px;background:#f1f5f9;color:#475569;font:inherit;font-weight:800;cursor:pointer;margin-top:8px}',
+      '.synergy-secondary-hidden{display:none !important}'
+    ].join('\n');
+    (document.head || document.documentElement).appendChild(st);
+
+    function declutterSummary() {
+      document.querySelectorAll('.synergy-log-summary').forEach(function (box) {
+        if (box.querySelector('.synergy-log-more')) return;
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'synergy-log-more';
+        b.textContent = '⋯ المزيد';
+        b.addEventListener('click', function () {
+          box.classList.toggle('open');
+          b.textContent = box.classList.contains('open') ? 'إخفاء' : '⋯ المزيد';
+        });
+        box.insertBefore(b, box.firstChild);
+      });
+    }
+    function declutterPanel() {
+      var orders = document.getElementById('synergyRepOrders');
+      if (!orders || document.getElementById('synergyPanelMore')) return;
+      var ids = ['synergyRepPublish','synergyRepOffline','synergyRepDeleted',
+                 'synergyRepUpdate','synergyRepOpen','synergyRepLogout'];
+      var els = ids.map(function (id) { return document.getElementById(id); })
+                   .filter(Boolean);
+      if (!els.length) return;
+      els.forEach(function (el) { el.classList.add('synergy-secondary-hidden'); });
+      var more = document.createElement('button');
+      more.type = 'button'; more.id = 'synergyPanelMore';
+      more.className = 'synergy-panel-more'; more.textContent = '⋯ المزيد';
+      more.addEventListener('click', function () {
+        var open = els[0].classList.toggle('synergy-secondary-hidden') === false;
+        els.slice(1).forEach(function (el) {
+          el.classList.toggle('synergy-secondary-hidden', !open);
+        });
+        more.textContent = open ? 'إخفاء' : '⋯ المزيد';
+      });
+      orders.parentNode.insertBefore(more, orders.nextSibling);
+    }
+    function scan() { declutterSummary(); declutterPanel(); }
+    var queued = false;
+    function queue() {
+      if (queued) return; queued = true;
+      window.setTimeout(function () { queued = false; scan(); }, 120);
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', queue);
+    } else { queue(); }
+    try {
+      new MutationObserver(queue).observe(document.documentElement,
+        { childList: true, subtree: true });
+    } catch (_) {}
+    window.setInterval(queue, 4000);
+  } catch (_) { /* never break the storefront */ }
+})();
+/* === order-log simplify guard end === */
+
+/* === order-log inside declutter start ===
+   Owner clarified: the log itself is cluttered. Per-order action
+   buttons hidden; tap the order to expand its actions. Close /
+   تم الطلب / search stay visible. Functions untouched. */
+(function () {
+  try {
+    var st = document.createElement('style');
+    st.id = 'synergyLogInsideStyle';
+    st.textContent = [
+      '#orderHistoryModal .synergy-extra-btn{display:none !important}',
+      '#orderHistoryModal .synergy-expanded .synergy-extra-btn{display:inline-flex !important}',
+      '#orderHistoryModal .synergy-order-card{cursor:pointer;border-radius:14px !important;padding:10px 12px !important;margin:8px 0 !important}',
+      '.synergy-log-hint{font-size:.78rem;color:#64748b;font-weight:700;padding:4px 2px}'
+    ].join('\n');
+    (document.head || document.documentElement).appendChild(st);
+    var KEEP = /إغلاق|اغلاق|تم الطلب|بحث|المزيد|انسخ|واتساب|×|✕/;
+    function cardOf(btn, modal) {
+      var el = btn.parentElement, best = el, hops = 0;
+      while (el && el !== modal && hops < 4) {
+        if (el.querySelectorAll('button').length >= 2 &&
+            (el.textContent || '').length > 20) best = el;
+        el = el.parentElement; hops++;
+      }
+      return best;
+    }
+    function scan() {
+      var modal = document.getElementById('orderHistoryModal');
+      if (!modal || modal.offsetParent === null) return;
+      if (!modal.querySelector('.synergy-log-hint')) {
+        var hint = document.createElement('div');
+        hint.className = 'synergy-log-hint';
+        hint.textContent = 'اكبس الطلب حتى تطلع أزرارو';
+        var box = modal.querySelector('.modal-content,.modal-box') || modal;
+        box.insertBefore(hint, box.children[1] || null);
+      }
+      modal.querySelectorAll('button').forEach(function (btn) {
+        if (btn.classList.contains('synergy-log-more')) return;
+        if (KEEP.test(btn.textContent || '')) return;
+        if (btn.closest('.synergy-log-summary')) return;
+        btn.classList.add('synergy-extra-btn');
+        var card = cardOf(btn, modal);
+        if (card && !card.__synergyTap) {
+          card.__synergyTap = true;
+          card.classList.add('synergy-order-card');
+          card.addEventListener('click', function (ev) {
+            if (ev.target.closest('button,a,input,select,textarea')) return;
+            card.classList.toggle('synergy-expanded');
+          });
+        }
+      });
+    }
+    var queued = false;
+    function queue() {
+      if (queued) return; queued = true;
+      window.setTimeout(function () { queued = false; scan(); }, 150);
+    }
+    try {
+      new MutationObserver(queue).observe(document.documentElement,
+        { childList: true, subtree: true });
+    } catch (_) {}
+    window.setInterval(queue, 3000);
+  } catch (_) {}
+})();
+/* === order-log inside declutter end === */
