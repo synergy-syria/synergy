@@ -25,7 +25,7 @@
   /* MUST match VERSION in sw.js, bump both together. A stale BUILD
      here makes every new session reload once (owner 2026-12-16:
      «عم يطول الموقع ليفتح» — BUILD was v13 vs deployed v33). */
-  var BUILD = 'synergy-sw-v38';
+  var BUILD = 'synergy-sw-v39';
   window.__synergyBuild = BUILD;
 
   /* Site name (owner 2026-12-16: «غير اسم الموقع… سينرجي»):
@@ -183,6 +183,174 @@
           }
         })
         .catch(function () {});
+    }
+  } catch (_) {}
+})();
+
+/* --- customer app install prompt (owner 2026-12-16, options 1+3) ---
+   A small, dismissible «ثبّت تطبيق سينرجي» card for customers who have
+   not installed the PWA yet. Android/Chrome uses the native
+   beforeinstallprompt when available; iOS Safari (no such event)
+   gets short Share -> Add to Home Screen instructions. Hidden when
+   already installed/standalone, for 14 days after dismissal, and on
+   rep/admin devices (admin flag or a stored admin session), so rep
+   mode is never covered. Sits above the bottom cart/order bar. */
+(function () {
+  'use strict';
+  try {
+    var DISMISS_KEY = 'synergy_install_dismissed_until';
+    var INSTALLED_KEY = 'synergy_app_installed';
+    var deferredPrompt = null;
+    var card = null;
+    var watchTimer = null;
+
+    function storageGet(key) {
+      try { return window.localStorage.getItem(key); } catch (_) { return null; }
+    }
+    function storageSet(key, value) {
+      try { window.localStorage.setItem(key, value); } catch (_) {}
+    }
+    function isStandalone() {
+      try {
+        return window.matchMedia('(display-mode: standalone)').matches ||
+          window.navigator.standalone === true;
+      } catch (_) { return false; }
+    }
+    function isRepOrAdmin() {
+      try {
+        var params = new URLSearchParams(window.location.search);
+        if (params.get('admin') === '1' ||
+            window.location.hash === '#admin') return true;
+        if (window.sessionStorage.getItem(
+              'synergy_session_unlocked') === 'true') return true;
+        /* A stored admin session means this is the owner/rep device,
+           even while it is showing the customer view. */
+        if (window.localStorage.getItem('synergy_admin_session') ||
+            window.sessionStorage.getItem('synergy_admin_session') ||
+            window.localStorage.getItem(
+              'synergy_supabase_admin_session_v1') ||
+            window.sessionStorage.getItem(
+              'synergy_supabase_admin_session_v1')) return true;
+      } catch (_) {}
+      return false;
+    }
+    function dismissed() {
+      var until = Number(storageGet(DISMISS_KEY) || 0);
+      return until > Date.now();
+    }
+    function eligible() {
+      return !isStandalone() && !isRepOrAdmin() && !dismissed() &&
+        storageGet(INSTALLED_KEY) !== '1' &&
+        window.innerWidth <= 1024;
+    }
+    function isIosSafari() {
+      var ua = window.navigator.userAgent || '';
+      var ios = /iphone|ipad|ipod/i.test(ua) ||
+        (window.navigator.platform === 'MacIntel' &&
+         window.navigator.maxTouchPoints > 1);
+      return ios && /safari/i.test(ua) && !/crios|fxios|edgios/i.test(ua);
+    }
+    function removeCard() {
+      if (card && card.parentNode) card.parentNode.removeChild(card);
+      card = null;
+      if (watchTimer) { window.clearInterval(watchTimer); watchTimer = null; }
+    }
+    function dismiss() {
+      storageSet(DISMISS_KEY,
+        String(Date.now() + 14 * 24 * 60 * 60 * 1000));
+      removeCard();
+    }
+
+    window.addEventListener('beforeinstallprompt', function (event) {
+      event.preventDefault();
+      deferredPrompt = event;
+      maybeShow();
+    });
+    window.addEventListener('appinstalled', function () {
+      storageSet(INSTALLED_KEY, '1');
+      deferredPrompt = null;
+      removeCard();
+    });
+
+    function maybeShow() {
+      if (card || !document.body || !eligible()) return;
+      /* Only invite when installation is actually possible here:
+         a native prompt is ready, or iOS Safari manual steps apply. */
+      if (!deferredPrompt && !isIosSafari()) return;
+
+      card = document.createElement('div');
+      card.id = 'synergyInstallPrompt';
+      card.setAttribute('dir', 'rtl');
+      card.setAttribute('role', 'region');
+      card.setAttribute('aria-label', 'تثبيت تطبيق سينرجي');
+      card.style.cssText =
+        'position:fixed;inset-inline-start:12px;inset-inline-end:12px;' +
+        'bottom:calc(96px + env(safe-area-inset-bottom,0px));' +
+        'max-width:380px;margin-inline:auto;z-index:2147483000;' +
+        'background:#0f172a;color:#fff;border:1px solid rgba(255,255,255,.18);' +
+        'border-radius:16px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);' +
+        'font-family:inherit;text-align:start';
+      card.innerHTML =
+        '<div style="display:flex;align-items:center;gap:10px">' +
+          '<img src="./icons/icon-192.png" alt="" width="40" height="40" ' +
+            'style="border-radius:10px;flex:0 0 auto">' +
+          '<div style="flex:1;min-width:0">' +
+            '<strong style="display:block;font-size:15px">ثبّت تطبيق سينرجي</strong>' +
+            '<span style="display:block;font-size:12.5px;opacity:.85">' +
+              'افتح الكتالوج بسرعة من شاشتك الرئيسية، حتى بدون نت بعد أول زيارة.</span>' +
+          '</div>' +
+          '<button type="button" data-install-close aria-label="إغلاق" ' +
+            'style="background:transparent;border:0;color:#fff;font-size:20px;' +
+            'line-height:1;padding:6px;cursor:pointer">×</button>' +
+        '</div>' +
+        '<button type="button" data-install-action ' +
+          'style="width:100%;margin-top:10px;background:#f97316;color:#fff;border:0;' +
+          'border-radius:12px;padding:11px 14px;font-size:15px;font-weight:800;cursor:pointer">' +
+          'ثبّت التطبيق</button>' +
+        '<div data-install-help hidden ' +
+          'style="margin-top:10px;font-size:13px;line-height:1.7;opacity:.95">' +
+          'على الآيفون: اضغط زر المشاركة ⤴، ثم اختر ' +
+          '«إضافة إلى الشاشة الرئيسية»، ثم «إضافة».</div>';
+
+      card.querySelector('[data-install-close]')
+        .addEventListener('click', dismiss);
+      card.querySelector('[data-install-action]')
+        .addEventListener('click', function () {
+          if (deferredPrompt) {
+            var promptEvent = deferredPrompt;
+            deferredPrompt = null;
+            promptEvent.prompt();
+            if (promptEvent.userChoice &&
+                typeof promptEvent.userChoice.then === 'function') {
+              promptEvent.userChoice.then(function (choice) {
+                if (choice && choice.outcome === 'accepted') {
+                  storageSet(INSTALLED_KEY, '1');
+                  removeCard();
+                } else {
+                  dismiss();
+                }
+              }).catch(function () { dismiss(); });
+            }
+          } else {
+            var help = card.querySelector('[data-install-help]');
+            if (help) help.hidden = false;
+          }
+        });
+
+      document.body.appendChild(card);
+      /* If rep mode turns on while the card is up, take it away. */
+      watchTimer = window.setInterval(function () {
+        if (!eligible()) removeCard();
+      }, 2000);
+    }
+
+    function start() {
+      window.setTimeout(maybeShow, 2500);
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', start);
+    } else {
+      start();
     }
   } catch (_) {}
 })();
