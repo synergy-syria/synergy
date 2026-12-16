@@ -23,7 +23,7 @@
    The image cache name is FIXED (not derived from VERSION) so
    downloaded product images survive every shell update and are
    never re-downloaded (owner: «مابدي اضل تحمل الصور من جديد»). */
-const VERSION = 'synergy-sw-v8';
+const VERSION = 'synergy-sw-v9';
 const SHELL_CACHE = VERSION + '-shell';
 const IMAGE_CACHE = 'synergy-sw-v1-images';
 const SHELL_URLS = [
@@ -37,13 +37,18 @@ const SHELL_URLS = [
 ];
 
 self.addEventListener('install', event => {
+  /* Take over immediately: a stale tablet PWA must not wait for
+     every tab to close before the new shell applies. */
+  self.skipWaiting();
   event.waitUntil(
     caches.open(SHELL_CACHE)
       .then(cache => Promise.all(SHELL_URLS.map(url =>
-        /* 'reload' bypasses the HTTP cache: precaching must
-           store the NEW shell, not a stale HTTP-cached copy
-           (GitHub Pages sends max-age=600). */
-        fetch(url, { cache: 'reload' })
+        /* Cache-busting query + 'reload' bypasses the HTTP cache
+           AND any older worker's shell cache: precaching must
+           store the NEW shell, not a stale copy (Pages max-age=600,
+           stale tablet report 2026-12-16). Stored under clean URL. */
+        fetch(url + (url.includes('?') ? '&' : '?') + 'v=' + VERSION,
+          { cache: 'reload' })
           .then(response => {
             if (response && response.ok) {
               return cache.put(url, response);
@@ -52,7 +57,6 @@ self.addEventListener('install', event => {
           .catch(() => { /* one missing file must not
                             block offline entirely */ })
       )))
-      .then(() => self.skipWaiting())
   );
 });
 
@@ -66,6 +70,20 @@ self.addEventListener('activate', event => {
           name !== IMAGE_CACHE && !name.endsWith('-images'))
         .map(name => caches.delete(name))))
       .then(() => self.clients.claim())
+      .then(() => self.clients.matchAll(
+        { type: 'window', includeUncontrolled: true }))
+      .then(clients => Promise.all(clients.map(client => {
+        /* Force open pages (stale tablet app) onto the new shell
+           once, cache-busted. Only runs when a NEW worker version
+           activates, so it cannot loop. Cart/login/orders are in
+           localStorage and survive. Image cache is preserved. */
+        try {
+          const url = new URL(client.url);
+          if (url.searchParams.get('u') === VERSION) return null;
+          url.searchParams.set('u', VERSION);
+          return client.navigate(url.toString()).catch(() => null);
+        } catch (_) { return null; }
+      })))
   );
 });
 
@@ -88,7 +106,14 @@ async function networkFirst(request) {
        pick up a new shell on open, not up to 10 minutes later
        (Pages max-age=600) or whenever the HTTP cache feels
        like it. Offline still falls back to the shell cache. */
-    const response = await fetch(request, { cache: 'no-cache' });
+    const bust = /\.(?:html|js|webmanifest)$/i.test(
+      new URL(request.url).pathname) ||
+      request.mode === 'navigate';
+    const fetchUrl = bust
+      ? request.url + (request.url.includes('?') ? '&' : '?') +
+        '_cb=' + Date.now()
+      : request.url;
+    const response = await fetch(fetchUrl, { cache: 'no-store' });
     if (response && response.ok) {
       cache.put(request, response.clone()).catch(() => {});
     }

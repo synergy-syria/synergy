@@ -10417,3 +10417,69 @@
   } catch (_) { /* never break the storefront */ }
 })();
 /* === instant catalog sync end === */
+
+/* === force-update stale shell guard (2026-12-16) ===
+   Tablet PWA stayed on an old shell (hidden blue Smeent still
+   shown, no badge) while the phone app was current. This guard
+   compares the deployed sw.js version (fetched no-store) with
+   the running build; on mismatch it updates the registration
+   and reloads ONCE cache-busted. Checks on load, focus,
+   visibility return, online, and every 5 minutes. Session +
+   timestamp guarded: never loops, never runs offline. */
+(function () {
+  try {
+    var BUILD = 'synergy-sw-v9';
+    window.__synergyBuild = BUILD;
+    var checking = false;
+    function checkVersion() {
+      if (checking || !navigator.onLine) return;
+      if (!/^https?:$/.test(window.location.protocol)) return;
+      checking = true;
+      fetch('./sw.js', { cache: 'no-store' })
+        .then(function (r) { return r && r.ok ? r.text() : ''; })
+        .then(function (text) {
+          var m = /synergy-sw-v\d+/.exec(text || '');
+          if (!m || m[0] === BUILD) return;
+          var deployed = m[0];
+          var key = 'synergy_force_update_' + deployed;
+          try {
+            var last = Number(window.sessionStorage.getItem(key) || 0);
+            if (Date.now() - last < 5 * 60 * 1000) return;
+            window.sessionStorage.setItem(key, String(Date.now()));
+          } catch (_) { return; }
+          var reload = function () {
+            try {
+              var url = new URL(window.location.href);
+              url.searchParams.set('u', deployed);
+              window.location.replace(url.toString());
+            } catch (_) { window.location.reload(); }
+          };
+          if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistration()
+              .then(function (reg) {
+                return reg ? reg.update().catch(function () {}) : null;
+              })
+              .catch(function () {})
+              .then(function () { window.setTimeout(reload, 800); });
+          } else {
+            reload();
+          }
+        })
+        .catch(function () {})
+        .then(function () { checking = false; });
+    }
+    window.__synergyForceUpdateCheck = checkVersion;
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', checkVersion);
+    } else {
+      checkVersion();
+    }
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) checkVersion();
+    });
+    window.addEventListener('focus', checkVersion);
+    window.addEventListener('online', checkVersion);
+    window.setInterval(checkVersion, 5 * 60 * 1000);
+  } catch (_) { /* never break the storefront */ }
+})();
+/* === force-update stale shell guard end === */

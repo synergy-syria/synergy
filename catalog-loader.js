@@ -12,9 +12,18 @@
 //   no mid-session catalog swap.
 // - On a first visit (no cache) we wait up to 4s for the cloud copy, then
 //   fall back to the catalog embedded in the page.
+// - Build check (2026-12-16, stale tablet PWA): fetch sw.js with no-store;
+//   if the deployed worker version differs from this loader's build, ask
+//   the registration to update and reload ONCE with a cache-busting query
+//   so an installed app stuck on an old shell swaps to the new one.
+//   Guarded by sessionStorage + a timestamp: it can never loop, and it
+//   never runs offline or in rep/admin editing.
 (function () {
   'use strict';
   if (window.__synergyCloudCatalogPromise) return;
+
+  var BUILD = 'synergy-sw-v9';
+  window.__synergyBuild = BUILD;
 
   var SB_URL = 'https://bxnthcgjqmfsbclgnohc.supabase.co';
   var SB_KEY = 'sb_publishable_Uz4sLkMCZQACedWAHDoTmg_rSTxwt1e';
@@ -64,7 +73,7 @@
   var fresh = fetch(SB_URL + '/rest/v1/catalog_state?select=payload&id=eq.main', {
     method: 'GET',
     headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY },
-    cache: 'no-cache'
+    cache: 'no-store'
   })
     .then(function (response) {
       if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -94,4 +103,43 @@
         after(900, cached)
       ])
     : Promise.race([fresh, after(4000, null)]);
+
+  /* --- stale-shell escape hatch --- */
+  try {
+    if (navigator.onLine && /^https?:$/.test(window.location.protocol)) {
+      fetch('./sw.js', { cache: 'no-store' })
+        .then(function (r) { return r && r.ok ? r.text() : ''; })
+        .then(function (text) {
+          var m = /synergy-sw-v\d+/.exec(text || '');
+          if (!m || m[0] === BUILD) return;
+          var deployed = m[0];
+          /* A newer shell is deployed than the code now running:
+             update the worker, then reload once cache-busted. */
+          var key = 'synergy_force_update_' + deployed;
+          try {
+            var last = Number(window.sessionStorage.getItem(key) || 0);
+            if (Date.now() - last < 5 * 60 * 1000) return;
+            window.sessionStorage.setItem(key, String(Date.now()));
+          } catch (_) { return; }
+          var reload = function () {
+            try {
+              var url = new URL(window.location.href);
+              url.searchParams.set('u', deployed);
+              window.location.replace(url.toString());
+            } catch (_) { window.location.reload(); }
+          };
+          if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistration()
+              .then(function (reg) {
+                return reg ? reg.update().catch(function () {}) : null;
+              })
+              .catch(function () {})
+              .then(function () { window.setTimeout(reload, 800); });
+          } else {
+            reload();
+          }
+        })
+        .catch(function () {});
+    }
+  } catch (_) {}
 })();
