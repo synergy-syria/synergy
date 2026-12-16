@@ -5043,7 +5043,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-16.13';
+    const SITE_VERSION = '2026-12-16.14';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -11116,13 +11116,12 @@
     ];
 
     function repMode() {
+      /* URGENT 2026-12-16 «الغي بوضع الزبون بسرعة»: status button
+         ONLY when rep/admin mode is explicitly active. A saved
+         session alone must NOT show it in customer view. */
       try {
-        if (typeof isCustomerMode !== 'undefined' &&
-            isCustomerMode === false) return true;
-      } catch (_) {}
-      try {
-        return !!(localStorage.getItem('synergy_admin_session') ||
-          localStorage.getItem('synergy_supabase_admin_session_v1'));
+        return typeof isCustomerMode !== 'undefined' &&
+          isCustomerMode === false;
       } catch (_) { return false; }
     }
     function rate() {
@@ -11759,18 +11758,32 @@
           var existing = host.querySelector(
             ':scope > .synergy-status-btn');
           if (existing) {
-            if (existing.dataset.title === title) return;
+            if (existing.dataset.title === title) {
+              existing.style.cssText =
+                'display:inline-flex;align-items:center;' +
+                'justify-content:center;width:auto;max-width:100%;' +
+                'height:36px;min-height:36px;max-height:44px;' +
+                'margin:6px 0 2px;padding:4px 12px;' +
+                'white-space:nowrap;border:1px solid #128c4a;' +
+                'border-radius:999px;background:#e9f9ef;' +
+                'color:#063d1e;cursor:pointer;text-align:center;' +
+                'font-weight:700;font-size:0.82rem;line-height:1';
+              return;
+            }
             existing.remove();
           }
           var btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'synergy-status-btn';
           btn.textContent = '📸 صورة حالة واتساب';
-          btn.style.cssText = 'display:block;width:100%;' +
-            'min-height:48px;margin:8px 0 4px;padding:10px 12px;' +
-            'border:2px solid #128c4a;border-radius:14px;' +
+          btn.style.cssText = 'display:inline-flex;align-items:center;' +
+            'justify-content:center;width:auto;max-width:100%;' +
+            'height:36px;min-height:36px;max-height:44px;' +
+            'margin:6px 0 2px;padding:4px 12px;white-space:nowrap;' +
+            'border:1px solid #128c4a;border-radius:999px;' +
             'background:#e9f9ef;color:#063d1e;cursor:pointer;' +
-            'text-align:center;font-weight:900;font-size:0.98rem';
+            'text-align:center;font-weight:700;font-size:0.82rem;' +
+            'line-height:1';
           btn.dataset.title = title;
           btn.addEventListener('click', function (ev) {
             ev.preventDefault();
