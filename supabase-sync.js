@@ -5043,7 +5043,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-16.11';
+    const SITE_VERSION = '2026-12-16.12';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -11361,6 +11361,47 @@
       ctx.restore();
       return y + lines.length*(size+16);
     }
+    /* Owner 2026-12-16 «الخلفية البيضا كتير سيئة»: flood-fill
+       remove near-white background connected to image borders,
+       feathered alpha, so product floats on premium background
+       with no white rectangle. Interior whites untouched. */
+    function cutoutWhite(img, dw, dh) {
+      try {
+        var c = document.createElement('canvas');
+        c.width = Math.max(2, Math.round(dw));
+        c.height = Math.max(2, Math.round(dh));
+        var x2 = c.getContext('2d');
+        x2.drawImage(img, 0, 0, c.width, c.height);
+        var id = x2.getImageData(0, 0, c.width, c.height);
+        var d = id.data, w = c.width, h = c.height;
+        var seen = new Uint8Array(w * h), stack = [];
+        function light(i) {
+          var r=d[i],g=d[i+1],b=d[i+2];
+          var mn=Math.min(r,g,b), mx=Math.max(r,g,b);
+          return mn > 232 && (mx-mn) < 28;
+        }
+        function push(px,py){
+          if(px<0||py<0||px>=w||py>=h) return;
+          var idx=py*w+px;
+          if(seen[idx]) return;
+          if(!light(idx*4)) return;
+          seen[idx]=1; stack.push(idx);
+        }
+        for(var bx=0;bx<w;bx++){push(bx,0);push(bx,h-1);}
+        for(var by=0;by<h;by++){push(0,by);push(w-1,by);}
+        var removed=0;
+        while(stack.length){
+          var idx=stack.pop(); removed++;
+          var px=idx%w, py=(idx-px)/w, i=idx*4;
+          var mn=Math.min(d[i],d[i+1],d[i+2]);
+          d[i+3]=Math.max(0,Math.min(255,(248-mn)*14));
+          push(px+1,py);push(px-1,py);push(px,py+1);push(px,py-1);
+        }
+        if(removed < w*h*0.02 || removed > w*h*0.92) return null;
+        x2.putImageData(id,0,0);
+        return c;
+      } catch(_) { return null; }
+    }
     function drawPremiumProduct(ctx, W, img, top, height) {
       if (!img) return;
       var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
@@ -11373,7 +11414,7 @@
         var d = tc.getImageData(0,0,8,8).data;
         transparent = d[3] < 40 && d[28] < 40 && d[224] < 40 && d[252] < 40;
       } catch (_) {}
-      var maxW = transparent ? W-170 : W-260, maxH = height;
+      var maxW = W-170, maxH = height;
       var scale = Math.min(maxW/iw, maxH/ih);
       var dw = iw*scale, dh = ih*scale, x=(W-dw)/2, y=top+(height-dh)/2;
       /* glow behind */
@@ -11383,13 +11424,16 @@
       ctx.ellipse(W/2, top+height/2, 560, height/2+40, 0, 0, Math.PI*2); ctx.fill();
       ctx.save();
       ctx.shadowColor='rgba(0,0,0,0.7)'; ctx.shadowBlur=45; ctx.shadowOffsetY=26;
-      if (!transparent) {
-        ctx.fillStyle='#ffffff'; roundRect(ctx, x-26, y-26, dw+52, dh+52, 44); ctx.fill();
-        ctx.shadowBlur=0; ctx.shadowOffsetY=0;
-        ctx.lineWidth=7; ctx.strokeStyle='#ffb300';
-        roundRect(ctx, x-26, y-26, dw+52, dh+52, 44); ctx.stroke();
-        ctx.save(); roundRect(ctx, x, y, dw, dh, 30); ctx.clip();
+      var cut = transparent ? null : cutoutWhite(img, dw, dh);
+      if (cut) {
+        ctx.drawImage(cut, x, y, dw, dh);
+      } else if (!transparent) {
+        /* fallback only if white-removal unsafe: soft rounded mask */
+        ctx.save(); roundRect(ctx, x, y, dw, dh, 44); ctx.clip();
         ctx.drawImage(img, x, y, dw, dh); ctx.restore();
+        ctx.shadowBlur=0; ctx.shadowOffsetY=0;
+        ctx.lineWidth=5; ctx.strokeStyle='rgba(255,179,0,0.85)';
+        roundRect(ctx, x, y, dw, dh, 44); ctx.stroke();
       } else {
         ctx.drawImage(img, x, y, dw, dh);
       }
@@ -11700,8 +11744,20 @@
             t.closest('[class*="lightbox"],[id*="detail" i],' +
               '[class*="detail"],.modal') || t.parentNode;
           var host = t.parentNode;
-          if (!host || host.querySelector(
-              ':scope > .synergy-status-btn')) return;
+          if (!host) return;
+          /* Bug fix 2026-12-16 «كل عيادتهم كومبو»: cards/lightbox
+             DOM is reused for other products, so a button created
+             for combo stayed with its old closure and gave the
+             combo image for every product. Replace stale buttons
+             whose title no longer matches, and re-read the title
+             at click time below. Approved combo image ONLY when
+             current title is combo 44.5. */
+          var existing = host.querySelector(
+            ':scope > .synergy-status-btn');
+          if (existing) {
+            if (existing.dataset.title === title) return;
+            existing.remove();
+          }
           var btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'synergy-status-btn';
@@ -11711,14 +11767,25 @@
             'border:2px solid #128c4a;border-radius:14px;' +
             'background:#e9f9ef;color:#063d1e;cursor:pointer;' +
             'text-align:center;font-weight:900;font-size:0.98rem';
+          btn.dataset.title = title;
           btn.addEventListener('click', function (ev) {
             ev.preventDefault();
             ev.stopPropagation();
-            if (offer && offer.approvedImageUrl) {
-              makeStatusImage(offer, card, btn);
+            /* Re-read CURRENT product at click time — never trust
+               the closure from when the button was created. */
+            var curTitle = (t.textContent || '').trim() || title;
+            var curCard = t.closest('.product-card') ||
+              t.closest('[class*="lightbox"],[id*="detail" i],' +
+                '[class*="detail"],.modal') || card;
+            var curOffer = null;
+            OFFERS.forEach(function (o) {
+              if (!curOffer && o.match(curTitle)) curOffer = o;
+            });
+            if (curOffer && curOffer.approvedImageUrl) {
+              makeStatusImage(curOffer, curCard, btn);
             } else {
-              makeProductStatus(productForTitle(title), title,
-                card, btn);
+              makeProductStatus(productForTitle(curTitle), curTitle,
+                curCard, btn);
             }
           });
           var anchor = host.querySelector(
