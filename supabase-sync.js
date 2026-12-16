@@ -5043,7 +5043,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-16.14';
+    const SITE_VERSION = '2026-12-16.15';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -11843,3 +11843,41 @@
   } catch (_) { /* never break the storefront */ }
 })();
 /* === WhatsApp status offer image end === */
+
+/* === Mentos watermelon HD image (owner approved 2026-12-16) ===
+   Enhanced same product photo, no details changed. Hosted as b64
+   in repo (Pages workflow does not copy new assets); fetched once,
+   swapped for product 152_0 old image wherever rendered. */
+(function () {
+  try {
+    var OLD = '1e6e4ef47165d4ad.webp';
+    var url = 'https://raw.githubusercontent.com/' +
+      'essa332211-source/synergy-catalog-site/main/' +
+      'product-images/mentos-watermelon-hd.webp.b64.txt';
+    var blobUrl = null;
+    function swap() {
+      if (!blobUrl) return;
+      document.querySelectorAll('img').forEach(function (img) {
+        var src = img.getAttribute('src') || '';
+        if (src.indexOf(OLD) !== -1) img.src = blobUrl;
+      });
+    }
+    fetch(url, { cache: 'no-store' }).then(function (r) {
+      return r.text();
+    }).then(function (b64) {
+      var bin = atob(b64.replace(/\s+/g, ''));
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      blobUrl = URL.createObjectURL(
+        new Blob([bytes], { type: 'image/webp' }));
+      swap();
+      if (window.MutationObserver && document.body) {
+        new MutationObserver(swap).observe(document.body, {
+          childList: true, subtree: true,
+          attributes: true, attributeFilter: ['src']
+        });
+      }
+      window.setInterval(swap, 3000);
+    }).catch(function () {});
+  } catch (_) {}
+})();
