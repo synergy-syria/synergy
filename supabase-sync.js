@@ -242,8 +242,25 @@
     if (!Array.isArray(products)) return false;
     let changed = false;
     products.forEach(p => {
-      if (!p || (p.id !== '118_0' && p.id !== '118_1')) return;
-      if (!String(p.name || '').includes('بيكتول')) return;
+      if (!p || !String(p.name || '').includes('بيكتول')) return;
+      /* رأس بيكتول (114_*): box holds 24 sachets (owner
+         2026-12-16 «زبط البيكتول العلبة 24»). Lemon/mint had
+         piecesBox/customBoxQty = 18 (carton count) in cloud.
+         Pack text already says العلبة: 24 ظرف; prices/names
+         untouched. */
+      if (p.id === '114_0' || p.id === '114_1' ||
+          p.id === '114_2' || p.id === '114_3') {
+        const before = JSON.stringify([p.piecesBox, p.customBoxQty,
+          p.minSaleQty]);
+        p.piecesBox = 24;
+        p.customBoxQty = 24;
+        p.minSaleQty = 24;
+        if (!p.minSaleNote) p.minSaleNote = '24 قطعة';
+        if (JSON.stringify([p.piecesBox, p.customBoxQty,
+          p.minSaleQty]) !== before) changed = true;
+        return;
+      }
+      if (p.id !== '118_0' && p.id !== '118_1') return;
       const before = JSON.stringify([p.name, p.pack, p.customBoxQty,
         p.customBoxPriceUSD, p.unitPriceUSD]);
       p.name = String(p.name).replace('38 ظرف', '24 ظرف');
@@ -10254,7 +10271,8 @@
       var h = 0;
       var str = products.map(function (p) {
         return p ? [p.id, p.isHidden ? 1 : 0, p.name,
-          p.unitPriceUSD, p.customBoxPriceUSD].join('|') : '';
+          p.unitPriceUSD, p.customBoxPriceUSD, p.piecesBox,
+          p.customBoxQty, p.pack].join('|') : '';
       }).join(';');
       for (var i = 0; i < str.length; i++) {
         h = ((h << 5) - h + str.charCodeAt(i)) | 0;
@@ -10428,7 +10446,7 @@
    timestamp guarded: never loops, never runs offline. */
 (function () {
   try {
-    var BUILD = 'synergy-sw-v10';
+    var BUILD = 'synergy-sw-v11';
     window.__synergyBuild = BUILD;
     var checking = false;
     function checkVersion() {
