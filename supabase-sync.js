@@ -5043,7 +5043,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-16.18';
+    const SITE_VERSION = '2026-12-16.19';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -11882,7 +11882,7 @@
   } catch (_) {}
 })();
 
-/* === Enhanced product images batch1+2+3 (owner approved 2026-12-16) ===
+/* === Enhanced product images batch1+2+3+4 (owner approved 2026-12-16) ===
    Same product photos, higher resolution, no details changed.
    Lazy: each HD file fetched only when its old image is on page. */
 (function () {
@@ -11897,7 +11897,9 @@
       '3dbf019356247528.webp': 'hd-1795183324939_1.webp.b64.txt',
       'c1a41a80e957e0ea.webp': 'hd-79_0.webp.b64.txt',
       'b091cf374050ca1e.webp': 'hd-138_0_1.webp.b64.txt',
-      '0d86b525de2e29de.webp': 'hd-1796647101160.webp.b64.txt'
+      '0d86b525de2e29de.webp': 'hd-1796647101160.webp.b64.txt',
+      '2dfebcc2f8b207f2.webp': 'hd-81_1.webp.b64.txt',
+      'fbcdcc1b6433638f.webp': 'hd-1793059300196.webp.b64.txt'
     };
     var BASE = 'https://raw.githubusercontent.com/' +
       'essa332211-source/synergy-catalog-site/main/product-images/';
