@@ -10100,12 +10100,18 @@
       var normal = box * r;
       var effective = box * 10 / 12 * r;
       var saving = 2 * box * r;
+      var pieceNormal = normal / 24;
+      var pieceEffective = effective / 24;
       return '<div style="font-weight:900;font-size:0.98rem;' +
         'line-height:1.5">🎁 عرض: 10 علب + 2 مجانًا</div>' +
         '<div style="font-size:0.84rem;line-height:1.6;' +
         'font-weight:700">وفّر ' + fmt(saving) +
         ' ل.س — العلبة بتوقف عليك ' + fmt(effective) +
-        ' بدل ' + fmt(normal) + ' · بلا حسم نقدي</div>';
+        ' بدل ' + fmt(normal) + '</div>' +
+        '<div style="font-size:0.84rem;line-height:1.6;' +
+        'font-weight:700">والقطعة بتوقف عليك ' +
+        fmt(pieceEffective) + ' بدل ' + fmt(pieceNormal) +
+        ' ل.س · بلا حسم نقدي</div>';
     }
     function badgeFor(titleEl, card) {
       var parent = titleEl.parentNode;
