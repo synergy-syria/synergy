@@ -5043,7 +5043,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-16.5';
+    const SITE_VERSION = '2026-12-16.6';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
