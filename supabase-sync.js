@@ -10051,3 +10051,147 @@
   } catch (_) { /* never break the storefront */ }
 })();
 /* === multi-word search + invoice preview sync end === */
+
+/* === combo offer badge + first product (owner 2026-12-16) ===
+   إيتي كومبو 44.5غ: «10 علب + 2 مجانًا», adopted by عيسى.
+   - Attractive in-flow offer strip under the combo title (card
+     and detail), showing the saving computed from the live box
+     price and exchange rate. Nothing floating, no price/name
+     changes, idempotent.
+   - Combo card moves to first position in the default
+     all-products view only (empty search, default sort, full
+     grid). Search/filter/sort choices are never overridden.
+   Reversible: delete this block. */
+(function () {
+  'use strict';
+  try {
+    if (window.__synergyComboOffer) return;
+    window.__synergyComboOffer = true;
+
+    function isComboTitle(text) {
+      return !!text && text.indexOf('كومبو') !== -1 &&
+        text.indexOf('44.5') !== -1;
+    }
+    function rate() {
+      try {
+        if (typeof exchangeRate !== 'undefined' &&
+            Number(exchangeRate) > 0) return Number(exchangeRate);
+      } catch (_) {}
+      var inp = document.getElementById('exchangeRateInput');
+      var v = inp ? Number(inp.value) : 0;
+      return v > 0 ? v : 15900;
+    }
+    function boxUsd(card) {
+      var text = (card && card.textContent) || '';
+      var found = text.match(/\$\s*([0-9]+(?:\.[0-9]+)?)/g) || [];
+      var max = 0;
+      found.forEach(function (m) {
+        var n = Number(m.replace(/[^0-9.]/g, ''));
+        if (n > max) max = n;
+      });
+      return max > 0 ? max : 8.62;
+    }
+    function fmt(n) {
+      return Math.round(n).toLocaleString('en-US');
+    }
+    function offerHtml(card) {
+      var box = boxUsd(card);
+      var r = rate();
+      var normal = box * r;
+      var effective = box * 10 / 12 * r;
+      var saving = 2 * box * r;
+      return '<div style="font-weight:900;font-size:0.98rem;' +
+        'line-height:1.5">🎁 عرض: 10 علب + 2 مجانًا</div>' +
+        '<div style="font-size:0.84rem;line-height:1.6;' +
+        'font-weight:700">وفّر ' + fmt(saving) +
+        ' ل.س — العلبة بتوقف عليك ' + fmt(effective) +
+        ' بدل ' + fmt(normal) + ' · بلا حسم نقدي</div>';
+    }
+    function badgeFor(titleEl, card) {
+      var parent = titleEl.parentNode;
+      if (!parent) return;
+      var existing = parent.querySelector(
+        ':scope > .synergy-combo-offer');
+      var html = offerHtml(card || parent);
+      if (!existing) {
+        existing = document.createElement('div');
+        existing.className = 'synergy-combo-offer';
+        existing.style.cssText =
+          'margin:8px 0 4px;padding:10px 12px;border-radius:14px;' +
+          'background:linear-gradient(135deg,#ff8a00,#e65100);' +
+          'color:#fff;text-align:center;' +
+          'box-shadow:0 4px 14px rgba(230,81,0,0.35)';
+        parent.insertBefore(existing, titleEl.nextSibling);
+      }
+      if (existing.innerHTML !== html) existing.innerHTML = html;
+    }
+
+    var defaultSort = null;
+    function isDefaultView(grid) {
+      var search = document.getElementById('searchInput');
+      if (search && search.value.trim()) return false;
+      var sort = document.querySelector('.sort-select');
+      if (sort) {
+        if (defaultSort === null) defaultSort = sort.value;
+        if (sort.value !== defaultSort) return false;
+      }
+      // Full grid only: a filtered/company view shows far fewer.
+      return grid.querySelectorAll('.product-card').length > 50;
+    }
+
+    function apply() {
+      try {
+        var grid = document.getElementById('productsGrid');
+        var comboCard = null;
+        if (grid) {
+          var cards = grid.querySelectorAll('.product-card');
+          for (var i = 0; i < cards.length; i++) {
+            var t = cards[i].querySelector('.card-title');
+            if (t && isComboTitle(t.textContent)) {
+              comboCard = cards[i];
+              badgeFor(t, cards[i]);
+              break;
+            }
+          }
+          if (comboCard && isDefaultView(grid)) {
+            var first = grid.querySelector('.product-card');
+            if (first && first !== comboCard) {
+              grid.insertBefore(comboCard, first);
+            }
+          }
+        }
+        // Detail/lightbox title outside the grid gets the strip too.
+        var titles = document.querySelectorAll('.card-title');
+        titles.forEach(function (t) {
+          if (isComboTitle(t.textContent) &&
+              (!grid || !grid.contains(t))) {
+            badgeFor(t, t.closest('.product-card') || t.parentNode);
+          }
+        });
+      } catch (_) { /* never break the storefront */ }
+    }
+
+    var timer = null;
+    function schedule() {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(apply, 120);
+    }
+    function start() {
+      apply();
+      try {
+        if (window.MutationObserver && document.body) {
+          new MutationObserver(schedule).observe(document.body, {
+            childList: true, subtree: true
+          });
+        }
+      } catch (_) {}
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', start);
+    } else {
+      start();
+    }
+    window.__synergyComboOfferApply = apply;
+  } catch (_) { /* never break the storefront */ }
+})();
+/* === combo offer badge + first product end === */
