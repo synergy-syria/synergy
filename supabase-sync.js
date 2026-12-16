@@ -5043,7 +5043,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-16.9';
+    const SITE_VERSION = '2026-12-16.10';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -11345,20 +11345,8 @@
       ctx.restore();
     }
     function premiumFooter(ctx, W, H) {
-      ctx.save(); ctx.textAlign='center'; ctx.direction='rtl';
-      var fg = ctx.createLinearGradient(0, H-215, 0, H-45);
-      fg.addColorStop(0,'#ff9500'); fg.addColorStop(1,'#f06400');
-      ctx.shadowColor='rgba(0,0,0,0.55)'; ctx.shadowBlur=24; ctx.shadowOffsetY=8;
-      ctx.fillStyle=fg; roundRect(ctx, 70, H-215, W-140, 160, 80); ctx.fill();
-      ctx.shadowBlur=0; ctx.shadowOffsetY=0;
-      ctx.lineWidth=5; ctx.strokeStyle='#ffe082';
-      roundRect(ctx, 70, H-215, W-140, 160, 80); ctx.stroke();
-      /* Owner 2026-12-16 «شيل الرقم»: no phone number on
-         status images — footer text only. */
-      ctx.fillStyle='#ffffff'; ctx.font='900 84px Arial, sans-serif';
-      ctx.shadowColor='rgba(0,0,0,0.4)'; ctx.shadowBlur=8; ctx.shadowOffsetY=4;
-      ctx.fillText('للطلبات واتساب', W/2, H-112);
-      ctx.restore();
+      /* Owner 2026-12-16 «بلا هل جملة»: no footer sentence
+         on status images at all. */
     }
     function pricePanel(ctx, W, y, rows) {
       ctx.save(); ctx.textAlign='center'; ctx.direction='rtl';
@@ -11409,7 +11397,7 @@
           color: '#c8e6c9' });
       }
       var panelH = 78 + rows.length * 104;
-      var panelY = H - 255 - panelH;
+      var panelY = H - 80 - panelH;
       drawPremiumProduct(ctx, W, productImg, imgTop,
         panelY - imgTop - 36);
       if (rows.length) pricePanel(ctx, W, panelY, rows);
@@ -11433,7 +11421,7 @@
                 .replace(/[^a-zA-Z0-9_-]/g, ''),
               headline: title,
               offerLine: '', /* بلا أسعار */
-              note: 'للطلبات واتساب'
+              note: ''
             };
             resolve(shareBlob(blob, pseudo, 'png'));
           }, 'image/png');
@@ -11503,7 +11491,7 @@
               files: [file],
               title: offer.headline + ' — سينرجي للتوزيع',
               text: offer.headline + ': ' + offer.offerLine +
-                ' · ' + offer.note + ' · للطلبات واتساب'
+                (offer.note ? ' · ' + offer.note : '')
             }).then(function () { resolve(true); })
               .catch(function () { resolve(false); });
             return;
@@ -11534,7 +11522,7 @@
           files: [file],
           title: offer.headline + ' — سينرجي للتوزيع',
           text: offer.headline + ': ' + offer.offerLine +
-            ' · ' + offer.note + ' · للطلبات واتساب'
+            (offer.note ? ' · ' + offer.note : '')
         }).then(function () { return true; })
           .catch(function () { return false; });
       }
