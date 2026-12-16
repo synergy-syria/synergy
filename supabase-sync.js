@@ -10379,6 +10379,13 @@
     function applyProducts(products) {
       if (!Array.isArray(products) || !products.length) return false;
       if (repEditing()) return false;
+      /* بيكتول/داريلو returned from hiding by owner; cloud flag
+         lags, normalize so hidden count agrees on all devices. */
+      products.forEach(function (p) {
+        if (p && (String(p.id) === '114_2' ||
+            String(p.id) === '114_3' ||
+            String(p.id) === '1795526297792')) p.isHidden = false;
+      });
       try {
         if (typeof window.__synergyFixLargePectolBox === 'function') {
           window.__synergyFixLargePectolBox(products);
