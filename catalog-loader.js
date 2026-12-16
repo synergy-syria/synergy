@@ -22,7 +22,10 @@
   'use strict';
   if (window.__synergyCloudCatalogPromise) return;
 
-  var BUILD = 'synergy-sw-v13';
+  /* MUST match VERSION in sw.js, bump both together. A stale BUILD
+     here makes every new session reload once (owner 2026-12-16:
+     «عم يطول الموقع ليفتح» — BUILD was v13 vs deployed v33). */
+  var BUILD = 'synergy-sw-v33';
   window.__synergyBuild = BUILD;
 
   var SB_URL = 'https://bxnthcgjqmfsbclgnohc.supabase.co';
@@ -100,7 +103,7 @@
   window.__synergyCloudCatalogPromise = cached
     ? Promise.race([
         fresh.then(function (products) { return products || cached; }),
-        after(900, cached)
+        after(450, cached)
       ])
     : Promise.race([fresh, after(4000, null)]);
 
