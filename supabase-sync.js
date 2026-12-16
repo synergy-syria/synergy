@@ -5043,7 +5043,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-16.10';
+    const SITE_VERSION = '2026-12-16.11';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -11233,46 +11233,113 @@
        dark-green/orange swoosh, gold title, glowing product,
        orange price badge, green footer. Product image itself
        is drawn contain, never cropped/redrawn/altered. */
+    var statusTheme = null;
+    var STATUS_THEMES = [
+      { dark:'#021f0e', mid:'#064d24', light:'#0e6b34', a:'#ff6a00', b:'#ffc400' },
+      { dark:'#020617', mid:'#0b2447', light:'#19376d', a:'#f59e0b', b:'#fde68a' },
+      { dark:'#1e0533', mid:'#4c1d95', light:'#7c3aed', a:'#ec4899', b:'#f9a8d4' },
+      { dark:'#022c2c', mid:'#065f5b', light:'#0d9488', a:'#22d3ee', b:'#a5f3fc' },
+      { dark:'#2b0606', mid:'#7f1d1d', light:'#b91c1c', a:'#f59e0b', b:'#fde68a' },
+      { dark:'#000000', mid:'#171717', light:'#404040', a:'#d4af37', b:'#fff3b0' },
+      { dark:'#0c1a3a', mid:'#1d4ed8', light:'#38bdf8', a:'#fb923c', b:'#ffedd5' },
+      { dark:'#2e1065', mid:'#6d28d9', light:'#a855f7', a:'#facc15', b:'#fef9c3' },
+      { dark:'#052e16', mid:'#166534', light:'#22c55e', a:'#facc15', b:'#fef08a' },
+      { dark:'#331407', mid:'#9a3412', light:'#ea580c', a:'#fde68a', b:'#fff7ed' }
+    ];
     function premiumBg(ctx, W, H) {
-      var g = ctx.createRadialGradient(W/2, H*0.42, 120, W/2, H*0.5, H*0.75);
-      g.addColorStop(0, '#0e6b34'); g.addColorStop(0.45, '#064d24');
-      g.addColorStop(1, '#021f0e');
+      /* Owner 2026-12-16 «خلفيات عشوائية»: a fresh premium
+         background theme + pattern on every generation.
+         Product image itself is never altered. */
+      var th = STATUS_THEMES[Math.floor(Math.random()*STATUS_THEMES.length)];
+      statusTheme = th;
+      var pattern = Math.floor(Math.random()*5);
+      var g = ctx.createRadialGradient(W/2, H*0.42, 120, W/2, H*0.5, H*0.78);
+      g.addColorStop(0, th.light); g.addColorStop(0.45, th.mid);
+      g.addColorStop(1, th.dark);
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-      /* orange/gold swooshes */
-      function swoosh(y, flip, alpha) {
-        ctx.save(); ctx.globalAlpha = alpha;
-        var sg = ctx.createLinearGradient(0, y, W, y + 420*flip);
-        sg.addColorStop(0, '#ff6a00'); sg.addColorStop(0.6, '#ff9500');
-        sg.addColorStop(1, '#ffc400');
-        ctx.fillStyle = sg; ctx.beginPath();
-        ctx.moveTo(-80, y);
-        ctx.bezierCurveTo(W*0.35, y - 260*flip, W*0.72, y + 240*flip, W+80, y - 180*flip);
-        ctx.lineTo(W+80, y - 40*flip);
-        ctx.bezierCurveTo(W*0.7, y + 330*flip, W*0.32, y - 120*flip, -80, y + 150*flip);
-        ctx.closePath(); ctx.fill(); ctx.restore();
+      function accentGrad(x0,y0,x1,y1){
+        var sg = ctx.createLinearGradient(x0,y0,x1,y1);
+        sg.addColorStop(0, th.a); sg.addColorStop(1, th.b); return sg;
       }
-      swoosh(120, 1, 0.95); swoosh(40, 1, 0.35);
-      swoosh(H - 60, -1, 0.95); swoosh(H + 30, -1, 0.35);
-      /* sparkles */
-      ctx.save(); ctx.fillStyle = 'rgba(255,213,79,0.85)';
-      [[150,420,7],[930,520,9],[870,300,5],[210,1120,6],[950,1180,7],[120,760,5],[900,900,5]].forEach(function(sp){
-        ctx.beginPath(); ctx.arc(sp[0], sp[1], sp[2], 0, Math.PI*2); ctx.fill();
-      }); ctx.restore();
+      if (pattern === 0) { /* swooshes */
+        [120,40].concat([H-60,H+30]).forEach(function(y,i){
+          var flip = y > H/2 ? -1 : 1;
+          ctx.save(); ctx.globalAlpha = i%2 ? 0.35 : 0.95;
+          ctx.fillStyle = accentGrad(0,y,W,y+420*flip);
+          ctx.beginPath(); ctx.moveTo(-80,y);
+          ctx.bezierCurveTo(W*0.35,y-260*flip,W*0.72,y+240*flip,W+80,y-180*flip);
+          ctx.lineTo(W+80,y-40*flip);
+          ctx.bezierCurveTo(W*0.7,y+330*flip,W*0.32,y-120*flip,-80,y+150*flip);
+          ctx.closePath(); ctx.fill(); ctx.restore();
+        });
+      } else if (pattern === 1) { /* rings */
+        for (var i=0;i<9;i++){
+          ctx.save(); ctx.globalAlpha = 0.16 + Math.random()*0.25;
+          ctx.lineWidth = 14 + Math.random()*46;
+          ctx.strokeStyle = accentGrad(0,0,W,H);
+          ctx.beginPath();
+          ctx.arc(Math.random()*W, Math.random()*H, 120+Math.random()*420, 0, Math.PI*2);
+          ctx.stroke(); ctx.restore();
+        }
+      } else if (pattern === 2) { /* rays */
+        ctx.save(); ctx.translate(W/2,H*0.52);
+        for (var r=0;r<24;r++){
+          ctx.save(); ctx.rotate(r*Math.PI/12);
+          ctx.globalAlpha = r%2 ? 0.05 : 0.13;
+          ctx.fillStyle = th.b;
+          ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(H,-70); ctx.lineTo(H,70);
+          ctx.closePath(); ctx.fill(); ctx.restore();
+        }
+        ctx.restore();
+      } else if (pattern === 3) { /* dots + waves */
+        ctx.save();
+        for (var dx=60;dx<W;dx+=110) for (var dy=80;dy<H;dy+=110){
+          ctx.globalAlpha = 0.10 + ((dx+dy)%3)*0.05;
+          ctx.fillStyle = th.b;
+          ctx.beginPath(); ctx.arc(dx,dy,9,0,Math.PI*2); ctx.fill();
+        }
+        ctx.restore();
+        [180,H-180].forEach(function(y){
+          ctx.save(); ctx.globalAlpha=0.85; ctx.lineWidth=34;
+          ctx.strokeStyle=accentGrad(0,y,W,y);
+          ctx.beginPath(); ctx.moveTo(-60,y);
+          for (var x=0;x<=W+120;x+=120)
+            ctx.quadraticCurveTo(x+60,y-90,x+120,y);
+          ctx.stroke(); ctx.restore();
+        });
+      } else { /* diagonal bands */
+        ctx.save(); ctx.translate(W/2,H/2); ctx.rotate(-0.5);
+        for (var b=-8;b<9;b++){
+          ctx.globalAlpha = b%2 ? 0.07 : 0.16;
+          ctx.fillStyle = accentGrad(-W,0,W,0);
+          ctx.fillRect(-W, b*190, W*2, 92);
+        }
+        ctx.restore();
+      }
+      /* sparkles, random places */
+      ctx.save(); ctx.fillStyle = th.b;
+      for (var sp=0;sp<26;sp++){
+        ctx.globalAlpha = 0.35 + Math.random()*0.6;
+        ctx.beginPath();
+        ctx.arc(Math.random()*W, Math.random()*H, 3+Math.random()*7, 0, Math.PI*2);
+        ctx.fill();
+      }
+      ctx.restore();
       /* floor glow */
       var fg = ctx.createRadialGradient(W/2, 1330, 40, W/2, 1330, 520);
-      fg.addColorStop(0, 'rgba(255,149,0,0.55)');
-      fg.addColorStop(1, 'rgba(255,149,0,0)');
-      ctx.fillStyle = fg;
+      fg.addColorStop(0, th.a); fg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.save(); ctx.globalAlpha=0.5; ctx.fillStyle = fg;
       ctx.beginPath(); ctx.ellipse(W/2, 1330, 520, 130, 0, 0, Math.PI*2); ctx.fill();
+      ctx.restore();
     }
     function premiumHeader(ctx, W) {
       ctx.save(); ctx.textAlign='center'; ctx.direction='rtl';
       var hg = ctx.createLinearGradient(0, 55, 0, 205);
-      hg.addColorStop(0, '#0a5c2e'); hg.addColorStop(1, '#043d1c');
+      hg.addColorStop(0, statusTheme ? statusTheme.mid : '#0a5c2e'); hg.addColorStop(1, statusTheme ? statusTheme.dark : '#043d1c');
       ctx.shadowColor='rgba(0,0,0,0.55)'; ctx.shadowBlur=24; ctx.shadowOffsetY=10;
       ctx.fillStyle=hg; roundRect(ctx, W/2-360, 55, 720, 150, 75); ctx.fill();
       ctx.shadowBlur=0; ctx.shadowOffsetY=0;
-      ctx.lineWidth=5; ctx.strokeStyle='#ffb300';
+      ctx.lineWidth=5; ctx.strokeStyle=statusTheme ? statusTheme.b : '#ffb300';
       roundRect(ctx, W/2-360, 55, 720, 150, 75); ctx.stroke();
       ctx.fillStyle='#ffffff'; ctx.font='900 88px Arial, sans-serif';
       ctx.fillText('سينرجي للتوزيع', W/2, 162);
