@@ -5043,7 +5043,7 @@
        owner may need to confirm on his phone (date.sequence).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-16.7';
+    const SITE_VERSION = '2026-12-16.8';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -11229,79 +11229,192 @@
       if (line) lines.push(line);
       return lines.slice(0, maxLines);
     }
+
+    /* Premium فخامة style matching approved combo status image:
+       dark-green/orange swoosh, gold title, glowing product,
+       orange price badge, green footer. Product image itself
+       is drawn contain, never cropped/redrawn/altered. */
+    function premiumBg(ctx, W, H) {
+      var g = ctx.createRadialGradient(W/2, H*0.42, 120, W/2, H*0.5, H*0.75);
+      g.addColorStop(0, '#0e6b34'); g.addColorStop(0.45, '#064d24');
+      g.addColorStop(1, '#021f0e');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      /* orange/gold swooshes */
+      function swoosh(y, flip, alpha) {
+        ctx.save(); ctx.globalAlpha = alpha;
+        var sg = ctx.createLinearGradient(0, y, W, y + 420*flip);
+        sg.addColorStop(0, '#ff6a00'); sg.addColorStop(0.6, '#ff9500');
+        sg.addColorStop(1, '#ffc400');
+        ctx.fillStyle = sg; ctx.beginPath();
+        ctx.moveTo(-80, y);
+        ctx.bezierCurveTo(W*0.35, y - 260*flip, W*0.72, y + 240*flip, W+80, y - 180*flip);
+        ctx.lineTo(W+80, y - 40*flip);
+        ctx.bezierCurveTo(W*0.7, y + 330*flip, W*0.32, y - 120*flip, -80, y + 150*flip);
+        ctx.closePath(); ctx.fill(); ctx.restore();
+      }
+      swoosh(120, 1, 0.95); swoosh(40, 1, 0.35);
+      swoosh(H - 60, -1, 0.95); swoosh(H + 30, -1, 0.35);
+      /* sparkles */
+      ctx.save(); ctx.fillStyle = 'rgba(255,213,79,0.85)';
+      [[150,420,7],[930,520,9],[870,300,5],[210,1120,6],[950,1180,7],[120,760,5],[900,900,5]].forEach(function(sp){
+        ctx.beginPath(); ctx.arc(sp[0], sp[1], sp[2], 0, Math.PI*2); ctx.fill();
+      }); ctx.restore();
+      /* floor glow */
+      var fg = ctx.createRadialGradient(W/2, 1330, 40, W/2, 1330, 520);
+      fg.addColorStop(0, 'rgba(255,149,0,0.55)');
+      fg.addColorStop(1, 'rgba(255,149,0,0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath(); ctx.ellipse(W/2, 1330, 520, 130, 0, 0, Math.PI*2); ctx.fill();
+    }
+    function premiumHeader(ctx, W) {
+      ctx.save(); ctx.textAlign='center'; ctx.direction='rtl';
+      var hg = ctx.createLinearGradient(0, 55, 0, 205);
+      hg.addColorStop(0, '#0a5c2e'); hg.addColorStop(1, '#043d1c');
+      ctx.shadowColor='rgba(0,0,0,0.55)'; ctx.shadowBlur=24; ctx.shadowOffsetY=10;
+      ctx.fillStyle=hg; roundRect(ctx, W/2-360, 55, 720, 150, 75); ctx.fill();
+      ctx.shadowBlur=0; ctx.shadowOffsetY=0;
+      ctx.lineWidth=5; ctx.strokeStyle='#ffb300';
+      roundRect(ctx, W/2-360, 55, 720, 150, 75); ctx.stroke();
+      ctx.fillStyle='#ffffff'; ctx.font='900 88px Arial, sans-serif';
+      ctx.fillText('سينرجي للتوزيع', W/2, 162);
+      ctx.restore();
+    }
+    function goldTitle(ctx, W, lines, size, y) {
+      ctx.save(); ctx.textAlign='center'; ctx.direction='rtl';
+      lines.forEach(function(l, i){
+        var ty = y + i*(size+16);
+        ctx.font='900 '+size+'px Arial, sans-serif';
+        ctx.shadowColor='rgba(0,0,0,0.65)'; ctx.shadowBlur=18; ctx.shadowOffsetY=8;
+        ctx.lineWidth=Math.max(6, size/9); ctx.strokeStyle='#3d1e00';
+        ctx.strokeText(l, W/2, ty);
+        var tg = ctx.createLinearGradient(0, ty-size, 0, ty+10);
+        tg.addColorStop(0,'#fff3b0'); tg.addColorStop(0.45,'#ffd54d');
+        tg.addColorStop(1,'#ff8f00');
+        ctx.fillStyle=tg; ctx.fillText(l, W/2, ty);
+      });
+      ctx.restore();
+      return y + lines.length*(size+16);
+    }
+    function drawPremiumProduct(ctx, W, img, top, height) {
+      if (!img) return;
+      var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+      if (!iw || !ih) return;
+      /* transparent corners -> float product; opaque -> gold frame */
+      var transparent = false;
+      try {
+        var t = document.createElement('canvas'); t.width=8; t.height=8;
+        var tc = t.getContext('2d'); tc.drawImage(img,0,0,8,8);
+        var d = tc.getImageData(0,0,8,8).data;
+        transparent = d[3] < 40 && d[28] < 40 && d[224] < 40 && d[252] < 40;
+      } catch (_) {}
+      var maxW = transparent ? W-170 : W-260, maxH = height;
+      var scale = Math.min(maxW/iw, maxH/ih);
+      var dw = iw*scale, dh = ih*scale, x=(W-dw)/2, y=top+(height-dh)/2;
+      /* glow behind */
+      var gg = ctx.createRadialGradient(W/2, top+height/2, 60, W/2, top+height/2, 560);
+      gg.addColorStop(0,'rgba(255,193,7,0.5)'); gg.addColorStop(1,'rgba(255,193,7,0)');
+      ctx.fillStyle=gg; ctx.beginPath();
+      ctx.ellipse(W/2, top+height/2, 560, height/2+40, 0, 0, Math.PI*2); ctx.fill();
+      ctx.save();
+      ctx.shadowColor='rgba(0,0,0,0.7)'; ctx.shadowBlur=45; ctx.shadowOffsetY=26;
+      if (!transparent) {
+        ctx.fillStyle='#ffffff'; roundRect(ctx, x-26, y-26, dw+52, dh+52, 44); ctx.fill();
+        ctx.shadowBlur=0; ctx.shadowOffsetY=0;
+        ctx.lineWidth=7; ctx.strokeStyle='#ffb300';
+        roundRect(ctx, x-26, y-26, dw+52, dh+52, 44); ctx.stroke();
+        ctx.save(); roundRect(ctx, x, y, dw, dh, 30); ctx.clip();
+        ctx.drawImage(img, x, y, dw, dh); ctx.restore();
+      } else {
+        ctx.drawImage(img, x, y, dw, dh);
+      }
+      ctx.restore();
+    }
+    function priceBadge(ctx, x, y, r, big, small) {
+      ctx.save(); ctx.textAlign='center'; ctx.direction='rtl';
+      ctx.shadowColor='rgba(0,0,0,0.55)'; ctx.shadowBlur=26; ctx.shadowOffsetY=12;
+      var bg = ctx.createRadialGradient(x-r*0.35, y-r*0.4, 20, x, y, r);
+      bg.addColorStop(0,'#ffb300'); bg.addColorStop(0.6,'#ff8a00'); bg.addColorStop(1,'#e65100');
+      ctx.fillStyle=bg; ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+      ctx.shadowBlur=0; ctx.shadowOffsetY=0;
+      ctx.lineWidth=6; ctx.strokeStyle='#fff3b0'; ctx.setLineDash([14,10]);
+      ctx.beginPath(); ctx.arc(x,y,r-16,0,Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle='#ffffff'; ctx.font='900 54px Arial, sans-serif';
+      ctx.fillText(small, x, y-r*0.28);
+      ctx.font='900 92px Arial, sans-serif';
+      ctx.shadowColor='rgba(0,0,0,0.45)'; ctx.shadowBlur=10; ctx.shadowOffsetY=5;
+      ctx.fillText(big, x, y+r*0.32);
+      ctx.restore();
+    }
+    function premiumFooter(ctx, W, H) {
+      ctx.save(); ctx.textAlign='center'; ctx.direction='rtl';
+      var fg = ctx.createLinearGradient(0, H-215, 0, H-45);
+      fg.addColorStop(0,'#ff9500'); fg.addColorStop(1,'#f06400');
+      ctx.shadowColor='rgba(0,0,0,0.55)'; ctx.shadowBlur=24; ctx.shadowOffsetY=8;
+      ctx.fillStyle=fg; roundRect(ctx, 70, H-215, W-140, 160, 80); ctx.fill();
+      ctx.shadowBlur=0; ctx.shadowOffsetY=0;
+      ctx.lineWidth=5; ctx.strokeStyle='#ffe082';
+      roundRect(ctx, 70, H-215, W-140, 160, 80); ctx.stroke();
+      ctx.fillStyle='#ffffff'; ctx.font='900 58px Arial, sans-serif';
+      ctx.fillText('للطلبات', W/2, H-148);
+      ctx.font='900 92px Arial, sans-serif'; ctx.direction='ltr';
+      ctx.shadowColor='rgba(0,0,0,0.4)'; ctx.shadowBlur=8; ctx.shadowOffsetY=4;
+      ctx.fillText(ORDERS_PHONE, W/2, H-62);
+      ctx.restore();
+    }
+    function pricePanel(ctx, W, y, rows) {
+      ctx.save(); ctx.textAlign='center'; ctx.direction='rtl';
+      var h = 78 + rows.length*104;
+      var pg = ctx.createLinearGradient(0, y, 0, y+h);
+      pg.addColorStop(0,'#075e2c'); pg.addColorStop(1,'#033d1b');
+      ctx.shadowColor='rgba(0,0,0,0.55)'; ctx.shadowBlur=26; ctx.shadowOffsetY=12;
+      ctx.fillStyle=pg; roundRect(ctx, 80, y, W-160, h, 42); ctx.fill();
+      ctx.shadowBlur=0; ctx.shadowOffsetY=0;
+      ctx.lineWidth=5; ctx.strokeStyle='#ffb300';
+      roundRect(ctx, 80, y, W-160, h, 42); ctx.stroke();
+      rows.forEach(function(row, i){
+        ctx.font='900 '+(row.size||78)+'px Arial, sans-serif';
+        ctx.fillStyle=row.color||'#ffffff';
+        ctx.shadowColor='rgba(0,0,0,0.5)'; ctx.shadowBlur=8; ctx.shadowOffsetY=4;
+        ctx.fillText(row.text, W/2, y+104+i*104);
+      });
+      ctx.restore();
+      return y+h;
+    }
+
     function drawProductImage(pr, title, productImg) {
       var W = 1080, H = 1920;
       var canvas = document.createElement('canvas');
       canvas.width = W; canvas.height = H;
       var ctx = canvas.getContext('2d');
-      var grad = ctx.createLinearGradient(0, 0, 0, H);
-      grad.addColorStop(0, '#063d1e');
-      grad.addColorStop(0.55, '#0a5c2e');
-      grad.addColorStop(1, '#04290f');
-      ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = '#ff8a00';
-      ctx.beginPath();
-      ctx.ellipse(W, 0, 520, 300, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath();
-      ctx.ellipse(0, H, 560, 320, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.textAlign = 'center'; ctx.direction = 'rtl';
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 104px Arial, sans-serif';
-      ctx.fillText('سينرجي للتوزيع', W / 2, 185);
+      premiumBg(ctx, W, H);
+      premiumHeader(ctx, W);
       var name = title || (pr && pr.name) || '';
-      var size = 84, lines = [];
-      while (size > 44) {
+      var size = 92, lines = [];
+      while (size > 46) {
         ctx.font = '900 ' + size + 'px Arial, sans-serif';
-        lines = wrapLines(ctx, name, W - 160, 3);
-        if (lines.length <= 3 &&
-            lines.every(function (l) {
-              return ctx.measureText(l).width <= W - 160;
-            })) break;
+        lines = wrapLines(ctx, name, W - 150, 3);
+        if (lines.length <= 3 && lines.every(function (l) {
+          return ctx.measureText(l).width <= W - 150;
+        })) break;
         size -= 8;
       }
-      ctx.fillStyle = '#ffd54d';
-      lines.forEach(function (l, i) {
-        ctx.fillText(l, W / 2, 320 + i * (size + 18));
-      });
-      var imgY = 320 + lines.length * (size + 18) + 30;
-      var imgH = 1210 - imgY;
-      ctx.fillStyle = '#ffffff';
-      roundRect(ctx, 110, imgY, W - 220, imgH, 48); ctx.fill();
-      if (productImg) {
-        var iw = productImg.naturalWidth || productImg.width;
-        var ih = productImg.naturalHeight || productImg.height;
-        var scale = Math.min((W - 300) / iw, (imgH - 70) / ih);
-        var dw = iw * scale, dh = ih * scale;
-        ctx.drawImage(productImg, (W - dw) / 2,
-          imgY + (imgH - dh) / 2, dw, dh);
-      }
-      var pr2 = productPrices(pr), r = rate();
-      ctx.fillStyle = '#ffffff';
-      roundRect(ctx, 90, 1240, W - 180, 360, 40); ctx.fill();
-      ctx.fillStyle = '#063d1e';
-      ctx.font = '900 80px Arial, sans-serif';
-      if (pr2.unit) {
-        ctx.fillText('القطعة ' + fmt(pr2.unit * r) + ' ل.س · ' +
-          fmtUsd(pr2.unit), W / 2, 1360);
-      }
-      if (pr2.box && pr2.qty > 1) {
-        ctx.fillStyle = '#e65100';
-        ctx.font = '900 76px Arial, sans-serif';
-        ctx.fillText('العلبة (' + pr2.qty + ') ' +
-          fmt(pr2.box * r) + ' ل.س · ' + fmtUsd(pr2.box),
-          W / 2, 1480);
-      }
+      var afterTitle = goldTitle(ctx, W, lines, size, 330);
+      var imgTop = Math.max(afterTitle + 26, 470);
+      /* Owner 2026-12-16 «وبلا أسعار»: no prices on status
+         images — name, pack text, brand, phone only. */
+      var rows = [];
       if (pr && pr.pack) {
-        ctx.fillStyle = '#374151';
         ctx.font = '800 48px Arial, sans-serif';
-        var packLines = wrapLines(ctx, String(pr.pack), W - 220, 1);
-        if (packLines[0]) ctx.fillText(packLines[0], W / 2, 1565);
+        var packLines = wrapLines(ctx, String(pr.pack), W - 240, 1);
+        if (packLines[0]) rows.push({ text: packLines[0], size: 72,
+          color: '#c8e6c9' });
       }
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 84px Arial, sans-serif';
-      ctx.fillText('للطلبات ' + ORDERS_PHONE, W / 2, 1760);
-      ctx.font = '800 52px Arial, sans-serif';
-      ctx.fillText('أسعار جملة · طلبات واتساب', W / 2, 1855);
+      var panelH = 78 + rows.length * 104;
+      var panelY = H - 255 - panelH;
+      drawPremiumProduct(ctx, W, productImg, imgTop,
+        panelY - imgTop - 36);
+      if (rows.length) pricePanel(ctx, W, panelY, rows);
+      premiumFooter(ctx, W, H);
       return canvas;
     }
     function makeProductStatus(pr, title, card, btn) {
@@ -11320,8 +11433,7 @@
               id: 'product-' + String((pr && pr.id) || 'item')
                 .replace(/[^a-zA-Z0-9_-]/g, ''),
               headline: title,
-              offerLine: pr2.unit
-                ? 'القطعة ' + fmt(pr2.unit * r) + ' ل.س' : '',
+              offerLine: '', /* بلا أسعار */
               note: 'للطلبات ' + ORDERS_PHONE
             };
             resolve(shareBlob(blob, pseudo, 'png'));
@@ -11352,57 +11464,10 @@
       var canvas = document.createElement('canvas');
       canvas.width = W; canvas.height = H;
       var ctx = canvas.getContext('2d');
-      var grad = ctx.createLinearGradient(0, 0, 0, H);
-      grad.addColorStop(0, '#063d1e');
-      grad.addColorStop(0.55, '#0a5c2e');
-      grad.addColorStop(1, '#04290f');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = '#ff8a00';
-      ctx.beginPath();
-      ctx.ellipse(W, 0, 520, 300, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.ellipse(0, H, 560, 320, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.textAlign = 'center';
-      ctx.direction = 'rtl';
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 104px Arial, sans-serif';
-      ctx.fillText('سينرجي للتوزيع', W / 2, 190);
-
-      /* headline pill */
-      ctx.fillStyle = '#ff8a00';
-      roundRect(ctx, 90, 330, W - 180, 150, 75);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 82px Arial, sans-serif';
-      ctx.fillText('🎁 ' + offer.headline, W / 2, 432);
-
-      /* product image card */
-      ctx.fillStyle = '#ffffff';
-      roundRect(ctx, 110, 540, W - 220, 640, 48);
-      ctx.fill();
-      if (productImg) {
-        var iw = productImg.naturalWidth || productImg.width;
-        var ih = productImg.naturalHeight || productImg.height;
-        var scale = Math.min((W - 300) / iw, 560 / ih);
-        var dw = iw * scale, dh = ih * scale;
-        ctx.drawImage(productImg, (W - dw) / 2,
-          540 + (640 - dh) / 2, dw, dh);
-      } else {
-        ctx.fillStyle = '#0a5c2e';
-        ctx.font = '900 72px Arial, sans-serif';
-        ctx.fillText(offer.headline, W / 2, 880);
-      }
-
-      /* offer line */
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 118px Arial, sans-serif';
-      ctx.fillText(offer.offerLine, W / 2, 1345);
-
-      /* prices from live card + rate */
+      premiumBg(ctx, W, H);
+      premiumHeader(ctx, W);
+      goldTitle(ctx, W, ['🎁 ' + offer.headline], 96, 350);
+      drawPremiumProduct(ctx, W, productImg, 430, 650);
       var box = boxUsd(card), r = rate();
       var totalBoxes = offer.buy + offer.free;
       var pieceNormal = box * r / offer.piecesPerBox;
@@ -11410,23 +11475,16 @@
         offer.piecesPerBox;
       var boxEffective = box * offer.buy / totalBoxes * r;
       var saving = offer.free * box * r;
-      ctx.fillStyle = '#ffffff';
-      roundRect(ctx, 90, 1410, W - 180, 250, 40);
-      ctx.fill();
-      ctx.fillStyle = '#063d1e';
-      ctx.font = '900 76px Arial, sans-serif';
-      ctx.fillText('القطعة ' + fmt(pieceEffective) + ' بدل ' +
-        fmt(pieceNormal) + ' ل.س', W / 2, 1515);
-      ctx.font = '800 56px Arial, sans-serif';
-      ctx.fillStyle = '#e65100';
-      ctx.fillText('وفّر ' + fmt(saving) + ' ل.س · العلبة ' +
-        fmt(boxEffective) + ' ل.س', W / 2, 1610);
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 62px Arial, sans-serif';
-      ctx.fillText(offer.note, W / 2, 1755);
-      ctx.font = '900 76px Arial, sans-serif';
-      ctx.fillText('للطلبات ' + ORDERS_PHONE, W / 2, 1865);
+      priceBadge(ctx, W - 215, 620, 175,
+        offer.buy + ' + ' + offer.free, 'علب مجانًا');
+      ctx.save(); ctx.textAlign='center'; ctx.direction='rtl';
+      ctx.font='900 112px Arial, sans-serif'; ctx.fillStyle='#ffffff';
+      ctx.shadowColor='rgba(0,0,0,0.65)'; ctx.shadowBlur=18; ctx.shadowOffsetY=8;
+      ctx.fillText(offer.offerLine, W/2, 1205); ctx.restore();
+      pricePanel(ctx, W, 1260, [
+        { text: offer.note, size: 72, color: '#c8e6c9' }
+      ]);
+      premiumFooter(ctx, W, H);
       return canvas;
     }
 
