@@ -3585,17 +3585,32 @@
       const known = state.known;
       const changedIds = [];
       let maxU = watermark;
+      /* Local presence check (2026-12-16: phone showed 225
+         completed vs tablet 235, both «متزامن»): the known-state
+         can claim an order is synced while the local list no
+         longer holds it (storage eviction / partial clear), and
+         the watermark probe then never re-pulls it. A live remote
+         row missing from the local list is always a change. */
+      const localIds = {};
+      (histLocalList() || []).forEach(order => {
+        if (order && order.id != null) {
+          localIds[String(order.id)] = true;
+        }
+      });
       rows.forEach(row => {
         const remoteU = Date.parse(row.updated_at || '') || 0;
         if (remoteU > maxU) maxU = remoteU;
         const entry = known[String(row.id)];
+        const missingLocally = !row.deleted &&
+          !localIds[String(row.id)];
         /* Unfit local order (cannot enter the table): its remote
            row must not retrigger a sync every tick forever. */
         const unfitUnchanged = entry && entry.unfit &&
           histSnapshot &&
           histSnapshot[String(row.id)] === entry.h;
         if (!unfitUnchanged &&
-            (!entry || (entry.u || 0) < remoteU ||
+            (missingLocally || !entry ||
+            (entry.u || 0) < remoteU ||
             Boolean(entry.d) !== Boolean(row.deleted))) {
           changedIds.push(String(row.id));
         }
@@ -3857,7 +3872,13 @@
           /* Login/modal/panel/mutation entry points: probe first
              so an idle open costs one tiny query, not a full
              pull of every order with its lines. */
-          const probe = await histLightProbe(!state.watermark);
+          /* Opening the record (or logging in) always runs the
+             full id-only reconciliation: the watermark probe alone
+             cannot see older orders missing from this device. */
+          const probe = await histLightProbe(
+            !state.watermark || reason === 'modal-open' ||
+            reason === 'login' || reason === 'panel-open' ||
+            reason === 'history-loaded');
           changedIds = probe.changedIds;
           lightMaxU = probe.maxU;
           if (!changedIds.length && !pendingIds.length &&
