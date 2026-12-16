@@ -1372,6 +1372,15 @@
     let repRememberDevice = true;
     const REMEMBER_FLAG_KEY = 'synergy_rep_remember_v1';
     let repVerified = false;
+    /* Offline-trusted: a remembered session exists on this device
+       but admin verification could not run (no net / expired
+       access token). Rep mode stays on locally so the owner is
+       not «logged out» offline; every cloud write still needs a
+       valid token server-side (RLS), and verification + refresh
+       rerun automatically when the net returns. Customers on
+       devices without a stored session are unaffected. */
+    let repOfflineTrusted = false;
+    const repLoggedIn = () => repVerified || repOfflineTrusted;
     let repModeActive = false;
     /* Auth-recovery state (see rep auth recovery block):
        single-flight refresh, a backoff gate so a dead token
@@ -1503,7 +1512,7 @@
        is assignable from here; applyCustomerModeUI() then toggles the
        body.customer-mode class that hides/shows every edit tool. */
     function setRepMode(on) {
-      if (on && !repVerified) return false;
+      if (on && !repLoggedIn()) return false;
       repModeActive = Boolean(on);
       try { isCustomerMode = !repModeActive; } catch (_) {}
       try {
@@ -1554,6 +1563,7 @@
     const clearStoredSession = () => {
       repSession = null;
       repVerified = false;
+      repOfflineTrusted = false;
       stopOrderWatch();
       stopHistorySync();
       stopOrdersAutoRefresh();
@@ -1853,6 +1863,7 @@
       await verifyRepAdmin(auth);
       storeSession(auth, remember !== false);
       repVerified = true;
+      repOfflineTrusted = false;
       startOrderWatch();
       startHistorySync();
       setRepMode(true);
@@ -1862,10 +1873,25 @@
     async function restoreRepSession() {
       const candidate = readStoredSession();
       if (!candidate) { updateRepUI(); return false; }
+      /* Remembered device: turn rep mode on immediately from the
+         stored session, before any network check, so reopening
+         offline (or with an expired access token) keeps the
+         owner logged in locally. Verification below still runs;
+         a definitive not-admin / dead-refresh result clears it,
+         a network failure keeps it and retries on 'online'. */
+      if (repRememberDevice && !repVerified) {
+        repSession = candidate;
+        session = candidate;
+        repOfflineTrusted = true;
+        try { installCatalogHooks(); } catch (_) {}
+        setRepMode(true);
+        updateRepUI();
+      }
       try {
         await verifyRepAdmin(candidate);
         storeSession(candidate);
         repVerified = true;
+        repOfflineTrusted = false;
         startOrderWatch();
         startHistorySync();
         /* Remembered device: land straight in rep mode. */
@@ -1888,6 +1914,7 @@
             try {
               await verifyRepAdmin(refreshed.auth);
               repVerified = true;
+              repOfflineTrusted = false;
               startOrderWatch();
               startHistorySync();
               if (repRememberDevice) setRepMode(true);
@@ -1898,14 +1925,14 @@
             } catch (refreshError) {
               if (refreshError.repCode !== 'network') {
                 clearStoredSession();
-              }
+              } /* network: keep offline-trusted rep mode */
               updateRepUI();
               return false;
             }
           }
           if (refreshed.error === 'network') {
-            /* Transient: keep the stored session and retry on
-               the next visit instead of forcing a re-login. */
+            /* Transient/offline: keep stored session + offline
+               rep mode; refresh retries when net returns. */
             updateRepUI();
             return false;
           }
@@ -1914,8 +1941,9 @@
           return false;
         }
         if (error.repCode === 'not-admin') clearStoredSession();
-        /* Network failure: keep the stored session for the next
-           online visit, but grant nothing until it verifies. */
+        /* Network failure (offline reopen): keep the stored
+           session and offline-trusted rep mode; verification
+           reruns on 'online'. Cloud writes stay token-gated. */
         updateRepUI();
         return false;
       }
@@ -2013,7 +2041,7 @@
       } catch (_) {}
     }
     function scheduleAutoPublish() {
-      if (!repVerified || !repModeActive) return false;
+      if (!repLoggedIn() || !repModeActive) return false;
       const snap = catalogSnapshot();
       if (!snap) return false;
       if (baselineCatalogText !== null &&
@@ -2038,7 +2066,14 @@
         autoPublishQueued = true;
         return false;
       }
-      if (!repVerified) return false;
+      if (!repVerified) {
+        /* Offline-trusted edit: keep it pending, publish after
+           verification when the net returns. */
+        const snap0 = catalogSnapshot();
+        if (snap0) writePublishPending(snap0.hash);
+        repStatus('📴 ما في نت — التعديلات محفوظة وبتننشر بس يرجع النت.');
+        return false;
+      }
       /* Fresh edits require rep mode; retrying an already-pending
          snapshot (made in rep mode earlier) may run in customer
          view after reconnect/restore, as the owner asked for
@@ -2457,9 +2492,9 @@
     }
     function updateRepUI() {
       if (repButton) {
-        repButton.textContent = repVerified
+        repButton.textContent = repLoggedIn()
           ? '🧑‍💼 وضع المندوب' : '🔐 دخول المندوب';
-        repButton.title = repVerified
+        repButton.title = repLoggedIn()
           ? 'أنت مسجل كمندوب — افتح وضع المندوب'
           : 'دخول المندوب / الإدارة';
       }
@@ -2467,15 +2502,17 @@
       const sessionView =
         document.getElementById('synergyRepSessionView');
       if (loginView) loginView.style.display =
-        repVerified ? 'none' : 'block';
+        repLoggedIn() ? 'none' : 'block';
       if (sessionView) sessionView.style.display =
-        repVerified ? 'block' : 'none';
+        repLoggedIn() ? 'block' : 'none';
       const who = document.getElementById('synergyRepWho');
-      if (who && repVerified && repSession && repSession.user) {
+      if (who && repLoggedIn() && repSession && repSession.user) {
         who.textContent = 'مسجل كمندوب' +
           (repSession.user.email ? ': ' + repSession.user.email : '') +
           (repModeActive ? ' — وضع المندوب مفعّل' :
-            ' — عم تعرض وضع الزبون');
+            ' — عم تعرض وضع الزبون') +
+          (repOfflineTrusted && !repVerified
+            ? ' (أوفلاين — الجلسة محفوظة)' : '');
       }
       const toggle = document.getElementById('synergyRepToggle');
       if (toggle) {
@@ -2495,7 +2532,7 @@
       }
       repStatus('');
       repOverlay.classList.add('active');
-      if (!repVerified) {
+      if (!repLoggedIn()) {
         const email = document.getElementById('synergyRepEmail');
         if (email) setTimeout(() => email.focus(), 50);
       }
@@ -5280,7 +5317,7 @@
       let repLongPressFired = false;
       const repPressStart = () => {
         repLongPressFired = false;
-        if (!repVerified) return;
+        if (!repLoggedIn()) return;
         repLongPressTimer = setTimeout(() => {
           repLongPressFired = true;
           openRepPanel();
@@ -5294,11 +5331,11 @@
       repButton.addEventListener('pointerup', repPressEnd);
       repButton.addEventListener('pointerleave', repPressEnd);
       repButton.addEventListener('contextmenu', event => {
-        if (repVerified) event.preventDefault();
+        if (repLoggedIn()) event.preventDefault();
       });
       repButton.addEventListener('click', () => {
         if (repLongPressFired) { repLongPressFired = false; return; }
-        if (!repVerified) { openRepPanel(); return; }
+        if (!repLoggedIn()) { openRepPanel(); return; }
         setRepMode(!repModeActive);
         try {
           if (typeof showToast === 'function') {
@@ -5490,7 +5527,7 @@
       publish: () => repVerified
         ? publishCatalogFromPage(message => repStatus(message))
         : Promise.resolve(false),
-      isLoggedIn: () => repVerified,
+      isLoggedIn: () => repLoggedIn(),
       rememberDevice: () => repRememberDevice,
       openPanel: openRepPanel,
       closePanel: closeRepPanel,
@@ -5552,7 +5589,13 @@
     try {
       window.addEventListener('online', () => {
         if (!repVerified) {
-          if (readPublishPending()) {
+          /* Net is back: verify/refresh the remembered session
+             (expired access token -> refresh token), which then
+             publishes any offline edits. Only prompt for login
+             when no session is stored at all. */
+          if (readStoredSession()) {
+            restoreRepSession().catch(() => {});
+          } else if (readPublishPending()) {
             repToast('⚠️ عندك تعديلات ما اننشرت — سجّل دخول ' +
               'المندوب لتننشر');
           }
@@ -8526,10 +8569,13 @@
           var session = JSON.parse(raw);
           if (!session || !session.access_token) continue;
           var expiry = sessionExpiryMs(session);
-          // A remembered rep session may be briefly expired while the
-          // sync layer refreshes it; allow a small grace window. The
-          // rep still has to pass admin verification before rep mode
-          // actually turns on, which is checked in repViewing().
+          // Remembered session: access token expires ~1h, but the
+          // refresh token keeps the owner logged in offline and is
+          // refreshed when net returns. repViewing() also requires
+          // rep mode actually on (isCustomerMode false), which only
+          // the stored-session restore/login path sets — a customer
+          // device without a session never reaches it.
+          if (session.refresh_token) return true;
           if (!expiry || expiry > Date.now() - 5 * 60 * 1000) return true;
         } catch (_) {}
       }
@@ -10446,7 +10492,7 @@
    timestamp guarded: never loops, never runs offline. */
 (function () {
   try {
-    var BUILD = 'synergy-sw-v11';
+    var BUILD = 'synergy-sw-v12';
     window.__synergyBuild = BUILD;
     var checking = false;
     function checkVersion() {

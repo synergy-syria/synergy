@@ -22,7 +22,7 @@
   'use strict';
   if (window.__synergyCloudCatalogPromise) return;
 
-  var BUILD = 'synergy-sw-v11';
+  var BUILD = 'synergy-sw-v12';
   window.__synergyBuild = BUILD;
 
   var SB_URL = 'https://bxnthcgjqmfsbclgnohc.supabase.co';
