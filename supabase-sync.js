@@ -10322,6 +10322,7 @@
     }
 
     function apply() {
+      if (window.__synergyModalOpen && window.__synergyModalOpen()) return; /* v57 */
       try {
         var titles = document.querySelectorAll('.card-title');
         titles.forEach(function (t) {
@@ -10598,7 +10599,7 @@
    sync without reload is untouched. Build stamp only: */
 (function () {
   try {
-    window.__synergyBuild = 'synergy-sw-v56';
+    window.__synergyBuild = 'synergy-sw-v58';
   } catch (_) { /* never break the storefront */ }
 })();
 /* === no force-update end === */
@@ -10757,12 +10758,21 @@
     ].join('\n');
     (document.head || document.documentElement).appendChild(st);
 
+    var __dayFmt = null, __dayCache = {};
     function damascusDay(ts) {
+      /* v57: one formatter + hour-bucket cache. Old code built
+         a new Intl.DateTimeFormat for EVERY order on EVERY
+         scan (256+ x every 4s/mutation) — main log jank. */
+      var bucket = Math.floor(ts / 3600000);
+      if (__dayCache[bucket]) return __dayCache[bucket];
       try {
-        return new Intl.DateTimeFormat('en-CA', {
+        if (!__dayFmt) __dayFmt = new Intl.DateTimeFormat('en-CA', {
           timeZone: 'Asia/Damascus', year: 'numeric',
           month: '2-digit', day: '2-digit'
-        }).format(new Date(ts));
+        });
+        __dayCache = {};
+        __dayCache[bucket] = __dayFmt.format(new Date(ts));
+        return __dayCache[bucket];
       } catch (_) { return new Date(ts).toDateString(); }
     }
     function orderTs(o) {
@@ -10780,12 +10790,14 @@
             Array.isArray(ordersHistoryList)) list = ordersHistoryList;
       } catch (_) {}
       var today = damascusDay(Date.now());
+      var cutoff = Date.now() - 48 * 3600000; /* v57 prefilter */
       /* Dedupe by id (keep the completed copy): a duplicated
          local row must not double-count orders or totals. */
       var byId = {};
       list.forEach(function (o) {
-        if (!o || !orderTs(o) ||
-            damascusDay(orderTs(o)) !== today) return;
+        var ts = o && orderTs(o);
+        if (!o || !ts || ts < cutoff ||
+            damascusDay(ts) !== today) return;
         var id = String(o.id != null ? o.id : orderTs(o));
         if (!byId[id] || (o.isCompleted && !byId[id].isCompleted)) {
           byId[id] = o;
@@ -10820,6 +10832,20 @@
     }
     function renderSummary(host) {
       if (!host) return;
+      /* v57: cheap signature; unchanged list = zero work */
+      var __list = [];
+      try {
+        if (typeof ordersHistoryList !== 'undefined' &&
+            Array.isArray(ordersHistoryList)) __list = ordersHistoryList;
+      } catch (_) {}
+      var __done = 0, __sum = 0;
+      __list.forEach(function (o) {
+        if (o && o.isCompleted) { __done++; __sum += Number(o.totalUSD) || 0; }
+      });
+      var __sig = __list.length + '|' + __done + '|' +
+        __sum.toFixed(2) + '|' + damascusDay(Date.now());
+      var __box0 = host.querySelector(':scope > .synergy-log-summary');
+      if (__box0 && __box0.__sig57 === __sig) return;
       var orders = todayOrders();
       var done = orders.filter(function (o) { return o.isCompleted; });
       var t = totals(done); /* always تم الطلب, never jumps meaning */
@@ -10844,6 +10870,7 @@
         '</div><div class="cloud">☁️ السجل بينحفظ وبينزامن بالسحابة لحاله</div>' +
         '<div class="acts"><button type="button" class="synergy-log-copy">📋 انسخ الأرقام</button>' +
         '<a class="synergy-log-wa" target="_blank" rel="noopener">💬 ابعت واتساب</a></div>';
+      box.__sig57 = __sig;
       if (box.__html !== html) {
         box.__html = html;
         box.innerHTML = html;
@@ -10918,7 +10945,7 @@
       new MutationObserver(queue).observe(document.documentElement,
         { childList: true, subtree: true });
     } catch (_) {}
-    window.setInterval(queue, 4000);
+    window.setInterval(queue, 10000); /* v57 throttle */
   } catch (_) { /* never break the storefront */ }
 })();
 /* === tablet layout + order-log redesign guard end === */
@@ -11007,15 +11034,25 @@
       new MutationObserver(queue).observe(document.documentElement,
         { childList: true, subtree: true });
     } catch (_) {}
-    window.setInterval(queue, 4000);
-  } catch (_) { /* never break the storefront */ }
+    window.setInterval(queue, 10000); /* v57 throttle */
+  } catch (_) {}
 })();
 /* === order-log simplify guard end === */
 
 /* === order-log inside declutter start ===
-   Owner clarified: the log itself is cluttered. Per-order action
-   buttons hidden; tap the order to expand its actions. Close /
-   تم الطلب / search stay visible. Functions untouched. */
+   v58 owner: «شغلة تخفي الازرار ما حلوة. حط كبسة وحدة مبينة.
+   عم يختفوا ويطلعوا بشكل عشوائي».
+   Flicker root cause: shell rerenders list innerHTML -> fresh
+   buttons painted visible, old guard classified them only after
+   150ms debounce and skipped while scrolling (busy flag), so
+   buttons appeared then vanished at random times.
+   Stable design: per order ONE visible row = big primary
+   (✅ تم الطلب, or ↩️ إرجاع when done) + one ⋯ button; ⋯ toggles
+   a stable expanded panel with the rest. Classification runs
+   synchronously inside MutationObserver (pre-paint microtask,
+   no debounce, no scroll/busy skip), each card marked once;
+   repeat scans do zero DOM writes. CSS does the hiding.
+   Card-tap toggle removed (random-feeling). Functions untouched. */
 (function () {
   try {
     var st = document.createElement('style');
@@ -11023,69 +11060,107 @@
     st.textContent = [
       '#orderHistoryModal .synergy-extra-btn{display:none !important}',
       '#orderHistoryModal .synergy-expanded .synergy-extra-btn{display:inline-flex !important}',
-      '#orderHistoryModal .synergy-order-card{cursor:pointer;border-radius:14px !important;padding:10px 12px !important;margin:8px 0 !important}',
+      '#orderHistoryModal .synergy-order-card{border-radius:14px !important;padding:10px 12px !important;margin:8px 0 !important}',
+      '#orderHistoryModal .synergy-done-big{display:block !important;width:100% !important;min-height:52px !important;font-size:1.05rem !important;font-weight:900 !important;border-radius:14px !important;margin:8px 0 0 !important}',
+      '#orderHistoryModal .synergy-more-one{display:block !important;width:100% !important;min-height:44px !important;font-size:1.1rem !important;font-weight:900 !important;border-radius:14px !important;margin:6px 0 0 !important;opacity:.85}',
       '.synergy-log-hint{font-size:.78rem;color:#64748b;font-weight:700;padding:4px 2px}'
     ].join('\n');
     (document.head || document.documentElement).appendChild(st);
-    /* v51: inside the order list ONLY «✅ تم الطلب» stays
-       visible (big, unfinished orders). نسخ/إرسال/حذف/تعديل/
-       صورة/إرجاع كلها ورا كبسة الطلب. Buttons outside the
-       list (tabs/header/footer) are never touched here —
-       the old guard hid «السجل الحالي» tab by mistake. */
-    var KEEP = /✅ تم الطلب/;
-    function cardOf(btn, modal) {
-      var el = btn.parentElement, best = el, hops = 0;
-      while (el && el !== modal && hops < 4) {
+    var PRIMARY = /✅ تم الطلب|↩️?\s*إرجاع/;
+    function cardOf(btn, list) {
+      var el = btn.closest ? btn.closest('.history-card') : null;
+      if (el) return el;
+      el = btn.parentElement;
+      var best = el, hops = 0;
+      while (el && el !== list && hops < 4) {
         if (el.querySelectorAll('button').length >= 2 &&
             (el.textContent || '').length > 20) best = el;
         el = el.parentElement; hops++;
       }
       return best;
     }
+    function processCard(card) {
+      if (!card || card.__synergyV58) return 0;
+      card.__synergyV58 = true;
+      var writes = 0;
+      if (!card.classList.contains('synergy-order-card')) {
+        card.classList.add('synergy-order-card'); writes++;
+      }
+      var primary = null;
+      card.querySelectorAll('button').forEach(function (btn) {
+        if (btn.classList.contains('synergy-more-one')) return;
+        if (!primary && PRIMARY.test((btn.textContent || '').trim())) {
+          primary = btn;
+          if (!btn.classList.contains('synergy-done-big')) {
+            btn.classList.add('synergy-done-big'); writes++;
+          }
+          if (btn.classList.contains('synergy-extra-btn')) {
+            btn.classList.remove('synergy-extra-btn'); writes++;
+          }
+        } else if (!btn.classList.contains('synergy-extra-btn')) {
+          btn.classList.add('synergy-extra-btn'); writes++;
+        }
+      });
+      if (!card.querySelector(':scope .synergy-more-one')) {
+        var more = document.createElement('button');
+        more.type = 'button';
+        more.className = 'synergy-more-one';
+        more.textContent = '⋯';
+        more.setAttribute('aria-label', 'المزيد');
+        more.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          card.classList.toggle('synergy-expanded');
+        });
+        card.appendChild(more); writes++;
+      }
+      return writes;
+    }
     function scan() {
-      if (window.__synergyModalBusy &&
-          window.__synergyModalBusy()) return;
       var modal = document.getElementById('orderHistoryModal');
-      if (!modal || !modal.classList.contains('active')) return;
+      if (!modal || !modal.classList.contains('active')) return 0;
+      var list = document.getElementById('orderHistoryListContainer');
+      if (!list) return 0;
+      var writes = 0;
       if (!modal.querySelector('.synergy-log-hint')) {
         var hint = document.createElement('div');
         hint.className = 'synergy-log-hint';
-        hint.textContent = 'اكبس أي طلب للتفاصيل والمزيد';
+        hint.textContent = '⋯ للمزيد بكل طلب';
         var box = modal.querySelector('.modal-content,.modal-box') || modal;
-        box.insertBefore(hint, box.children[1] || null);
+        box.insertBefore(hint, box.children[1] || null); writes++;
       }
-      var list = document.getElementById('orderHistoryListContainer');
-      if (!list) return;
-      list.querySelectorAll('button').forEach(function (btn) {
-        if (btn.__synergyDecluttered) return; /* v56: no rescan writes */
-        btn.__synergyDecluttered = true;
-        if (KEEP.test((btn.textContent || '').trim())) {
-          btn.classList.add('synergy-done-big');
-          btn.classList.remove('synergy-extra-btn');
-          return;
-        }
-        btn.classList.add('synergy-extra-btn');
-        var card = cardOf(btn, modal);
-        if (card && !card.__synergyTap) {
-          card.__synergyTap = true;
-          card.classList.add('synergy-order-card');
-          card.addEventListener('click', function (ev) {
-            if (ev.target.closest('button,a,input,select,textarea')) return;
-            card.classList.toggle('synergy-expanded');
-          });
-        }
-      });
+      var cards = list.querySelectorAll('.history-card');
+      if (cards.length) {
+        cards.forEach(function (c) { writes += processCard(c); });
+      } else {
+        /* fallback shell without .history-card: group by button card */
+        var seen = [];
+        list.querySelectorAll('button').forEach(function (btn) {
+          var c = cardOf(btn, list);
+          if (c && seen.indexOf(c) === -1) { seen.push(c); writes += processCard(c); }
+        });
+      }
+      return writes;
     }
-    var queued = false;
-    function queue() {
-      if (queued) return; queued = true;
-      window.setTimeout(function () { queued = false; scan(); }, 150);
-    }
+    /* Synchronous in observer callback = before next paint, so a
+       rerendered list is classified before buttons can flash.
+       No debounce, no busy/scroll skip, no interval. */
     try {
-      new MutationObserver(queue).observe(document.documentElement,
-        { childList: true, subtree: true });
+      new MutationObserver(function (records) {
+        var list = document.getElementById('orderHistoryListContainer');
+        if (!list) return;
+        for (var i = 0; i < records.length; i++) {
+          var t = records[i].target;
+          if (t === list || (t && list.contains && list.contains(t))) {
+            scan(); return;
+          }
+        }
+      }).observe(document.documentElement, { childList: true, subtree: true });
     } catch (_) {}
-    window.setInterval(queue, 3000);
+    /* safety net only (modal class-open with pre-rendered list);
+       stable state = zero writes, so nothing flickers */
+    window.setInterval(scan, 8000);
+    scan();
+    window.__synergyLogV58 = { scan: scan };
   } catch (_) {}
 })();
 /* === order-log inside declutter end === */
@@ -11246,7 +11321,7 @@
       new MutationObserver(queue).observe(document.documentElement,
         { childList: true, subtree: true });
     } catch (_) {}
-    window.setInterval(queue, 3000);
+    window.setInterval(queue, 10000); /* v57 throttle */
     window.__synergyCompanyGroup = { regroupText: regroupText, brandOf: brandOf };
   } catch (_) {}
 })();
@@ -12034,6 +12109,7 @@
       'product-images/mentos-watermelon-hd.webp.b64.txt';
     var blobUrl = null;
     function swap() {
+      if (window.__synergyModalOpen && window.__synergyModalOpen()) return; /* v57 */
       if (!blobUrl) return;
       document.querySelectorAll('img').forEach(function (img) {
         var src = img.getAttribute('src') || '';
@@ -12087,6 +12163,7 @@
       'essa332211-source/synergy-catalog-site/main/product-images/';
     var blobs = {}, loading = {};
     function swap() {
+      if (window.__synergyModalOpen && window.__synergyModalOpen()) return; /* v57 */
       document.querySelectorAll('img').forEach(function (img) {
         var src = img.getAttribute('src') || '';
         Object.keys(MAP).forEach(function (old) {
@@ -12432,9 +12509,16 @@
           childList: true, characterData: true, subtree: true
         });
         if (document.body) {
+          var __stripT = null;
           new MutationObserver(function () {
             wrapInvoiceRender();
-            stripInvoiceSyp();
+            if (__stripT) return; /* v57 debounce */
+            __stripT = setTimeout(function () {
+              __stripT = null;
+              if (window.__synergyModalBusy &&
+                  window.__synergyModalBusy()) return;
+              stripInvoiceSyp();
+            }, 400);
           }).observe(document.body, {
             childList: true, subtree: true
           });
@@ -12667,7 +12751,7 @@
       new MutationObserver(queue).observe(document.documentElement,
         { childList: true, subtree: true });
     } catch (_) {}
-    window.setInterval(queue, 3000);
+    window.setInterval(queue, 8000); /* v57 throttle */
     try { window.addEventListener('resize', queue); } catch (_) {}
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', queue);
@@ -12678,3 +12762,98 @@
   } catch (_) { /* never break the storefront */ }
 })();
 /* === order-log mobile simplify v51 end === */
+
+/* === order-log speed v57 (owner «ليش صار كتير بطيء السجل؟») ===
+   Cause: shell renders ALL 256+ orders (each ~7 buttons) in one
+   innerHTML + company breakdown over all; browser then lays out
+   /paints the whole tall list on open and every scroll frame,
+   while several whole-document guards rescanned every 3-4s.
+   Fix (rep log only, data/counts/totals untouched):
+   1) content-visibility:auto on cards — offscreen cards skip
+      layout/paint until scrolled near.
+   2) Show first 30 cards, «عرض المزيد» +30 per tap. Hidden
+      cards stay in DOM (search/counts/banner from shell stay
+      correct); day groups with no visible card hide too.
+      Limit resets when list signature (count+search+tab) changes.
+   3) Summary cached + log guard intervals throttled (above);
+      catalog image/status scans skip while log open (above).
+   No deletion, تم الطلب intact, no auto-reload. */
+(function () {
+  try {
+    var PAGE = 30, limit = PAGE, lastSig = '';
+    var st = document.createElement('style');
+    st.id = 'synergyLogSpeedStyle';
+    st.textContent = [
+      '#orderHistoryListContainer .history-card{content-visibility:auto;contain-intrinsic-size:auto 190px}',
+      '#orderHistoryListContainer .history-invoice-img-wrap{content-visibility:auto;contain-intrinsic-size:auto 420px}',
+      '.synergy-log-more-cards{display:block;width:100%;min-height:52px;border:0;border-radius:14px;background:#059669;color:#fff;font:inherit;font-size:1.05rem;font-weight:900;cursor:pointer;margin:14px 0}',
+      '.synergy-card-hidden57{display:none !important}'
+    ].join('\n');
+    (document.head || document.documentElement).appendChild(st);
+    function repMode() {
+      try {
+        return typeof isCustomerMode !== 'undefined' &&
+          isCustomerMode === false;
+      } catch (_) { return false; }
+    }
+    function apply() {
+      if (!repMode()) return;
+      var modal = document.getElementById('orderHistoryModal');
+      if (!modal || !modal.classList.contains('active')) return;
+      var list = document.getElementById('orderHistoryListContainer');
+      if (!list) return;
+      var cards = list.querySelectorAll('.history-card');
+      var search = document.getElementById('orderHistorySearchInput');
+      var tab = modal.querySelector('.history-tab-btn.active,' +
+        '.history-tab-btn[aria-selected="true"]');
+      var sig = cards.length + '|' +
+        (search ? search.value : '') + '|' +
+        (tab ? tab.textContent.trim() : '');
+      if (sig !== lastSig) { lastSig = sig; limit = PAGE; }
+      var writes = 0;
+      for (var i = 0; i < cards.length; i++) {
+        var hide = i >= limit;
+        var has = cards[i].classList.contains('synergy-card-hidden57');
+        if (hide && !has) { cards[i].classList.add('synergy-card-hidden57'); writes++; }
+        else if (!hide && has) { cards[i].classList.remove('synergy-card-hidden57'); writes++; }
+      }
+      /* hide day groups whose cards are all beyond the limit */
+      list.querySelectorAll('.history-day-group').forEach(function (g) {
+        var vis = g.querySelector(
+          '.history-card:not(.synergy-card-hidden57)');
+        var hideG = !vis && g.querySelector('.history-card');
+        var hasG = g.classList.contains('synergy-card-hidden57');
+        if (hideG && !hasG) { g.classList.add('synergy-card-hidden57'); writes++; }
+        else if (!hideG && hasG) { g.classList.remove('synergy-card-hidden57'); writes++; }
+      });
+      var btn = list.querySelector(':scope > .synergy-log-more-cards');
+      var remaining = cards.length - limit;
+      if (remaining > 0) {
+        if (!btn) {
+          btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'synergy-log-more-cards';
+          btn.addEventListener('click', function () {
+            limit += PAGE; apply();
+          });
+          list.appendChild(btn); writes++;
+        }
+        var label = 'عرض المزيد (' + remaining + ' طلب)';
+        if (btn.textContent !== label) { btn.textContent = label; writes++; }
+      } else if (btn) { btn.remove(); writes++; }
+      return writes;
+    }
+    var queued = false;
+    function queue() {
+      if (queued) return; queued = true;
+      window.setTimeout(function () { queued = false; apply(); }, 60);
+    }
+    try {
+      new MutationObserver(queue).observe(document.documentElement,
+        { childList: true, subtree: true });
+    } catch (_) {}
+    window.setInterval(queue, 8000);
+    window.__synergyLogSpeed = { apply: apply, page: PAGE };
+  } catch (_) {}
+})();
+/* === order-log speed v57 end === */
