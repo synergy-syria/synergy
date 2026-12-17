@@ -12279,7 +12279,7 @@
   } catch (_) {}
 })();
 /* === card image sharpness v61 end === */
-/* === Castania tin images v62, visibility fix v63 (owner approved 2026-12-18) ===
+/* === Castania tin images v62, visibility fix v63, red mixed-kernels photo v64 (owner chose red) (owner approved 2026-12-18) ===
    The only 3 visible cards with no photo at all (Castania
    170g tins) get the exact product photo the owner previewed
    and approved, hosted as b64 in synergy-syria/synergy
@@ -12293,7 +12293,7 @@
     var ITEMS = {
       '1797135223045': { file: 'castania-pistachios-tin-170g.webp.b64.txt',
         name: 'كاستانيا / علبة تنك فستق حلبي 170 غ' },
-      '1797135223046': { file: 'castania-mixed-kernels-tin-170g.webp.b64.txt',
+      '1797135223046': { file: 'castania-mixed-kernels-tin-170g-red.webp.b64.txt',
         name: 'كاستانيا / علبة تنك قلوبات مشكلة 170 غ' },
       '1797135223047': { file: 'castania-cashews-tin-170g.webp.b64.txt',
         name: 'كاستانيا / علبة تنك كاجو 170 غ' }
