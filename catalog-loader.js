@@ -25,7 +25,7 @@
   /* MUST match VERSION in sw.js, bump both together. A stale BUILD
      here makes every new session reload once (owner 2026-12-16:
      «عم يطول الموقع ليفتح» — BUILD was v13 vs deployed v33). */
-  var BUILD = 'synergy-sw-v39';
+  var BUILD = 'synergy-sw-v40';
   window.__synergyBuild = BUILD;
 
   /* Site name (owner 2026-12-16: «غير اسم الموقع… سينرجي»):
@@ -295,24 +295,31 @@
           '<img src="./icons/icon-192.png" alt="" width="40" height="40" ' +
             'style="border-radius:10px;flex:0 0 auto">' +
           '<div style="flex:1;min-width:0">' +
-            '<strong style="display:block;font-size:15px">ثبّت تطبيق سينرجي</strong>' +
+             '<strong style="display:block;font-size:15px">تطبيق سينرجي (اختياري)</strong>' +
             '<span style="display:block;font-size:12.5px;opacity:.85">' +
-              'افتح الكتالوج بسرعة من شاشتك الرئيسية، حتى بدون نت بعد أول زيارة.</span>' +
+              'إذا حابب، ثبّته ليفتح بسرعة من شاشتك الرئيسية. وبتقدر تتصفح وتطلب من المتصفح عادي بدون تثبيت.</span>' +
           '</div>' +
           '<button type="button" data-install-close aria-label="إغلاق" ' +
-            'style="background:transparent;border:0;color:#fff;font-size:20px;' +
-            'line-height:1;padding:6px;cursor:pointer">×</button>' +
+            'style="background:rgba(255,255,255,.10);border:0;color:#fff;font-size:20px;' +
+            'line-height:1;width:40px;height:40px;min-width:40px;border-radius:12px;cursor:pointer">×</button>' +
         '</div>' +
         '<button type="button" data-install-action ' +
           'style="width:100%;margin-top:10px;background:#f97316;color:#fff;border:0;' +
           'border-radius:12px;padding:11px 14px;font-size:15px;font-weight:800;cursor:pointer">' +
           'ثبّت التطبيق</button>' +
+        '<button type="button" data-install-later ' +
+          'style="width:100%;margin-top:8px;background:transparent;color:#fff;' +
+          'border:1px solid rgba(255,255,255,.25);border-radius:12px;' +
+          'padding:10px 14px;font-size:14px;font-weight:700;cursor:pointer">' +
+          'لاحقًا، كمّل من المتصفح</button>' +
         '<div data-install-help hidden ' +
           'style="margin-top:10px;font-size:13px;line-height:1.7;opacity:.95">' +
           'على الآيفون: اضغط زر المشاركة ⤴، ثم اختر ' +
           '«إضافة إلى الشاشة الرئيسية»، ثم «إضافة».</div>';
 
       card.querySelector('[data-install-close]')
+        .addEventListener('click', dismiss);
+      card.querySelector('[data-install-later]')
         .addEventListener('click', dismiss);
       card.querySelector('[data-install-action]')
         .addEventListener('click', function () {
@@ -340,8 +347,12 @@
       document.body.appendChild(card);
       /* If rep mode turns on while the card is up, take it away. */
       watchTimer = window.setInterval(function () {
-        if (!eligible()) removeCard();
-      }, 2000);
+        if (!eligible()) { removeCard(); return; }
+        /* Never cover the cart/order sheet or any open overlay. */
+        var overlayOpen = document.body.classList
+          .contains('synergy-overlay-open');
+        if (card) card.style.display = overlayOpen ? 'none' : '';
+      }, 500);
     }
 
     function start() {
