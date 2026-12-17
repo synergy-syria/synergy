@@ -12279,7 +12279,7 @@
   } catch (_) {}
 })();
 /* === card image sharpness v61 end === */
-/* === Castania tin images v62 (owner approved 2026-12-18) ===
+/* === Castania tin images v62, visibility fix v63 (owner approved 2026-12-18) ===
    The only 3 visible cards with no photo at all (Castania
    170g tins) get the exact product photo the owner previewed
    and approved, hosted as b64 in synergy-syria/synergy
@@ -12343,8 +12343,19 @@
           img.className = 'product-hero-img';
           img.loading = 'lazy';
           img.decoding = 'async';
+          /* v63 fix: hero imgs start opacity:0 until
+             .synergy-ux-img-loaded; the grid observer watches
+             direct children only, so this deep-inserted img is
+             never scanned and stayed invisible. Mark it loaded
+             ourselves on load/error (or if already complete). */
+          var markLoaded = function () {
+            img.classList.add('synergy-ux-img-loaded');
+          };
+          img.addEventListener('load', markLoaded, { once: true });
+          img.addEventListener('error', markLoaded, { once: true });
           img.src = blobUrl;
           ph.parentNode.replaceChild(img, ph);
+          if (img.complete && img.naturalWidth > 0) markLoaded();
         });
       });
       var lbTitle = document.getElementById('lightboxProductTitle');
