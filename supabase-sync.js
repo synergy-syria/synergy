@@ -11983,9 +11983,11 @@
 })();
 
 /* === cart drawer tidy (2026-12-17, owner approved preview) ===
-   Presentation only: «سلة الطلب» header + counts line, small close
+   Presentation only: «سلة الطلب» header (items/pieces counts
+   line cancelled per owner 2026-12-17), small close
    button, full-width name field, clear total bar, one green
-   primary «إرسال الفاتورة واتساب» (same HD invoice action),
+   primary «إرسال الطلب واتساب» big green sticky button with
+   WhatsApp icon (same HD invoice action, owner 2026-12-17),
    quiet «متابعة التسوق»/«تصفير السلة», and the «إرسال نص» and
    «معاينة الفاتورة» buttons removed per owner (2026-12-17).
    Area selection is cancelled entirely (no picker in any
@@ -12004,7 +12006,7 @@
       st.id = 'synergyCartTidyStyles';
       st.textContent = [
         '#quickCartDrawer .synergy-cart-title{font-size:1.3rem !important;font-weight:900 !important;line-height:1.3 !important;white-space:nowrap}',
-        '#quickCartDrawer .synergy-cart-counts{color:#93a4bd !important;font-size:0.85rem !important;font-weight:600 !important;margin-top:2px}',
+        '#quickCartDrawer .synergy-cart-counts{display:none !important}',
         '#quickCartDrawer .synergy-cart-close{width:38px !important;height:38px !important;min-width:38px !important;padding:0 !important;border-radius:12px !important;background:rgba(148,163,184,0.14) !important;border:1px solid rgba(148,163,184,0.25) !important;box-shadow:none !important;font-size:1rem !important}',
         '#quickCartDrawer [class*="drawer-item"]{border-bottom:1px solid rgba(148,163,184,0.16) !important;box-shadow:none !important}',
         '#quickCartDrawer .order-name-box{border:1px solid rgba(148,163,184,0.25) !important;background:rgba(148,163,184,0.06) !important;border-radius:16px !important;padding:14px !important;box-shadow:none !important}',
@@ -12015,7 +12017,9 @@
         'body.customer-mode #quickCartDrawer .synergy-cart-save{display:none !important}',
         '#quickCartDrawer .synergy-order-area-wrap{display:none !important}',
         '#quickCartDrawer .synergy-cart-total{border:1px solid rgba(22,185,129,0.45) !important;background:rgba(22,185,129,0.10) !important;border-radius:16px !important;padding:14px !important;box-shadow:none !important}',
-        '#quickCartDrawer .synergy-cart-primary{display:block !important;width:100% !important;min-height:56px !important;border-radius:16px !important;background:#16b981 !important;background-image:none !important;color:#04150e !important;border:none !important;box-shadow:none !important;font-size:1.05rem !important;font-weight:900 !important}',
+        '#quickCartDrawer .synergy-cart-primary{display:flex !important;align-items:center !important;justify-content:center !important;gap:10px !important;width:100% !important;min-height:56px !important;padding:14px 18px !important;border-radius:16px !important;background:#16b981 !important;background-image:none !important;color:#04150e !important;border:none !important;box-shadow:0 8px 24px rgba(22,185,129,0.40) !important;font-size:1.15rem !important;font-weight:900 !important;position:sticky !important;bottom:12px !important;z-index:6 !important;cursor:pointer !important}',
+        '#quickCartDrawer .synergy-cart-primary svg{width:26px !important;height:26px !important;flex:0 0 auto !important}',
+        '#quickCartDrawer .synergy-cart-primary-wrap{position:sticky !important;bottom:0 !important;z-index:6 !important;padding-bottom:12px !important}',
         '#quickCartDrawer .synergy-cart-secondary{display:block !important;width:100% !important;min-height:50px !important;border-radius:14px !important;background:rgba(148,163,184,0.14) !important;background-image:none !important;border:1px solid rgba(148,163,184,0.30) !important;box-shadow:none !important;font-weight:800 !important}',
         '#quickCartDrawer .synergy-cart-quiet{background:transparent !important;background-image:none !important;border:none !important;box-shadow:none !important;font-weight:800 !important;min-height:44px !important;padding:10px 6px !important}',
         '#quickCartDrawer .synergy-cart-clear{color:#ff8a8a !important}',
@@ -12085,6 +12089,29 @@
         '.inv-table,.inv-totals-box,.history-invoice-img-wrap'
       ).forEach(function (el) { stripSypText(el, true); });
     }
+    var COUNTS_RE =
+      /^[\d,٬]+\s*(?:أصناف|صنف)\s*[|·]\s*[\d,٬]+\s*قطعة$/;
+    function removeCounts(root) {
+      if (!root) return;
+      var found = [];
+      root.querySelectorAll('div,span,p,small,label').forEach(
+        function (el) {
+          if (el.classList.contains('synergy-cart-counts') ||
+              COUNTS_RE.test(cleanText(el))) found.push(el);
+        });
+      /* Keep only the smallest matches so a wrapper holding
+         other cart content is never cleared. */
+      found.filter(function (el) {
+        return !found.some(function (other) {
+          return other !== el && el.contains(other);
+        });
+      }).forEach(function (el) {
+        el.classList.add('synergy-cart-counts',
+          'synergy-cart-removed');
+        el.setAttribute('aria-hidden', 'true');
+        if (el.textContent) el.textContent = '';
+      });
+    }
 
     var applying = false;
     function tidy() {
@@ -12102,14 +12129,15 @@
           title.classList.add('synergy-cart-title');
           setText(title, 'سلة الطلب');
         }
-        var counts = smallestWith(drawer, 'أصناف', 'قطعة') ||
-          drawer.querySelector('.synergy-cart-counts');
-        if (counts) {
-          counts.classList.add('synergy-cart-counts');
-          var ct = cleanText(counts)
-            .replace('أصناف', 'صنف').replace('|', '·');
-          setText(counts, ct);
-        }
+        /* Owner 2026-12-17: items/pieces counter cancelled.
+           Remove the counts line under the title (and the same
+           counter if the floating bar ever shows it). Item
+           quantities and their +/− buttons are untouched: only
+           an element whose whole text is the counter pattern
+           («N أصناف | N قطعة») is cleared. Re-applied on every
+           re-render via the drawer observer. */
+        removeCounts(drawer);
+        removeCounts(document.getElementById('mainCartFloatingBar'));
 
         var nameLabel = smallestWith(drawer, 'اسم الطلب') ||
           smallestWith(drawer, 'اسم الزبون أو المحل');
@@ -12163,11 +12191,44 @@
               btn.setAttribute('aria-hidden', 'true');
               try { btn.disabled = true; } catch (_) {}
               btn.textContent = '';
-            } else if (t.indexOf('إرسال الفاتورة') !== -1) {
+            } else if (t.indexOf('إرسال الفاتورة') !== -1 ||
+                t.indexOf('إرسال الطلب') !== -1 ||
+                btn.classList.contains('synergy-cart-primary')) {
+              /* Owner 2026-12-17: send button was not clear.
+                 Same HD-invoice WhatsApp action, only clearer:
+                 big green sticky full-width button, bold label
+                 «إرسال الطلب واتساب» + WhatsApp icon. */
               btn.classList.add('synergy-cart-primary');
-              setText(btn, 'إرسال الفاتورة واتساب');
+              btn.setAttribute('aria-label', 'إرسال الطلب واتساب');
+              if (t.indexOf('إرسال الطلب') === -1 ||
+                  !btn.querySelector('svg')) {
+                btn.innerHTML =
+                  '<svg viewBox="0 0 24 24" aria-hidden="true" ' +
+                  'focusable="false"><path fill="currentColor" d="' +
+                  'M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 ' +
+                  '1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22h.01' +
+                  'c5.46 0 9.9-4.45 9.9-9.91 0-2.65-1.03-5.14-2.9-7.01' +
+                  'A9.83 9.83 0 0 0 12.04 2zm0 18.13a8.2 8.2 0 0 1-4.19-' +
+                  '1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-' +
+                  '1.26-4.38c0-4.54 3.7-8.24 8.25-8.24 2.2 0 4.27.86 ' +
+                  '5.82 2.42a8.18 8.18 0 0 1 2.41 5.83c0 4.54-3.7 8.23-' +
+                  '8.24 8.23zm4.52-6.16c-.25-.13-1.47-.72-1.69-.81-.23-' +
+                  '.08-.39-.12-.56.13-.16.24-.64.8-.78.97-.14.16-.29.' +
+                  '18-.54.06-.25-.13-1.05-.39-1.99-1.23-.74-.66-1.23-' +
+                  '1.47-1.38-1.72-.14-.25-.01-.38.11-.51.11-.11.25-.29' +
+                  '.37-.43.12-.15.16-.25.25-.41.08-.17.04-.31-.02-.43' +
+                  '-.06-.13-.56-1.35-.77-1.84-.2-.48-.41-.42-.56-.43' +
+                  'h-.48c-.17 0-.43.06-.66.31-.22.25-.86.85-.86 2.07' +
+                  's.88 2.4 1.01 2.56c.12.17 1.74 2.66 4.22 3.73.59.' +
+                  '26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 ' +
+                  '1.47-.6 1.68-1.18.21-.58.21-1.07.14-1.18-.06-.1-' +
+                  '.22-.16-.47-.28z"/></svg>' +
+                  '<span>إرسال الطلب واتساب</span>';
+              }
               if (btn.parentElement) {
                 btn.parentElement.style.gridColumn = '1 / -1';
+                btn.parentElement.classList.add(
+                  'synergy-cart-primary-wrap');
               }
             } else if (t.indexOf('حفظ بالسجل') !== -1) {
               btn.classList.add('synergy-cart-save');
