@@ -10598,7 +10598,7 @@
    sync without reload is untouched. Build stamp only: */
 (function () {
   try {
-    window.__synergyBuild = 'synergy-sw-v53';
+    window.__synergyBuild = 'synergy-sw-v54';
   } catch (_) { /* never break the storefront */ }
 })();
 /* === no force-update end === */
@@ -12476,18 +12476,85 @@
       }
       shortenSync(modal);
     }
+    /* v54: owner device still «ما كبرت» after v53 stylesheet guard.
+       Inline !important beats every stylesheet rule (shell 132/165px,
+       card-size-custom, specificity), so if this file loads on a phone
+       the image stage is 185px regardless of cascade. Re-applied on
+       rerender (MutationObserver), resize and a slow interval; style
+       element re-injected if removed. Tablet (>640) untouched: our
+       inline props are removed there. No reload, no data touched. */
+    function setImp(el, prop, val) {
+      if (el.style.getPropertyValue(prop) !== val ||
+          el.style.getPropertyPriority(prop) !== 'important') {
+        el.style.setProperty(prop, val, 'important');
+      }
+    }
+    function applyCards() {
+      injectStyle();
+      var phone = false;
+      try {
+        phone = window.matchMedia('(max-width:640px)').matches;
+      } catch (_) { phone = window.innerWidth <= 640; }
+      var grids = document.querySelectorAll(
+        '.catalog-grid:not(.xl-feed-view):not(.list-view)');
+      for (var g = 0; g < grids.length; g++) {
+        var grid = grids[g];
+        if (phone) {
+          setImp(grid, 'grid-template-columns', 'repeat(2,minmax(0,1fr))');
+          setImp(grid, 'gap', '10px');
+          setImp(grid, 'padding', '10px');
+          grid.setAttribute('data-synergy-cards', 'v54');
+        } else if (grid.getAttribute('data-synergy-cards')) {
+          grid.style.removeProperty('grid-template-columns');
+          grid.style.removeProperty('gap');
+          grid.style.removeProperty('padding');
+          grid.removeAttribute('data-synergy-cards');
+        }
+        var stages = grid.querySelectorAll('.card-hero-image-stage');
+        for (var i = 0; i < stages.length; i++) {
+          var st = stages[i];
+          if (phone) {
+            setImp(st, 'height', '185px');
+            setImp(st, 'min-height', '185px');
+            setImp(st, 'max-height', '185px');
+            setImp(st, 'padding', '0px');
+            st.setAttribute('data-synergy-cards', 'v54');
+            var img = st.querySelector('.product-hero-img,img');
+            if (img) {
+              setImp(img, 'height', '100%');
+              setImp(img, 'width', '100%');
+              setImp(img, 'object-fit', 'contain');
+            }
+          } else if (st.getAttribute('data-synergy-cards')) {
+            st.style.removeProperty('height');
+            st.style.removeProperty('min-height');
+            st.style.removeProperty('max-height');
+            st.style.removeProperty('padding');
+            st.removeAttribute('data-synergy-cards');
+          }
+        }
+      }
+    }
     injectStyle(); /* card CSS must reach customers too; modal rules stay modal-scoped */
+    applyCards();
     var queued = false;
     function queue() {
       if (queued) return; queued = true;
-      window.setTimeout(function () { queued = false; scan(); }, 150);
+      window.setTimeout(function () {
+        queued = false; applyCards(); scan();
+      }, 150);
     }
     try {
       new MutationObserver(queue).observe(document.documentElement,
         { childList: true, subtree: true });
     } catch (_) {}
     window.setInterval(queue, 3000);
+    try { window.addEventListener('resize', queue); } catch (_) {}
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', queue);
+    }
     window.__synergyLogV51 = { scan: scan, repMode: repMode };
+    window.__synergyCardsV54 = { apply: applyCards };
   } catch (_) { /* never break the storefront */ }
 })();
 /* === order-log mobile simplify v51 end === */
