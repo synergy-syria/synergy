@@ -10599,7 +10599,7 @@
    sync without reload is untouched. Build stamp only: */
 (function () {
   try {
-    window.__synergyBuild = 'synergy-sw-v60';
+    window.__synergyBuild = 'synergy-sw-v61';
   } catch (_) { /* never break the storefront */ }
 })();
 /* === no force-update end === */
@@ -12199,6 +12199,86 @@
     } else { start(); }
   } catch (_) {}
 })();
+
+/* === Card image sharpness v61 (owner approved 2026-12-17) ===
+   1) Card photo: drop mix-blend multiply + translateY transform
+      (edge softening on some Android); shadow/background stay.
+   2) Enhanced batch6: the 18 remaining small/soft visible card
+      photos, same product photo 2x + edge clarity, hosted as
+      b64 in synergy-syria/synergy product-images/. Lazy fetch
+      only when the old image is on page; SW caches b64
+      cache-first so each downloads once. Names/prices/hidden
+      items untouched; Darilo excluded (hidden). */
+(function () {
+  try {
+    if (!document.getElementById('synergyCardSharpStyles')) {
+      var st = document.createElement('style');
+      st.id = 'synergyCardSharpStyles';
+      st.textContent =
+        '.product-card .product-hero-img{mix-blend-mode:normal !important;transform:none !important}';
+      (document.head || document.documentElement).appendChild(st);
+    }
+    var MAP = {
+      '546669c9efc539b2.webp': 'hd-546669c9efc539b2.webp.b64.txt',
+      '061113ef62c85546.webp': 'hd-061113ef62c85546.webp.b64.txt',
+      'a86afde2c990266c.webp': 'hd-a86afde2c990266c.webp.b64.txt',
+      '6a9461cbd0bcdc30.webp': 'hd-6a9461cbd0bcdc30.webp.b64.txt',
+      '94cf7ea1fb624bc7.webp': 'hd-94cf7ea1fb624bc7.webp.b64.txt',
+      '0d538ed2adb720ae.webp': 'hd-0d538ed2adb720ae.webp.b64.txt',
+      'e5b82d62cb58f302.webp': 'hd-e5b82d62cb58f302.webp.b64.txt',
+      'f86f3ff84ee81daf.webp': 'hd-f86f3ff84ee81daf.webp.b64.txt',
+      'd32bfa504cf5586c.webp': 'hd-d32bfa504cf5586c.webp.b64.txt',
+      '995362a9929c2f17.webp': 'hd-995362a9929c2f17.webp.b64.txt',
+      'ebd6e586a594c388.webp': 'hd-ebd6e586a594c388.webp.b64.txt',
+      '6935c15d343ecdc6.webp': 'hd-6935c15d343ecdc6.webp.b64.txt',
+      '49de5cc20af4b560.webp': 'hd-49de5cc20af4b560.webp.b64.txt',
+      'e5954f280d6bda95.webp': 'hd-e5954f280d6bda95.webp.b64.txt',
+      '1713bf3ba6785041.webp': 'hd-1713bf3ba6785041.webp.b64.txt',
+      'e76c4d1e9031a80b.webp': 'hd-e76c4d1e9031a80b.webp.b64.txt',
+      '7c30e47050f998c5.webp': 'hd-7c30e47050f998c5.webp.b64.txt',
+      '5d72c6f50adf89db.webp': 'hd-5d72c6f50adf89db.webp.b64.txt'
+    };
+    var BASE = 'https://raw.githubusercontent.com/' +
+      'synergy-syria/synergy/main/product-images/';
+    var blobs = {}, loading = {};
+    function swap() {
+      if (window.__synergyModalOpen && window.__synergyModalOpen()) return;
+      document.querySelectorAll('img').forEach(function (img) {
+        var src = img.getAttribute('src') || '';
+        Object.keys(MAP).forEach(function (old) {
+          if (src.indexOf(old) === -1) return;
+          if (blobs[old]) { img.src = blobs[old]; return; }
+          if (loading[old]) return;
+          loading[old] = true;
+          fetch(BASE + MAP[old])
+            .then(function (r) { return r.text(); })
+            .then(function (b64) {
+              var bin = atob(b64.replace(/\s+/g, ''));
+              var bytes = new Uint8Array(bin.length);
+              for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+              blobs[old] = URL.createObjectURL(
+                new Blob([bytes], { type: 'image/webp' }));
+              swap();
+            }).catch(function () { loading[old] = false; });
+        });
+      });
+    }
+    function start() {
+      swap();
+      if (window.MutationObserver && document.body) {
+        new MutationObserver(swap).observe(document.body, {
+          childList: true, subtree: true,
+          attributes: true, attributeFilter: ['src']
+        });
+      }
+      window.setInterval(swap, 3000);
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', start);
+    } else { start(); }
+  } catch (_) {}
+})();
+/* === card image sharpness v61 end === */
 
 /* === cart drawer tidy (2026-12-17, owner approved preview) ===
    Presentation only: «سلة الطلب» header (items/pieces counts

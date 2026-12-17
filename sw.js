@@ -23,7 +23,7 @@
    The image cache name is FIXED (not derived from VERSION) so
    downloaded product images survive every shell update and are
    never re-downloaded (owner: «مابدي اضل تحمل الصور من جديد»). */
-const VERSION = 'synergy-sw-v60';
+const VERSION = 'synergy-sw-v61';
 const SHELL_CACHE = VERSION + '-shell';
 const IMAGE_CACHE = 'synergy-sw-v1-images';
 const SHELL_URLS = [
@@ -82,6 +82,14 @@ self.addEventListener('activate', event => {
 function isSupabaseApi(url) {
   return /(^|\.)supabase\.co$/.test(url.hostname) &&
     !url.pathname.includes('/storage/v1/object/public/');
+}
+function isHdImageB64(url) {
+  /* v61: enhanced product images hosted as b64 text in the repo.
+     Cache-first like images so each downloads once, never every
+     session (owner: images must not re-download). */
+  return url.hostname === 'raw.githubusercontent.com' &&
+    url.pathname.includes('/product-images/') &&
+    url.pathname.endsWith('.webp.b64.txt');
 }
 function isImageRequest(request, url) {
   if (request.destination === 'image') return true;
@@ -160,7 +168,7 @@ self.addEventListener('fetch', event => {
   try { url = new URL(request.url); } catch (_) { return; }
   if (isSupabaseApi(url)) return; /* network only, never cached */
   const sameOrigin = url.origin === self.location.origin;
-  if (isImageRequest(request, url)) {
+  if (isImageRequest(request, url) || isHdImageB64(url)) {
     event.respondWith(imageCacheFirst(request, event));
     return;
   }
