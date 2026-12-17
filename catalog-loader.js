@@ -23,7 +23,7 @@
   /* MUST match VERSION in sw.js, bump both together. A stale BUILD
      here makes every new session reload once (owner 2026-12-16:
      «عم يطول الموقع ليفتح» — BUILD was v13 vs deployed v33). */
-  var BUILD = 'synergy-sw-v51';
+  var BUILD = 'synergy-sw-v52';
   window.__synergyBuild = BUILD;
 
   /* NO auto-reload at all (owner 2026-12-17: «حتى بدون مواد

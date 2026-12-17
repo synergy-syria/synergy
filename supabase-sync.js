@@ -10598,7 +10598,7 @@
    sync without reload is untouched. Build stamp only: */
 (function () {
   try {
-    window.__synergyBuild = 'synergy-sw-v51';
+    window.__synergyBuild = 'synergy-sw-v52';
   } catch (_) { /* never break the storefront */ }
 })();
 /* === no force-update end === */
@@ -10868,8 +10868,8 @@
     }
     function scan() {
       var modal = document.getElementById('orderHistoryModal');
-      if (modal && modal.offsetParent !== null) {
-        renderSummary(modal.querySelector('.modal-content') || modal);
+      if (modal && modal.classList.contains('active')) {
+        renderSummary(modal.querySelector('.modal-box,.modal-content') || modal);
       }
       var rep = document.getElementById('synergyRepOrdersList');
       if (rep && rep.parentNode) renderSummary(rep.parentNode);
@@ -11013,7 +11013,7 @@
     }
     function scan() {
       var modal = document.getElementById('orderHistoryModal');
-      if (!modal || modal.offsetParent === null) return;
+      if (!modal || !modal.classList.contains('active')) return;
       if (!modal.querySelector('.synergy-log-hint')) {
         var hint = document.createElement('div');
         hint.className = 'synergy-log-hint';
@@ -12425,8 +12425,13 @@
         '#orderHistoryListContainer .synergy-done-big{display:flex !important;width:100% !important;min-height:52px !important;align-items:center;justify-content:center;background:#059669 !important;color:#fff !important;border:0 !important;border-radius:14px !important;font-size:1.05rem !important;font-weight:900 !important;margin-top:10px !important}',
         '#orderHistoryModal .synergy-log-hint{text-align:center !important;font-size:.75rem !important;opacity:.75}',
         '#orderHistoryModal #synergyHistSyncStatus{text-align:center !important;font-size:.72rem !important;opacity:.7;padding:4px !important}',
+        '#orderHistoryModal.active{display:flex !important;visibility:visible !important;opacity:1 !important}',
         '@media (max-width:640px){#orderHistoryModal .modal-box{max-width:96vw !important;max-height:94vh !important}' +
-        '#orderHistoryModalIcon{display:none !important}}'
+        '#orderHistoryModalIcon{display:none !important}}',
+        /* v52 owner approved: phone exactly 2/row, big image so customer sees it; tablet 3/4 untouched */
+        '@media (max-width:640px){.catalog-grid:not(.xl-feed-view):not(.list-view){grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:10px !important;padding:10px !important}' +
+        'body .catalog-grid:not(.xl-feed-view):not(.list-view) .card-hero-image-stage,body.card-size-custom.customer-mode .catalog-grid:not(.xl-feed-view):not(.list-view) .card-hero-image-stage{height:185px !important;padding:0 !important}' +
+        '.catalog-grid:not(.xl-feed-view):not(.list-view) .card-title{font-size:.95rem !important;line-height:1.35 !important}}'
       ].join('\n');
       (document.head || document.documentElement).appendChild(st);
     }
@@ -12444,7 +12449,7 @@
     function scan() {
       if (!repMode()) return;
       var modal = document.getElementById('orderHistoryModal');
-      if (!modal || modal.offsetParent === null) return;
+      if (!modal || !modal.classList.contains('active')) return;
       injectStyle();
       if (!modal.querySelector('.synergy-log-tools-btn')) {
         var top = modal.querySelector('.modal-top');
@@ -12462,6 +12467,7 @@
       }
       shortenSync(modal);
     }
+    injectStyle(); /* card CSS must reach customers too; modal rules stay modal-scoped */
     var queued = false;
     function queue() {
       if (queued) return; queued = true;
