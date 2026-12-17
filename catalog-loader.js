@@ -12,12 +12,10 @@
 //   no mid-session catalog swap.
 // - On a first visit (no cache) we wait up to 4s for the cloud copy, then
 //   fall back to the catalog embedded in the page.
-// - Build check (2026-12-16, stale tablet PWA): fetch sw.js with no-store;
-//   if the deployed worker version differs from this loader's build, ask
-//   the registration to update and reload ONCE with a cache-busting query
-//   so an installed app stuck on an old shell swaps to the new one.
-//   Guarded by sessionStorage + a timestamp: it can never loop, and it
-//   never runs offline or in rep/admin editing.
+// - NO auto-update (owner 2026-12-17: «حتى بدون مواد ما بدي أحدث»):
+//   the page NEVER reloads itself, with or without cart items. A new
+//   shell applies on the next manual open, or via the manual rep
+//   update button. Catalog DATA still syncs live without reload.
 (function () {
   'use strict';
   if (window.__synergyCloudCatalogPromise) return;
@@ -25,94 +23,14 @@
   /* MUST match VERSION in sw.js, bump both together. A stale BUILD
      here makes every new session reload once (owner 2026-12-16:
      «عم يطول الموقع ليفتح» — BUILD was v13 vs deployed v33). */
-  var BUILD = 'synergy-sw-v47';
+  var BUILD = 'synergy-sw-v48';
   window.__synergyBuild = BUILD;
 
-  /* Auto-reload protection (owner 2026-12-17, urgent): NEVER
-     auto-reload while the customer is ordering — cart has items,
-     cart drawer/sheet open, an input has text, or the user
-     interacted in the last 90 seconds. The update simply waits
-     for the next open. Manual rep update button is unaffected. */
-  if (!window.__synergyAutoReloadBlocked) {
-    window.__synergyLastInteraction = 0;
-    var markInteraction = function () {
-      window.__synergyLastInteraction = Date.now();
-    };
-    ['pointerdown', 'keydown', 'input', 'touchstart'].forEach(
-      function (ev) {
-        window.addEventListener(ev, markInteraction,
-          { passive: true, capture: true });
-      });
-    window.__synergyAutoReloadBlocked = function () {
-      try {
-        if (Date.now() - (window.__synergyLastInteraction || 0) <
-            90 * 1000) return true;
-        if (document.body &&
-            document.body.classList.contains(
-              'synergy-overlay-open')) return true;
-        var drawer = document.getElementById('quickCartDrawer');
-        if (drawer) {
-          var cs = window.getComputedStyle(drawer);
-          var r = drawer.getBoundingClientRect();
-          if (cs.display !== 'none' && cs.visibility !== 'hidden' &&
-              r.width > 0 && r.right > 0 &&
-              r.left < window.innerWidth &&
-              (drawer.classList.contains('open') ||
-               drawer.classList.contains('active') ||
-               cs.transform === 'none' ||
-               /matrix\(1, 0, 0, 1, 0/.test(cs.transform || ''))) {
-            /* Drawer in DOM but slid off-canvas has r.right<=0 or
-               r.left>=innerWidth, handled above. */
-            if (drawer.querySelector(
-                  '[class*="drawer-item"], .cart-item')) return true;
-            if (document.activeElement &&
-                drawer.contains(document.activeElement)) return true;
-          }
-          if (drawer.querySelector(
-                '[class*="drawer-item"], .cart-item')) return true;
-        }
-        var bar = document.getElementById('mainCartFloatingBar');
-        if (bar) {
-          var nums = (bar.textContent || '').match(
-            /\d+(?:[.,]\d+)?/g) || [];
-          for (var i = 0; i < nums.length; i++) {
-            if (parseFloat(nums[i].replace(',', '.')) > 0) {
-              return true;
-            }
-          }
-        }
-        var inputs = document.querySelectorAll(
-          'input, textarea, [contenteditable="true"]');
-        for (var j = 0; j < inputs.length; j++) {
-          var tp = (inputs[j].type || '').toLowerCase();
-          if (tp === 'hidden' || tp === 'checkbox' ||
-              tp === 'radio' || tp === 'button' ||
-              tp === 'submit' || tp === 'file') continue;
-          if (inputs[j].offsetParent === null &&
-              document.activeElement !== inputs[j]) continue;
-          var v = inputs[j].value || inputs[j].textContent || '';
-          if (String(v).trim()) return true;
-        }
-        for (var k = 0; k < localStorage.length; k++) {
-          var key = localStorage.key(k) || '';
-          if (!/cart/i.test(key)) continue;
-          var raw = localStorage.getItem(key) || '';
-          if (raw && raw !== '[]' && raw !== '{}' &&
-              /"(qty|quantity|count)"\s*:\s*[1-9]/.test(raw)) {
-            return true;
-          }
-          try {
-            var parsed = JSON.parse(raw);
-            if (Array.isArray(parsed) && parsed.length) return true;
-            if (parsed && typeof parsed === 'object' &&
-                Object.keys(parsed).length &&
-                /[1-9]/.test(raw)) return true;
-          } catch (_) {}
-        }
-      } catch (_) { return true; }
-      return false;
-    };
-  }
+  /* NO auto-reload at all (owner 2026-12-17: «حتى بدون مواد
+     ما بدي أحدث»): auto-reload is always blocked, empty cart
+     or not, idle or not. Kept as a named guard so any future
+     code asking gets «blocked». Manual rep update unaffected. */
+  window.__synergyAutoReloadBlocked = function () { return true; };
 
   /* Dark by default (owner 2026-12-17): a visitor with no saved
      theme choice opens in dark; a saved light choice is respected
@@ -273,52 +191,9 @@
       ])
     : Promise.race([fresh, after(4000, null)]);
 
-  /* --- stale-shell escape hatch --- */
-  try {
-    if (navigator.onLine && /^https?:$/.test(window.location.protocol)) {
-      fetch('./sw.js', { cache: 'no-store' })
-        .then(function (r) { return r && r.ok ? r.text() : ''; })
-        .then(function (text) {
-          var m = /synergy-sw-v\d+/.exec(text || '');
-          if (!m || m[0] === BUILD) return;
-          var deployed = m[0];
-          if (window.__synergyAutoReloadBlocked &&
-              window.__synergyAutoReloadBlocked()) return;
-          /* A newer shell is deployed than the code now running:
-             update the worker, then reload once cache-busted. */
-          var key = 'synergy_force_update_' + deployed;
-          try {
-            var last = Number(window.sessionStorage.getItem(key) || 0);
-            if (Date.now() - last < 5 * 60 * 1000) return;
-            window.sessionStorage.setItem(key, String(Date.now()));
-          } catch (_) { return; }
-          var reload = function () {
-            if (window.__synergyAutoReloadBlocked &&
-                window.__synergyAutoReloadBlocked()) {
-              try { window.sessionStorage.removeItem(key); }
-              catch (_) {}
-              return;
-            }
-            try {
-              var url = new URL(window.location.href);
-              url.searchParams.set('u', deployed);
-              window.location.replace(url.toString());
-            } catch (_) { window.location.reload(); }
-          };
-          if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.getRegistration()
-              .then(function (reg) {
-                return reg ? reg.update().catch(function () {}) : null;
-              })
-              .catch(function () {})
-              .then(function () { window.setTimeout(reload, 800); });
-          } else {
-            reload();
-          }
-        })
-        .catch(function () {});
-    }
-  } catch (_) {}
+  /* No stale-shell auto-reload (owner 2026-12-17): a newer
+     deployed shell never forces this open page to reload.
+     It applies on the next manual open / manual update. */
 })();
 
 /* --- customer app install prompt (owner 2026-12-16, options 1+3) ---

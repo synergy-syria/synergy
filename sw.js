@@ -23,7 +23,7 @@
    The image cache name is FIXED (not derived from VERSION) so
    downloaded product images survive every shell update and are
    never re-downloaded (owner: «مابدي اضل تحمل الصور من جديد»). */
-const VERSION = 'synergy-sw-v47';
+const VERSION = 'synergy-sw-v48';
 const SHELL_CACHE = VERSION + '-shell';
 const IMAGE_CACHE = 'synergy-sw-v1-images';
 const SHELL_URLS = [
@@ -72,20 +72,10 @@ self.addEventListener('activate', event => {
           name !== IMAGE_CACHE && !name.endsWith('-images'))
         .map(name => caches.delete(name))))
       .then(() => self.clients.claim())
-      .then(() => self.clients.matchAll(
-        { type: 'window', includeUncontrolled: true }))
-      .then(clients => Promise.all(clients.map(client => {
-        /* Force open pages (stale tablet app) onto the new shell
-           once, cache-busted. Only runs when a NEW worker version
-           activates, so it cannot loop. Cart/login/orders are in
-           localStorage and survive. Image cache is preserved. */
-        try {
-          const url = new URL(client.url);
-          if (url.searchParams.get('u') === VERSION) return null;
-          url.searchParams.set('u', VERSION);
-          return client.navigate(url.toString()).catch(() => null);
-        } catch (_) { return null; }
-      })))
+      /* NO client.navigate on activate (owner 2026-12-17:
+         «حتى بدون مواد ما بدي أحدث»): activating a new
+         worker never reloads/navigates an open page, empty
+         cart or not. New shell applies next manual open. */
   );
 });
 

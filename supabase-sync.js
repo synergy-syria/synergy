@@ -5776,32 +5776,15 @@
            1. updateViaCache:'none' — the sw.js update check
               never answers from the HTTP cache (Pages sends
               max-age=600, which delayed updates).
-           2. registration.update() on load, when the app
-              returns to the foreground, and hourly while open.
-           3. One reload when a NEW worker takes control of a
-              page that already had a controller, so the open
-              app swaps to the new shell immediately. Guarded
-              by hadController + a session flag: first install
-              never reloads, and it can never loop. Cart/login/
-              orders live in localStorage and survive reload. */
-        const hadController =
-          !!navigator.serviceWorker.controller;
-        let swReloading = false;
-        navigator.serviceWorker.addEventListener(
-          'controllerchange', () => {
-            if (!hadController || swReloading) return;
-            if (window.__synergyAutoReloadBlocked &&
-                window.__synergyAutoReloadBlocked()) return;
-            try {
-              const last = Number(window.sessionStorage.getItem(
-                'synergy_sw_reloaded_v1') || 0);
-              if (Date.now() - last < 60000) return;
-              window.sessionStorage.setItem(
-                'synergy_sw_reloaded_v1', String(Date.now()));
-            } catch (_) {}
-            swReloading = true;
-            window.location.reload();
-          });
+           2. registration.update() on load only.
+           3. NO reload when a new worker takes control
+              (owner 2026-12-17: «حتى بدون مواد ما بدي
+              أحدث»): the open page is never reloaded
+              automatically, empty cart or not. */
+        /* NO controllerchange reload (owner 2026-12-17:
+           «حتى بدون مواد ما بدي أحدث»): a new worker taking
+           control never reloads this open page. The new shell
+           applies on the next manual open / manual update. */
         navigator.serviceWorker
           .register('./sw.js',
             { scope: './', updateViaCache: 'none' })
@@ -5810,12 +5793,8 @@
               registration.update().catch(() => {});
             };
             checkForUpdate();
-            document.addEventListener('visibilitychange', () => {
-              if (document.visibilityState === 'visible') {
-                checkForUpdate();
-              }
-            });
-            setInterval(checkForUpdate, 60 * 60 * 1000);
+            /* No visibility/hourly update checks (owner
+               2026-12-17: no auto-update at all while open). */
           })
           .catch(() => { /* offline is an enhancement, never fatal */ });
       }
@@ -10598,165 +10577,24 @@
 /* === instant catalog sync end === */
 
 (function () { try {
-  /* Auto-reload protection (owner 2026-12-17, urgent): NEVER
-     auto-reload while the customer is ordering — cart has items,
-     cart drawer/sheet open, an input has text, or the user
-     interacted in the last 90 seconds. The update simply waits
-     for the next open. Manual rep update button is unaffected. */
-  if (!window.__synergyAutoReloadBlocked) {
-    window.__synergyLastInteraction = 0;
-    var markInteraction = function () {
-      window.__synergyLastInteraction = Date.now();
-    };
-    ['pointerdown', 'keydown', 'input', 'touchstart'].forEach(
-      function (ev) {
-        window.addEventListener(ev, markInteraction,
-          { passive: true, capture: true });
-      });
-    window.__synergyAutoReloadBlocked = function () {
-      try {
-        if (Date.now() - (window.__synergyLastInteraction || 0) <
-            90 * 1000) return true;
-        if (document.body &&
-            document.body.classList.contains(
-              'synergy-overlay-open')) return true;
-        var drawer = document.getElementById('quickCartDrawer');
-        if (drawer) {
-          var cs = window.getComputedStyle(drawer);
-          var r = drawer.getBoundingClientRect();
-          if (cs.display !== 'none' && cs.visibility !== 'hidden' &&
-              r.width > 0 && r.right > 0 &&
-              r.left < window.innerWidth &&
-              (drawer.classList.contains('open') ||
-               drawer.classList.contains('active') ||
-               cs.transform === 'none' ||
-               /matrix\(1, 0, 0, 1, 0/.test(cs.transform || ''))) {
-            /* Drawer in DOM but slid off-canvas has r.right<=0 or
-               r.left>=innerWidth, handled above. */
-            if (drawer.querySelector(
-                  '[class*="drawer-item"], .cart-item')) return true;
-            if (document.activeElement &&
-                drawer.contains(document.activeElement)) return true;
-          }
-          if (drawer.querySelector(
-                '[class*="drawer-item"], .cart-item')) return true;
-        }
-        var bar = document.getElementById('mainCartFloatingBar');
-        if (bar) {
-          var nums = (bar.textContent || '').match(
-            /\d+(?:[.,]\d+)?/g) || [];
-          for (var i = 0; i < nums.length; i++) {
-            if (parseFloat(nums[i].replace(',', '.')) > 0) {
-              return true;
-            }
-          }
-        }
-        var inputs = document.querySelectorAll(
-          'input, textarea, [contenteditable="true"]');
-        for (var j = 0; j < inputs.length; j++) {
-          var tp = (inputs[j].type || '').toLowerCase();
-          if (tp === 'hidden' || tp === 'checkbox' ||
-              tp === 'radio' || tp === 'button' ||
-              tp === 'submit' || tp === 'file') continue;
-          if (inputs[j].offsetParent === null &&
-              document.activeElement !== inputs[j]) continue;
-          var v = inputs[j].value || inputs[j].textContent || '';
-          if (String(v).trim()) return true;
-        }
-        for (var k = 0; k < localStorage.length; k++) {
-          var key = localStorage.key(k) || '';
-          if (!/cart/i.test(key)) continue;
-          var raw = localStorage.getItem(key) || '';
-          if (raw && raw !== '[]' && raw !== '{}' &&
-              /"(qty|quantity|count)"\s*:\s*[1-9]/.test(raw)) {
-            return true;
-          }
-          try {
-            var parsed = JSON.parse(raw);
-            if (Array.isArray(parsed) && parsed.length) return true;
-            if (parsed && typeof parsed === 'object' &&
-                Object.keys(parsed).length &&
-                /[1-9]/.test(raw)) return true;
-          } catch (_) {}
-        }
-      } catch (_) { return true; }
-      return false;
-    };
-  }
+  /* NO auto-reload at all (owner 2026-12-17: «حتى بدون مواد
+     ما بدي أحدث»): always blocked, empty cart or not, idle
+     or not. Manual rep update button is unaffected. */
+  window.__synergyAutoReloadBlocked = function () { return true; };
 } catch (_) {} })();
-/* === force-update stale shell guard (2026-12-16) ===
-   Tablet PWA stayed on an old shell (hidden blue Smeent still
-   shown, no badge) while the phone app was current. This guard
-   compares the deployed sw.js version (fetched no-store) with
-   the running build; on mismatch it updates the registration
-   and reloads ONCE cache-busted. Checks on load, focus,
-   visibility return, online, and every 5 minutes. Session +
-   timestamp guarded: never loops, never runs offline. */
+/* === NO force-update (owner 2026-12-17) ===
+   «حتى بدون مواد ما بدي أحدث»: no version check, no focus/
+   visibility/online/interval check, and no automatic reload
+   ever while the page is open — empty cart included. A new
+   shell applies on the next manual open, or via the manual
+   rep/public update button (performSiteUpdate). Catalog data
+   sync without reload is untouched. Build stamp only: */
 (function () {
   try {
-    var BUILD = 'synergy-sw-v47';
-    window.__synergyBuild = BUILD;
-    var checking = false;
-    function checkVersion() {
-      if (checking || !navigator.onLine) return;
-      if (!/^https?:$/.test(window.location.protocol)) return;
-      checking = true;
-      fetch('./sw.js', { cache: 'no-store' })
-        .then(function (r) { return r && r.ok ? r.text() : ''; })
-        .then(function (text) {
-          var m = /synergy-sw-v\d+/.exec(text || '');
-          if (!m || m[0] === BUILD) return;
-          var deployed = m[0];
-          if (window.__synergyAutoReloadBlocked &&
-              window.__synergyAutoReloadBlocked()) return;
-          var key = 'synergy_force_update_' + deployed;
-          try {
-            var last = Number(window.sessionStorage.getItem(key) || 0);
-            if (Date.now() - last < 5 * 60 * 1000) return;
-            window.sessionStorage.setItem(key, String(Date.now()));
-          } catch (_) { return; }
-          var reload = function () {
-            if (window.__synergyAutoReloadBlocked &&
-                window.__synergyAutoReloadBlocked()) {
-              try { window.sessionStorage.removeItem(key); }
-              catch (_) {}
-              return;
-            }
-            try {
-              var url = new URL(window.location.href);
-              url.searchParams.set('u', deployed);
-              window.location.replace(url.toString());
-            } catch (_) { window.location.reload(); }
-          };
-          if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.getRegistration()
-              .then(function (reg) {
-                return reg ? reg.update().catch(function () {}) : null;
-              })
-              .catch(function () {})
-              .then(function () { window.setTimeout(reload, 800); });
-          } else {
-            reload();
-          }
-        })
-        .catch(function () {})
-        .then(function () { checking = false; });
-    }
-    window.__synergyForceUpdateCheck = checkVersion;
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', checkVersion);
-    } else {
-      checkVersion();
-    }
-    document.addEventListener('visibilitychange', function () {
-      if (!document.hidden) checkVersion();
-    });
-    window.addEventListener('focus', checkVersion);
-    window.addEventListener('online', checkVersion);
-    window.setInterval(checkVersion, 5 * 60 * 1000);
+    window.__synergyBuild = 'synergy-sw-v48';
   } catch (_) { /* never break the storefront */ }
 })();
-/* === force-update stale shell guard end === */
+/* === no force-update end === */
 
 /* === admin hidden-badge guard (2026-12-16) ===
    عيسى tablet photo: blue+green سمينت both shown with admin
