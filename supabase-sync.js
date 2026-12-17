@@ -5790,6 +5790,8 @@
         navigator.serviceWorker.addEventListener(
           'controllerchange', () => {
             if (!hadController || swReloading) return;
+            if (window.__synergyAutoReloadBlocked &&
+                window.__synergyAutoReloadBlocked()) return;
             try {
               const last = Number(window.sessionStorage.getItem(
                 'synergy_sw_reloaded_v1') || 0);
@@ -10595,6 +10597,93 @@
 })();
 /* === instant catalog sync end === */
 
+(function () { try {
+  /* Auto-reload protection (owner 2026-12-17, urgent): NEVER
+     auto-reload while the customer is ordering — cart has items,
+     cart drawer/sheet open, an input has text, or the user
+     interacted in the last 90 seconds. The update simply waits
+     for the next open. Manual rep update button is unaffected. */
+  if (!window.__synergyAutoReloadBlocked) {
+    window.__synergyLastInteraction = 0;
+    var markInteraction = function () {
+      window.__synergyLastInteraction = Date.now();
+    };
+    ['pointerdown', 'keydown', 'input', 'touchstart'].forEach(
+      function (ev) {
+        window.addEventListener(ev, markInteraction,
+          { passive: true, capture: true });
+      });
+    window.__synergyAutoReloadBlocked = function () {
+      try {
+        if (Date.now() - (window.__synergyLastInteraction || 0) <
+            90 * 1000) return true;
+        if (document.body &&
+            document.body.classList.contains(
+              'synergy-overlay-open')) return true;
+        var drawer = document.getElementById('quickCartDrawer');
+        if (drawer) {
+          var cs = window.getComputedStyle(drawer);
+          var r = drawer.getBoundingClientRect();
+          if (cs.display !== 'none' && cs.visibility !== 'hidden' &&
+              r.width > 0 && r.right > 0 &&
+              r.left < window.innerWidth &&
+              (drawer.classList.contains('open') ||
+               drawer.classList.contains('active') ||
+               cs.transform === 'none' ||
+               /matrix\(1, 0, 0, 1, 0/.test(cs.transform || ''))) {
+            /* Drawer in DOM but slid off-canvas has r.right<=0 or
+               r.left>=innerWidth, handled above. */
+            if (drawer.querySelector(
+                  '[class*="drawer-item"], .cart-item')) return true;
+            if (document.activeElement &&
+                drawer.contains(document.activeElement)) return true;
+          }
+          if (drawer.querySelector(
+                '[class*="drawer-item"], .cart-item')) return true;
+        }
+        var bar = document.getElementById('mainCartFloatingBar');
+        if (bar) {
+          var nums = (bar.textContent || '').match(
+            /\d+(?:[.,]\d+)?/g) || [];
+          for (var i = 0; i < nums.length; i++) {
+            if (parseFloat(nums[i].replace(',', '.')) > 0) {
+              return true;
+            }
+          }
+        }
+        var inputs = document.querySelectorAll(
+          'input, textarea, [contenteditable="true"]');
+        for (var j = 0; j < inputs.length; j++) {
+          var tp = (inputs[j].type || '').toLowerCase();
+          if (tp === 'hidden' || tp === 'checkbox' ||
+              tp === 'radio' || tp === 'button' ||
+              tp === 'submit' || tp === 'file') continue;
+          if (inputs[j].offsetParent === null &&
+              document.activeElement !== inputs[j]) continue;
+          var v = inputs[j].value || inputs[j].textContent || '';
+          if (String(v).trim()) return true;
+        }
+        for (var k = 0; k < localStorage.length; k++) {
+          var key = localStorage.key(k) || '';
+          if (!/cart/i.test(key)) continue;
+          var raw = localStorage.getItem(key) || '';
+          if (raw && raw !== '[]' && raw !== '{}' &&
+              /"(qty|quantity|count)"\s*:\s*[1-9]/.test(raw)) {
+            return true;
+          }
+          try {
+            var parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length) return true;
+            if (parsed && typeof parsed === 'object' &&
+                Object.keys(parsed).length &&
+                /[1-9]/.test(raw)) return true;
+          } catch (_) {}
+        }
+      } catch (_) { return true; }
+      return false;
+    };
+  }
+} catch (_) {} })();
 /* === force-update stale shell guard (2026-12-16) ===
    Tablet PWA stayed on an old shell (hidden blue Smeent still
    shown, no badge) while the phone app was current. This guard
@@ -10605,7 +10694,7 @@
    timestamp guarded: never loops, never runs offline. */
 (function () {
   try {
-    var BUILD = 'synergy-sw-v17';
+    var BUILD = 'synergy-sw-v47';
     window.__synergyBuild = BUILD;
     var checking = false;
     function checkVersion() {
@@ -10618,6 +10707,8 @@
           var m = /synergy-sw-v\d+/.exec(text || '');
           if (!m || m[0] === BUILD) return;
           var deployed = m[0];
+          if (window.__synergyAutoReloadBlocked &&
+              window.__synergyAutoReloadBlocked()) return;
           var key = 'synergy_force_update_' + deployed;
           try {
             var last = Number(window.sessionStorage.getItem(key) || 0);
@@ -10625,6 +10716,12 @@
             window.sessionStorage.setItem(key, String(Date.now()));
           } catch (_) { return; }
           var reload = function () {
+            if (window.__synergyAutoReloadBlocked &&
+                window.__synergyAutoReloadBlocked()) {
+              try { window.sessionStorage.removeItem(key); }
+              catch (_) {}
+              return;
+            }
             try {
               var url = new URL(window.location.href);
               url.searchParams.set('u', deployed);
