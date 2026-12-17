@@ -3671,13 +3671,20 @@
         ? '&updated_at=gt.' +
           encodeURIComponent(new Date(watermark).toISOString())
         : '';
-      const response = await repAuthFetch(SB_URL +
-        '/rest/v1/orders?select=id,updated_at,deleted' + filter +
-        '&order=updated_at.asc&limit=1000', {}, 8000);
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      const rows = await response.json();
-      if (!Array.isArray(rows)) {
-        return { rows: [], changedIds: [], maxU: watermark };
+      /* Paginate: a single limit=1000 page (oldest first) would
+         silently stop reconciling newer orders once the log
+         passes 1000 rows, and missing ones would never re-pull. */
+      const rows = [];
+      for (let offset = 0; ; offset += 1000) {
+        const response = await repAuthFetch(SB_URL +
+          '/rest/v1/orders?select=id,updated_at,deleted' + filter +
+          '&order=updated_at.asc,id.asc&limit=1000&offset=' + offset,
+          {}, 8000);
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const page = await response.json();
+        if (!Array.isArray(page)) break;
+        rows.push.apply(rows, page);
+        if (page.length < 1000) break;
       }
       const known = state.known;
       const changedIds = [];
@@ -10591,7 +10598,7 @@
    sync without reload is untouched. Build stamp only: */
 (function () {
   try {
-    window.__synergyBuild = 'synergy-sw-v49';
+    window.__synergyBuild = 'synergy-sw-v51';
   } catch (_) { /* never break the storefront */ }
 })();
 /* === no force-update end === */
@@ -10773,9 +10780,18 @@
             Array.isArray(ordersHistoryList)) list = ordersHistoryList;
       } catch (_) {}
       var today = damascusDay(Date.now());
-      return list.filter(function (o) {
-        return o && orderTs(o) && damascusDay(orderTs(o)) === today;
+      /* Dedupe by id (keep the completed copy): a duplicated
+         local row must not double-count orders or totals. */
+      var byId = {};
+      list.forEach(function (o) {
+        if (!o || !orderTs(o) ||
+            damascusDay(orderTs(o)) !== today) return;
+        var id = String(o.id != null ? o.id : orderTs(o));
+        if (!byId[id] || (o.isCompleted && !byId[id].isCompleted)) {
+          byId[id] = o;
+        }
       });
+      return Object.keys(byId).map(function (id) { return byId[id]; });
     }
     function totals(orders) {
       var usd = 0, syp = 0;
@@ -10790,10 +10806,10 @@
     function summaryText() {
       var orders = todayOrders();
       var done = orders.filter(function (o) { return o.isCompleted; });
-      var t = totals(done.length ? done : orders);
+      var t = totals(done); /* always تم الطلب, never jumps meaning */
       var lines = ['📒 سجل طلبات سينرجي — اليوم ' + damascusDay(Date.now()),
         'الطلبات: ' + orders.length + ' (تم الطلب: ' + done.length + ')',
-        'المجموع: $' + t.usd.toFixed(2) + ' | ' +
+        'مجموع تم الطلب: $' + t.usd.toFixed(2) + ' | ' +
           Math.round(t.syp).toLocaleString('en-US') + ' ل.س', ''];
       orders.forEach(function (o, i) {
         lines.push((i + 1) + '. ' + String(o.name || 'زبون') +
@@ -10806,19 +10822,25 @@
       if (!host) return;
       var orders = todayOrders();
       var done = orders.filter(function (o) { return o.isCompleted; });
-      var t = totals(done.length ? done : orders);
+      var t = totals(done); /* always تم الطلب, never jumps meaning */
       var box = host.querySelector(':scope > .synergy-log-summary');
       if (!box) {
         box = document.createElement('div');
         box.className = 'synergy-log-summary';
         host.insertBefore(box, host.firstChild);
       }
-      var html = '<b style="font-size:1.05rem">📒 ملخص اليوم</b>' +
+      /* v51 owner-approved declutter: two lines only. Full
+         numbers stay in copy/WhatsApp text (summaryText). */
+      var sypShort = t.syp >= 1e6
+        ? (t.syp / 1e6).toFixed(2) + ' مليون ل.س'
+        : t.syp >= 1e3
+          ? (t.syp / 1e3).toFixed(1) + ' ألف ل.س'
+          : Math.round(t.syp).toLocaleString('en-US') + ' ل.س';
+      var html = '<b style="font-size:1.05rem">اليوم: ' +
+        orders.length + ' طلبات · تم الطلب ' + done.length + '</b>' +
         '<div class="nums">' +
-        '<div class="num"><b>' + orders.length + '</b><span>طلب اليوم</span></div>' +
-        '<div class="num"><b>' + done.length + '</b><span>تم الطلب</span></div>' +
-        '<div class="num"><b>$' + t.usd.toFixed(2) + '</b><span>المجموع دولار</span></div>' +
-        '<div class="num"><b>' + Math.round(t.syp).toLocaleString('en-US') + '</b><span>المجموع ل.س</span></div>' +
+        '<div class="num"><b>$' + t.usd.toFixed(2) + '</b><span>مجموع تم الطلب</span></div>' +
+        '<div class="num"><b>' + sypShort + '</b><span>بالليرة</span></div>' +
         '</div><div class="cloud">☁️ السجل بينحفظ وبينزامن بالسحابة لحاله</div>' +
         '<div class="acts"><button type="button" class="synergy-log-copy">📋 انسخ الأرقام</button>' +
         '<a class="synergy-log-wa" target="_blank" rel="noopener">💬 ابعت واتساب</a></div>';
@@ -10974,7 +10996,12 @@
       '.synergy-log-hint{font-size:.78rem;color:#64748b;font-weight:700;padding:4px 2px}'
     ].join('\n');
     (document.head || document.documentElement).appendChild(st);
-    var KEEP = /إغلاق|اغلاق|تم الطلب|بحث|المزيد|انسخ|واتساب|×|✕/;
+    /* v51: inside the order list ONLY «✅ تم الطلب» stays
+       visible (big, unfinished orders). نسخ/إرسال/حذف/تعديل/
+       صورة/إرجاع كلها ورا كبسة الطلب. Buttons outside the
+       list (tabs/header/footer) are never touched here —
+       the old guard hid «السجل الحالي» tab by mistake. */
+    var KEEP = /✅ تم الطلب/;
     function cardOf(btn, modal) {
       var el = btn.parentElement, best = el, hops = 0;
       while (el && el !== modal && hops < 4) {
@@ -10990,14 +11017,18 @@
       if (!modal.querySelector('.synergy-log-hint')) {
         var hint = document.createElement('div');
         hint.className = 'synergy-log-hint';
-        hint.textContent = 'اكبس الطلب حتى تطلع أزرارو';
+        hint.textContent = 'اكبس أي طلب للتفاصيل والمزيد';
         var box = modal.querySelector('.modal-content,.modal-box') || modal;
         box.insertBefore(hint, box.children[1] || null);
       }
-      modal.querySelectorAll('button').forEach(function (btn) {
-        if (btn.classList.contains('synergy-log-more')) return;
-        if (KEEP.test(btn.textContent || '')) return;
-        if (btn.closest('.synergy-log-summary')) return;
+      var list = document.getElementById('orderHistoryListContainer');
+      if (!list) return;
+      list.querySelectorAll('button').forEach(function (btn) {
+        if (KEEP.test((btn.textContent || '').trim())) {
+          btn.classList.add('synergy-done-big');
+          btn.classList.remove('synergy-extra-btn');
+          return;
+        }
         btn.classList.add('synergy-extra-btn');
         var card = cardOf(btn, modal);
         if (card && !card.__synergyTap) {
@@ -12350,3 +12381,98 @@
   } catch (_) { /* never break the storefront */ }
 })();
 /* === cart drawer tidy end === */
+
+/* === order-log mobile simplify v51 (owner approved 2026-12-17) ===
+   «كتير معجوقة على الجوال... زرار كتير على الفاضي» + «تصرف».
+   Preview approved: summary 2 lines (renderSummary above),
+   tabs الحالي/تم الطلب + search visible, one big ✅ تم الطلب
+   on unfinished orders, finished orders no visible buttons,
+   per-order actions behind tap (inside declutter above),
+   rare tools behind one ⋯, sync line small «متزامن HH:MM».
+   Rep mode ONLY (isCustomerMode===false): customer DOM/CSS
+   untouched. Functions untouched, no auto-reload. */
+(function () {
+  try {
+    function repMode() {
+      try {
+        return typeof isCustomerMode !== 'undefined' &&
+          isCustomerMode === false;
+      } catch (_) { return false; }
+    }
+    function injectStyle() {
+      if (document.getElementById('synergyLogV51Style')) return;
+      var st = document.createElement('style');
+      st.id = 'synergyLogV51Style';
+      st.textContent = [
+        /* rare tools hidden until ⋯ opened */
+        '#orderHistoryModal:not(.synergy-tools-open) #orderHistoryPeriodFilterBar,' +
+        '#orderHistoryModal:not(.synergy-tools-open) #orderHistoryCompanySummaryBox,' +
+        '#orderHistoryModal:not(.synergy-tools-open) #orderHistoryListSummaryBanner,' +
+        '#orderHistoryModal:not(.synergy-tools-open) #btnExportHistoryCSV,' +
+        '#orderHistoryModal:not(.synergy-tools-open) #btnCopyHistoryListSummary,' +
+        '#orderHistoryModal:not(.synergy-tools-open) #btnClearHistoryList,' +
+        '#orderHistoryModal:not(.synergy-tools-open) #btnToggleTodaySummary,' +
+        '#orderHistoryModal:not(.synergy-tools-open) button[onclick*="saveCurrentOrderFromHistoryModal"]' +
+        '{display:none !important}',
+        '#orderHistoryModal #orderHistorySubtitle{display:none !important}',
+        '.synergy-log-tools-btn{min-height:40px !important;min-width:44px;border:0;border-radius:12px;background:rgba(148,163,184,.18);color:inherit;font:inherit;font-weight:900;cursor:pointer;padding:6px 12px}',
+        /* tabs as two clear chips */
+        '#orderHistoryModal .history-tabs-switcher{display:flex !important;gap:6px !important;margin:8px 0 !important}',
+        '#orderHistoryModal .history-tab-btn{flex:1 !important;min-height:46px !important;border-radius:999px !important;font-weight:900 !important}',
+        /* search roomy */
+        '#orderHistoryModal #orderHistorySearchInput{width:100% !important;min-height:48px !important;border-radius:12px !important;font-size:1rem !important;margin:4px 0 8px !important;box-sizing:border-box}',
+        /* one big done button, unfinished orders only */
+        '#orderHistoryListContainer .synergy-done-big{display:flex !important;width:100% !important;min-height:52px !important;align-items:center;justify-content:center;background:#059669 !important;color:#fff !important;border:0 !important;border-radius:14px !important;font-size:1.05rem !important;font-weight:900 !important;margin-top:10px !important}',
+        '#orderHistoryModal .synergy-log-hint{text-align:center !important;font-size:.75rem !important;opacity:.75}',
+        '#orderHistoryModal #synergyHistSyncStatus{text-align:center !important;font-size:.72rem !important;opacity:.7;padding:4px !important}',
+        '@media (max-width:640px){#orderHistoryModal .modal-box{max-width:96vw !important;max-height:94vh !important}' +
+        '#orderHistoryModalIcon{display:none !important}}'
+      ].join('\n');
+      (document.head || document.documentElement).appendChild(st);
+    }
+    function shortenSync(modal) {
+      var el = modal.querySelector('#synergyHistSyncStatus');
+      if (!el) return;
+      var t = (el.textContent || '').trim();
+      /* warnings/pending stay full — never hide a sync problem */
+      if (/⚠️|📴|⏳|بانتظار|ما بينزامن/.test(t)) return;
+      var m = t.match(/متزامن\s*(\d{1,2}:\d{2})?/);
+      if (m && t !== 'متزامن' + (m[1] ? ' ' + m[1] : '')) {
+        el.textContent = 'متزامن' + (m[1] ? ' ' + m[1] : '');
+      }
+    }
+    function scan() {
+      if (!repMode()) return;
+      var modal = document.getElementById('orderHistoryModal');
+      if (!modal || modal.offsetParent === null) return;
+      injectStyle();
+      if (!modal.querySelector('.synergy-log-tools-btn')) {
+        var top = modal.querySelector('.modal-top');
+        if (top) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'synergy-log-tools-btn';
+          b.textContent = '⋯';
+          b.title = 'المزيد: فترة، تصدير، نسخ، مسح';
+          b.addEventListener('click', function () {
+            modal.classList.toggle('synergy-tools-open');
+          });
+          top.appendChild(b);
+        }
+      }
+      shortenSync(modal);
+    }
+    var queued = false;
+    function queue() {
+      if (queued) return; queued = true;
+      window.setTimeout(function () { queued = false; scan(); }, 150);
+    }
+    try {
+      new MutationObserver(queue).observe(document.documentElement,
+        { childList: true, subtree: true });
+    } catch (_) {}
+    window.setInterval(queue, 3000);
+    window.__synergyLogV51 = { scan: scan, repMode: repMode };
+  } catch (_) { /* never break the storefront */ }
+})();
+/* === order-log mobile simplify v51 end === */
