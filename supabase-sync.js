@@ -10591,7 +10591,7 @@
    sync without reload is untouched. Build stamp only: */
 (function () {
   try {
-    window.__synergyBuild = 'synergy-sw-v48';
+    window.__synergyBuild = 'synergy-sw-v49';
   } catch (_) { /* never break the storefront */ }
 })();
 /* === no force-update end === */

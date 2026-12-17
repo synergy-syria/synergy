@@ -23,7 +23,7 @@
    The image cache name is FIXED (not derived from VERSION) so
    downloaded product images survive every shell update and are
    never re-downloaded (owner: «مابدي اضل تحمل الصور من جديد»). */
-const VERSION = 'synergy-sw-v48';
+const VERSION = 'synergy-sw-v49';
 const SHELL_CACHE = VERSION + '-shell';
 const IMAGE_CACHE = 'synergy-sw-v1-images';
 const SHELL_URLS = [
@@ -93,19 +93,18 @@ function isImageRequest(request, url) {
 async function networkFirst(request) {
   const cache = await caches.open(SHELL_CACHE);
   try {
-    /* 'no-cache' revalidates with the server (ETag) instead of
-       serving the HTTP cache blindly: an installed app must
-       pick up a new shell on open, not up to 10 minutes later
-       (Pages max-age=600) or whenever the HTTP cache feels
-       like it. Offline still falls back to the shell cache. */
-    const bust = /\.(?:html|js|webmanifest)$/i.test(
-      new URL(request.url).pathname) ||
-      request.mode === 'navigate';
-    const fetchUrl = bust
-      ? request.url + (request.url.includes('?') ? '&' : '?') +
-        '_cb=' + Date.now()
-      : request.url;
-    const response = await fetch(fetchUrl, { cache: 'no-store' });
+    /* 'no-cache' revalidates with the server (ETag) on every
+       open instead of serving the HTTP cache blindly: an
+       installed app picks up a new shell on open, not up to
+       10 minutes later (Pages max-age=600). When nothing
+       changed the server answers 304 with no body, so repeat
+       opens stop re-downloading the whole shell (index +
+       supabase-sync.js, ~390KB gzipped) on slow connections
+       (v49; the old _cb=Date.now() + 'no-store' forced a full
+       download every open). Freshness is unchanged: any real
+       change returns 200 with the new file. Offline still
+       falls back to the shell cache below. */
+    const response = await fetch(request.url, { cache: 'no-cache' });
     if (response && response.ok) {
       cache.put(request, response.clone()).catch(() => {});
     }
