@@ -25,8 +25,52 @@
   /* MUST match VERSION in sw.js, bump both together. A stale BUILD
      here makes every new session reload once (owner 2026-12-16:
      «عم يطول الموقع ليفتح» — BUILD was v13 vs deployed v33). */
-  var BUILD = 'synergy-sw-v44';
+  var BUILD = 'synergy-sw-v45';
   window.__synergyBuild = BUILD;
+
+  /* Dark by default (owner 2026-12-17): a visitor with no saved
+     theme choice opens in dark; a saved light choice is respected
+     and never overridden. Runs in <head> (earliest layer we own)
+     so the page paints dark from the first frame, no light flash.
+     Choice detection: our own key first, then any page key whose
+     name mentions theme/dark (the shell's toggle storage). */
+  try {
+    var themeChoice = null;
+    try {
+      var own = localStorage.getItem('synergy_theme_choice_v1');
+      if (own === 'dark' || own === 'light') themeChoice = own;
+      if (!themeChoice) {
+        for (var i = 0; i < localStorage.length; i++) {
+          var k = localStorage.key(i) || '';
+          if (!/theme|dark/i.test(k)) continue;
+          var v = String(localStorage.getItem(k) || '').toLowerCase();
+          if (v === 'light' || v === 'false' || v === '0') { themeChoice = 'light'; break; }
+          if (v === 'dark' || v === 'true' || v === '1') { themeChoice = 'dark'; break; }
+        }
+      }
+    } catch (_) {}
+    window.__synergyThemeChoice = themeChoice;
+    if (themeChoice !== 'light') {
+      document.documentElement.classList.add('synergy-dark-default');
+      var ds = document.createElement('style');
+      ds.id = 'synergyDarkDefaultStyle';
+      ds.textContent = 'html.synergy-dark-default{background:#0b1220}' +
+        'html.synergy-dark-default body{background:#0b1220}';
+      (document.head || document.documentElement).appendChild(ds);
+      var applyDark = function () {
+        try {
+          if (window.__synergyThemeChoice !== 'light' &&
+              document.body &&
+              !document.body.classList.contains('dark-theme')) {
+            document.body.classList.add('dark-theme');
+          }
+        } catch (_) {}
+      };
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', applyDark);
+      } else { applyDark(); }
+    }
+  } catch (_) {}
 
   /* Site name (owner 2026-12-16: «غير اسم الموقع… سينرجي»):
      display name is now «سينرجي» only. The page shell lives in a

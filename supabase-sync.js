@@ -724,8 +724,12 @@
           .price-usd-val,.box-usd-val,.price-syp-val,.box-syp-val,.cart-syp-total,.input-qty-box{font-variant-numeric:tabular-nums}
           ::selection{background:rgba(255,120,40,0.35)}
           @media (min-width:641px){*{scrollbar-width:thin}}
+          /* Floating send label always visible (owner 2026-12-17:
+             icon-only was unrecognisable). */
+          #mainCartFloatingBar .wa-btn-label{display:inline !important;font-weight:900 !important;white-space:nowrap}
           @media (max-width:380px){
-            #mainCartFloatingBar .wa-btn-label{display:none !important}
+            #mainCartFloatingBar .wa-btn-label{font-size:0.82rem !important}
+            #mainCartFloatingBar{gap:6px !important}
           }
           /* --- prices + ease of ordering (2026-12-12) --- */
           .catalog-grid:not(.xl-feed-view):not(.list-view) .price-syp-val,
@@ -792,6 +796,25 @@
             .catalog-grid:not(.xl-feed-view):not(.list-view) .price-syp-val,
             .catalog-grid:not(.xl-feed-view):not(.list-view) .box-syp-val{font-size:0.98rem !important}
           }
+          /* --- price column colours (owner 2026-12-17, dark
+             preview approved; light twin for saved-light users).
+             Presentation only: prices untouched. --- */
+          body.customer-mode .price-col-unit,body.customer-mode .price-col-box{border:1.5px solid #e2e8f0 !important;background:#f8fafc !important;color:#0f172a !important}
+          body.customer-mode .price-col-unit .price-usd-val,body.customer-mode .price-col-box .box-usd-val{color:#0f172a !important;font-weight:900 !important}
+          body.customer-mode .price-col-unit .price-syp-val,body.customer-mode .price-col-box .box-syp-val{color:#64748b !important}
+          body.customer-mode .price-col-unit::after,body.customer-mode .price-col-box::after{color:#ea580c !important}
+          body.customer-mode .price-col-unit.active-unit-col,body.customer-mode .price-col-box.active-unit-col{border-color:#10b981 !important;background:#ecfdf5 !important;color:#0f172a !important}
+          body.customer-mode .price-col-unit.active-unit-col .price-usd-val,body.customer-mode .price-col-box.active-unit-col .box-usd-val{color:#047857 !important}
+          body.customer-mode .price-col-unit.active-unit-col .price-syp-val,body.customer-mode .price-col-box.active-unit-col .box-syp-val{color:#0f172a !important}
+          body.customer-mode .price-col-unit.active-unit-col::after,body.customer-mode .price-col-box.active-unit-col::after{color:#059669 !important}
+          body.dark-theme.customer-mode .price-col-unit,body.dark-theme.customer-mode .price-col-box{border-color:#334155 !important;background:#1e293b !important;color:#ffffff !important}
+          body.dark-theme.customer-mode .price-col-unit .price-usd-val,body.dark-theme.customer-mode .price-col-box .box-usd-val{color:#ffffff !important}
+          body.dark-theme.customer-mode .price-col-unit .price-syp-val,body.dark-theme.customer-mode .price-col-box .box-syp-val{color:#cbd5e1 !important}
+          body.dark-theme.customer-mode .price-col-unit::after,body.dark-theme.customer-mode .price-col-box::after{color:#fb923c !important}
+          body.dark-theme.customer-mode .price-col-unit.active-unit-col,body.dark-theme.customer-mode .price-col-box.active-unit-col{border-color:#10b981 !important;background:#052e22 !important;color:#ffffff !important}
+          body.dark-theme.customer-mode .price-col-unit.active-unit-col .price-usd-val,body.dark-theme.customer-mode .price-col-box.active-unit-col .box-usd-val{color:#34d399 !important}
+          body.dark-theme.customer-mode .price-col-unit.active-unit-col .price-syp-val,body.dark-theme.customer-mode .price-col-box.active-unit-col .box-syp-val{color:#ffffff !important}
+          body.dark-theme.customer-mode .price-col-unit.active-unit-col::after,body.dark-theme.customer-mode .price-col-box.active-unit-col::after{color:#34d399 !important}
         `;
         document.head.appendChild(uxStyle);
       }
@@ -1015,6 +1038,80 @@
           welcome.children[0].innerHTML =
             '✨ أهلاً بك في كتالوج <strong>سينرجي للتوزيع</strong> — اختر الكميات من البطاقات';
           welcome.children[1].textContent = '🛒 ثم أرسل طلبك واتساب';
+        }
+      } catch (_) {}
+
+      /* --- dark by default (owner 2026-12-17) ---
+         catalog-loader already applied dark in <head> when no saved
+         choice exists; this guard re-asserts it briefly in case the
+         shell's own init strips it, and records the user's own
+         toggle so a saved light choice is respected forever. */
+      try {
+        let themeUserToggled = false;
+        const savedThemeChoice = () => {
+          try {
+            const own = localStorage.getItem('synergy_theme_choice_v1');
+            if (own === 'dark' || own === 'light') return own;
+            for (let i = 0; i < localStorage.length; i++) {
+              const k = localStorage.key(i) || '';
+              if (!/theme|dark/i.test(k)) continue;
+              const v = String(localStorage.getItem(k) || '').toLowerCase();
+              if (v === 'light' || v === 'false' || v === '0') return 'light';
+              if (v === 'dark' || v === 'true' || v === '1') return 'dark';
+            }
+          } catch (_) {}
+          return window.__synergyThemeChoice || null;
+        };
+        const assertDarkDefault = () => {
+          try {
+            if (themeUserToggled) return;
+            if (savedThemeChoice() === 'light') return;
+            if (!document.body.classList.contains('dark-theme')) {
+              document.body.classList.add('dark-theme');
+            }
+          } catch (_) {}
+        };
+        assertDarkDefault();
+        [300, 1000, 2500].forEach(ms => setTimeout(assertDarkDefault, ms));
+        document.addEventListener('click', event => {
+          try {
+            const btn = event.target && event.target.closest &&
+              event.target.closest('button[onclick*="toggleDarkMode"]');
+            if (!btn) return;
+            themeUserToggled = true;
+            setTimeout(() => {
+              try {
+                const choice = document.body.classList.contains('dark-theme')
+                  ? 'dark' : 'light';
+                localStorage.setItem('synergy_theme_choice_v1', choice);
+                window.__synergyThemeChoice = choice;
+                document.documentElement.classList.toggle(
+                  'synergy-dark-default', choice === 'dark');
+              } catch (_) {}
+              syncThemeIcon();
+            }, 60);
+          } catch (_) {}
+        }, { capture: true, passive: true });
+      } catch (_) {}
+
+      /* --- floating send label text (owner 2026-12-17) --- */
+      try {
+        const fixFloatingLabel = () => {
+          try {
+            document.querySelectorAll(
+              '#mainCartFloatingBar .wa-btn-label').forEach(el => {
+              if (el.textContent.trim() !== 'إرسال الطلب') {
+                el.textContent = 'إرسال الطلب';
+              }
+            });
+          } catch (_) {}
+        };
+        fixFloatingLabel();
+        const bar = document.getElementById('mainCartFloatingBar');
+        if (bar && 'MutationObserver' in window) {
+          new MutationObserver(fixFloatingLabel)
+            .observe(bar, { childList: true, subtree: true,
+                            characterData: true });
         }
       } catch (_) {}
 
