@@ -8722,11 +8722,10 @@
   // render/search treats exactly these ids as visible. Reversible:
   // delete this list (or unhide them in admin and delete it). The
   // other hidden products stay hidden.
-  var FORCE_VISIBLE_IDS = {
-    '1795526297792': true, // ايتي داريلو ويفر مغطى ومحشي بشوكلا داكنة 50غ
-    '114_2': true,         // دامل / رأس بيكتول + فيتامين C - ليمون
-    '114_3': true          // دامل / رأس بيكتول + فيتامين C - نعنع (يوكاليبتوس)
-  };
+  // 2026-12-17: عيسى قال «لا تخلي شي ظاهر إجباري» — list emptied
+  // (داريلو + بيكتول ليمون/نعنع removed). Visibility now follows
+  // the cloud isHidden flag only; داريلو is force-hidden below.
+  var FORCE_VISIBLE_IDS = {};
 
   // Force-hidden override (2026-12-16): عيسى confirmed blue سمينت
   // must not show to customers on any device («سمنت الزرقة لسه
@@ -8735,6 +8734,7 @@
   // local copy predates the hide. Admin/rep still see them (this
   // filter only runs in customer view). Reversible: delete list.
   var FORCE_HIDDEN_IDS = {
+    '1795526297792': true, // ايتي داريلو ويفر شوكلا داكنة 50غ — عيسى 2026-12-17 «نفّذ إخفاء داريلو» (cloud flag still false)
     '1795182691805_1': true, // سمينت عبوة معدن - بالنعناع الازرق
     '1796233063226_1': true  // سمينت عبوة بلاستيك ضغط - بالنعناع الازرق
   };
@@ -10454,12 +10454,13 @@
     function applyProducts(products) {
       if (!Array.isArray(products) || !products.length) return false;
       if (repEditing()) return false;
-      /* بيكتول/داريلو returned from hiding by owner; cloud flag
-         lags, normalize so hidden count agrees on all devices. */
+      /* داريلو hidden by owner 2026-12-17; cloud flag still false
+         (his admin hide was overwritten by the old force-visible
+         normalization), so normalize to hidden on every device:
+         customer filter + rep badge/count agree. A later rep
+         publish writes isHidden=true to the cloud. */
       products.forEach(function (p) {
-        if (p && (String(p.id) === '114_2' ||
-            String(p.id) === '114_3' ||
-            String(p.id) === '1795526297792')) p.isHidden = false;
+        if (p && String(p.id) === '1795526297792') p.isHidden = true;
       });
       try {
         if (typeof window.__synergyFixLargePectolBox === 'function') {
@@ -10671,9 +10672,7 @@
    view untouched (hidden cards are purged there anyway). */
 (function () {
   try {
-    var FORCE_VISIBLE = {
-      '1795526297792': true, '114_2': true, '114_3': true
-    };
+    var FORCE_VISIBLE = {}; // emptied 2026-12-17, owner: nothing force-visible
     function repMode() {
       try {
         return typeof isCustomerMode !== 'undefined' &&

@@ -25,7 +25,7 @@
   /* MUST match VERSION in sw.js, bump both together. A stale BUILD
      here makes every new session reload once (owner 2026-12-16:
      «عم يطول الموقع ليفتح» — BUILD was v13 vs deployed v33). */
-  var BUILD = 'synergy-sw-v45';
+  var BUILD = 'synergy-sw-v46';
   window.__synergyBuild = BUILD;
 
   /* Dark by default (owner 2026-12-17): a visitor with no saved
@@ -159,15 +159,11 @@
     .then(function (rows) {
       var products = rows && rows[0] && rows[0].payload && rows[0].payload.products;
       if (!Array.isArray(products) || !products.length) return null;
-      /* Owner returned these from hiding (بيكتول ليمون/نعنع +
-         داريلو) but cloud still flags isHidden, so devices counted
-         hidden differently (phone 9 vs tablet 11, 2026-12-16).
-         Normalize in the data itself so every device agrees; a
-         later rep publish writes them unhidden to the cloud. */
+      /* داريلو hidden by owner 2026-12-17; cloud flag still false,
+         normalize to hidden so every device agrees. Nothing is
+         force-visible anymore (بيكتول follows its cloud flag). */
       products.forEach(function (p) {
-        if (p && (String(p.id) === '114_2' ||
-            String(p.id) === '114_3' ||
-            String(p.id) === '1795526297792')) p.isHidden = false;
+        if (p && String(p.id) === '1795526297792') p.isHidden = true;
       });
       writeCache(products);
       return products;
