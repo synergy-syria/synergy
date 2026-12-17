@@ -10598,7 +10598,7 @@
    sync without reload is untouched. Build stamp only: */
 (function () {
   try {
-    window.__synergyBuild = 'synergy-sw-v54';
+    window.__synergyBuild = 'synergy-sw-v55';
   } catch (_) { /* never break the storefront */ }
 })();
 /* === no force-update end === */
@@ -12440,7 +12440,21 @@
         'html body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage .product-hero-img{height:100% !important;width:100% !important;object-fit:contain !important}' +
         'html body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-title,' +
         'html body.card-size-custom .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-title' +
-        '{font-size:.95rem !important;line-height:1.35 !important}}'
+        '{font-size:.95rem !important;line-height:1.35 !important}}',
+        /* v55 owner «قلنالك 2 وكبار»: photo device is tablet-width and still
+           showed 3/row because v52-v54 guard was phone-only (<=640) while the
+           older tablet guard forces 3 cols 641-899 / 4 cols 900-1400.
+           Now exactly 2/row + big image on phone AND tablet (<=1200);
+           desktop >1200 untouched. Inline guard below is primary. */
+        '@media (min-width:641px) and (max-width:1200px){html body .catalog-grid:not(.xl-feed-view):not(.list-view){grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:14px !important;padding:14px !important}' +
+        'html body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage,' +
+        'html body.card-size-custom .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage,' +
+        'html body.card-size-custom.customer-mode .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage' +
+        '{height:250px !important;min-height:250px !important;max-height:250px !important;padding:0 !important}' +
+        'html body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage .product-hero-img{height:100% !important;width:100% !important;object-fit:contain !important}' +
+        'html body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-title,' +
+        'html body.card-size-custom .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-title' +
+        '{font-size:1.05rem !important;line-height:1.35 !important}}'
       ].join('\n');
       (document.head || document.documentElement).appendChild(st);
     }
@@ -12476,13 +12490,15 @@
       }
       shortenSync(modal);
     }
-    /* v54: owner device still «ما كبرت» after v53 stylesheet guard.
-       Inline !important beats every stylesheet rule (shell 132/165px,
-       card-size-custom, specificity), so if this file loads on a phone
-       the image stage is 185px regardless of cascade. Re-applied on
-       rerender (MutationObserver), resize and a slow interval; style
-       element re-injected if removed. Tablet (>640) untouched: our
-       inline props are removed there. No reload, no data touched. */
+    /* v54/v55: owner device still «ما كبرت» / «لسعتو 3 صفوف... قلنالك
+       2 وكبار». Photo device is tablet-width: v54 guard was phone-only
+       (<=640) so tablet kept older guard's 3 cols (641-899) / 4 cols
+       (900-1400). Inline !important beats every stylesheet rule, so
+       phone (<=640, image 185px) AND tablet (641-1200, image 250px)
+       get exactly 2/row + big image regardless of cascade/saved size.
+       Desktop >1200 untouched: our inline props removed there.
+       Re-applied on rerender (MutationObserver), resize, slow interval;
+       style element re-injected if removed. No reload, no data. */
     function setImp(el, prop, val) {
       if (el.style.getPropertyValue(prop) !== val ||
           el.style.getPropertyPriority(prop) !== 'important') {
@@ -12491,19 +12507,25 @@
     }
     function applyCards() {
       injectStyle();
-      var phone = false;
+      var phone = false, big = false;
       try {
         phone = window.matchMedia('(max-width:640px)').matches;
-      } catch (_) { phone = window.innerWidth <= 640; }
+        big = window.matchMedia('(max-width:1200px)').matches;
+      } catch (_) {
+        phone = window.innerWidth <= 640;
+        big = window.innerWidth <= 1200;
+      }
+      var imgH = phone ? '185px' : '250px';
+      var gap = phone ? '10px' : '14px';
       var grids = document.querySelectorAll(
         '.catalog-grid:not(.xl-feed-view):not(.list-view)');
       for (var g = 0; g < grids.length; g++) {
         var grid = grids[g];
-        if (phone) {
+        if (big) {
           setImp(grid, 'grid-template-columns', 'repeat(2,minmax(0,1fr))');
-          setImp(grid, 'gap', '10px');
-          setImp(grid, 'padding', '10px');
-          grid.setAttribute('data-synergy-cards', 'v54');
+          setImp(grid, 'gap', gap);
+          setImp(grid, 'padding', gap);
+          grid.setAttribute('data-synergy-cards', 'v55');
         } else if (grid.getAttribute('data-synergy-cards')) {
           grid.style.removeProperty('grid-template-columns');
           grid.style.removeProperty('gap');
@@ -12513,17 +12535,18 @@
         var stages = grid.querySelectorAll('.card-hero-image-stage');
         for (var i = 0; i < stages.length; i++) {
           var st = stages[i];
-          if (phone) {
-            setImp(st, 'height', '185px');
-            setImp(st, 'min-height', '185px');
-            setImp(st, 'max-height', '185px');
+          var img = st.querySelector('.product-hero-img,img');
+          if (big) {
+            setImp(st, 'height', imgH);
+            setImp(st, 'min-height', imgH);
+            setImp(st, 'max-height', imgH);
             setImp(st, 'padding', '0px');
-            st.setAttribute('data-synergy-cards', 'v54');
-            var img = st.querySelector('.product-hero-img,img');
+            st.setAttribute('data-synergy-cards', 'v55');
             if (img) {
               setImp(img, 'height', '100%');
               setImp(img, 'width', '100%');
               setImp(img, 'object-fit', 'contain');
+              img.setAttribute('data-synergy-cards', 'v55');
             }
           } else if (st.getAttribute('data-synergy-cards')) {
             st.style.removeProperty('height');
@@ -12531,6 +12554,12 @@
             st.style.removeProperty('max-height');
             st.style.removeProperty('padding');
             st.removeAttribute('data-synergy-cards');
+            if (img && img.getAttribute('data-synergy-cards')) {
+              img.style.removeProperty('height');
+              img.style.removeProperty('width');
+              img.style.removeProperty('object-fit');
+              img.removeAttribute('data-synergy-cards');
+            }
           }
         }
       }
@@ -12554,7 +12583,8 @@
       document.addEventListener('DOMContentLoaded', queue);
     }
     window.__synergyLogV51 = { scan: scan, repMode: repMode };
-    window.__synergyCardsV54 = { apply: applyCards };
+    window.__synergyCardsV55 = { apply: applyCards };
+    window.__synergyCardsV54 = window.__synergyCardsV55;
   } catch (_) { /* never break the storefront */ }
 })();
 /* === order-log mobile simplify v51 end === */
