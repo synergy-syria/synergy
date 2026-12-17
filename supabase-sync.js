@@ -10599,7 +10599,7 @@
    sync without reload is untouched. Build stamp only: */
 (function () {
   try {
-    window.__synergyBuild = 'synergy-sw-v58';
+    window.__synergyBuild = 'synergy-sw-v59';
   } catch (_) { /* never break the storefront */ }
 })();
 /* === no force-update end === */
@@ -12857,3 +12857,108 @@
   } catch (_) {}
 })();
 /* === order-log speed v57 end === */
+
+/* === route prep list v59 (rep only) ===
+   Aggregate today's تم الطلب quantities per item for loading.
+   One stable button+panel in log modal, signature-gated zero
+   writes when unchanged, no writes while scrolling. */
+(function () {
+  try {
+    function repMode(){try{return typeof isCustomerMode!=='undefined'&&isCustomerMode===false;}catch(_){return false;}}
+    function day(ts){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Damascus',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(ts));}catch(_){return new Date(ts).toDateString();}}
+    function ts(o){var t=Number(o&&o.timestamp);if(t>0)return t;var m=String((o&&o.id)||'').match(/^ord_(\d{13})/);return m?Number(m[1]):(Date.parse((o&&o.createdAt)||'')||0);}
+    function aggregate(list,now){
+      var today=day(now||Date.now()),byId={},map={},orders=0;
+      (list||[]).forEach(function(o){if(!o||!o.isCompleted)return;var t=ts(o);if(!t||day(t)!==today)return;var id=String(o.id!=null?o.id:t);if(byId[id])return;byId[id]=1;orders++;
+        (Array.isArray(o.items)?o.items:[]).forEach(function(i){var q=Number(i&&(i.orderedQty!=null?i.orderedQty:i.qty))||0;var n=String((i&&i.name)||'').trim();if(!n||q<=0)return;map[n]=(map[n]||0)+q;});});
+      var rows=Object.keys(map).map(function(n){return{name:n,qty:map[n]};}).sort(function(a,b){return b.qty-a.qty||a.name.localeCompare(b.name,'ar');});
+      return{orders:orders,rows:rows,pieces:rows.reduce(function(s,r){return s+r.qty;},0)};
+    }
+    function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+    function apply(){
+      if(!repMode())return 0;
+      if(window.__synergyModalBusy&&window.__synergyModalBusy())return 0;
+      var modal=document.getElementById('orderHistoryModal');
+      if(!modal||!modal.classList.contains('active'))return 0;
+      var host=modal.querySelector('.modal-box,.modal-content')||modal;
+      var list=[];try{if(typeof ordersHistoryList!=='undefined'&&Array.isArray(ordersHistoryList))list=ordersHistoryList;}catch(_){}
+      var agg=aggregate(list),sig=agg.orders+'|'+agg.pieces+'|'+agg.rows.map(function(r){return r.name+':'+r.qty;}).join(',');
+      var box=host.querySelector(':scope > .synergy-prep');
+      if(box&&box.__sig59===sig)return 0;
+      var writes=0;
+      if(!box){box=document.createElement('div');box.className='synergy-prep';box.style.cssText='direction:rtl;margin:8px 0';
+        var sum=host.querySelector(':scope > .synergy-log-summary');
+        if(sum&&sum.nextSibling)host.insertBefore(box,sum.nextSibling);else host.insertBefore(box,host.firstChild);writes++;}
+      var open=box.__open59?'block':'none';
+      var html='<button type="button" class="synergy-prep-btn" style="width:100%;min-height:48px;border:0;border-radius:12px;background:#0f766e;color:#fff;font:inherit;font-weight:900;cursor:pointer">🧺 قائمة التحضير — تم الطلب اليوم ('+agg.orders+' طلب · '+agg.rows.length+' صنف)</button>'+
+        '<div class="synergy-prep-panel" style="display:'+open+';background:rgba(15,118,110,.12);border-radius:12px;padding:10px;margin-top:6px">'+
+        (agg.rows.length?agg.rows.map(function(r,i){return '<div style="display:flex;justify-content:space-between;padding:5px 2px;border-bottom:1px solid rgba(148,163,184,.25)"><span>'+(i+1)+'. '+esc(r.name)+'</span><b>× '+r.qty+'</b></div>';}).join(''):'<div>لا طلبات خالصة اليوم بعد</div>')+
+        '<button type="button" class="synergy-prep-copy" style="width:100%;min-height:44px;margin-top:8px;border:0;border-radius:12px;background:#fff;color:#065f46;font:inherit;font-weight:900;cursor:pointer">📋 انسخ قائمة التحضير</button></div>';
+      box.__sig59=sig;
+      if(box.__html59!==html){box.__html59=html;box.innerHTML=html;writes++;
+        box.querySelector('.synergy-prep-btn').addEventListener('click',function(){box.__open59=!box.__open59;box.__sig59=null;apply();});
+        box.querySelector('.synergy-prep-copy').addEventListener('click',function(){
+          var txt='🧺 قائمة تحضير سينرجي — '+day(Date.now())+'\n'+agg.rows.map(function(r,i){return (i+1)+'. '+r.name+' × '+r.qty;}).join('\n');
+          if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt);
+          try{if(typeof showToast==='function')showToast('📋 اننسخت قائمة التحضير');}catch(_){}
+        });}
+      return writes;
+    }
+    var q=false;function queue(){if(q)return;q=true;window.setTimeout(function(){q=false;apply();},120);}
+    try{new MutationObserver(queue).observe(document.documentElement,{childList:true,subtree:true});}catch(_){}
+    window.setInterval(queue,10000);
+    window.__synergyPrep={apply:apply,aggregate:aggregate};
+  }catch(_){}
+})();
+/* === route prep list v59 end === */
+
+/* === invoice save name+phone v59 (rep only) ===
+   Owner: «خانة للرقم وخانة الاسم» at invoice save. Name field
+   already in cart drawer; add optional phone field beside it
+   (rep only, customer cart untouched), sync to
+   activeInvoiceCustomerPhone so save/order capture reads it,
+   and show saved phone on log cards. Stable once-only DOM. */
+(function () {
+  try {
+    function repMode(){try{return typeof isCustomerMode!=='undefined'&&isCustomerMode===false;}catch(_){return false;}}
+    function cleanPhone(v){return String(v||'').replace(/[^\d+]/g,'').slice(0,20);}
+    function apply(){
+      if(!repMode())return 0;var writes=0;
+      var drawer=document.getElementById('quickCartDrawer');
+      var name=document.getElementById('currentOrderNameInput')||document.getElementById('invCustomerNameInput');
+      if(drawer&&name&&!document.getElementById('invCustomerPhoneInput')){
+        var wrap=document.createElement('div');wrap.className='synergy-phone-wrap';
+        wrap.innerHTML='<label style="display:block;font-weight:800;margin:8px 0 4px">رقم الهاتف (اختياري)</label>'+
+          '<input id="invCustomerPhoneInput" type="tel" inputmode="tel" autocomplete="tel" placeholder="09xxxxxxxx" style="width:100%;min-height:48px;border-radius:12px;box-sizing:border-box;padding:8px 12px;font:inherit">';
+        var host=name.closest('.order-name-box')||name.parentNode;
+        host.appendChild(wrap);writes++;
+        var inp=wrap.querySelector('input');
+        try{inp.value=sessionStorage.getItem('synergyInvoicePhone')||'';}catch(_){}
+        var sync=function(){var v=cleanPhone(inp.value);try{window.activeInvoiceCustomerPhone=v;}catch(_){}
+          try{sessionStorage.setItem('synergyInvoicePhone',v);}catch(_){}};
+        inp.addEventListener('input',sync);sync();
+      }
+      /* show phone in log cards, once per card */
+      var modal=document.getElementById('orderHistoryModal');
+      if(modal&&modal.classList.contains('active')&&!(window.__synergyModalBusy&&window.__synergyModalBusy())){
+        var list=[];try{if(typeof ordersHistoryList!=='undefined'&&Array.isArray(ordersHistoryList))list=ordersHistoryList;}catch(_){}
+        var byName={};list.forEach(function(o){var p=o&&(o._syncPhone||o.phone||o.customer_phone);var n=String((o&&o.name)||'').trim();
+          if(p&&n&&!byName[n])byName[n]=cleanPhone(p);});
+        modal.querySelectorAll('#orderHistoryListContainer > *').forEach(function(card){
+          if(card.__phone59)return;card.__phone59=1;
+          var txt=card.textContent||'';
+          Object.keys(byName).forEach(function(n){if(txt.indexOf(n)!==-1&&txt.indexOf(byName[n])===-1){
+            var d=document.createElement('div');d.className='synergy-order-phone';
+            d.style.cssText='direction:ltr;text-align:right;opacity:.85;font-size:.85rem;margin-top:4px';
+            d.textContent='📞 '+byName[n];card.appendChild(d);writes++;}});
+        });
+      }
+      return writes;
+    }
+    var q=false;function queue(){if(q)return;q=true;window.setTimeout(function(){q=false;apply();},120);}
+    try{new MutationObserver(queue).observe(document.documentElement,{childList:true,subtree:true});}catch(_){}
+    window.setInterval(queue,10000);
+    window.__synergyInvoicePhone={apply:apply,cleanPhone:cleanPhone};
+  }catch(_){}
+})();
+/* === invoice save name+phone v59 end === */
