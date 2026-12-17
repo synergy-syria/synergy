@@ -9526,14 +9526,18 @@
 
 /* redeploy retrigger 2026-12-15 visit counter */
 
-/* === structured WhatsApp order: name + area + distribution day ===
+/* === structured WhatsApp order: name (+ rep-only area) ===
    Customer cart already collects items/quantities/total and a name
-   field; this adds an area picker in the cart drawer (grouped by
-   distribution day), remembers name/area on the device, requires
-   both in customer mode before sending, and inserts
-   «المنطقة | يوم التوزيع» + SYP total into the composed WhatsApp
-   message. Prices/names untouched; hidden items already excluded
-   by sendOrderDirectlyToWhatsApp in customer mode. Reversible:
+   field; this remembers the name on the device, requires it in
+   customer mode before sending, and adds the SYP total beside the
+   USD total in the composed WhatsApp message. Owner 2026-12-17:
+   area selection cancelled for customers — the picker is hidden
+   in customer mode, sending never asks for an area, and no
+   «المنطقة | يوم التوزيع» line goes into a customer order. The
+   picker stays visible in rep mode only, where a chosen area is
+   still inserted into the message as before. Prices/names
+   untouched; hidden items already excluded by
+   sendOrderDirectlyToWhatsApp in customer mode. Reversible:
    delete this block. */
 (function () {
   try {
@@ -9564,6 +9568,7 @@
       var box = document.querySelector('#quickCartDrawer .order-name-box');
       if (!box || document.getElementById('synergyOrderArea')) return !!box;
       var wrap = document.createElement('div');
+      wrap.className = 'synergy-order-area-wrap';
       wrap.style.cssText = 'margin-top:8px';
       var label = document.createElement('label');
       label.htmlFor = 'synergyOrderArea';
@@ -9609,10 +9614,11 @@
     }
 
     function missingField() {
+      /* Owner 2026-12-17: only the name is required; area
+         selection is cancelled for customers and must never
+         block sending. */
       var nameInp = document.getElementById('currentOrderNameInput');
-      var sel = document.getElementById('synergyOrderArea');
       if (nameInp && !nameInp.value.trim()) return { el: nameInp, msg: '✍️ اكتب اسم المحل أو الزبون قبل الإرسال' };
-      if (sel && !sel.value) return { el: sel, msg: '📍 اختر منطقتك قبل الإرسال' };
       return null;
     }
 
@@ -9623,10 +9629,21 @@
         var sel = document.getElementById('synergyOrderArea');
         var area = sel ? sel.value : recall(AREA_KEY);
         var text = u.searchParams.get('text') || '';
-        if (!area || text.indexOf('المنطقة:') !== -1) return url;
         var lines = text.split('\n');
-        var insertAt = Math.min(2, lines.length);
-        lines.splice(insertAt, 0, 'المنطقة: ' + area + ' | يوم التوزيع: ' + dayFor(area));
+        if (customerMode()) {
+          /* Owner 2026-12-17: a customer order carries name,
+             items and total only — strip any area/day line even
+             if another path put one there, and never add one
+             from a previously saved area. */
+          lines = lines.filter(function (l) {
+            return l.indexOf('المنطقة:') === -1 &&
+              l.indexOf('يوم التوزيع:') === -1;
+          });
+        } else if (area && text.indexOf('المنطقة:') === -1) {
+          /* Rep mode keeps the old behaviour. */
+          var insertAt = Math.min(2, lines.length);
+          lines.splice(insertAt, 0, 'المنطقة: ' + area + ' | يوم التوزيع: ' + dayFor(area));
+        }
         /* add SYP beside USD total from published prices */
         try {
           if (typeof currentProducts !== 'undefined' &&
@@ -9997,6 +10014,15 @@
       return recall('synergy_order_name_v1').trim();
     }
     function cartArea() {
+      /* Owner 2026-12-17: no area/day line on a customer
+         invoice (the HD invoice shares this DOM); rep mode
+         keeps it. Returning '' makes syncInvoicePreview remove
+         any existing area line. */
+      try {
+        if (typeof isCustomerMode === 'undefined' || !!isCustomerMode) {
+          return '';
+        }
+      } catch (_) { return ''; }
       var sel = document.getElementById('synergyOrderArea');
       if (sel && sel.value) return sel.value;
       return recall('synergy_order_area_v1');
@@ -12006,13 +12032,14 @@
 
 /* === cart drawer tidy (2026-12-17, owner approved preview) ===
    Presentation only: «سلة الطلب» header + counts line, small close
-   button, full-width name/area fields, clear total bar, one green
+   button, full-width name field, clear total bar, one green
    primary «إرسال الفاتورة واتساب» (same HD invoice action),
-   full-width «معاينة الفاتورة», quiet «متابعة التسوق»/«تصفير
-   السلة», and the «إرسال نص» button removed per owner. «حفظ
-   بالسجل» stays rep-only (hidden in customer mode), small and
-   inside the frame. Names/prices/hidden items/order logic
-   untouched. Reversible: delete this block. */
+   quiet «متابعة التسوق»/«تصفير السلة», and the «إرسال نص» and
+   «معاينة الفاتورة» buttons removed per owner (2026-12-17).
+   Area selection is cancelled for customers (picker hidden in
+   customer mode, rep-only); «حفظ بالسجل» stays rep-only (hidden
+   in customer mode), small and inside the frame. Names/prices/
+   hidden items untouched. Reversible: delete this block. */
 (function () {
   'use strict';
   try {
@@ -12034,6 +12061,7 @@
         '#quickCartDrawer #synergyOrderArea{width:100% !important;min-height:48px !important;border-radius:12px !important;box-sizing:border-box !important}',
         '#quickCartDrawer .synergy-cart-save{width:100% !important;min-height:40px !important;padding:8px 12px !important;border-radius:12px !important;background:rgba(148,163,184,0.14) !important;border:1px solid rgba(148,163,184,0.30) !important;box-shadow:none !important;font-size:0.85rem !important;font-weight:800 !important}',
         'body.customer-mode #quickCartDrawer .synergy-cart-save{display:none !important}',
+        'body.customer-mode #quickCartDrawer .synergy-order-area-wrap{display:none !important}',
         '#quickCartDrawer .synergy-cart-total{border:1px solid rgba(22,185,129,0.45) !important;background:rgba(22,185,129,0.10) !important;border-radius:16px !important;padding:14px !important;box-shadow:none !important}',
         '#quickCartDrawer .synergy-cart-primary{display:block !important;width:100% !important;min-height:56px !important;border-radius:16px !important;background:#16b981 !important;background-image:none !important;color:#04150e !important;border:none !important;box-shadow:none !important;font-size:1.05rem !important;font-weight:900 !important}',
         '#quickCartDrawer .synergy-cart-secondary{display:block !important;width:100% !important;min-height:50px !important;border-radius:14px !important;background:rgba(148,163,184,0.14) !important;background-image:none !important;border:1px solid rgba(148,163,184,0.30) !important;box-shadow:none !important;font-weight:800 !important}',
@@ -12134,10 +12162,12 @@
           .forEach(function (btn) {
             var t = cleanText(btn);
             if (!t) return;
-            if (t.indexOf('إرسال نص') !== -1) {
-              /* Owner: cancelled. Hide + disable + clear so it is
-                 gone for customers and never fires; the node stays
-                 so page code referencing it cannot break. */
+            if (t.indexOf('إرسال نص') !== -1 ||
+                t.indexOf('معاينة الفاتورة') !== -1) {
+              /* Owner: both cancelled (2026-12-17). Hide + disable
+                 + clear so they are gone for customers and never
+                 fire; the node stays so page code referencing it
+                 cannot break. Re-applied on every re-render. */
               btn.classList.add('synergy-cart-removed');
               btn.setAttribute('aria-hidden', 'true');
               try { btn.disabled = true; } catch (_) {}
@@ -12145,12 +12175,6 @@
             } else if (t.indexOf('إرسال الفاتورة') !== -1) {
               btn.classList.add('synergy-cart-primary');
               setText(btn, 'إرسال الفاتورة واتساب');
-              if (btn.parentElement) {
-                btn.parentElement.style.gridColumn = '1 / -1';
-              }
-            } else if (t.indexOf('معاينة الفاتورة') !== -1) {
-              btn.classList.add('synergy-cart-secondary');
-              setText(btn, 'معاينة الفاتورة');
               if (btn.parentElement) {
                 btn.parentElement.style.gridColumn = '1 / -1';
               }
