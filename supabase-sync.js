@@ -12279,6 +12279,105 @@
   } catch (_) {}
 })();
 /* === card image sharpness v61 end === */
+/* === Castania tin images v62 (owner approved 2026-12-18) ===
+   The only 3 visible cards with no photo at all (Castania
+   170g tins) get the exact product photo the owner previewed
+   and approved, hosted as b64 in synergy-syria/synergy
+   product-images/ like the v61 batch; SW caches b64
+   cache-first so each downloads once. Matched by product id
+   in the placeholder (name as fallback), placeholder replaced
+   by a normal card hero image; lightbox filled by title.
+   Names/prices/hidden items untouched; no auto-reload. */
+(function () {
+  try {
+    var ITEMS = {
+      '1797135223045': { file: 'castania-pistachios-tin-170g.webp.b64.txt',
+        name: 'كاستانيا / علبة تنك فستق حلبي 170 غ' },
+      '1797135223046': { file: 'castania-mixed-kernels-tin-170g.webp.b64.txt',
+        name: 'كاستانيا / علبة تنك قلوبات مشكلة 170 غ' },
+      '1797135223047': { file: 'castania-cashews-tin-170g.webp.b64.txt',
+        name: 'كاستانيا / علبة تنك كاجو 170 غ' }
+    };
+    var BASE = 'https://raw.githubusercontent.com/' +
+      'synergy-syria/synergy/main/product-images/';
+    var blobs = {}, loading = {};
+    function load(id, done) {
+      if (blobs[id]) { done(blobs[id]); return; }
+      if (loading[id]) return;
+      loading[id] = true;
+      fetch(BASE + ITEMS[id].file)
+        .then(function (r) { return r.text(); })
+        .then(function (b64) {
+          var bin = atob(b64.replace(/\s+/g, ''));
+          var bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          blobs[id] = URL.createObjectURL(
+            new Blob([bytes], { type: 'image/webp' }));
+          done(blobs[id]);
+          apply();
+        }).catch(function () { loading[id] = false; });
+    }
+    function idForPlaceholder(ph) {
+      var oc = ph.getAttribute('onclick') || '';
+      var m = oc.match(/triggerQuickImageUpload\('([^']+)'\)/);
+      if (m && ITEMS[m[1]]) return m[1];
+      var card = ph.closest ? ph.closest('.product-card') : null;
+      var title = card ? card.querySelector('.card-title') : null;
+      var name = title ? title.textContent.trim() : '';
+      var found = null;
+      Object.keys(ITEMS).forEach(function (id) {
+        if (ITEMS[id].name === name) found = id;
+      });
+      return found;
+    }
+    function apply() {
+      if (window.__synergyModalOpen && window.__synergyModalOpen()) return;
+      document.querySelectorAll('.thumb-placeholder').forEach(function (ph) {
+        var id = idForPlaceholder(ph);
+        if (!id) return;
+        load(id, function (blobUrl) {
+          if (!ph.parentNode) return;
+          var img = document.createElement('img');
+          img.id = 'hero-img-' + id;
+          img.alt = ITEMS[id].name;
+          img.className = 'product-hero-img';
+          img.loading = 'lazy';
+          img.decoding = 'async';
+          img.src = blobUrl;
+          ph.parentNode.replaceChild(img, ph);
+        });
+      });
+      var lbTitle = document.getElementById('lightboxProductTitle');
+      var lbImg = document.getElementById('lightboxImg');
+      var lbPh = document.getElementById('lightboxNoImgPlaceholder');
+      if (lbTitle && lbImg && lbPh &&
+          lbPh.style.display !== 'none') {
+        Object.keys(ITEMS).forEach(function (id) {
+          if (ITEMS[id].name !== lbTitle.textContent.trim()) return;
+          load(id, function (blobUrl) {
+            lbImg.src = blobUrl;
+            lbImg.style.display = 'block';
+            lbPh.style.display = 'none';
+          });
+        });
+      }
+    }
+    function start() {
+      apply();
+      if (window.MutationObserver && document.body) {
+        new MutationObserver(apply).observe(document.body, {
+          childList: true, subtree: true
+        });
+      }
+      window.setInterval(apply, 3000);
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', start);
+    } else { start(); }
+  } catch (_) {}
+})();
+/* === Castania tin images v62 end === */
+
 
 /* === cart drawer tidy (2026-12-17, owner approved preview) ===
    Presentation only: «سلة الطلب» header (items/pieces counts
