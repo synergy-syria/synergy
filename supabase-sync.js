@@ -10598,7 +10598,7 @@
    sync without reload is untouched. Build stamp only: */
 (function () {
   try {
-    window.__synergyBuild = 'synergy-sw-v55';
+    window.__synergyBuild = 'synergy-sw-v56';
   } catch (_) { /* never break the storefront */ }
 })();
 /* === no force-update end === */
@@ -10866,7 +10866,38 @@
         });
       }
     }
+    /* v56: owner «عم يصير خطا وانا بقلب سجل عم قلب» — guards
+       must never write DOM while he is scrolling the log.
+       Shared busy flag: modal open + scroll/touch/wheel in the
+       last 700ms. Other log guards check it and defer (their
+       intervals retry); zero writes mid-scroll = no jump. */
+    if (!window.__synergyModalBusy) {
+      window.__synergyModalScrollAt = 0;
+      var markScroll = function () {
+        var m = document.getElementById('orderHistoryModal');
+        if (m && m.classList.contains('active')) {
+          window.__synergyModalScrollAt = Date.now();
+        }
+      };
+      try {
+        document.addEventListener('scroll', markScroll, true);
+        document.addEventListener('touchmove', markScroll,
+          { capture: true, passive: true });
+        document.addEventListener('wheel', markScroll,
+          { capture: true, passive: true });
+      } catch (_) {}
+      window.__synergyModalBusy = function () {
+        var m = document.getElementById('orderHistoryModal');
+        return !!(m && m.classList.contains('active') &&
+          Date.now() - (window.__synergyModalScrollAt || 0) < 700);
+      };
+      window.__synergyModalOpen = function () {
+        var m = document.getElementById('orderHistoryModal');
+        return !!(m && m.classList.contains('active'));
+      };
+    }
     function scan() {
+      if (window.__synergyModalBusy()) return;
       var modal = document.getElementById('orderHistoryModal');
       if (modal && modal.classList.contains('active')) {
         renderSummary(modal.querySelector('.modal-box,.modal-content') || modal);
@@ -11012,6 +11043,8 @@
       return best;
     }
     function scan() {
+      if (window.__synergyModalBusy &&
+          window.__synergyModalBusy()) return;
       var modal = document.getElementById('orderHistoryModal');
       if (!modal || !modal.classList.contains('active')) return;
       if (!modal.querySelector('.synergy-log-hint')) {
@@ -11024,6 +11057,8 @@
       var list = document.getElementById('orderHistoryListContainer');
       if (!list) return;
       list.querySelectorAll('button').forEach(function (btn) {
+        if (btn.__synergyDecluttered) return; /* v56: no rescan writes */
+        btn.__synergyDecluttered = true;
         if (KEEP.test((btn.textContent || '').trim())) {
           btn.classList.add('synergy-done-big');
           btn.classList.remove('synergy-extra-btn');
@@ -11072,7 +11107,11 @@
     (document.head || document.documentElement).appendChild(st);
 
     function brandOf(text) {
-      var m = String(text || '').match(/^\s*(?:\d+[.)]\s*)?([^\/\n]{1,40}?)\s*\//);
+      /* v56: invoice row textContent glues cells («1مينتوس /…»,
+         no dot/space after the number) — strip a bare leading
+         number too, else every row became its own «company» */
+      var m = String(text || '').match(
+        /^\s*(?:\d+[.)]?\s*)?([^\/\n\d]{1,40}?)\s*\//);
       return m ? m[1].trim() : '';
     }
     function regroupText(text) {
@@ -11120,19 +11159,52 @@
       var rows = Array.prototype.slice.call(
         container.querySelectorAll('tr, .inv-item, .invoice-item, [class*=order-item]'));
       rows = rows.filter(function (r) {
+        /* v56 owner «اصناف فاتورة»: never regroup invoice items
+           inside the order log — moving rows there broke row
+           numbers, company heads rendered as squeezed grid rows
+           under record-items CSS, and repeated moves fought
+           scrolling. Log items keep shell order + clean record
+           display; grouping stays in invoice preview + WhatsApp
+           text only. Totals untouched either way. */
+        if (r.closest && r.closest(
+          '#orderHistoryModal,.history-invoice-img-wrap')) return false;
         return brandOf(r.textContent) &&
           !r.classList.contains('synergy-company-head');
       });
       if (rows.length < 2) return;
       var parent = rows[0].parentNode;
       if (!parent || rows.some(function (r) { return r.parentNode !== parent; })) return;
-      var sig = rows.map(function (r) { return r.textContent.trim(); }).join('|');
-      if (parent.__synergyGroupSig === sig) return;
       var order = [];
       rows.forEach(function (r) {
         var b = brandOf(r.textContent);
         if (order.indexOf(b) === -1) order.push(b);
       });
+      /* v56 ROOT CAUSE of log scroll error: old sig stored ALL
+         children text (heads included) but compared against
+         rows-only text, so it never matched — every scan
+         removed heads and re-inserted every row (DOM moves),
+         retriggering the MutationObserver forever: reflow +
+         scroll jump while flipping the log. Now: compute the
+         grouped row order first; if rows already in that order
+         with heads present, ZERO writes. Store grouped sig. */
+      var grouped = [];
+      order.forEach(function (b) {
+        rows.filter(function (r) { return brandOf(r.textContent) === b; })
+          .forEach(function (r) { grouped.push(r); });
+      });
+      var groupedSig = grouped.map(function (r) {
+        return r.textContent.trim();
+      }).join('|');
+      var heads = parent.querySelectorAll('.synergy-company-head');
+      if (parent.__synergyGroupSig === groupedSig &&
+          heads.length === order.length) return;
+      var alreadyGrouped = grouped.every(function (r, i) {
+        return rows[i] === r;
+      });
+      if (alreadyGrouped && heads.length === order.length) {
+        parent.__synergyGroupSig = groupedSig;
+        return;
+      }
       parent.querySelectorAll('.synergy-company-head').forEach(function (h) { h.remove(); });
       var anchor = rows[rows.length - 1].nextSibling;
       order.forEach(function (b) {
@@ -11149,14 +11221,21 @@
         rows.filter(function (r) { return brandOf(r.textContent) === b; })
           .forEach(function (r) { parent.insertBefore(r, anchor); });
       });
-      parent.__synergyGroupSig =
-        Array.prototype.slice.call(parent.children)
-          .map(function (r) { return r.textContent.trim(); }).join('|');
+      parent.__synergyGroupSig = groupedSig;
     }
     function scan() {
+      if (window.__synergyModalBusy &&
+          window.__synergyModalBusy()) return;
       var inv = document.getElementById('invCustomerNameInput');
       if (inv) sortRows(inv.closest('.modal-overlay,.modal,section,div'));
-      sortRows(document.getElementById('orderHistoryModal'));
+      /* v56: no sortRows(orderHistoryModal) — see filter above.
+         One-time cleanup of heads v55 may have left in log items. */
+      var modal = document.getElementById('orderHistoryModal');
+      if (modal && !modal.__synergyHeadsCleaned) {
+        modal.__synergyHeadsCleaned = true;
+        modal.querySelectorAll('.synergy-company-head')
+          .forEach(function (h) { h.remove(); });
+      }
     }
     var queued = false;
     function queue() {
@@ -12465,11 +12544,17 @@
       /* warnings/pending stay full — never hide a sync problem */
       if (/⚠️|📴|⏳|بانتظار|ما بينزامن/.test(t)) return;
       var m = t.match(/متزامن\s*(\d{1,2}:\d{2})?/);
-      if (m && t !== 'متزامن' + (m[1] ? ' ' + m[1] : '')) {
+      /* v56: cooldown — don't fight the status writer in a
+         textContent ping-pong that retriggers observers */
+      if (m && t !== 'متزامن' + (m[1] ? ' ' + m[1] : '') &&
+          Date.now() - (el.__synergyShortAt || 0) > 10000) {
+        el.__synergyShortAt = Date.now();
         el.textContent = 'متزامن' + (m[1] ? ' ' + m[1] : '');
       }
     }
     function scan() {
+      if (window.__synergyModalBusy &&
+          window.__synergyModalBusy()) return;
       if (!repMode()) return;
       var modal = document.getElementById('orderHistoryModal');
       if (!modal || !modal.classList.contains('active')) return;
@@ -12506,6 +12591,11 @@
       }
     }
     function applyCards() {
+      /* v56: log open = catalog hidden behind modal; touching
+         169 cards every mutation/3s only costs reflow while
+         owner flips the log. Defer until modal closes. */
+      if (window.__synergyModalOpen &&
+          window.__synergyModalOpen()) return;
       injectStyle();
       var phone = false, big = false;
       try {
@@ -12525,7 +12615,7 @@
           setImp(grid, 'grid-template-columns', 'repeat(2,minmax(0,1fr))');
           setImp(grid, 'gap', gap);
           setImp(grid, 'padding', gap);
-          grid.setAttribute('data-synergy-cards', 'v55');
+          if (grid.getAttribute('data-synergy-cards') !== 'v55') grid.setAttribute('data-synergy-cards', 'v55');
         } else if (grid.getAttribute('data-synergy-cards')) {
           grid.style.removeProperty('grid-template-columns');
           grid.style.removeProperty('gap');
@@ -12541,12 +12631,12 @@
             setImp(st, 'min-height', imgH);
             setImp(st, 'max-height', imgH);
             setImp(st, 'padding', '0px');
-            st.setAttribute('data-synergy-cards', 'v55');
+            if (st.getAttribute('data-synergy-cards') !== 'v55') st.setAttribute('data-synergy-cards', 'v55');
             if (img) {
               setImp(img, 'height', '100%');
               setImp(img, 'width', '100%');
               setImp(img, 'object-fit', 'contain');
-              img.setAttribute('data-synergy-cards', 'v55');
+              if (img.getAttribute('data-synergy-cards') !== 'v55') img.setAttribute('data-synergy-cards', 'v55');
             }
           } else if (st.getAttribute('data-synergy-cards')) {
             st.style.removeProperty('height');
