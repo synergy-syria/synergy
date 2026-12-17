@@ -10598,7 +10598,7 @@
    sync without reload is untouched. Build stamp only: */
 (function () {
   try {
-    window.__synergyBuild = 'synergy-sw-v52';
+    window.__synergyBuild = 'synergy-sw-v53';
   } catch (_) { /* never break the storefront */ }
 })();
 /* === no force-update end === */
@@ -12428,10 +12428,19 @@
         '#orderHistoryModal.active{display:flex !important;visibility:visible !important;opacity:1 !important}',
         '@media (max-width:640px){#orderHistoryModal .modal-box{max-width:96vw !important;max-height:94vh !important}' +
         '#orderHistoryModalIcon{display:none !important}}',
-        /* v52 owner approved: phone exactly 2/row, big image so customer sees it; tablet 3/4 untouched */
-        '@media (max-width:640px){.catalog-grid:not(.xl-feed-view):not(.list-view){grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:10px !important;padding:10px !important}' +
-        'body .catalog-grid:not(.xl-feed-view):not(.list-view) .card-hero-image-stage,body.card-size-custom.customer-mode .catalog-grid:not(.xl-feed-view):not(.list-view) .card-hero-image-stage{height:185px !important;padding:0 !important}' +
-        '.catalog-grid:not(.xl-feed-view):not(.list-view) .card-title{font-size:.95rem !important;line-height:1.35 !important}}'
+        /* v52/v53 owner approved: phone exactly 2/row, big image so customer sees it; tablet 3/4 untouched.
+           v53: shell 132px rule body.customer-mode .catalog-grid:not.. .card-hero (0,5,1) and
+           card-size-custom rules (0,5,1)/(0,6,1) beat v52 selectors, so cards never grew on device.
+           Selectors below outrank every shell combo (customer/rep x custom-size on/off). */
+        '@media (max-width:640px){html body .catalog-grid:not(.xl-feed-view):not(.list-view){grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:10px !important;padding:10px !important}' +
+        'html body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage,' +
+        'html body.card-size-custom .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage,' +
+        'html body.card-size-custom.customer-mode .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage' +
+        '{height:185px !important;min-height:185px !important;max-height:185px !important;padding:0 !important}' +
+        'html body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage .product-hero-img{height:100% !important;width:100% !important;object-fit:contain !important}' +
+        'html body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-title,' +
+        'html body.card-size-custom .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-title' +
+        '{font-size:.95rem !important;line-height:1.35 !important}}'
       ].join('\n');
       (document.head || document.documentElement).appendChild(st);
     }
