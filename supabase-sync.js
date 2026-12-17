@@ -9529,8 +9529,9 @@
 /* === structured WhatsApp order: name only, no area ===
    Customer cart already collects items/quantities/total and a name
    field; this remembers the name on the device, requires it in
-   customer mode before sending, and adds the SYP total beside the
-   USD total in the composed WhatsApp message. Owner 2026-12-17:
+   customer mode before sending, and keeps the composed WhatsApp
+   message USD-only (owner 2026-12-17: cart/invoice in dollars,
+   catalog cards stay SYP). Owner 2026-12-17:
    area selection cancelled entirely («مابدي ياه»): no picker
    in customer OR rep mode, sending never asks for an area, and
    no «المنطقة | يوم التوزيع» line goes into any order message
@@ -9609,25 +9610,18 @@
           return l.indexOf('المنطقة:') === -1 &&
             l.indexOf('يوم التوزيع:') === -1;
         });
-        /* add SYP beside USD total from published prices */
-        try {
-          if (typeof currentProducts !== 'undefined' &&
-              typeof getProductOrderTotals === 'function' &&
-              typeof formatSYP === 'function') {
-            var totalSYP = 0;
-            currentProducts.forEach(function (p) {
-              if (p.orderedQty > 0 && (!customerMode() || !p.isHidden)) {
-                totalSYP += getProductOrderTotals(p).lineSYP || 0;
-              }
-            });
-            for (var i = lines.length - 1; i >= 0; i--) {
-              if (lines[i].indexOf('*المجموع:*') === 0 && lines[i].indexOf('ل.س') === -1) {
-                lines[i] += ' (' + formatSYP(totalSYP) + ')';
-                break;
-              }
-            }
-          }
-        } catch (_) {}
+        /* Owner 2026-12-17: cart + invoice prices in USD only
+           («السلة والفاتورة الاسعار دولار»); catalog cards stay
+           SYP. Strip any SYP amount from the order message —
+           total parenthesis and any per-item SYP price — and
+           never add one (the v41 always-add is cancelled). */
+        lines = lines.map(function (l) {
+          return l
+            .replace(/\s*\(\s*[\d,٬]+\s*(?:ل\.س|ليرة(?:\s*سورية)?)\s*\)/g, '')
+            .replace(/\s*[|·/]\s*[\d,٬]+\s*(?:ل\.س|ليرة(?:\s*سورية)?)/g, '')
+            .replace(/[\d,٬]+\s*(?:ل\.س|ليرة(?:\s*سورية)?)/g, '')
+            .replace(/\s{2,}/g, ' ').trim();
+        }).filter(function (l) { return l !== ''; });
         u.searchParams.set('text', lines.join('\n'));
         return u.toString();
       } catch (_) { return url; }
@@ -12025,7 +12019,13 @@
         '#quickCartDrawer .synergy-cart-secondary{display:block !important;width:100% !important;min-height:50px !important;border-radius:14px !important;background:rgba(148,163,184,0.14) !important;background-image:none !important;border:1px solid rgba(148,163,184,0.30) !important;box-shadow:none !important;font-weight:800 !important}',
         '#quickCartDrawer .synergy-cart-quiet{background:transparent !important;background-image:none !important;border:none !important;box-shadow:none !important;font-weight:800 !important;min-height:44px !important;padding:10px 6px !important}',
         '#quickCartDrawer .synergy-cart-clear{color:#ff8a8a !important}',
-        '#quickCartDrawer .synergy-cart-removed{display:none !important}'
+        '#quickCartDrawer .synergy-cart-removed{display:none !important}',
+        /* Owner 2026-12-17: cart + invoice USD only; catalog
+           cards stay SYP. Scoped to drawer, cart bar and
+           invoice DOM only — never catalog cards. */
+        '#quickCartDrawer .cart-syp-total,#quickCartDrawer .price-syp-val,#quickCartDrawer .box-syp-val{display:none !important}',
+        '#mainCartFloatingBar .cart-syp-total{display:none !important}',
+        '.inv-table .price-syp-val,.inv-table .box-syp-val,.inv-totals-box .price-syp-val,.inv-totals-box .box-syp-val{display:none !important}'
       ].join('\n');
       (document.head || document.documentElement).appendChild(st);
     }
@@ -12049,6 +12049,41 @@
       if (el && String(el.textContent || '').trim() !== text) {
         el.textContent = text;
       }
+    }
+    /* USD-only cart/invoice (owner 2026-12-17): remove SYP
+       amounts from text nodes inside the given root only.
+       Catalog cards are never passed here, so their SYP
+       prices stay untouched. */
+    var SYP_AMOUNT = /\s*\(\s*[\d,٬]+\s*(?:ل\.س|ليرة(?:\s*سورية)?)\s*\)|\s*[|·/]\s*[\d,٬]+\s*(?:ل\.س|ليرة(?:\s*سورية)?)|[\d,٬]+\s*(?:ل\.س|ليرة(?:\s*سورية)?)/g;
+    function stripSypText(root, isInvoice) {
+      if (!root || !document.createTreeWalker) return;
+      var walker = document.createTreeWalker(root, 4 /* text */);
+      var nodes = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode);
+      nodes.forEach(function (n) {
+        if (n.nodeValue && /ل\.س|ليرة/.test(n.nodeValue)) {
+          var cleaned = n.nodeValue.replace(SYP_AMOUNT, '')
+            .replace(/\s{2,}/g, ' ');
+          if (cleaned !== n.nodeValue) n.nodeValue = cleaned;
+        }
+      });
+      /* Leaf elements left holding only a SYP label/amount:
+         remove the node so no SYP text reaches the HD image. */
+      root.querySelectorAll('div,span,td,b,small').forEach(function (el) {
+        var t = el.textContent || '';
+        if (!el.children.length &&
+            (/^\s*(?:المجموع\s*)?(?:ل\.س|ليرة(?:\s*سورية)?)\s*$/.test(t) ||
+             /* invoice only: SYP total line left as bare label
+                (the cart total label must stay) */
+             (isInvoice && /^\s*المجموع\s*:?\s*$/.test(t)))) {
+          el.remove();
+        }
+      });
+    }
+    function stripInvoiceSyp() {
+      document.querySelectorAll(
+        '.inv-table,.inv-totals-box,.history-invoice-img-wrap'
+      ).forEach(function (el) { stripSypText(el, true); });
     }
 
     var applying = false;
@@ -12152,6 +12187,12 @@
               setText(btn, '✕');
             }
           });
+
+        /* USD only in the cart: strip SYP amounts from item
+           rows and the total bar (drawer + floating cart bar). */
+        stripSypText(drawer);
+        stripSypText(document.getElementById('mainCartFloatingBar'));
+        stripInvoiceSyp();
       } catch (_) { /* presentation only — never break ordering */ }
       finally { applying = false; }
     }
@@ -12166,13 +12207,36 @@
       } else { setTimeout(run, 16); }
     }
 
+    /* Strip SYP from the invoice DOM synchronously before the
+       HD canvas render captures it (the invoice image shares
+       this DOM), whenever the renderer appears. */
+    function wrapInvoiceRender() {
+      if (typeof window.renderInvoiceToCanvasAsync !== 'function' ||
+          window.renderInvoiceToCanvasAsync.__synergyUsdOnly) return;
+      var orig = window.renderInvoiceToCanvasAsync;
+      var wrapped = function () {
+        try { stripInvoiceSyp(); } catch (_) {}
+        return orig.apply(this, arguments);
+      };
+      wrapped.__synergyUsdOnly = true;
+      window.renderInvoiceToCanvasAsync = wrapped;
+    }
     function start() {
       tidy();
+      wrapInvoiceRender();
       var drawer = document.getElementById('quickCartDrawer');
       if (drawer && 'MutationObserver' in window) {
         new MutationObserver(schedule).observe(drawer, {
           childList: true, characterData: true, subtree: true
         });
+        if (document.body) {
+          new MutationObserver(function () {
+            wrapInvoiceRender();
+            stripInvoiceSyp();
+          }).observe(document.body, {
+            childList: true, subtree: true
+          });
+        }
         return true;
       }
       return false;
@@ -12187,6 +12251,10 @@
       document.addEventListener('DOMContentLoaded', schedule);
     }
     window.__synergyCartTidyRun = tidy;
+    window.__synergyUsdOnly = {
+      stripSypText: stripSypText,
+      stripInvoiceSyp: stripInvoiceSyp
+    };
   } catch (_) { /* never break the storefront */ }
 })();
 /* === cart drawer tidy end === */
