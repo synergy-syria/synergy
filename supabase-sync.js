@@ -10599,7 +10599,7 @@
    sync without reload is untouched. Build stamp only: */
 (function () {
   try {
-    window.__synergyBuild = 'synergy-sw-v59';
+    window.__synergyBuild = 'synergy-sw-v60';
   } catch (_) { /* never break the storefront */ }
 })();
 /* === no force-update end === */
@@ -12912,40 +12912,77 @@
 })();
 /* === route prep list v59 end === */
 
-/* === invoice save name+phone v59 (rep only) ===
-   Owner: «خانة للرقم وخانة الاسم» at invoice save. Name field
-   already in cart drawer; add optional phone field beside it
-   (rep only, customer cart untouched), sync to
-   activeInvoiceCustomerPhone so save/order capture reads it,
-   and show saved phone on log cards. Stable once-only DOM. */
+/* === invoice save name+phone v60 (rep only) ===
+   v59 bug: guard was !getElementById('invCustomerPhoneInput'),
+   but the shell already owns a hidden #invCustomerPhoneInput in
+   the invoice modal, so the drawer field was NEVER injected
+   (prep list injected fine — different host/guard).
+   v60: own id synergyRepPhoneInput inside the drawer, synced to
+   activeInvoiceCustomerPhone + shell field; name+phone both
+   forced visible in rep drawer (created if shell rerender drops
+   them), removed in customer mode. Stable: existing nodes kept,
+   repeat apply = zero writes. */
 (function () {
   try {
     function repMode(){try{return typeof isCustomerMode!=='undefined'&&isCustomerMode===false;}catch(_){return false;}}
     function cleanPhone(v){return String(v||'').replace(/[^\d+]/g,'').slice(0,20);}
+    function show(el){var w=0;
+      if(el.style.getPropertyValue('display')!=='block'||el.style.getPropertyPriority('display')!=='important'){el.style.setProperty('display','block','important');w++;}
+      if(el.style.getPropertyValue('visibility')!=='visible'){el.style.setProperty('visibility','visible','important');w++;}
+      if(el.hidden){el.hidden=false;w++;}
+      return w;}
     function apply(){
-      if(!repMode())return 0;var writes=0;
       var drawer=document.getElementById('quickCartDrawer');
-      var name=document.getElementById('currentOrderNameInput')||document.getElementById('invCustomerNameInput');
-      if(drawer&&name&&!document.getElementById('invCustomerPhoneInput')){
-        var wrap=document.createElement('div');wrap.className='synergy-phone-wrap';
-        wrap.innerHTML='<label style="display:block;font-weight:800;margin:8px 0 4px">رقم الهاتف (اختياري)</label>'+
-          '<input id="invCustomerPhoneInput" type="tel" inputmode="tel" autocomplete="tel" placeholder="09xxxxxxxx" style="width:100%;min-height:48px;border-radius:12px;box-sizing:border-box;padding:8px 12px;font:inherit">';
-        var host=name.closest('.order-name-box')||name.parentNode;
-        host.appendChild(wrap);writes++;
-        var inp=wrap.querySelector('input');
-        try{inp.value=sessionStorage.getItem('synergyInvoicePhone')||'';}catch(_){}
-        var sync=function(){var v=cleanPhone(inp.value);try{window.activeInvoiceCustomerPhone=v;}catch(_){}
-          try{sessionStorage.setItem('synergyInvoicePhone',v);}catch(_){}};
-        inp.addEventListener('input',sync);sync();
+      if(!repMode()){
+        var stale=document.querySelectorAll('.synergy-rep-save-fields');
+        stale.forEach(function(n){n.remove();});
+        return stale.length;
       }
+      if(!drawer)return 0;var writes=0;
+      var name=drawer.querySelector('#currentOrderNameInput');
+      var host=drawer.querySelector('.order-name-box')||
+        (name&&name.parentNode)||drawer;
+      var wrap=drawer.querySelector(':scope .synergy-rep-save-fields')||
+        host.querySelector('.synergy-rep-save-fields');
+      if(!wrap){
+        wrap=document.createElement('div');
+        wrap.className='synergy-rep-save-fields';
+        wrap.style.cssText='direction:rtl;margin:8px 0';
+        wrap.innerHTML=
+          (name?'':'<label style="display:block;font-weight:800;margin:8px 0 4px">اسم الزبون أو المحل</label>'+
+            '<input id="synergyRepNameInput" type="text" autocomplete="name" placeholder="اكتب الاسم…" style="width:100%;min-height:48px;border-radius:12px;box-sizing:border-box;padding:8px 12px;font:inherit">')+
+          '<label style="display:block;font-weight:800;margin:8px 0 4px">رقم الهاتف (اختياري)</label>'+
+          '<input id="synergyRepPhoneInput" type="tel" inputmode="tel" autocomplete="tel" placeholder="09xxxxxxxx" style="width:100%;min-height:48px;border-radius:12px;box-sizing:border-box;padding:8px 12px;font:inherit">';
+        host.appendChild(wrap);writes++;
+        var phone=wrap.querySelector('#synergyRepPhoneInput');
+        try{phone.value=sessionStorage.getItem('synergyInvoicePhone')||'';}catch(_){}
+        var syncPhone=function(){var v=cleanPhone(phone.value);
+          try{window.activeInvoiceCustomerPhone=v;}catch(_){}
+          var shell=document.getElementById('invCustomerPhoneInput');
+          if(shell&&shell!==phone&&shell.value!==v)shell.value=v;
+          try{sessionStorage.setItem('synergyInvoicePhone',v);}catch(_){}};
+        phone.addEventListener('input',syncPhone);syncPhone();
+        var repName=wrap.querySelector('#synergyRepNameInput');
+        if(repName){
+          var syncName=function(){var v=repName.value.trim();
+            try{window.currentOrderName=v;}catch(_){}
+            var inv=document.getElementById('invCustomerNameInput');
+            if(inv&&inv.value!==v)inv.value=v;};
+          repName.addEventListener('input',syncName);
+        }
+      }
+      writes+=show(wrap);
+      if(name)writes+=show(name);
+      var p2=wrap.querySelector('#synergyRepPhoneInput');
+      if(p2)writes+=show(p2);
       /* show phone in log cards, once per card */
       var modal=document.getElementById('orderHistoryModal');
       if(modal&&modal.classList.contains('active')&&!(window.__synergyModalBusy&&window.__synergyModalBusy())){
-        var list=[];try{if(typeof ordersHistoryList!=='undefined'&&Array.isArray(ordersHistoryList))list=ordersHistoryList;}catch(_){}
+        var list=[];try{if(typeof ordersHistoryList!=='undefined'&&Array.isArray(ordersHistoryList))list=ordersHistoryList;}catch(_){ }
         var byName={};list.forEach(function(o){var p=o&&(o._syncPhone||o.phone||o.customer_phone);var n=String((o&&o.name)||'').trim();
           if(p&&n&&!byName[n])byName[n]=cleanPhone(p);});
-        modal.querySelectorAll('#orderHistoryListContainer > *').forEach(function(card){
-          if(card.__phone59)return;card.__phone59=1;
+        modal.querySelectorAll('#orderHistoryListContainer .history-card').forEach(function(card){
+          if(card.__phone60)return;card.__phone60=1;
           var txt=card.textContent||'';
           Object.keys(byName).forEach(function(n){if(txt.indexOf(n)!==-1&&txt.indexOf(byName[n])===-1){
             var d=document.createElement('div');d.className='synergy-order-phone';
@@ -12955,10 +12992,97 @@
       }
       return writes;
     }
-    var q=false;function queue(){if(q)return;q=true;window.setTimeout(function(){q=false;apply();},120);}
+    var q=false;function queue(){if(q)return;q=true;window.setTimeout(function(){q=false;apply();},60);}
     try{new MutationObserver(queue).observe(document.documentElement,{childList:true,subtree:true});}catch(_){}
-    window.setInterval(queue,10000);
+    window.setInterval(queue,5000);
+    apply();
     window.__synergyInvoicePhone={apply:apply,cleanPhone:cleanPhone};
   }catch(_){}
 })();
-/* === invoice save name+phone v59 end === */
+/* === invoice save name+phone v60 end === */
+
+
+/* === order-log narrow containment + items stabilizer v60 ===
+   (2) Narrow viewport: invoice card overflowed left, clipping
+   $/digits/date. Cause: shell card/table/flex children keep
+   min-content width (long $/date strings, fixed table) wider
+   than modal-box; RTL pushes overflow to the left edge.
+   Fix: rep-log-scoped containment only (body not customer-mode,
+   #orderHistoryModal): border-box, max-width:100%, min-width:0,
+   wrap anywhere, fixed table layout, media capped.
+   (3) Deep completed order ⋯ -> الأصناف jumped/re-windowed:
+   shell rerenders list; expanded state lost, >30 cards painted
+   then re-hidden (v57 debounce, fixed above), scroll height
+   collapsed. Fix: on الأصناف click record card index + its
+   viewport offset + scroller; keep window covering that index,
+   re-expand same-index card after rerender, restore scroll so
+   the card stays put. Order/data untouched, no reload. */
+(function () {
+  try {
+    var st=document.createElement('style');st.id='synergyLogV60Style';
+    var R='html body:not(.customer-mode) #orderHistoryModal';
+    st.textContent=[
+      R+' .modal-box,'+R+' .modal-content{max-width:96vw !important;box-sizing:border-box !important;overflow-x:hidden !important}',
+      R+' #orderHistoryListContainer,'+R+' .history-day-group,'+R+' .history-card,'+R+' .synergy-order-card{max-width:100% !important;box-sizing:border-box !important;min-width:0 !important;overflow-x:hidden !important}',
+      R+' .history-card *{max-width:100% !important;box-sizing:border-box !important;min-width:0 !important;overflow-wrap:anywhere !important;word-break:break-word !important}',
+      R+' .history-card table{width:100% !important;table-layout:fixed !important}',
+      R+' .history-card img{max-width:100% !important;height:auto !important}',
+      R+' .history-card [style*="display:flex"],'+R+' .history-card [style*="display: flex"]{flex-wrap:wrap !important}',
+      R+' .history-card.synergy-expanded{content-visibility:visible !important}',
+      '@media (max-width:640px){'+R+' .modal-box{width:96vw !important;padding-inline:8px !important}'+
+        R+' .history-card{padding-inline:8px !important;font-size:.92rem !important}}'
+    ].join('\n');
+    (document.head||document.documentElement).appendChild(st);
+
+    function scrollerOf(el){
+      var n=el;
+      while(n&&n!==document.body){
+        try{var cs=getComputedStyle(n);
+          if(/(auto|scroll)/.test(cs.overflowY)&&n.scrollHeight>n.clientHeight)return n;
+        }catch(_){}
+        n=n.parentElement;
+      }
+      return document.scrollingElement||document.documentElement;
+    }
+    var pending=null;
+    document.addEventListener('click',function(ev){
+      try{
+        var btn=ev.target&&ev.target.closest?ev.target.closest('button,a'):null;
+        if(!btn)return;
+        var modal=document.getElementById('orderHistoryModal');
+        if(!modal||!modal.contains(btn))return;
+        if((btn.textContent||'').indexOf('الأصناف')===-1)return;
+        var list=document.getElementById('orderHistoryListContainer');
+        var card=btn.closest('.history-card');
+        if(!list||!card)return;
+        var cards=Array.prototype.slice.call(list.querySelectorAll('.history-card'));
+        var idx=cards.indexOf(card);
+        var sc=scrollerOf(card);
+        pending={idx:idx,sc:sc,top:card.getBoundingClientRect().top,
+          scrollTop:sc?sc.scrollTop:0,at:Date.now()};
+        if(window.__synergyLogSpeed&&window.__synergyLogSpeed.ensureVisible&&idx>=0)
+          window.__synergyLogSpeed.ensureVisible(idx);
+        var restore=function(){
+          if(!pending)return;
+          var l=document.getElementById('orderHistoryListContainer');
+          if(!l)return;
+          var cs=l.querySelectorAll('.history-card');
+          var c=cs[pending.idx];
+          if(!c)return;
+          if(window.__synergyLogSpeed&&window.__synergyLogSpeed.ensureVisible)
+            window.__synergyLogSpeed.ensureVisible(pending.idx);
+          if(!c.classList.contains('synergy-expanded'))
+            c.classList.add('synergy-expanded');
+          var delta=c.getBoundingClientRect().top-pending.top;
+          if(pending.sc&&Math.abs(delta)>1)pending.sc.scrollTop+=delta;
+        };
+        if('requestAnimationFrame' in window)
+          requestAnimationFrame(function(){requestAnimationFrame(restore);});
+        window.setTimeout(restore,150);
+        window.setTimeout(function(){restore();pending=null;},450);
+      }catch(_){}
+    },true);
+    window.__synergyLogV60={scrollerOf:scrollerOf};
+  }catch(_){}
+})();
+/* === order-log v60 end === */
