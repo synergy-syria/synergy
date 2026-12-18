@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v127';
+      window.__synergyBuild = 'synergy-sw-v128';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14892,3 +14892,16 @@
   } catch (_) {}
 })();
 /* === v127 end === */
+/* === v128 owner: edit button visible customer mode === */
+(function () {
+  try {
+    setInterval(function () {
+      var b = document.getElementById('synergyCardSettingsBtn');
+      if (b) {
+        b.style.setProperty('display', 'block', 'important');
+        b.style.setProperty('visibility', 'visible', 'important');
+      }
+    }, 300);
+  } catch (_) {}
+})();
+/* === v128 end === */
