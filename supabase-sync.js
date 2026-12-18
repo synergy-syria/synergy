@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v105';
+      window.__synergyBuild = 'synergy-sw-v106';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14369,3 +14369,20 @@
   } catch (_) {}
 })();
 /* === v105 end === */
+/* === v106 owner: no offline balloon === */
+(function () {
+  try {
+    function kill() {
+      document.querySelectorAll('div,span').forEach(function (el) {
+        if (!el.children.length &&
+            /انقطع النت|انقطع الاتصال|لا يوجد اتصال/.test(el.textContent || '')) {
+          var box = el.closest('[class*=toast],[class*=banner],[id*=toast],[id*=offline]') || el;
+          box.style.display = 'none';
+        }
+      });
+    }
+    kill();
+    setInterval(kill, 3000);
+  } catch (_) {}
+})();
+/* === v106 end === */
