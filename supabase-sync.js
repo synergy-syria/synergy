@@ -10674,7 +10674,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v72';
+      window.__synergyBuild = 'synergy-sw-v73';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -12861,11 +12861,11 @@
            v53: shell 132px rule body.customer-mode .catalog-grid:not.. .card-hero (0,5,1) and
            card-size-custom rules (0,5,1)/(0,6,1) beat v52 selectors, so cards never grew on device.
            Selectors below outrank every shell combo (customer/rep x custom-size on/off). */
-        '@media (max-width:640px){html body .catalog-grid:not(.xl-feed-view):not(.list-view){grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:10px !important;padding:10px !important}' +
+        '@media (max-width:640px){html body .catalog-grid:not(.xl-feed-view):not(.list-view){grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:6px !important;padding:6px !important;width:100% !important;max-width:none !important;box-sizing:border-box !important}' +
         'html body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage,' +
         'html body.card-size-custom .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage,' +
         'html body.card-size-custom.customer-mode .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage' +
-        '{height:185px !important;min-height:185px !important;max-height:185px !important;padding:0 !important}' +
+        '{height:auto !important;min-height:0 !important;max-height:none !important;aspect-ratio:1/1 !important;width:100% !important;padding:0 !important}' +
         'html body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage .product-hero-img{height:100% !important;width:100% !important;object-fit:contain !important}' +
         'html body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-title,' +
         'html body.card-size-custom .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-title' +
@@ -12875,11 +12875,11 @@
            older tablet guard forces 3 cols 641-899 / 4 cols 900-1400.
            Now exactly 2/row + big image on phone AND tablet (<=1200);
            desktop >1200 untouched. Inline guard below is primary. */
-        '@media (min-width:641px) and (max-width:1200px){html body .catalog-grid:not(.xl-feed-view):not(.list-view){grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:14px !important;padding:14px !important}' +
+        '@media (min-width:641px) and (max-width:1200px){html body .catalog-grid:not(.xl-feed-view):not(.list-view){grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:6px !important;padding:6px !important;width:100% !important;max-width:none !important;box-sizing:border-box !important}' +
         'html body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage,' +
         'html body.card-size-custom .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage,' +
         'html body.card-size-custom.customer-mode .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage' +
-        '{height:250px !important;min-height:250px !important;max-height:250px !important;padding:0 !important}' +
+        '{height:auto !important;min-height:0 !important;max-height:none !important;aspect-ratio:1/1 !important;width:100% !important;padding:0 !important}' +
         'html body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage .product-hero-img{height:100% !important;width:100% !important;object-fit:contain !important}' +
         'html body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-title,' +
         'html body.card-size-custom .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-title' +
@@ -12955,8 +12955,10 @@
         phone = window.innerWidth <= 640;
         big = window.innerWidth <= 1200;
       }
-      var imgH = phone ? '185px' : '250px';
-      var gap = phone ? '10px' : '14px';
+      /* v73 owner approved preview: 2 cols phone+tablet eating
+         max screen width (6px margins), square image at full
+         column width, no crop (contain). */
+      var gap = '6px';
       var grids = document.querySelectorAll(
         '.catalog-grid:not(.xl-feed-view):not(.list-view)');
       for (var g = 0; g < grids.length; g++) {
@@ -12965,11 +12967,17 @@
           setImp(grid, 'grid-template-columns', 'repeat(2,minmax(0,1fr))');
           setImp(grid, 'gap', gap);
           setImp(grid, 'padding', gap);
-          if (grid.getAttribute('data-synergy-cards') !== 'v55') grid.setAttribute('data-synergy-cards', 'v55');
+          setImp(grid, 'width', '100%');
+          setImp(grid, 'max-width', 'none');
+          setImp(grid, 'box-sizing', 'border-box');
+          if (grid.getAttribute('data-synergy-cards') !== 'v73') grid.setAttribute('data-synergy-cards', 'v73');
         } else if (grid.getAttribute('data-synergy-cards')) {
           grid.style.removeProperty('grid-template-columns');
           grid.style.removeProperty('gap');
           grid.style.removeProperty('padding');
+          grid.style.removeProperty('width');
+          grid.style.removeProperty('max-width');
+          grid.style.removeProperty('box-sizing');
           grid.removeAttribute('data-synergy-cards');
         }
         var stages = grid.querySelectorAll('.card-hero-image-stage');
@@ -12977,21 +12985,25 @@
           var st = stages[i];
           var img = st.querySelector('.product-hero-img,img');
           if (big) {
-            setImp(st, 'height', imgH);
-            setImp(st, 'min-height', imgH);
-            setImp(st, 'max-height', imgH);
+            setImp(st, 'height', 'auto');
+            setImp(st, 'min-height', '0px');
+            setImp(st, 'max-height', 'none');
+            setImp(st, 'aspect-ratio', '1 / 1');
+            setImp(st, 'width', '100%');
             setImp(st, 'padding', '0px');
-            if (st.getAttribute('data-synergy-cards') !== 'v55') st.setAttribute('data-synergy-cards', 'v55');
+            if (st.getAttribute('data-synergy-cards') !== 'v73') st.setAttribute('data-synergy-cards', 'v73');
             if (img) {
               setImp(img, 'height', '100%');
               setImp(img, 'width', '100%');
               setImp(img, 'object-fit', 'contain');
-              if (img.getAttribute('data-synergy-cards') !== 'v55') img.setAttribute('data-synergy-cards', 'v55');
+              if (img.getAttribute('data-synergy-cards') !== 'v73') img.setAttribute('data-synergy-cards', 'v73');
             }
           } else if (st.getAttribute('data-synergy-cards')) {
             st.style.removeProperty('height');
             st.style.removeProperty('min-height');
             st.style.removeProperty('max-height');
+            st.style.removeProperty('aspect-ratio');
+            st.style.removeProperty('width');
             st.style.removeProperty('padding');
             st.removeAttribute('data-synergy-cards');
             if (img && img.getAttribute('data-synergy-cards')) {
