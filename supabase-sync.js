@@ -12286,7 +12286,8 @@
       '6935c15d343ecdc6.webp': 'assets/images/6935c15d343ecdc6-hd.webp',
       '77a51040b5d817b6.webp': 'assets/images/77a51040b5d817b6-hd.webp',
       '0d86b525de2e29de.webp': 'assets/images/0d86b525de2e29de-hd.webp',
-      '2bb14da396395b25.webp': 'assets/images/2bb14da396395b25-hd.webp'
+      '2bb14da396395b25.webp': 'assets/images/2bb14da396395b25-hd.webp',
+      '052558426628614c.webp': 'assets/images/2bb14da396395b25-hd.webp'
     };
     function swap() {
       if (window.__synergyModalOpen && window.__synergyModalOpen()) return;
