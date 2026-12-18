@@ -5396,6 +5396,8 @@
         'font:inherit;font-size:0.62rem;font-weight:600;' +
         'cursor:pointer;opacity:0.75}' +
         '#synergyVersionStamp b{color:rgba(253,186,116,0.9);font-weight:800}' +
+        /* v90 owner: one version number only, hide catalog badge */
+        '#catalogVersionBadge{display:none !important}' +
         '#synergyVersionStamp:disabled{opacity:0.6;cursor:wait}';
       document.head.appendChild(style);
       const pill = document.createElement('button');
@@ -10674,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v89';
+      window.__synergyBuild = 'synergy-sw-v90';
     }
   } catch (_) { /* never break the storefront */ }
 })();
