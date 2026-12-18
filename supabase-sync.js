@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v130';
+      window.__synergyBuild = 'synergy-sw-v131';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14936,3 +14936,25 @@
   } catch (_) {}
 })();
 /* === v130 end === */
+/* === v131 recreate edit button in rep mode === */
+(function () {
+  try {
+    setInterval(function () {
+      var rep = !document.body.classList.contains('customer-mode');
+      var b = document.getElementById('synergyCardSettingsBtn');
+      if (rep && !b && document.body) {
+        b = document.createElement('button');
+        b.id = 'synergyCardSettingsBtn';
+        b.textContent = 'تعديل البطاقة';
+        b.style.cssText = 'position:fixed;left:12px;bottom:76px;z-index:99998;padding:10px 14px;border-radius:999px;border:1px solid #ff7828;background:#1e293b;color:#fff;font:inherit;font-weight:800;cursor:pointer';
+        b.addEventListener('click', function () {
+          var p = document.getElementById('synergyCardSettingsPanel');
+          if (p) p.style.display = p.style.display === 'none' ? 'block' : 'none';
+        });
+        document.body.appendChild(b);
+      }
+      if (b) b.style.setProperty('display', rep ? 'block' : 'none', 'important');
+    }, 500);
+  } catch (_) {}
+})();
+/* === v131 end === */
