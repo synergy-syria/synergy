@@ -11105,7 +11105,7 @@
         var more = document.createElement('button');
         more.type = 'button';
         more.className = 'synergy-more-one';
-        more.textContent = '⋯';
+        more.textContent = '⋯ المزيد';
         more.setAttribute('aria-label', 'المزيد');
         more.addEventListener('click', function (ev) {
           ev.stopPropagation();
@@ -12839,7 +12839,7 @@
           var b = document.createElement('button');
           b.type = 'button';
           b.className = 'synergy-log-tools-btn';
-          b.textContent = '⋯';
+          b.textContent = '⋯ المزيد';
           b.title = 'المزيد: فترة، تصدير، نسخ، مسح';
           b.addEventListener('click', function () {
             modal.classList.toggle('synergy-tools-open');
@@ -13276,3 +13276,52 @@
   }catch(_){}
 })();
 /* === order-log v60 end === */
+
+
+/* === order-log compact header v61 (look only, narrow widths) ===
+   Labels the ⋯ buttons, one-line summary, slim collapsible prep bar,
+   one-line title, hides duplicate hint, tighter sync line and bottom.
+   CSS only: no handler, data, storage, export or message change.
+   Goal: order list gets at least 55% of the screen height. */
+(function () {
+  try {
+    if (document.getElementById('synergyLogCompactV61Style')) return;
+    var st = document.createElement('style');
+    st.id = 'synergyLogCompactV61Style';
+    st.textContent = [
+      '@media (max-width:700px){',
+      '#orderHistoryModal .modal-top{flex-wrap:nowrap !important;align-items:center !important;gap:6px !important;margin-bottom:4px !important}',
+      '#orderHistoryModal .modal-top>div:first-child{flex:1 1 auto !important;min-width:0 !important}',
+      '#orderHistoryModal .modal-top>div:last-child{flex:0 0 auto !important;flex-wrap:nowrap !important;gap:6px !important}',
+      '#orderHistoryModal #orderHistoryModalMainTitle{white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important;font-size:.95rem !important;line-height:1.3 !important}',
+      '#orderHistoryModal .modal-top>div:first-child>div:last-child{min-width:0 !important}',
+      '#orderHistoryModal .synergy-log-tools-btn{min-height:40px !important;padding:6px 10px !important;white-space:nowrap !important}',
+      '#orderHistoryModal .synergy-log-summary{display:flex !important;flex-wrap:wrap !important;align-items:center !important;gap:6px !important;padding:6px 8px !important;margin:6px 0 !important;border-radius:12px !important}',
+      '#orderHistoryModal .synergy-log-summary.open{flex-wrap:wrap !important}',
+      '#orderHistoryModal .synergy-log-summary>b{font-size:.8rem !important;line-height:1.3 !important;white-space:nowrap !important;flex:0 0 auto !important}',
+      '#orderHistoryModal .synergy-log-summary .synergy-log-more{min-height:40px !important;padding:4px 10px !important;font-size:.78rem !important;border-radius:10px !important;border:0 !important;background:#fff !important;color:#065f46 !important;font-weight:900 !important;flex:0 0 auto !important;white-space:nowrap !important}',
+      '#orderHistoryModal .synergy-log-summary .nums{display:flex !important;flex-wrap:nowrap !important;gap:4px !important;margin:0 !important;flex:1 1 auto !important;overflow-x:auto !important}',
+      '#orderHistoryModal .synergy-log-summary .num{padding:3px 6px !important;min-width:0 !important;border-radius:8px !important;white-space:nowrap !important;flex:0 0 auto !important}',
+      '#orderHistoryModal .synergy-log-summary .num b{display:inline !important;font-size:.85rem !important;line-height:1.2 !important}',
+      '#orderHistoryModal .synergy-log-summary .num span{display:inline !important;font-size:.66rem !important;margin-inline-start:3px !important}',
+      '#orderHistoryModal .synergy-log-summary .acts{width:100% !important;margin-top:4px !important}',
+      '#orderHistoryModal .synergy-log-summary .cloud{width:100% !important}',
+      '#orderHistoryModal .synergy-prep{margin:4px 0 !important}',
+      '#orderHistoryModal .synergy-prep-btn{min-height:36px !important;height:36px !important;padding:4px 10px !important;font-size:.82rem !important;border-radius:10px !important;white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important}',
+      '#orderHistoryModal .synergy-prep-panel{max-height:32vh !important;overflow:auto !important;margin-top:4px !important;padding:8px !important}',
+      '#orderHistoryModal .synergy-prep-copy{min-height:40px !important;margin-top:6px !important}',
+      '#orderHistoryModal .synergy-log-hint{display:none !important}',
+      '#orderHistoryModal #synergyHistSyncStatus{font-size:.68rem !important;line-height:1.2 !important;padding:0 !important;margin:0 !important;opacity:.7 !important}',
+      '#orderHistoryModal .history-tabs-switcher{margin:6px 0 !important}',
+      '#orderHistoryModal .history-tab-btn{min-height:42px !important}',
+      '#orderHistoryModal .modal-box{padding-top:8px !important;padding-bottom:8px !important}',
+      '#orderHistoryModal .modal-body-content{padding:8px 10px !important}',
+      '#orderHistoryModal .modal-bottom{padding:6px 10px !important;gap:6px !important}',
+      '#orderHistoryModal .modal-bottom button{min-height:42px !important}',
+      '#orderHistoryListContainer .synergy-more-one{min-height:44px !important}',
+      '}'
+    ].join('\n');
+    (document.head || document.documentElement).appendChild(st);
+  } catch (_) {}
+})();
+/* === order-log compact header v61 end === */
