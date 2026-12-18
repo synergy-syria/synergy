@@ -23,8 +23,43 @@
   /* MUST match VERSION in sw.js, bump both together. A stale BUILD
      here makes every new session reload once (owner 2026-12-16:
      «عم يطول الموقع ليفتح» — BUILD was v13 vs deployed v33). */
-  var BUILD = 'synergy-sw-v69';
+  var BUILD = 'synergy-sw-v70';
   window.__synergyBuild = BUILD;
+
+  /* v70 decisive CDN block (owner still stuck 2026-12-18 after
+     fix.html: original «استعادة النسخة الأصلية» placeholder and
+     old brand name = DOMContentLoaded never fired = parser still
+     blocked on the unused jsdelivr Supabase bundle; removing the
+     script node via MutationObserver does not stop a
+     parser-inserted script fetch). This loader runs in <head>
+     BEFORE that tag is parsed, so write a CSP meta now: external
+     scripts are refused instantly by the browser and parsing
+     continues straight to the embedded catalog. Only script-src
+     is restricted: same-origin + inline + blob workers keep
+     working; images/fonts/connections are untouched. */
+  try {
+    if (document.readyState === 'loading' && document.write) {
+      document.write('<meta http-equiv="Content-Security-Policy" ' +
+        'content="script-src \'self\' \'unsafe-inline\' blob:; ' +
+        'worker-src \'self\' blob:">');
+    }
+  } catch (_) {}
+
+  /* Catalog-cache keys that are safe to wipe when repairing a
+     stuck device: regenerable catalog copies only. Rep session,
+     cart, order log, hidden ids and settings are NOT in here. */
+  var CATALOG_CACHE_KEYS = [
+    'synergy_cloud_catalog_cache_v1',
+    'synergy_custom_products_v10',
+    'synergy_custom_products_backup_v1',
+    'synergy_products_saved_at_v1',
+    'synergy_catalog_build_id_v1'
+  ];
+  window.__synergyClearCatalogCache = function () {
+    CATALOG_CACHE_KEYS.forEach(function (k) {
+      try { window.localStorage.removeItem(k); } catch (_) {}
+    });
+  };
 
   /* NO auto-reload at all (owner 2026-12-17: «حتى بدون مواد
      ما بدي أحدث»): auto-reload is always blocked, empty cart
@@ -111,15 +146,39 @@
         scanForCdn();
         hint.innerHTML =
           '<div style="font-weight:900;font-size:1.05rem;margin-bottom:8px">' +
-          'النت بطيء والكتالوج تأخر</div>' +
+          'المواد تأخرت بالظهور</div>' +
           '<div style="font-size:.88rem;line-height:1.7;margin-bottom:12px">' +
-          'اكبس الزر لتعيد المحاولة، أو سكّر الصفحة وافتحها من جديد.</div>' +
-          '<button type="button" onclick="window.location.reload()" ' +
+          'اكبس الزر: بيمسح نسخة الكتالوج العالقة بس (جلستك وسلتك وسجلك ما بينمسّوا) وبيعرض المواد.</div>' +
+          '<button type="button" id="synergyRepairBtn" ' +
           'style="background:#16a34a;color:#fff;border:0;border-radius:12px;' +
-          'padding:12px 22px;font-size:1rem;font-weight:900;cursor:pointer">' +
-          'إعادة المحاولة</button>';
+          'padding:14px 26px;font-size:1.05rem;font-weight:900;cursor:pointer">' +
+          'إصلاح وعرض المواد</button>';
+        var rb = document.getElementById('synergyRepairBtn');
+        if (rb) rb.addEventListener('click', function () {
+          try { window.__synergyClearCatalogCache(); } catch (_) {}
+          try {
+            if ('serviceWorker' in navigator &&
+                navigator.serviceWorker.getRegistrations) {
+              navigator.serviceWorker.getRegistrations().then(function (regs) {
+                (regs || []).forEach(function (r) {
+                  try { r.unregister(); } catch (_) {}
+                });
+              }).catch(function () {});
+            }
+            if (window.caches && caches.keys) {
+              caches.keys().then(function (names) {
+                (names || []).forEach(function (n) {
+                  try { caches.delete(n); } catch (_) {}
+                });
+              }).catch(function () {});
+            }
+          } catch (_) {}
+          setTimeout(function () {
+            window.location.replace('./?fix=' + Date.now());
+          }, 400);
+        });
       } catch (_) {}
-    }, 8000);
+    }, 6000);
   } catch (_) {}
 
   /* Dark by default (owner 2026-12-17): a visitor with no saved
@@ -204,6 +263,10 @@
     try {
       var raw = window.localStorage.getItem(CACHE_KEY);
       if (!raw) return null;
+      if (raw.length > 6000000) {
+        try { window.localStorage.removeItem(CACHE_KEY); } catch (_) {}
+        return null;
+      }
       var parsed = JSON.parse(raw);
       var products = parsed && parsed.products;
       return Array.isArray(products) && products.length ? products : null;
@@ -284,12 +347,17 @@
   }
 
   window.__synergyCloudCatalogFreshPromise = fresh;
+  /* v70: never hold first render for the cloud. Cached copy (or
+     the embedded catalog) renders immediately; the fresh copy
+     lands in cache and supabase-sync live-syncs data in the
+     background without reload. 300ms grace only so an already-
+     arrived fresh copy wins on a fast connection. */
   window.__synergyCloudCatalogPromise = cached
     ? Promise.race([
         fresh.then(function (products) { return products || cached; }),
-        after(450, cached)
+        after(300, cached)
       ])
-    : Promise.race([fresh, after(3000, null)]);
+    : Promise.race([fresh, after(300, null)]);
 
   /* No stale-shell auto-reload (owner 2026-12-17): a newer
      deployed shell never forces this open page to reload.

@@ -24,21 +24,22 @@
   <div class="spin" aria-hidden="true"></div>
   <h1>عم نصلّح الموقع…</h1>
   <p id="msg">لحظة وحدة، عم نمسح النسخة القديمة العالقة ونفتح الموقع من جديد. طلباتك وجلستك ما بينمسّوا.</p>
-  <a class="btn" id="openBtn" href="./?v=69">افتح الموقع</a>
+  <a class="btn" id="openBtn" href="./?v=70">افتح الموقع</a>
 </div>
 <script>
-/* Synergy rescue page (v69). A phone stuck on an old shell
-   (old SW/cache serving a shell whose parser-blocking CDN
-   script hangs in Syria) never receives new versions, so
-   this standalone page clears ONLY the service workers and
-   Cache Storage for this origin, then sends the browser to
-   fetch the shell fresh. It must never touch localStorage
-   (rep session, cart, order log live there) or IndexedDB.
-   No external scripts, no catalog code: it has to load even
-   when everything else is stuck. */
+/* Synergy rescue page (v70). A phone stuck on the original
+   placeholder never receives new versions: its parser blocks
+   on the unused jsdelivr Supabase bundle in the shell. This
+   page clears ONLY service workers, Cache Storage, the
+   regenerable catalog-cache localStorage keys below, and the
+   HTTP-cache copies of the shell files (cache:'reload'
+   refetch, so no stale loader returns), then redirects with
+   a unique timestamp query. Rep session, cart, order log,
+   hidden ids and settings are never touched; IndexedDB is
+   never touched. No external scripts, no catalog code. */
 (function () {
   'use strict';
-  var TARGET = './?v=69';
+  var TARGET = './?fix=' + Date.now();
   var done = false;
   function go() {
     if (done) return;
@@ -49,13 +50,25 @@
   /* Hard ceiling: whatever hangs below, the owner is sent to
      the fresh shell within ~6s; the manual button above is
      the fallback if even this redirect is blocked. */
-  var ceiling = setTimeout(go, 6000);
+  var ceiling = setTimeout(go, 7000);
   function bounded(promise, ms) {
     return Promise.race([
       Promise.resolve(promise).catch(function () {}),
       new Promise(function (resolve) { setTimeout(resolve, ms); })
     ]);
   }
+  var btn = document.getElementById('openBtn');
+  if (btn) btn.setAttribute('href', TARGET);
+  /* Catalog-cache keys only — same list as catalog-loader.js. */
+  [
+    'synergy_cloud_catalog_cache_v1',
+    'synergy_custom_products_v10',
+    'synergy_custom_products_backup_v1',
+    'synergy_products_saved_at_v1',
+    'synergy_catalog_build_id_v1'
+  ].forEach(function (k) {
+    try { window.localStorage.removeItem(k); } catch (_) {}
+  });
   var steps = [];
   if ('serviceWorker' in navigator &&
       navigator.serviceWorker.getRegistrations) {
@@ -74,6 +87,17 @@
         }));
       }), 4000));
   }
+  /* Refresh HTTP-cache copies of the shell so a stale
+     catalog-loader.js (Pages max-age=600) cannot come back. */
+  if (window.fetch) {
+    ['./catalog-loader.js', './sw.js', './supabase-sync.js',
+     './supabase-config.js', './index.html'].forEach(function (u) {
+      steps.push(bounded(
+        fetch(u, { cache: 'reload' }).then(function (r) {
+          return r && r.text ? r.text() : null;
+        }), 5000));
+    });
+  }
   Promise.all(steps).then(function () {
     clearTimeout(ceiling);
     var msg = document.getElementById('msg');
@@ -89,3 +113,4 @@
 </script>
 </body>
 </html>
+<!--7777777777777777777777777777777777777777777777777777777777777777777777777777777777777777-->
