@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v101';
+      window.__synergyBuild = 'synergy-sw-v102';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14317,3 +14317,14 @@
   } catch (_) {}
 })();
 /* === v101 end === */
+/* === v102 owner: image first, quieter product names === */
+(function () {
+  try {
+    var st = document.createElement('style');
+    st.textContent =
+      '.card-image-box{width:128px !important;height:128px !important;border-radius:16px !important}' +
+      '.card-title{font-size:.86rem !important;font-weight:600 !important;opacity:.82;line-height:1.4 !important}';
+    document.head.appendChild(st);
+  } catch (_) {}
+})();
+/* === v102 end === */
