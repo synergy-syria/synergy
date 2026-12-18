@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v131';
+      window.__synergyBuild = 'synergy-sw-v132';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14958,3 +14958,39 @@
   } catch (_) {}
 })();
 /* === v131 end === */
+/* === v132 recreate panel in rep mode === */
+(function () {
+  try {
+    setInterval(function () {
+      var rep = !document.body.classList.contains('customer-mode');
+      if (!rep || !document.body) return;
+      if (document.getElementById('synergyCardSettingsPanel')) return;
+      var KEY = 'synergy_card_settings_v1';
+      var def = { title: 13, image: 320, pack: 12, price: 15, add: 15 };
+      var cfg = Object.assign({}, def);
+      try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (_) {}
+      var panel = document.createElement('div');
+      panel.id = 'synergyCardSettingsPanel';
+      panel.style.cssText = 'position:fixed;left:12px;bottom:128px;z-index:99999;width:min(300px,calc(100vw - 24px));padding:16px;border-radius:18px;background:#0f172a;color:#f8fafc;border:1px solid #334155;box-shadow:0 18px 50px rgba(0,0,0,.5);display:none;direction:rtl';
+      panel.innerHTML = '<div style="font-weight:900;margin-bottom:10px">تعديل بطاقات المواد</div>';
+      [['title','حجم خط العنوان',10,22],['image','حجم الصورة',140,420],
+       ['pack','حجم شرح التعبئة',10,18],['price','حجم السعر',11,24],
+       ['add','حجم كبسة الإضافة',12,22]].forEach(function (r) {
+        var wrap = document.createElement('label');
+        wrap.style.cssText = 'display:block;margin:10px 0;font-size:13px;font-weight:700';
+        wrap.textContent = r[1] + ' ';
+        var val = document.createElement('span'); val.textContent = cfg[r[0]];
+        var input = document.createElement('input');
+        input.type = 'range'; input.min = r[2]; input.max = r[3]; input.value = cfg[r[0]];
+        input.style.cssText = 'width:100%;margin-top:5px';
+        input.addEventListener('input', function () {
+          cfg[r[0]] = Number(input.value); val.textContent = input.value;
+          try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (_) {}
+        });
+        wrap.appendChild(val); wrap.appendChild(input); panel.appendChild(wrap);
+      });
+      document.body.appendChild(panel);
+    }, 700);
+  } catch (_) {}
+})();
+/* === v132 end === */
