@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v102';
+      window.__synergyBuild = 'synergy-sw-v103';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14328,3 +14328,16 @@
   } catch (_) {}
 })();
 /* === v102 end === */
+/* === v103 owner: compact cart bar === */
+(function () {
+  try {
+    var st = document.createElement('style');
+    st.textContent =
+      '#synergyCartBarV65{padding:11px 14px !important;font-size:.95rem !important;' +
+      'border-radius:16px !important;white-space:nowrap;overflow:hidden;' +
+      'text-overflow:ellipsis;max-height:52px}' +
+      '#synergyCartBarV65 .syn-ic{width:1.15em;height:1.15em}';
+    document.head.appendChild(st);
+  } catch (_) {}
+})();
+/* === v103 end === */
