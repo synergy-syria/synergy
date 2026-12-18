@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v92';
+      window.__synergyBuild = 'synergy-sw-v93';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14164,3 +14164,59 @@
   } catch (_) {}
 })();
 /* === customer order send text v86 end === */
+/* === v93 owner: Cairo font + Tabler-style SVG icons (customer look) === */
+(function () {
+  try {
+    if (window.__synergyLookV93) return;
+    window.__synergyLookV93 = true;
+    var link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap';
+    document.head.appendChild(link);
+    var st = document.createElement('style');
+    st.textContent = 'body,body *:not(svg):not(path){font-family:"Cairo",system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif !important}' +
+      '.syn-ic{width:1.05em;height:1.05em;vertical-align:-0.18em;display:inline-block;flex:none}';
+    document.head.appendChild(st);
+    var P = {
+      '🛒': '<circle cx="6" cy="19" r="2"/><circle cx="17" cy="19" r="2"/><path d="M17 17h-11v-14h-2"/><path d="M6 5l14 1l-1 7h-13"/>',
+      '🔍': '<path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/>',
+      '🔄': '<path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/>',
+      '📷': '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z"/><circle cx="12" cy="14" r="3"/>',
+      '🔐': '<rect x="5" y="11" width="14" height="10" rx="2"/><circle cx="12" cy="16" r="1"/><path d="M8 11v-4a4 4 0 0 1 8 0v4"/>',
+      '📤': '<path d="M12 15v-12"/><path d="M8 7l4 -4l4 4"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-4"/>',
+      '🔥': '<path d="M12 12c2 -2.67 0 -7 -1 -8 0 3.038 -1.773 4.741 -3 6-1.226 1.26 -2 2.791 -2 5a6 6 0 1 0 12 0c0 -3 -2 -4.5 -3 -6.5 0 1 -0.5 2.5 -3 3.5"/>',
+      '🏢': '<path d="M3 21l18 0"/><path d="M9 8l1 0"/><path d="M9 12l1 0"/><path d="M9 16l1 0"/><path d="M14 8l1 0"/><path d="M14 12l1 0"/><path d="M14 16l1 0"/><path d="M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16"/>',
+      '💬': '<path d="M8 9h8"/><path d="M8 13h6"/><path d="M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-5l-5 3v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12z"/>',
+      '📦': '<path d="M12 3l8 4.5v9l-8 4.5l-8 -4.5v-9z"/><path d="M12 12l8 -4.5"/><path d="M12 12v9"/><path d="M12 12l-8 -4.5"/>'
+    };
+    var keys = Object.keys(P);
+    function svg(e) {
+      return '<svg class="syn-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + P[e] + '</svg>';
+    }
+    function swap(root) {
+      if (!root || !root.querySelectorAll) return;
+      var els = root.querySelectorAll('button,a,span,div,h1,h2,h3,li,label');
+      for (var i = 0; i < els.length; i++) {
+        var el = els[i];
+        if (el.children.length || el.dataset.synIc) continue;
+        var t = el.textContent || '';
+        for (var k = 0; k < keys.length; k++) {
+          if (t.indexOf(keys[k]) !== -1 && t.length < 90) {
+            el.innerHTML = t.split(keys[k]).join(svg(keys[k]));
+            el.dataset.synIc = '1';
+            break;
+          }
+        }
+      }
+    }
+    var runs = 0;
+    var tick = function () {
+      swap(document.body);
+      if (++runs < 12) setTimeout(tick, 1500);
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', tick);
+    } else { tick(); }
+  } catch (_) {}
+})();
+/* === v93 look end === */
