@@ -12227,11 +12227,8 @@
       '3dbf019356247528.webp': 'hd-1795183324939_1.webp.b64.txt',
       'c1a41a80e957e0ea.webp': 'hd-79_0.webp.b64.txt',
       'b091cf374050ca1e.webp': 'hd-138_0_1.webp.b64.txt',
-      '0d86b525de2e29de.webp': 'hd-1796647101160.webp.b64.txt',
-      '2dfebcc2f8b207f2.webp': 'hd-81_1.webp.b64.txt',
       'fbcdcc1b6433638f.webp': 'hd-1793059300196.webp.b64.txt',
       '770463b34ac00a2b.webp': 'hd-1795182274549.webp.b64.txt',
-      '77a51040b5d817b6.webp': 'hd-1796660758786_1.webp.b64.txt',
       'c08f56c332598578.webp': 'hd-1795182199834.webp.b64.txt',
       '916d1128f1fa62d5.webp': 'hd-253_1.webp.b64.txt'
     };
@@ -12257,6 +12254,46 @@
                 new Blob([bytes], { type: 'image/webp' }));
               swap();
             }).catch(function () { loading[old] = false; });
+        });
+      });
+    }
+    function start() {
+      swap();
+      if (window.MutationObserver && document.body) {
+        new MutationObserver(swap).observe(document.body, {
+          childList: true, subtree: true,
+          attributes: true, attributeFilter: ['src']
+        });
+      }
+      window.setInterval(swap, 3000);
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', start);
+    } else { start(); }
+  } catch (_) {}
+})();
+
+/* === 5 sharper product photos (owner approved 2026-12-18) ===
+   Same five products, new photo files under new names (-hd.webp) so
+   phones that cached the old photo still get the new one. The cloud
+   catalog keeps pointing at the old names, so any card showing an old
+   name is switched to the new file in place. No other product touched. */
+(function () {
+  try {
+    var MAP = {
+      '2dfebcc2f8b207f2.webp': 'assets/images/2dfebcc2f8b207f2-hd.webp',
+      '49de5cc20af4b560.webp': 'assets/images/49de5cc20af4b560-hd.webp',
+      '6935c15d343ecdc6.webp': 'assets/images/6935c15d343ecdc6-hd.webp',
+      '77a51040b5d817b6.webp': 'assets/images/77a51040b5d817b6-hd.webp',
+      '0d86b525de2e29de.webp': 'assets/images/0d86b525de2e29de-hd.webp'
+    };
+    function swap() {
+      if (window.__synergyModalOpen && window.__synergyModalOpen()) return;
+      document.querySelectorAll('img').forEach(function (img) {
+        var src = img.getAttribute('src') || '';
+        Object.keys(MAP).forEach(function (old) {
+          if (src.indexOf(old) === -1) return;
+          img.setAttribute('src', MAP[old]);
         });
       });
     }
@@ -12306,8 +12343,6 @@
       'd32bfa504cf5586c.webp': 'hd-d32bfa504cf5586c.webp.b64.txt',
       '995362a9929c2f17.webp': 'hd-995362a9929c2f17.webp.b64.txt',
       'ebd6e586a594c388.webp': 'hd-ebd6e586a594c388.webp.b64.txt',
-      '6935c15d343ecdc6.webp': 'hd-6935c15d343ecdc6.webp.b64.txt',
-      '49de5cc20af4b560.webp': 'hd-49de5cc20af4b560.webp.b64.txt',
       'e5954f280d6bda95.webp': 'hd-e5954f280d6bda95.webp.b64.txt',
       '1713bf3ba6785041.webp': 'hd-1713bf3ba6785041.webp.b64.txt',
       'e76c4d1e9031a80b.webp': 'hd-e76c4d1e9031a80b.webp.b64.txt',
