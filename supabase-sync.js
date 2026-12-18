@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v114';
+      window.__synergyBuild = 'synergy-sw-v115';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14609,3 +14609,64 @@
   } catch (_) {}
 })();
 /* === v114 end === */
+/* === v115 fix: card settings panel mount === */
+(function () {
+  function mount() {
+    try {
+      if (!document.body) return false;
+      if (document.getElementById('synergyCardSettingsBtn')) return true;
+      var KEY = 'synergy_card_settings_v1';
+      var def = { title: 13, image: 320, pack: 12, price: 15, add: 15 };
+      var cfg = Object.assign({}, def);
+      try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (_) {}
+      var st = document.createElement('style');
+      st.id = 'synergyCardSettingsStyle';
+      document.head.appendChild(st);
+      function apply() {
+        st.textContent =
+          '.product-card>.card-title{font-size:' + cfg.title + 'px !important}' +
+          '.card-hero-image-stage{height:' + cfg.image + 'px !important;max-height:' + cfg.image + 'px !important}' +
+          '.card-pack{font-size:' + cfg.pack + 'px !important}' +
+          '.price-syp-val{font-size:' + cfg.price + 'px !important}' +
+          '.product-card button{font-size:' + cfg.add + 'px}';
+        try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (_) {}
+      }
+      apply();
+      var btn = document.createElement('button');
+      btn.id = 'synergyCardSettingsBtn';
+      btn.textContent = 'تعديل البطاقة';
+      btn.style.cssText = 'position:fixed;left:12px;bottom:76px;z-index:99998;padding:10px 14px;border-radius:999px;border:1px solid #ff7828;background:#1e293b;color:#fff;font:inherit;font-weight:800;cursor:pointer';
+      var panel = document.createElement('div');
+      panel.id = 'synergyCardSettingsPanel';
+      panel.style.cssText = 'position:fixed;left:12px;bottom:128px;z-index:99999;width:min(300px,calc(100vw - 24px));padding:16px;border-radius:18px;background:#0f172a;color:#f8fafc;border:1px solid #334155;box-shadow:0 18px 50px rgba(0,0,0,.5);display:none;direction:rtl';
+      panel.innerHTML = '<div style="font-weight:900;margin-bottom:10px">تعديل بطاقات المواد</div>';
+      [['title','حجم خط العنوان',10,22],['image','حجم الصورة',140,420],
+       ['pack','حجم شرح التعبئة',10,18],['price','حجم السعر',11,24],
+       ['add','حجم كبسة الإضافة',12,22]].forEach(function (r) {
+        var wrap = document.createElement('label');
+        wrap.style.cssText = 'display:block;margin:10px 0;font-size:13px;font-weight:700';
+        wrap.textContent = r[1] + ' ';
+        var val = document.createElement('span'); val.textContent = cfg[r[0]];
+        var input = document.createElement('input');
+        input.type = 'range'; input.min = r[2]; input.max = r[3]; input.value = cfg[r[0]];
+        input.style.cssText = 'width:100%;margin-top:5px';
+        input.addEventListener('input', function () {
+          cfg[r[0]] = Number(input.value); val.textContent = input.value; apply();
+        });
+        wrap.appendChild(val); wrap.appendChild(input); panel.appendChild(wrap);
+      });
+      btn.addEventListener('click', function () {
+        panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+      });
+      document.body.appendChild(btn);
+      document.body.appendChild(panel);
+      return true;
+    } catch (_) { return false; }
+  }
+  if (!mount()) {
+    var n = 0;
+    var iv = setInterval(function () { if (mount() || ++n > 40) clearInterval(iv); }, 500);
+    document.addEventListener('DOMContentLoaded', mount);
+  }
+})();
+/* === v115 end === */
