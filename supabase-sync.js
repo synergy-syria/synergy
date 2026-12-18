@@ -10674,7 +10674,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v74';
+      window.__synergyBuild = 'synergy-sw-v75';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -12286,8 +12286,7 @@
       '6935c15d343ecdc6.webp': 'assets/images/6935c15d343ecdc6-hd.webp',
       '77a51040b5d817b6.webp': 'assets/images/77a51040b5d817b6-hd.webp',
       '0d86b525de2e29de.webp': 'assets/images/0d86b525de2e29de-hd.webp',
-      '2bb14da396395b25.webp': 'assets/images/2bb14da396395b25-hd.webp',
-      '052558426628614c.webp': 'assets/images/2bb14da396395b25-hd.webp'
+      '2bb14da396395b25.webp': 'assets/images/2bb14da396395b25-hd.webp'
     };
     function swap() {
       if (window.__synergyModalOpen && window.__synergyModalOpen()) return;
@@ -12295,6 +12294,7 @@
         var src = img.getAttribute('src') || '';
         Object.keys(MAP).forEach(function (old) {
           if (src.indexOf(old) === -1) return;
+          if (src.indexOf(MAP[old]) !== -1) return;
           img.setAttribute('src', MAP[old]);
         });
       });
@@ -13718,3 +13718,98 @@
   } catch (_) { /* presentation only — never break ordering */ }
 })();
 /* === cart shape v74 end === */
+
+/* === Card image sharpness v75 (owner: improve image quality,
+   pull clearer matching photos from the net, 2026-12-18) ===
+   48 weakest visible card photos replaced: matching
+   clearer photos from the net where found, otherwise same photo
+   upscaled + edge clarity. Lazy b64 from product-images/, SW
+   cache-first. Names/prices/hidden untouched; Darilo excluded. */
+(function () {
+  try {
+    var MAP = {
+      'e5b82d62cb58f302.webp': 'hd75-e5b82d62cb58f302.webp.b64.txt',
+      '1713bf3ba6785041.webp': 'hd75-1713bf3ba6785041.webp.b64.txt',
+      'd32bfa504cf5586c.webp': 'hd75-d32bfa504cf5586c.webp.b64.txt',
+      '995362a9929c2f17.webp': 'hd75-995362a9929c2f17.webp.b64.txt',
+      '7c30e47050f998c5.webp': 'hd75-7c30e47050f998c5.webp.b64.txt',
+      '061113ef62c85546.webp': 'hd75-061113ef62c85546.webp.b64.txt',
+      '0d538ed2adb720ae.webp': 'hd75-0d538ed2adb720ae.webp.b64.txt',
+      '566a9ac2cc46cdff.webp': 'hd75-566a9ac2cc46cdff.webp.b64.txt',
+      '31a2768d9bece97a.webp': 'hd75-31a2768d9bece97a.webp.b64.txt',
+      '0bfdeefd7adc567e.webp': 'hd75-0bfdeefd7adc567e.webp.b64.txt',
+      '1a869c9914a240f0.webp': 'hd75-1a869c9914a240f0.webp.b64.txt',
+      '99d27c2ac618e61e.webp': 'hd75-99d27c2ac618e61e.webp.b64.txt',
+      '3c62aab9bbb11cb5.webp': 'hd75-3c62aab9bbb11cb5.webp.b64.txt',
+      '963e7b7ef0666655.webp': 'hd75-963e7b7ef0666655.webp.b64.txt',
+      'fe6e3463ba8d701e.webp': 'hd75-fe6e3463ba8d701e.webp.b64.txt',
+      '80c951cf24678a8d.webp': 'hd75-80c951cf24678a8d.webp.b64.txt',
+      '684644b00a19f353.webp': 'hd75-684644b00a19f353.webp.b64.txt',
+      'f86f3ff84ee81daf.webp': 'hd75-f86f3ff84ee81daf.webp.b64.txt',
+      'c299eb2fcb496e7d.webp': 'hd75-c299eb2fcb496e7d.webp.b64.txt',
+      '424724474b8851f4.webp': 'hd75-424724474b8851f4.webp.b64.txt',
+      'b1faf1c2ef7cc264.webp': 'hd75-b1faf1c2ef7cc264.webp.b64.txt',
+      'b4e7d809a3a507dd.webp': 'hd75-b4e7d809a3a507dd.webp.b64.txt',
+      '08b539b2087d173a.webp': 'hd75-08b539b2087d173a.webp.b64.txt',
+      '208d0c94b9af3273.webp': 'hd75-208d0c94b9af3273.webp.b64.txt',
+      '414ae32fec40b27a.webp': 'hd75-414ae32fec40b27a.webp.b64.txt',
+      'def8a25df73a7920.webp': 'hd75-def8a25df73a7920.webp.b64.txt',
+      '51ffd98b4cdb2d98.webp': 'hd75-51ffd98b4cdb2d98.webp.b64.txt',
+      'ca78950674d7fb27.webp': 'hd75-ca78950674d7fb27.webp.b64.txt',
+      '07193219c6112626.webp': 'hd75-07193219c6112626.webp.b64.txt',
+      '056e2a81827b84dd.webp': 'hd75-056e2a81827b84dd.webp.b64.txt',
+      '543aeea4a5670194.webp': 'hd75-543aeea4a5670194.webp.b64.txt',
+      '7cd836f2df7e83b3.webp': 'hd75-7cd836f2df7e83b3.webp.b64.txt',
+      '916d1128f1fa62d5.webp': 'hd75-916d1128f1fa62d5.webp.b64.txt',
+      'cd2a3b343bf052cb.webp': 'hd75-cd2a3b343bf052cb.webp.b64.txt',
+      'e12c201d5e6ca17b.webp': 'hd75-e12c201d5e6ca17b.webp.b64.txt',
+      '4beea272ae44b355.webp': 'hd75-4beea272ae44b355.webp.b64.txt',
+      'b5bb399b57fc3077.webp': 'hd75-b5bb399b57fc3077.webp.b64.txt',
+      '9245afbeddaea068.webp': 'hd75-9245afbeddaea068.webp.b64.txt',
+      '5b0e2720778dd041.webp': 'hd75-5b0e2720778dd041.webp.b64.txt',
+      '7df2133b31971524.webp': 'hd75-7df2133b31971524.webp.b64.txt',
+      '925409ce6af5e642.webp': 'hd75-925409ce6af5e642.webp.b64.txt',
+      'a3c9edea21c5c46e.webp': 'hd75-a3c9edea21c5c46e.webp.b64.txt',
+      'db13b85b5c3933a0.webp': 'hd75-db13b85b5c3933a0.webp.b64.txt',
+      'adc4fb5870474446.webp': 'hd75-adc4fb5870474446.webp.b64.txt',
+      '1b13ae7d07e26535.webp': 'hd75-1b13ae7d07e26535.webp.b64.txt',
+      '13040c07d2384f32.webp': 'hd75-13040c07d2384f32.webp.b64.txt',
+      '0f3f885757f8cae8.webp': 'hd75-0f3f885757f8cae8.webp.b64.txt',
+      '5b9698531ffd8356.webp': 'hd75-5b9698531ffd8356.webp.b64.txt'
+    };
+    var BASE = 'https://raw.githubusercontent.com/' +
+      'synergy-syria/synergy/main/product-images/';
+    var blobs = {}, loading = {};
+    function swap() {
+      if (window.__synergyModalOpen && window.__synergyModalOpen()) return;
+      document.querySelectorAll('img').forEach(function (img) {
+        var src = img.getAttribute('src') || '';
+        Object.keys(MAP).forEach(function (old) {
+          if (src.indexOf(old) === -1) return;
+          if (blobs[old]) { if (img.src !== blobs[old]) img.src = blobs[old]; return; }
+          if (loading[old]) return;
+          loading[old] = true;
+          fetch(BASE + MAP[old])
+            .then(function (r) { if (!r.ok) throw 0; return r.text(); })
+            .then(function (b64) {
+              var bin = atob(b64.replace(/\s+/g, ''));
+              var bytes = new Uint8Array(bin.length);
+              for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+              blobs[old] = URL.createObjectURL(new Blob([bytes], { type: 'image/webp' }));
+              swap();
+            }).catch(function () { loading[old] = false; });
+        });
+      });
+    }
+    function start() {
+      swap();
+      if (window.MutationObserver && document.body) {
+        new MutationObserver(swap).observe(document.body, {
+          childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
+      }
+      window.setInterval(swap, 3000);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+  } catch (_) {}
+})();
