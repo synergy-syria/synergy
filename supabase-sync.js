@@ -5164,17 +5164,28 @@
          (catalog cache, order record, queues, session), then
          reload with a cache-busting ?v= stamp. */
     /* === site update start === */
-    /* Visible version stamp: bump on every publish that the
-       owner may need to confirm on his phone (date.sequence).
+    /* Visible version stamp: derived from the build stamp
+       catalog-loader.js sets in <head> (window.__synergyBuild,
+       e.g. 'synergy-sw-v66' -> 'v66'), so the number the
+       customer sees always matches the deployed build and
+       never goes stale again (owner 2026-12-18: «وغير رقم
+       الاصدار بالموقع» — it still read 2026-12-16.20 on v65).
        The stamp + «أحدث نسخة» pill is public (no rep tools);
        the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = '2026-12-16.20';
+    const SITE_VERSION = (function () {
+      try {
+        const m = String(window.__synergyBuild || '')
+          .match(/v(\d+)\s*$/);
+        if (m) return 'v' + m[1];
+      } catch (_) {}
+      return 'v66';
+    })();
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
     function versionIsNewer(a, b) {
-      const pa = String(a).split(/[-.]/).map(Number);
-      const pb = String(b).split(/[-.]/).map(Number);
+      const pa = (String(a).match(/\d+/g) || []).map(Number);
+      const pb = (String(b).match(/\d+/g) || []).map(Number);
       for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
         const x = pa[i] || 0, y = pb[i] || 0;
         if (x !== y) return x > y;
@@ -10599,7 +10610,11 @@
    sync without reload is untouched. Build stamp only: */
 (function () {
   try {
-    window.__synergyBuild = 'synergy-sw-v61';
+    /* Keep the loader's current build stamp; never overwrite
+       it with a stale hardcoded one (it read v61 on v65). */
+    if (!window.__synergyBuild) {
+      window.__synergyBuild = 'synergy-sw-v66';
+    }
   } catch (_) { /* never break the storefront */ }
 })();
 /* === no force-update end === */
