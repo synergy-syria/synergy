@@ -10674,7 +10674,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v73';
+      window.__synergyBuild = 'synergy-sw-v74';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13642,3 +13642,42 @@
 /* === order clarity v65 end === */
 
 /* v65 deploy retrigger: Pages Deploy step intermittent failure */
+
+/* === cart shape v74 (owner request 2026-12-18) ===
+   «شكل السلة ما حلوة» + «لا تبعتلي معاينة», warned twice it is
+   customer mode. Presentation only, from the prepared preview:
+   cart items as rounded cards with a small white thumb, bold
+   name, muted unit line, green round −/+ steppers, clear dollar
+   total box, big green WhatsApp button, and the bottom cart bar
+   as a green pill. Functions untouched: name only, no area or
+   phone, dollar-only totals, same send/save/clear actions, order
+   log untouched. No names/prices/hidden items, no auto-reload,
+   session/cart/log preserved. Reversible: delete this block. */
+(function cartShapeV74() {
+  try {
+    if (window.__synergyCartShapeV74) return;
+    window.__synergyCartShapeV74 = true;
+    var style = document.createElement('style');
+    style.id = 'synergyCartShapeV74Style';
+    style.textContent = [
+      '#quickCartDrawer .bottom-sheet-box{border-radius:24px 24px 0 0 !important}',
+      '#quickCartDrawer .drawer-item-row{display:flex !important;gap:10px !important;align-items:center !important;background:rgba(148,163,184,0.08) !important;border:1px solid rgba(148,163,184,0.22) !important;border-radius:16px !important;padding:10px !important;margin:0 0 10px !important;box-shadow:none !important}',
+      '#quickCartDrawer .drawer-item-info{display:flex !important;gap:10px !important;align-items:center !important;flex:1 1 auto !important;min-width:0 !important}',
+      '#quickCartDrawer .drawer-item-thumb{width:58px !important;height:58px !important;min-width:58px !important;border-radius:12px !important;background:#ffffff !important;object-fit:contain !important;flex:0 0 auto !important}',
+      '#quickCartDrawer .drawer-item-details{min-width:0 !important}',
+      '#quickCartDrawer .drawer-item-title{font-weight:800 !important;font-size:0.95rem !important;line-height:1.45 !important}',
+      '#quickCartDrawer .drawer-item-sub{color:var(--text-secondary,#94a3b8) !important;font-size:0.78rem !important;margin-top:3px !important;line-height:1.6 !important}',
+      '#quickCartDrawer .drawer-item-controls{display:flex !important;flex-direction:column !important;gap:6px !important;align-items:flex-end !important;flex:0 0 auto !important}',
+      '#quickCartDrawer .btn-stepper{width:36px !important;height:36px !important;min-width:36px !important;border-radius:999px !important;border:0 !important;background:#22c55e !important;background-image:none !important;color:#052e16 !important;font-size:1.15rem !important;font-weight:900 !important;box-shadow:0 4px 12px rgba(34,197,94,0.35) !important;cursor:pointer !important;touch-action:manipulation !important}',
+      '#quickCartDrawer .btn-stepper:active{transform:scale(.94) !important}',
+      '#quickCartDrawer .btn-unit-mode{border-radius:999px !important;padding:4px 10px !important;font-weight:800 !important}',
+      '#quickCartDrawer .order-name-box{border-radius:16px !important;padding:12px !important}',
+      '#quickCartDrawer #currentOrderNameInput{min-height:52px !important;border-radius:14px !important;font-size:1rem !important;padding:12px 14px !important}',
+      '#quickCartDrawer .synergy-cart-total{border-radius:16px !important;padding:16px !important;font-size:1.05rem !important}',
+      '#quickCartDrawer .synergy-cart-primary{border-radius:16px !important;min-height:60px !important;font-size:1.2rem !important;background:#22c55e !important;color:#052e16 !important}',
+      '#synergyCartBarV65{border:0 !important;border-radius:999px !important;background:#22c55e !important;color:#052e16 !important;padding:15px 18px !important;box-shadow:0 8px 24px rgba(0,0,0,0.45) !important}'
+    ].join('\n');
+    (document.head || document.documentElement).appendChild(style);
+  } catch (_) { /* presentation only — never break ordering */ }
+})();
+/* === cart shape v74 end === */
