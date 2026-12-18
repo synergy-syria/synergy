@@ -10674,7 +10674,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v88';
+      window.__synergyBuild = 'synergy-sw-v89';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13540,7 +13540,7 @@
       bar = document.createElement('button');
       bar.type = 'button';
       bar.id = 'synergyCartBarV65';
-      bar.setAttribute('aria-label', 'أكمل الطلب وافتح السلة');
+      bar.setAttribute('aria-label', 'ابعت الطلب واتساب');
       bar.addEventListener('click', function () {
         try {
           if (typeof openQuickCartDrawer === 'function') openQuickCartDrawer();
@@ -13558,7 +13558,7 @@
       document.body.classList.toggle('synergy-clarity-has-items', has);
       if (has) {
         var barText = '🛒 سلتك: ' + count + (count === 1 ? ' مادة' : ' مواد') +
-          ' — ' + total + ' — أكمل الطلب ←';
+          ' — ' + total + ' — ابعت واتساب ←';
         var barEl = ensureBar();
         if (barEl.textContent !== barText) barEl.textContent = barText;
       }
@@ -14118,7 +14118,7 @@
         if (!customerMode()) return;
         var t = ev.target;
         var col = t && t.closest ? t.closest(
-          '#mainCartFloatingBar .cart-summary-col') : null;
+          '#mainCartFloatingBar .cart-summary-col, #synergyCartBarV65') : null;
         if (!col) return;
         var items = (typeof currentProducts !== 'undefined')
           ? currentProducts.filter(function (p) {
