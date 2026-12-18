@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v112';
+      window.__synergyBuild = 'synergy-sw-v113';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14581,3 +14581,17 @@
   } catch (_) {}
 })();
 /* === v112 end === */
+/* === v113 owner: new price buttons shape === */
+(function () {
+  try {
+    var st = document.createElement('style');
+    st.textContent =
+      '.price-badge-block{background:transparent !important;border:0 !important;gap:10px !important;padding:0 !important}' +
+      '.price-col-unit,.price-col-box{border-radius:999px !important;padding:9px 14px !important;' +
+      'border:1.5px solid rgba(148,163,184,.45) !important;background:rgba(148,163,184,.08) !important;' +
+      'text-align:center;cursor:pointer;transition:all .15s ease}' +
+      '.price-col-unit:active,.price-col-box:active{transform:scale(.97)}';
+    document.head.appendChild(st);
+  } catch (_) {}
+})();
+/* === v113 end === */
