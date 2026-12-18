@@ -13325,3 +13325,230 @@
   } catch (_) {}
 })();
 /* === order-log compact header v61 end === */
+
+
+/* === order clarity v65 (owner-approved preview 2026-12-18) ===
+   Customers did not know where to tap to order. Customer mode only:
+   a big green «➕ أضف علبة/قطعة للطلب» button under every empty
+   card (label follows the selected price column), the −/+ stepper
+   takes its place after the first add, an instant «انضافت للطلب ✓»
+   toast + light vibration, a fixed bottom bar «🛒 سلتك: … — $
+   — أكمل الطلب» opening the same cart drawer, and a 3-step guide
+   above the products on first visit only (✕ closes it for good).
+   No names/prices/hidden items touched; cart stays name-only,
+   dollar-only, same green WhatsApp send button inside the drawer.
+   Rep mode: every injected element is removed. No auto-reload. */
+(function orderClarityV65() {
+  try {
+    if (window.__synergyOrderClarityV65) return;
+    window.__synergyOrderClarityV65 = true;
+    var GUIDE_KEY = 'synergy_order_guide_v65_seen';
+
+    var style = document.createElement('style');
+    style.id = 'synergyOrderClarityV65Style';
+    style.textContent = [
+      '.synergy-add-big{display:none;width:100%;min-height:52px;border:0;border-radius:14px;background:#16a34a;color:#fff;font:inherit;font-size:1.12rem;font-weight:900;cursor:pointer;touch-action:manipulation;margin-top:8px;box-shadow:0 6px 18px rgba(22,163,74,.35)}',
+      '.synergy-add-big:active{transform:scale(.98)}',
+      'body.customer-mode .product-card.synergy-clarity-empty .synergy-add-big{display:block}',
+      'body.customer-mode .product-card.synergy-clarity-empty .stepper-bar{display:none !important}',
+      '#synergyAddedToast{position:fixed;top:calc(env(safe-area-inset-top,0px) + 70px);inset-inline-start:50%;transform:translateX(50%) translateY(-8px);z-index:10004;background:#16a34a;color:#fff;font-weight:900;font-size:1rem;padding:10px 22px;border-radius:999px;box-shadow:0 10px 28px rgba(22,163,74,.5);opacity:0;pointer-events:none;transition:opacity .22s ease,transform .22s ease;direction:rtl;white-space:nowrap}',
+      '#synergyAddedToast.show{opacity:1;transform:translateX(50%) translateY(0)}',
+      '#synergyCartBarV65{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);inset-inline:12px;z-index:96;border:1.5px solid #22c55e;border-radius:16px;background:#14532d;color:#fff;font:inherit;font-weight:900;font-size:1.05rem;padding:15px 14px;text-align:center;cursor:pointer;touch-action:manipulation;box-shadow:0 12px 32px rgba(0,0,0,.45);display:none;direction:rtl}',
+      '#synergyCartBarV65:active{transform:scale(.99)}',
+      'body.customer-mode.synergy-clarity-has-items #synergyCartBarV65{display:block}',
+      'body.customer-mode.synergy-clarity-has-items #mainCartFloatingBar{display:none !important}',
+      'body.synergy-overlay-open #synergyCartBarV65{opacity:0 !important;pointer-events:none !important}',
+      '#synergyOrderGuideV65{margin:10px 12px 4px;background:#172554;border:1.5px solid #3b82f6;border-radius:14px;padding:12px 14px;font-size:.95rem;line-height:1.9;color:#dbeafe;direction:rtl;position:relative}',
+      '#synergyOrderGuideV65 b{color:#fff}',
+      '#synergyOrderGuideV65 .synergy-guide-close{position:absolute;top:6px;inset-inline-end:8px;background:none;border:0;color:#93c5fd;font-size:1.15rem;font-weight:900;cursor:pointer;padding:6px 10px;touch-action:manipulation}',
+      'body:not(.customer-mode) #synergyOrderGuideV65{display:none !important}'
+    ].join('\n');
+    (document.head || document.documentElement).appendChild(style);
+
+    function isCustomer() {
+      try {
+        if (typeof isCustomerMode !== 'undefined') return Boolean(isCustomerMode);
+      } catch (_) {}
+      return !document.body || document.body.classList.contains('customer-mode');
+    }
+    function guideSeen() {
+      try { if (window.localStorage.getItem(GUIDE_KEY)) return true; } catch (_) {}
+      try {
+        return document.cookie.split(';').some(function (part) {
+          return part.trim().indexOf(GUIDE_KEY + '=') === 0;
+        });
+      } catch (_) { return false; }
+    }
+    function markGuideSeen() {
+      try { window.localStorage.setItem(GUIDE_KEY, '1'); } catch (_) {}
+      try {
+        document.cookie = GUIDE_KEY + '=1; max-age=31536000; path=/; SameSite=Lax';
+      } catch (_) {}
+    }
+
+    var toast = null, toastTimer = null;
+    function showAdded() {
+      if (!toast) {
+        toast = document.createElement('div');
+        toast.id = 'synergyAddedToast';
+        toast.textContent = 'انضافت للطلب ✓';
+        document.body.appendChild(toast);
+      }
+      toast.classList.add('show');
+      try { if (navigator.vibrate) navigator.vibrate(30); } catch (_) {}
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 1600);
+    }
+
+    var bar = null;
+    function ensureBar() {
+      if (bar && document.body.contains(bar)) return bar;
+      bar = document.createElement('button');
+      bar.type = 'button';
+      bar.id = 'synergyCartBarV65';
+      bar.setAttribute('aria-label', 'أكمل الطلب وافتح السلة');
+      bar.addEventListener('click', function () {
+        try {
+          if (typeof openQuickCartDrawer === 'function') openQuickCartDrawer();
+        } catch (_) {}
+      });
+      document.body.appendChild(bar);
+      return bar;
+    }
+    function updateBar() {
+      var badge = document.getElementById('footerSelectedSpeciesBadge');
+      var count = badge ? parseInt(badge.textContent, 10) || 0 : 0;
+      var totalEl = document.getElementById('hubTotalUSD');
+      var total = totalEl ? totalEl.textContent.trim() : '$0.00';
+      var has = isCustomer() && count > 0;
+      document.body.classList.toggle('synergy-clarity-has-items', has);
+      if (has) {
+        var barText = '🛒 سلتك: ' + count + (count === 1 ? ' مادة' : ' مواد') +
+          ' — ' + total + ' — أكمل الطلب ←';
+        var barEl = ensureBar();
+        if (barEl.textContent !== barText) barEl.textContent = barText;
+      }
+    }
+
+    function ensureGuide() {
+      if (!isCustomer() || guideSeen()) return;
+      if (document.getElementById('synergyOrderGuideV65')) return;
+      var grid = document.getElementById('productsGrid');
+      if (!grid || !grid.parentNode) return;
+      var guide = document.createElement('div');
+      guide.id = 'synergyOrderGuideV65';
+      guide.innerHTML =
+        '<button type="button" class="synergy-guide-close" aria-label="إغلاق الإرشاد">✕</button>' +
+        '<b>الطلب بـ٣ خطوات:</b><br>' +
+        '١- اكبس «أضف» تحت المادة<br>' +
+        '٢- كمّل اختيار موادك<br>' +
+        '٣- اكبس الشريط الأخضر تحت وابعت واتساب';
+      guide.querySelector('.synergy-guide-close')
+        .addEventListener('click', function () {
+          markGuideSeen();
+          guide.remove();
+        });
+      grid.parentNode.insertBefore(guide, grid);
+    }
+
+    function cardQty(card) {
+      if (card.classList.contains('has-order')) return 1;
+      var input = card.querySelector('.input-qty-box');
+      var value = input ? parseFloat(input.value) : 0;
+      return isNaN(value) ? 0 : value;
+    }
+    function cardMode(card) {
+      var box = card.querySelector('.price-col-box');
+      return box && box.classList.contains('active-unit-col') ? 'box' : 'piece';
+    }
+    function unitLabel(card, mode) {
+      if (mode === 'piece') return 'قطعة';
+      var tag = card.querySelector('.stepper-unit-tag');
+      var label = tag ? tag.textContent.trim() : 'علبة';
+      return label || 'علبة';
+    }
+
+    function scanCards() {
+      var customer = isCustomer();
+      var cards = document.querySelectorAll('.product-card[id^="card-p-"]');
+      cards.forEach(function (card) {
+        var id = card.id.slice('card-p-'.length);
+        var existing = card.querySelector(':scope .synergy-add-big');
+        if (!customer) {
+          card.classList.remove('synergy-clarity-empty');
+          if (existing) existing.remove();
+          return;
+        }
+        var qty = cardQty(card);
+        card.classList.toggle('synergy-clarity-empty', qty <= 0);
+        if (qty > 0) {
+          if (existing) existing.remove();
+          return;
+        }
+        var controls = card.querySelector('.controls-block');
+        var stepper = card.querySelector('.stepper-bar');
+        if (!controls || !stepper) return;
+        var mode = cardMode(card);
+        var label = '➕ أضف ' + unitLabel(card, mode) + ' للطلب';
+        if (!existing) {
+          existing = document.createElement('button');
+          existing.type = 'button';
+          existing.className = 'synergy-add-big';
+          existing.addEventListener('click', function (event) {
+            event.stopPropagation();
+            var currentMode = cardMode(card);
+            try {
+              if (typeof selectUnitAndAdd === 'function') {
+                selectUnitAndAdd(id, currentMode);
+              } else if (typeof modifyQty === 'function') {
+                modifyQty(id, 1);
+              }
+            } catch (_) {}
+            showAdded();
+            setTimeout(scan, 60);
+          });
+          controls.insertBefore(existing, stepper);
+        }
+        if (existing.textContent !== label) existing.textContent = label;
+      });
+    }
+
+    var scanning = false;
+    function scan() {
+      if (scanning || !document.body) return;
+      scanning = true;
+      try {
+        scanCards();
+        ensureGuide();
+        updateBar();
+        if (!isCustomer()) {
+          document.body.classList.remove('synergy-clarity-has-items');
+          var guide = document.getElementById('synergyOrderGuideV65');
+          if (guide) guide.remove();
+        }
+      } catch (_) {}
+      scanning = false;
+    }
+
+    /* Toast also when the price column itself is tapped to add. */
+    document.addEventListener('click', function (event) {
+      if (!isCustomer()) return;
+      var col = event.target.closest &&
+        event.target.closest('.price-col-unit,.price-col-box');
+      if (col && col.closest('.product-card')) {
+        showAdded();
+        setTimeout(scan, 60);
+      }
+    }, true);
+
+    function boot() {
+      if (!document.body) { setTimeout(boot, 300); return; }
+      scan();
+      var observer = new MutationObserver(function () { scan(); });
+      observer.observe(document.body, { childList: true, subtree: true });
+      setInterval(scan, 1200);
+    }
+    boot();
+  } catch (_) {}
+})();
+/* === order clarity v65 end === */
