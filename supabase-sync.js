@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v113';
+      window.__synergyBuild = 'synergy-sw-v114';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14595,3 +14595,17 @@
   } catch (_) {}
 })();
 /* === v113 end === */
+/* === v114 owner: price segmented bar === */
+(function () {
+  try {
+    var st = document.createElement('style');
+    st.textContent =
+      '.price-badge-block{display:grid !important;grid-template-columns:1fr 1fr !important;' +
+      'gap:0 !important;padding:4px !important;border-radius:999px !important;' +
+      'background:rgba(148,163,184,.14) !important;border:1px solid rgba(148,163,184,.35) !important}' +
+      '.price-col-unit,.price-col-box{border:0 !important;border-radius:999px !important;' +
+      'background:transparent !important;padding:8px 10px !important;text-align:center;cursor:pointer}';
+    document.head.appendChild(st);
+  } catch (_) {}
+})();
+/* === v114 end === */
