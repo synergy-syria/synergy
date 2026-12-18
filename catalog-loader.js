@@ -6,11 +6,11 @@
 //
 // Behaviour:
 // - A cached copy of the last cloud catalog is kept in localStorage.
-// - On repeat visits we wait at most 900ms for a fresh copy; if the network
+// - On repeat visits we wait at most 450ms for a fresh copy; if the network
 //   is slower than that, the page renders from cache immediately and the
 //   fresh copy is stored for the next visit. No 5-second loading screen and
 //   no mid-session catalog swap.
-// - On a first visit (no cache) we wait up to 4s for the cloud copy, then
+// - On a first visit (no cache) we wait up to 3s for the cloud copy, then
 //   fall back to the catalog embedded in the page.
 // - NO auto-update (owner 2026-12-17: «حتى بدون مواد ما بدي أحدث»):
 //   the page NEVER reloads itself, with or without cart items. A new
@@ -23,7 +23,7 @@
   /* MUST match VERSION in sw.js, bump both together. A stale BUILD
      here makes every new session reload once (owner 2026-12-16:
      «عم يطول الموقع ليفتح» — BUILD was v13 vs deployed v33). */
-  var BUILD = 'synergy-sw-v66';
+  var BUILD = 'synergy-sw-v67';
   window.__synergyBuild = BUILD;
 
   /* NO auto-reload at all (owner 2026-12-17: «حتى بدون مواد
@@ -31,6 +31,96 @@
      or not, idle or not. Kept as a named guard so any future
      code asking gets «blocked». Manual rep update unaffected. */
   window.__synergyAutoReloadBlocked = function () { return true; };
+
+  /* NO-HANG guard (owner photo 2026-12-18: site stuck on
+     «جارٍ تحضير الكتالوج واستعادة النسخة الأصلية…» on his
+     phone in Syria while it opened fine from the cloud).
+     Diagnosis: the shell loads a parser-blocking Supabase
+     JS bundle from cdn.jsdelivr.net before its inline
+     catalog script. That bundle is unused — the inline
+     catalog_data branch reads a config name that is never
+     set, and supabase-sync.js talks REST directly — but a
+     slow/blocked CDN still freezes parsing before any
+     product renders, and DOMContentLoaded never fires.
+     Defences, smallest first:
+     1. Neutralise that script element the moment the
+        parser inserts it (type=text/plain + remove), so
+        parsing continues to the embedded catalog.
+     2. Register the service worker from <head> instead of
+        waiting for supabase-sync.js at the end of <body>:
+        sw.js answers the unused CDN script with an empty
+        stub instantly and bounds shell fetches, so even a
+        page that starts blocked installs the fix and the
+        next manual open cannot hang the same way.
+     3. Watchdog: if the placeholder is still up after 8s
+        with no cards, swap it for a clear manual retry
+        (never an automatic reload). */
+  try {
+    var killUnusedCdn = function (node) {
+      try {
+        if (!node || node.tagName !== 'SCRIPT') return false;
+        var src = node.getAttribute('src') || '';
+        if (src.indexOf('cdn.jsdelivr.net') === -1 ||
+            src.indexOf('@supabase/supabase-js') === -1) return false;
+        node.type = 'text/plain';
+        node.removeAttribute('src');
+        if (node.parentNode) node.parentNode.removeChild(node);
+        return true;
+      } catch (_) { return false; }
+    };
+    var scanForCdn = function () {
+      try {
+        document.querySelectorAll('script[src]').forEach(killUnusedCdn);
+      } catch (_) {}
+    };
+    scanForCdn();
+    if (window.MutationObserver && document.documentElement) {
+      var cdnObserver = new MutationObserver(function (records) {
+        records.forEach(function (record) {
+          record.addedNodes.forEach(function (node) {
+            if (killUnusedCdn(node)) return;
+            if (node.querySelectorAll) {
+              node.querySelectorAll('script[src]').forEach(killUnusedCdn);
+            }
+          });
+        });
+      });
+      cdnObserver.observe(document.documentElement,
+        { childList: true, subtree: true });
+      var stopCdnWatch = function () {
+        try { cdnObserver.disconnect(); } catch (_) {}
+      };
+      document.addEventListener('DOMContentLoaded', stopCdnWatch);
+      window.setTimeout(stopCdnWatch, 20000);
+    }
+  } catch (_) {}
+  try {
+    if ('serviceWorker' in navigator &&
+        /^https?:$/.test(window.location.protocol)) {
+      navigator.serviceWorker
+        .register('./sw.js', { scope: './', updateViaCache: 'none' })
+        .catch(function () { /* offline is an enhancement */ });
+    }
+  } catch (_) {}
+  try {
+    window.setTimeout(function () {
+      try {
+        var hint = document.getElementById('initialBrowserHintBox');
+        if (!hint) return;
+        if (document.querySelector('.product-card')) return;
+        scanForCdn();
+        hint.innerHTML =
+          '<div style="font-weight:900;font-size:1.05rem;margin-bottom:8px">' +
+          'النت بطيء والكتالوج تأخر</div>' +
+          '<div style="font-size:.88rem;line-height:1.7;margin-bottom:12px">' +
+          'اكبس الزر لتعيد المحاولة، أو سكّر الصفحة وافتحها من جديد.</div>' +
+          '<button type="button" onclick="window.location.reload()" ' +
+          'style="background:#16a34a;color:#fff;border:0;border-radius:12px;' +
+          'padding:12px 22px;font-size:1rem;font-weight:900;cursor:pointer">' +
+          'إعادة المحاولة</button>';
+      } catch (_) {}
+    }, 8000);
+  } catch (_) {}
 
   /* Dark by default (owner 2026-12-17): a visitor with no saved
      theme choice opens in dark; a saved light choice is respected
@@ -151,10 +241,20 @@
 
   var cached = readCache();
 
+  var freshController = null;
+  try {
+    if (window.AbortController) {
+      freshController = new AbortController();
+      window.setTimeout(function () {
+        try { freshController.abort(); } catch (_) {}
+      }, 8000);
+    }
+  } catch (_) { freshController = null; }
   var fresh = fetch(SB_URL + '/rest/v1/catalog_state?select=payload&id=eq.main', {
     method: 'GET',
     headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY },
-    cache: 'no-store'
+    cache: 'no-store',
+    signal: freshController ? freshController.signal : undefined
   })
     .then(function (response) {
       if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -189,7 +289,7 @@
         fresh.then(function (products) { return products || cached; }),
         after(450, cached)
       ])
-    : Promise.race([fresh, after(4000, null)]);
+    : Promise.race([fresh, after(3000, null)]);
 
   /* No stale-shell auto-reload (owner 2026-12-17): a newer
      deployed shell never forces this open page to reload.

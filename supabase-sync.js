@@ -318,10 +318,20 @@
         } catch (__) {}
       }
     };
+    let freshController = null;
+    try {
+      if (window.AbortController) {
+        freshController = new AbortController();
+        window.setTimeout(() => {
+          try { freshController.abort(); } catch (_) {}
+        }, 8000);
+      }
+    } catch (_) { freshController = null; }
     const fresh = fetch(SB_URL + '/rest/v1/catalog_state?select=payload&id=eq.main', {
       method: 'GET',
       headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY },
-      cache: 'no-cache'
+      cache: 'no-cache',
+      signal: freshController ? freshController.signal : undefined
     }).then(async response => {
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const rows = await response.json();
@@ -337,8 +347,8 @@
     const after = (ms, value) => new Promise(resolve => setTimeout(() => resolve(value), ms));
     window.__synergyCloudCatalogFreshPromise = fresh;
     window.__synergyCloudCatalogPromise = cached
-      ? Promise.race([fresh.then(products => products || cached), after(900, cached)])
-      : Promise.race([fresh, after(4000, null)]);
+      ? Promise.race([fresh.then(products => products || cached), after(450, cached)])
+      : Promise.race([fresh, after(3000, null)]);
   }
 
 
@@ -5166,7 +5176,7 @@
     /* === site update start === */
     /* Visible version stamp: derived from the build stamp
        catalog-loader.js sets in <head> (window.__synergyBuild,
-       e.g. 'synergy-sw-v66' -> 'v66'), so the number the
+       e.g. 'synergy-sw-v67' -> 'v67'), so the number the
        customer sees always matches the deployed build and
        never goes stale again (owner 2026-12-18: «وغير رقم
        الاصدار بالموقع» — it still read 2026-12-16.20 on v65).
@@ -5178,7 +5188,7 @@
           .match(/v(\d+)\s*$/);
         if (m) return 'v' + m[1];
       } catch (_) {}
-      return 'v66';
+      return 'v67';
     })();
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
@@ -10613,7 +10623,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v66';
+      window.__synergyBuild = 'synergy-sw-v67';
     }
   } catch (_) { /* never break the storefront */ }
 })();

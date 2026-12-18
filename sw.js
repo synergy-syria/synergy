@@ -23,7 +23,7 @@
    The image cache name is FIXED (not derived from VERSION) so
    downloaded product images survive every shell update and are
    never re-downloaded (owner: «مابدي اضل تحمل الصور من جديد»). */
-const VERSION = 'synergy-sw-v66';
+const VERSION = 'synergy-sw-v67';
 const SHELL_CACHE = VERSION + '-shell';
 const IMAGE_CACHE = 'synergy-sw-v1-images';
 const SHELL_URLS = [
@@ -49,8 +49,8 @@ self.addEventListener('install', event => {
            AND any older worker's shell cache: precaching must
            store the NEW shell, not a stale copy (Pages max-age=600,
            stale tablet report 2026-12-16). Stored under clean URL. */
-        fetch(url + (url.includes('?') ? '&' : '?') + 'v=' + VERSION,
-          { cache: 'reload' })
+        fetchWithTimeout(url + (url.includes('?') ? '&' : '?') +
+          'v=' + VERSION, { cache: 'reload' }, 6000)
           .then(response => {
             if (response && response.ok) {
               return cache.put(url, response);
@@ -98,8 +98,33 @@ function isImageRequest(request, url) {
   return /\.(webp|png|jpe?g|gif|svg|avif)$/i.test(url.pathname);
 }
 
-async function networkFirst(request) {
+/* v67 no-hang: the shell's parser-blocking Supabase JS
+   bundle from jsDelivr is unused (inline catalog_data
+   branch reads a config name that is never set;
+   supabase-sync.js uses REST directly), yet a slow or
+   blocked CDN froze parsing on the owner's phone in
+   Syria before any product rendered. Answer it instantly
+   with an empty stub; nothing on the site calls it. */
+function isUnusedCdnScript(url) {
+  return url.hostname === 'cdn.jsdelivr.net' &&
+    url.pathname.includes('@supabase/supabase-js');
+}
+function fetchWithTimeout(url, options, ms) {
+  const controller = typeof AbortController !== 'undefined'
+    ? new AbortController() : null;
+  const timer = controller
+    ? setTimeout(() => { try { controller.abort(); } catch (_) {} }, ms)
+    : null;
+  const opts = Object.assign({}, options || {});
+  if (controller) opts.signal = controller.signal;
+  return fetch(url, opts).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
+
+async function networkFirst(request, event) {
   const cache = await caches.open(SHELL_CACHE);
+  const cachedFirst = await cache.match(request, { ignoreSearch: true });
   try {
     /* 'no-cache' revalidates with the server (ETag) on every
        open instead of serving the HTTP cache blindly: an
@@ -112,13 +137,30 @@ async function networkFirst(request) {
        download every open). Freshness is unchanged: any real
        change returns 200 with the new file. Offline still
        falls back to the shell cache below. */
-    const response = await fetch(request.url, { cache: 'no-cache' });
-    if (response && response.ok) {
-      cache.put(request, response.clone()).catch(() => {});
+    const network = fetch(request.url, { cache: 'no-cache' })
+      .then(response => {
+        if (response && response.ok) {
+          cache.put(request, response.clone()).catch(() => {});
+        }
+        return response;
+      });
+    if (!cachedFirst) return await network;
+    /* Weak network must never hang the open: if a cached
+       shell exists and the network has not answered in
+       4s, serve the cache and let the fetch finish in
+       the background to refresh it for the next open.
+       No reload is forced (owner rule). */
+    if (event && event.waitUntil) {
+      event.waitUntil(network.catch(() => {}));
     }
-    return response;
+    return await Promise.race([
+      network,
+      new Promise(resolve =>
+        setTimeout(() => resolve(cachedFirst), 4000))
+    ]);
   } catch (_) {
-    const cached = await cache.match(request, { ignoreSearch: true });
+    const cached = cachedFirst ||
+      await cache.match(request, { ignoreSearch: true });
     if (cached) return cached;
     if (request.mode === 'navigate') {
       const shell = await cache.match('./index.html',
@@ -166,6 +208,13 @@ self.addEventListener('fetch', event => {
   if (!request || request.method !== 'GET') return;
   let url;
   try { url = new URL(request.url); } catch (_) { return; }
+  if (isUnusedCdnScript(url)) {
+    event.respondWith(new Response(
+      '/* unused CDN bundle stubbed by sw v67 (no-hang) */',
+      { status: 200,
+        headers: { 'Content-Type': 'application/javascript' } }));
+    return;
+  }
   if (isSupabaseApi(url)) return; /* network only, never cached */
   const sameOrigin = url.origin === self.location.origin;
   if (isImageRequest(request, url) || isHdImageB64(url)) {
@@ -173,5 +222,5 @@ self.addEventListener('fetch', event => {
     return;
   }
   if (!sameOrigin) return;
-  event.respondWith(networkFirst(request));
+  event.respondWith(networkFirst(request, event));
 });
