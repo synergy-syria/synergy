@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v93';
+      window.__synergyBuild = 'synergy-sw-v94';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14212,7 +14212,7 @@
     var runs = 0;
     var tick = function () {
       swap(document.body);
-      if (++runs < 12) setTimeout(tick, 1500);
+      var bar=document.getElementById('synergyCartBarV65'); if(bar&&bar.innerHTML.indexOf('🛒')!==-1){bar.innerHTML=bar.innerHTML.split('🛒').join(svg('🛒'));} if (++runs < 40) setTimeout(tick, 1500);
     };
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', tick);
