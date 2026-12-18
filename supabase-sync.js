@@ -10674,7 +10674,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v80';
+      window.__synergyBuild = 'synergy-sw-v81';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13828,17 +13828,17 @@
 
 /* v79: mentos jar card photos restored to original white-background (owner request 2026-12-18, warned twice customer mode); no poster, no badge */
 
-/* === mentos blue32 jar card photo v80 (owner request 2026-12-18) ===
-   Blue 32 jar like green 50 jar style (clean white background, jar
-   large) with a speech-bubble sign reading 32. Green 50 untouched,
-   no poster. Matched by card id. Names/prices untouched.
-   Warned twice: customer mode. */
-(function mentosBlue32CardV80() {
+/* === mentos blue32 jar card photo v81 fixed image (owner request 2026-12-18) ===
+   Fixed v80 image: jar complete with no cut-out notch on the lower
+   right, small speech-bubble sign reading 32 clear of the lid/logo,
+   clean white background. Green 50 untouched, no poster. Matched by
+   card id. Names/prices untouched. Warned twice: customer mode. */
+(function mentosBlue32CardV81() {
   try {
-    if (window.__synergyMentosBlue32CardV80) return;
-    window.__synergyMentosBlue32CardV80 = true;
+    if (window.__synergyMentosBlue32CardV81) return;
+    window.__synergyMentosBlue32CardV81 = true;
     var ID = 'card-p-1796647229002_1';
-    var FILE = 'mentos-jar-blue32-v80.webp.b64.txt';
+    var FILE = 'mentos-jar-blue32-v81.webp.b64.txt';
     var BASE = 'https://raw.githubusercontent.com/' +
       'synergy-syria/synergy/main/product-images/';
     var blob = null, loading = false;
@@ -13878,4 +13878,4 @@
     else start();
   } catch (_) {}
 })();
-/* === mentos blue32 jar card photo v80 end === */
+/* === mentos blue32 jar card photo v81 end === */
