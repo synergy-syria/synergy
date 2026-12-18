@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v106';
+      window.__synergyBuild = 'synergy-sw-v107';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14386,3 +14386,30 @@
   } catch (_) {}
 })();
 /* === v106 end === */
+/* === v107 owner: card name first, fixed image height === */
+(function () {
+  try {
+    var st = document.createElement('style');
+    st.textContent =
+      '.card-image-box{height:180px !important;max-height:180px !important}' +
+      '.card-image-box img{width:100% !important;height:100% !important;max-height:180px !important;object-fit:contain !important}';
+    document.head.appendChild(st);
+    function reorder() {
+      document.querySelectorAll('.card-main-info-row').forEach(function (row) {
+        var texts = row.querySelector('.card-texts-box');
+        var img = row.querySelector('.card-image-box');
+        if (texts && img && texts.compareDocumentPosition(img) & 4) {
+          row.insertBefore(texts, img);
+        }
+      });
+    }
+    reorder();
+    var runs = 0;
+    var tick = function () {
+      reorder();
+      if (++runs < 20) setTimeout(tick, 1500);
+    };
+    tick();
+  } catch (_) {}
+})();
+/* === v107 end === */
