@@ -10674,7 +10674,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v85';
+      window.__synergyBuild = 'synergy-sw-v86';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13989,3 +13989,46 @@
   } catch (_) {}
 })();
 /* === mentos nano10 jar cards v83 end === */
+
+/* === customer order send = text to owner WhatsApp v86 ===
+   Owner 2026-12-18: «إرسال الطلب خلي نص، مهم يصل على رقمي
+   واتس بكبسة زر». The big green send button used the HD
+   invoice image share, where the customer picks the recipient
+   and the order may never reach the owner. In customer mode it
+   now sends the order as text straight to the owner number
+   0937281077 via sendOrderDirectlyToWhatsApp (wa.me link,
+   message ready, one tap). Rep mode keeps the invoice image.
+   Names/prices untouched. Small warning given: customer mode.
+   Reversible: delete this block. */
+(function () {
+  try {
+    if (window.__synergyOrderTextSend) return;
+    window.__synergyOrderTextSend = true;
+    function customerMode() {
+      try {
+        return typeof isCustomerMode === 'undefined' || !!isCustomerMode;
+      } catch (_) { return true; }
+    }
+    function install() {
+      var orig = window.shareCurrentOrderInvoiceImageWhatsApp;
+      if (typeof orig !== 'function') return false;
+      if (orig.__synergyTextSend) return true;
+      var wrapped = function () {
+        if (customerMode() &&
+            typeof window.sendOrderDirectlyToWhatsApp === 'function') {
+          return window.sendOrderDirectlyToWhatsApp();
+        }
+        return orig.apply(this, arguments);
+      };
+      wrapped.__synergyTextSend = true;
+      window.shareCurrentOrderInvoiceImageWhatsApp = wrapped;
+      return true;
+    }
+    var tries = 0;
+    var boot = function () {
+      if (!install() && ++tries < 40) setTimeout(boot, 500);
+    };
+    boot();
+  } catch (_) {}
+})();
+/* === customer order send text v86 end === */
