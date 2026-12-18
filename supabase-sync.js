@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v116';
+      window.__synergyBuild = 'synergy-sw-v117';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14686,3 +14686,26 @@
   } catch (_) {}
 })();
 /* === v116 end === */
+/* === v117 owner: hide card settings from customers ===
+   Panel only with ?owner=1 (saved), hidden for customers. */
+(function () {
+  try {
+    if (/[?&]owner=1/.test(location.search)) {
+      try { localStorage.setItem('synergy_owner_mode', '1'); } catch (_) {}
+    }
+    var owner = false;
+    try { owner = localStorage.getItem('synergy_owner_mode') === '1'; } catch (_) {}
+    if (!owner) {
+      var st = document.createElement('style');
+      st.textContent = '#synergyCardSettingsBtn,#synergyCardSettingsPanel{display:none !important}';
+      document.head.appendChild(st);
+      setInterval(function () {
+        var b = document.getElementById('synergyCardSettingsBtn');
+        var p = document.getElementById('synergyCardSettingsPanel');
+        if (b) b.remove();
+        if (p) p.remove();
+      }, 1000);
+    }
+  } catch (_) {}
+})();
+/* === v117 end === */
