@@ -1132,10 +1132,19 @@
             'button[onclick*="toggleDarkMode"]');
           if (!btn) return;
           const dark = document.body.classList.contains('dark-theme');
-          btn.textContent = dark ? '☀️' : '🌙';
-          btn.setAttribute('aria-label',
-            dark ? 'التبديل للوضع الفاتح' : 'التبديل للوضع الليلي');
-          btn.title = dark ? 'الوضع الفاتح' : 'الوضع الليلي';
+          /* v72: write only on change. Unconditional writes
+             feed every body MutationObserver; in rep mode that
+             loop froze the main thread (simulated: 160k observer
+             callbacks, timers starved). */
+          const icon = dark ? '☀️' : '🌙';
+          if (btn.textContent !== icon) btn.textContent = icon;
+          const aria = dark ? 'التبديل للوضع الفاتح'
+            : 'التبديل للوضع الليلي';
+          if (btn.getAttribute('aria-label') !== aria) {
+            btn.setAttribute('aria-label', aria);
+          }
+          const ttl = dark ? 'الوضع الفاتح' : 'الوضع الليلي';
+          if (btn.title !== ttl) btn.title = ttl;
         } catch (_) {}
       };
       syncThemeIcon();
@@ -1145,7 +1154,11 @@
         try {
           const open = !!document.querySelector(
             '.modal-overlay.active, .bottom-sheet-overlay.active');
-          document.body.classList.toggle('synergy-overlay-open', open);
+          if (document.body.classList
+              .contains('synergy-overlay-open') !== open) {
+            document.body.classList
+              .toggle('synergy-overlay-open', open);
+          }
         } catch (_) {}
       };
       syncOverlayState();
@@ -1698,16 +1711,20 @@
     async function verifyRepAdmin(auth) {
       let response;
       try {
-        response = await fetch(SB_URL +
+        /* v72: hard timeout — a hanging verify froze the rep
+           login panel on «جارٍ التحقق…» forever (owner photo
+           2026-12-18). syncFetch is hoisted in this scope. */
+        response = await syncFetch(SB_URL +
           '/rest/v1/catalog_admins?select=user_id&user_id=eq.' +
           encodeURIComponent(auth.user.id), {
           headers: {
             apikey: SB_KEY,
             Authorization: 'Bearer ' + auth.access_token
           }
-        });
+        }, 8000);
       } catch (_) {
-        throw repError('تعذر الاتصال لفحص صلاحية المندوب. ' +
+        throw repError('تعذر الاتصال لفحص صلاحية المندوب ' +
+          '(بطء أو انقطاع النت). ' +
           'تحقق من النت وحاول مجدداً.', 'network');
       }
       if (response.status === 401 || response.status === 403) {
@@ -1757,13 +1774,13 @@
       const promise = (async () => {
         let response;
         try {
-          response = await fetch(SB_URL +
+          response = await syncFetch(SB_URL +
             '/auth/v1/token?grant_type=refresh_token', {
             method: 'POST',
             headers: { apikey: SB_KEY,
               'Content-Type': 'application/json' },
             body: JSON.stringify({ refresh_token: token })
-          });
+          }, 8000);
         } catch (_) { return { auth: null, error: 'network' }; }
         if (!response.ok) {
           /* 429/5xx are transient; 400/401/403 mean the refresh
@@ -1929,14 +1946,17 @@
       }
       let response;
       try {
-        response = await fetch(SB_URL +
+        /* v72: hard timeout so «جارٍ التحقق…» always ends with
+           a clear message and the panel frees up. */
+        response = await syncFetch(SB_URL +
           '/auth/v1/token?grant_type=password', {
           method: 'POST',
           headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: cleanEmail, password })
-        });
+        }, 10000);
       } catch (_) {
-        throw repError('تعذر الاتصال بخدمة تسجيل الدخول. ' +
+        throw repError('تعذر الاتصال بخدمة تسجيل الدخول ' +
+          '(انتهت المهلة أو النت بطيء). الموقع شغال كزبون، ' +
           'تحقق من النت وحاول مجدداً.', 'network');
       }
       let auth = {};
@@ -2063,13 +2083,13 @@
       closeRepPanel();
       if (token) {
         try {
-          await fetch(SB_URL + '/auth/v1/logout', {
+          await syncFetch(SB_URL + '/auth/v1/logout', {
             method: 'POST',
             headers: {
               apikey: SB_KEY,
               Authorization: 'Bearer ' + token
             }
-          });
+          }, 5000);
         } catch (_) {}
       }
       return true;
@@ -2599,11 +2619,15 @@
     }
     function updateRepUI() {
       if (repButton) {
-        repButton.textContent = repLoggedIn()
+        const label = repLoggedIn()
           ? '🧑‍💼 وضع المندوب' : '🔐 دخول المندوب';
-        repButton.title = repLoggedIn()
+        if (repButton.textContent !== label) {
+          repButton.textContent = label;
+        }
+        const ttl = repLoggedIn()
           ? 'أنت مسجل كمندوب — افتح وضع المندوب'
           : 'دخول المندوب / الإدارة';
+        if (repButton.title !== ttl) repButton.title = ttl;
       }
       const loginView = document.getElementById('synergyRepLoginView');
       const sessionView =
@@ -2623,8 +2647,11 @@
       }
       const toggle = document.getElementById('synergyRepToggle');
       if (toggle) {
-        toggle.textContent = repModeActive
+        const label = repModeActive
           ? '👁️ عرض وضع الزبون' : '🧑‍💼 تفعيل وضع المندوب';
+        if (toggle.textContent !== label) {
+          toggle.textContent = label;
+        }
       }
     }
     function openRepPanel() {
@@ -5634,7 +5661,7 @@
             document.getElementById('synergyRepPassword');
           const submit = document.getElementById('synergyRepSubmit');
           submit.disabled = true;
-          submit.textContent = 'جارٍ التحقق...';
+          submit.textContent = 'جارٍ التحقق... (١٠ ثوانٍ بالكتير)';
           repStatus('جارٍ التحقق من الحساب وصلاحية المندوب...');
           try {
             const remember =
@@ -6116,22 +6143,46 @@
         let cursor = 0;
         let done = 0;
         render(lastState, { done, total: missing.length });
+        /* v72: every image fetch has a hard 8s timeout. One
+           hanging image used to stall progress forever
+           («الصور 12/165», owner photo 2026-12-18) and starve
+           the rep-login verify sharing the same slow link.
+           Two workers only, progress on every image, and a
+           failed image is skipped (retried next open), never
+           a frozen counter. */
+        const fetchImageTimed = (url) => {
+          let controller = null;
+          try {
+            if (typeof AbortController !== 'undefined') {
+              controller = new AbortController();
+            }
+          } catch (_) { controller = null; }
+          let timer = null;
+          const timeout = new Promise((_, reject) => {
+            timer = setTimeout(() => {
+              try { if (controller) controller.abort(); }
+              catch (_) {}
+              reject(new Error('image timeout'));
+            }, 8000);
+          });
+          return Promise.race([
+            fetch(url, controller
+              ? { signal: controller.signal } : undefined),
+            timeout
+          ]).finally(() => { if (timer) clearTimeout(timer); });
+        };
         const worker = async () => {
           while (cursor < missing.length) {
             const url = missing[cursor++];
-            for (let attempt = 0; attempt < 2; attempt++) {
-              try {
-                const res = await fetch(url);
-                if (res && (res.ok || res.type === 'opaque')) break;
-              } catch (_) {}
-            }
+            try {
+              const res = await fetchImageTimed(url);
+              void res;
+            } catch (_) { /* skip; next open retries */ }
             done++;
-            if (done % 5 === 0 || done === missing.length) {
-              render(lastState, { done, total: missing.length });
-            }
+            render(lastState, { done, total: missing.length });
           }
         };
-        await Promise.all([worker(), worker(), worker()]);
+        await Promise.all([worker(), worker()]);
         prefetchDoneHash = hashUrls(list);
       } catch (_) {
       } finally {
@@ -10623,7 +10674,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v71';
+      window.__synergyBuild = 'synergy-sw-v72';
     }
   } catch (_) { /* never break the storefront */ }
 })();
