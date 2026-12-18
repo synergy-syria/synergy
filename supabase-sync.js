@@ -10674,7 +10674,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v86';
+      window.__synergyBuild = 'synergy-sw-v87';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14013,10 +14013,94 @@
       var orig = window.shareCurrentOrderInvoiceImageWhatsApp;
       if (typeof orig !== 'function') return false;
       if (orig.__synergyTextSend) return true;
+      function qtyText(p, qtyPieces) {
+        try {
+          var boxInfo = getBoxInfo(p);
+          var bQty = boxInfo.qty || 1;
+          if (bQty > 1) {
+            var boxes = Math.floor(qtyPieces / bQty);
+            var rem = qtyPieces % bQty;
+            if (boxes > 0 && rem === 0) {
+              return formatBoxCountLabel(boxes, boxInfo.unitTitle);
+            }
+            if (boxes > 0 && rem > 0) {
+              return formatBoxCountLabel(boxes, boxInfo.unitTitle) +
+                ' + ' + rem + ' قطعة';
+            }
+          }
+        } catch (_) {}
+        return qtyPieces + ' قطعة';
+      }
+      /* v87: tidy order text, one item per two lines so Arabic
+         names and USD prices do not scramble in WhatsApp bidi. */
+      function sendTidyText() {
+        var items = currentProducts.filter(function (p) {
+          return p.orderedQty > 0 && !p.isHidden;
+        });
+        if (!items.length) {
+          if (typeof showToast === 'function') {
+            showToast('⚠️ السلة فارغة! اختر كميات أولاً لإرسال الطلبية');
+          }
+          return;
+        }
+        var nameInp = document.getElementById('currentOrderNameInput');
+        var orderTitle = ((nameInp ? nameInp.value : '') || '').trim();
+        if (!orderTitle) {
+          try {
+            if (typeof openQuickCartDrawer === 'function') openQuickCartDrawer();
+          } catch (_) {}
+          if (typeof showToast === 'function') {
+            showToast('✍️ اكتب اسم المحل أو الزبون قبل الإرسال');
+          }
+          if (nameInp) {
+            setTimeout(function () {
+              try {
+                nameInp.focus();
+                nameInp.scrollIntoView({ block: 'center' });
+              } catch (_) {}
+            }, 350);
+          }
+          return;
+        }
+        var totalUSD = 0;
+        var lines = ['*طلبية سينرجي للتوزيع*',
+          'الزبون: ' + orderTitle, '——————'];
+        items.forEach(function (p, i) {
+          var totals = getProductOrderTotals(p);
+          totalUSD += totals.lineUSD;
+          lines.push((i + 1) + ') ' + p.name);
+          if (p.flavorQuantities &&
+              Object.keys(p.flavorQuantities).length > 0) {
+            Object.keys(p.flavorQuantities).forEach(function (f) {
+              var q = p.flavorQuantities[f];
+              if (q > 0) lines.push('   ' + f + ': ' + qtyText(p, q));
+            });
+          }
+          lines.push('الكمية: ' + qtyText(p, p.orderedQty) +
+            ' | السعر: ' + formatUSD(totals.lineUSD));
+          lines.push('');
+        });
+        lines.push('——————');
+        lines.push('*المجموع: ' + formatUSD(totalUSD) + '*');
+        var url = 'https://wa.me/963937281077?text=' +
+          encodeURIComponent(lines.join('\n'));
+        window.open(url, '_blank', 'noopener,noreferrer');
+        if (typeof showToast === 'function') {
+          showToast('💬 جاري فتح واتساب لإرسال الطلبية إلى 0937281077');
+        }
+      }
       var wrapped = function () {
-        if (customerMode() &&
-            typeof window.sendOrderDirectlyToWhatsApp === 'function') {
-          return window.sendOrderDirectlyToWhatsApp();
+        if (customerMode()) {
+          try {
+            if (typeof currentProducts !== 'undefined' &&
+                typeof getProductOrderTotals === 'function' &&
+                typeof formatUSD === 'function') {
+              return sendTidyText();
+            }
+          } catch (_) {}
+          if (typeof window.sendOrderDirectlyToWhatsApp === 'function') {
+            return window.sendOrderDirectlyToWhatsApp();
+          }
         }
         return orig.apply(this, arguments);
       };
