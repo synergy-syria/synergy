@@ -10674,7 +10674,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v82';
+      window.__synergyBuild = 'synergy-sw-v83';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13931,3 +13931,61 @@
   } catch (_) {}
 })();
 /* === mentos green50 jar card photo v82 end === */
+
+/* === mentos nano10 jar cards v83 (owner request 2026-12-18) ===
+   Small "10" speech bubble in each flavour colour on the three
+   nano 10 jars (mint, bubble, strawberry), matching the 32/50
+   bubble style, clean white background. Other products untouched,
+   no poster. Matched by card id. Names/prices untouched.
+   Small warning given: customer mode. */
+(function mentosNano10CardsV83() {
+  try {
+    if (window.__synergyMentosNano10CardsV83) return;
+    window.__synergyMentosNano10CardsV83 = true;
+    var ITEMS = {
+      'card-p-133_0': 'mentos-nano10-mint-v83.webp.b64.txt',
+      'card-p-1795182409000': 'mentos-nano10-bubble-v83.webp.b64.txt',
+      'card-p-1795182471283': 'mentos-nano10-strawberry-v83.webp.b64.txt'
+    };
+    var BASE = 'https://raw.githubusercontent.com/' +
+      'synergy-syria/synergy/main/product-images/';
+    var blobs = {}, loading = {};
+    function swap() {
+      if (window.__synergyModalOpen && window.__synergyModalOpen()) return;
+      Object.keys(ITEMS).forEach(function (id) {
+        var card = document.getElementById(id);
+        if (!card) return;
+        var img = card.querySelector('img');
+        if (!img) return;
+        if (blobs[id]) {
+          if (img.src !== blobs[id]) img.src = blobs[id];
+          img.classList.add('synergy-ux-img-loaded');
+          return;
+        }
+        if (loading[id]) return;
+        loading[id] = true;
+        fetch(BASE + ITEMS[id])
+          .then(function (r) { if (!r.ok) throw 0; return r.text(); })
+          .then(function (b64) {
+            var bin = atob(b64.replace(/\s+/g, ''));
+            var bytes = new Uint8Array(bin.length);
+            for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            blobs[id] = URL.createObjectURL(new Blob([bytes], { type: 'image/webp' }));
+            swap();
+          }).catch(function () { loading[id] = false; });
+      });
+    }
+    function start() {
+      swap();
+      if (window.MutationObserver && document.body) {
+        new MutationObserver(swap).observe(document.body, {
+          childList: true, subtree: true,
+          attributes: true, attributeFilter: ['src'] });
+      }
+      window.setInterval(swap, 2000);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+  } catch (_) {}
+})();
+/* === mentos nano10 jar cards v83 end === */
