@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v99';
+      window.__synergyBuild = 'synergy-sw-v100';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14209,7 +14209,7 @@
     var runs = 0;
     var tick = function () {
       swap(document.body);
-      var bar=document.getElementById('synergyCartBarV65'); if(bar&&bar.innerHTML.indexOf('🛒')!==-1){bar.innerHTML=bar.innerHTML.split('🛒').join(svg('🛒'));} if (++runs < 40) setTimeout(tick, 1500);
+      var bar=document.getElementById('synergyCartBarV65'); if(bar&&bar.innerHTML.indexOf('🛒')!==-1){bar.innerHTML=bar.innerHTML.split('🛒').join(svg('🛒'));} if (++runs < 16) setTimeout(tick, 1500);
     };
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', tick);
@@ -14217,3 +14217,88 @@
   } catch (_) {}
 })();
 /* === v93 look end === */
+/* === v100 owner: continuous improvement batch ===
+   repeat last order, lazy images, bigger tap targets. */
+(function () {
+  try {
+    if (window.__synergyV100) return;
+    window.__synergyV100 = true;
+    var KEY = 'synergy_last_sent_order_v1';
+    function items() {
+      return (typeof currentProducts !== 'undefined')
+        ? currentProducts.filter(function (p) {
+            return p.orderedQty > 0 && !p.isHidden;
+          }) : [];
+    }
+    document.addEventListener('click', function (ev) {
+      try {
+        var t = ev.target;
+        if (!t || !t.closest) return;
+        if (!t.closest('#synergyCartBarV65,#mainCartFloatingBar')) return;
+        var list = items().map(function (p) {
+          return { id: p.id, name: p.name, qty: p.orderedQty };
+        });
+        if (list.length) localStorage.setItem(KEY, JSON.stringify(list));
+      } catch (_) {}
+    }, true);
+    function addButton() {
+      try {
+        if (document.getElementById('synergyRepeatOrder')) return;
+        var raw = localStorage.getItem(KEY);
+        if (!raw) return;
+        var saved = JSON.parse(raw);
+        if (!saved || !saved.length) return;
+        var anchor = document.querySelector(
+          '.search-container,.search-box,#searchInput');
+        if (!anchor || !anchor.parentNode) return;
+        var btn = document.createElement('button');
+        btn.id = 'synergyRepeatOrder';
+        btn.type = 'button';
+        btn.textContent = 'كرّر طلبي السابق (' + saved.length + ' مادة)';
+        btn.style.cssText = 'display:block;width:100%;margin:8px 0;' +
+          'padding:12px;border:1.5px solid #ff7828;border-radius:14px;' +
+          'background:rgba(255,120,40,.12);color:inherit;' +
+          'font:inherit;font-weight:800;cursor:pointer';
+        btn.onclick = function () {
+          var byId = {};
+          (typeof currentProducts !== 'undefined'
+            ? currentProducts : []).forEach(function (p) {
+              byId[p.id] = p;
+            });
+          var done = 0;
+          saved.forEach(function (s) {
+            var p = byId[s.id];
+            if (p && !p.isHidden) { p.orderedQty = s.qty; done++; }
+          });
+          if (typeof window.renderCatalog === 'function') {
+            window.renderCatalog();
+          }
+          btn.textContent = done
+            ? 'رجع طلبك السابق، عدّل الكميات وابعت'
+            : 'مواد الطلب السابق مو متوفرة هلق';
+        };
+        anchor.parentNode.insertBefore(btn, anchor.nextSibling);
+      } catch (_) {}
+    }
+    function lazy() {
+      document.querySelectorAll('img:not([loading])').forEach(
+        function (img) {
+          img.loading = 'lazy';
+          img.decoding = 'async';
+        });
+    }
+    var st = document.createElement('style');
+    st.textContent = 'button{min-height:40px}' +
+      '.card-title{line-height:1.45}';
+    document.head.appendChild(st);
+    var runs = 0;
+    var tick = function () {
+      addButton(); lazy();
+      if (++runs < 10) setTimeout(tick, 2000);
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', tick);
+    } else { tick(); }
+  } catch (_) {}
+})();
+/* === v100 end === */
