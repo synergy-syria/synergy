@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v128';
+      window.__synergyBuild = 'synergy-sw-v129';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14905,3 +14905,16 @@
   } catch (_) {}
 })();
 /* === v128 end === */
+/* === v129 owner: edit button rep mode only === */
+(function () {
+  try {
+    setInterval(function () {
+      var rep = !document.body.classList.contains('customer-mode');
+      var b = document.getElementById('synergyCardSettingsBtn');
+      var p = document.getElementById('synergyCardSettingsPanel');
+      if (b) b.style.setProperty('display', rep ? 'block' : 'none', 'important');
+      if (p && !rep) p.style.setProperty('display', 'none', 'important');
+    }, 300);
+  } catch (_) {}
+})();
+/* === v129 end === */
