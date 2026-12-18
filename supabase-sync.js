@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v132';
+      window.__synergyBuild = 'synergy-sw-v133';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14994,3 +14994,17 @@
   } catch (_) {}
 })();
 /* === v132 end === */
+/* === v133 title first child always === */
+(function () {
+  try {
+    setInterval(function () {
+      document.querySelectorAll('.product-card').forEach(function (card) {
+        var t = card.querySelector('.card-title');
+        if (t && card.firstElementChild !== t) {
+          card.insertBefore(t, card.firstElementChild);
+        }
+      });
+    }, 700);
+  } catch (_) {}
+})();
+/* === v133 end === */
