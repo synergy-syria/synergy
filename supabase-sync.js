@@ -10321,26 +10321,26 @@
       return max > 0 ? max : 8.62;
     }
     function fmt(n) {
-      return Math.round(n).toLocaleString('en-US');
+      return n.toFixed(2) + '$';
     }
     function offerHtml(card) {
+      /* v84 (owner 2026-12-18): offer amounts in USD, not SYP. */
       var box = boxUsd(card);
-      var r = rate();
-      var normal = box * r;
-      var effective = box * 10 / 12 * r;
-      var saving = 2 * box * r;
+      var normal = box;
+      var effective = box * 10 / 12;
+      var saving = 2 * box;
       var pieceNormal = normal / 24;
       var pieceEffective = effective / 24;
       return '<div style="font-weight:900;font-size:0.98rem;' +
         'line-height:1.5">🎁 عرض: 10 علب + 2 مجانًا</div>' +
         '<div style="font-size:0.84rem;line-height:1.6;' +
         'font-weight:700">وفّر ' + fmt(saving) +
-        ' ل.س — العلبة بتوقف عليك ' + fmt(effective) +
+        ' — العلبة بتوقف عليك ' + fmt(effective) +
         ' بدل ' + fmt(normal) + '</div>' +
         '<div style="font-size:0.84rem;line-height:1.6;' +
         'font-weight:700">والقطعة بتوقف عليك ' +
         fmt(pieceEffective) + ' بدل ' + fmt(pieceNormal) +
-        ' ل.س · بلا حسم نقدي</div>';
+        ' · بلا حسم نقدي</div>';
     }
     var expanded = false;
     function badgeFor(titleEl, card) {
@@ -10674,7 +10674,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v83';
+      window.__synergyBuild = 'synergy-sw-v84';
     }
   } catch (_) { /* never break the storefront */ }
 })();
