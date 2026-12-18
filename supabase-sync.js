@@ -10674,7 +10674,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v76';
+      window.__synergyBuild = 'synergy-sw-v77';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13823,114 +13823,5 @@
   } catch (_) {}
 })();
 
-/* === mentos jars poster v76 (owner request 2026-12-18) ===
-   «زبطها» for the mentos-jars assortment poster, warned twice it
-   is customer mode. Section/ad image above the products, customer
-   mode only, closable (remembered), tap filters to the jars.
-   Poster served as lazy b64 webp from product-images/ (SW
-   cache-first). No names/prices/hidden items touched, no visitor
-   counter, cart name-only dollar-only, no auto-reload. Rep mode:
-   banner removed. */
-(function mentosJarsPosterV76() {
-  try {
-    if (window.__synergyMentosPosterV76) return;
-    window.__synergyMentosPosterV76 = true;
-    var KEY = 'synergy_mentos_poster_v76_closed';
-    var SRC = 'https://raw.githubusercontent.com/synergy-syria/synergy/main/product-images/mentos-jars-poster-v76.webp.b64.txt';
-    var blobUrl = null, loading = false;
-
-    var style = document.createElement('style');
-    style.id = 'synergyMentosPosterV76Style';
-    style.textContent = [
-      '#synergyMentosPosterV76{margin:10px auto 4px;max-width:520px;padding:0 12px;direction:rtl;position:relative}',
-      '#synergyMentosPosterV76 .synergy-poster-frame{display:block;width:100%;border:0;padding:0;background:none;cursor:pointer;border-radius:18px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.45);touch-action:manipulation}',
-      '#synergyMentosPosterV76 img{display:block;width:100%;height:auto}',
-      '#synergyMentosPosterV76 .synergy-poster-close{position:absolute;top:8px;inset-inline-end:20px;z-index:2;width:38px;height:38px;border:0;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font-size:1.05rem;font-weight:900;cursor:pointer;touch-action:manipulation}',
-      'body:not(.customer-mode) #synergyMentosPosterV76{display:none !important}'
-    ].join('\n');
-    (document.head || document.documentElement).appendChild(style);
-
-    function isCustomer() {
-      try {
-        if (typeof isCustomerMode !== 'undefined') return Boolean(isCustomerMode);
-      } catch (_) {}
-      return !document.body || document.body.classList.contains('customer-mode');
-    }
-    function closed() {
-      try { return !!window.localStorage.getItem(KEY); } catch (_) { return false; }
-    }
-    function loadImage(img) {
-      if (blobUrl) { if (img.src !== blobUrl) img.src = blobUrl; return; }
-      if (loading) return;
-      loading = true;
-      fetch(SRC)
-        .then(function (r) { if (!r.ok) throw 0; return r.text(); })
-        .then(function (b64) {
-          var bin = atob(b64.replace(/\s+/g, ''));
-          var bytes = new Uint8Array(bin.length);
-          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-          blobUrl = URL.createObjectURL(new Blob([bytes], { type: 'image/webp' }));
-          img.src = blobUrl;
-        })
-        .catch(function () { loading = false; });
-    }
-    function ensure() {
-      var existing = document.getElementById('synergyMentosPosterV76');
-      if (!isCustomer() || closed()) { if (existing) existing.remove(); return; }
-      if (existing) {
-        var g = document.getElementById('synergyOrderGuideV65');
-        if (g && g.parentNode === existing.parentNode &&
-            (g.compareDocumentPosition(existing) & 2)) {
-          existing.parentNode.insertBefore(existing, g.nextSibling);
-        }
-        return;
-      }
-      var grid = document.getElementById('productsGrid');
-      if (!grid || !grid.parentNode) return;
-      var wrap = document.createElement('div');
-      wrap.id = 'synergyMentosPosterV76';
-      wrap.innerHTML =
-        '<button type="button" class="synergy-poster-close" aria-label="إغلاق الإعلان">✕</button>' +
-        '<button type="button" class="synergy-poster-frame" aria-label="تشكيلة مرطبانات مينتوس — اكبس لعرض المواد">' +
-        '<img alt="تشكيلة مرطبانات مينتوس" loading="lazy"></button>';
-      wrap.querySelector('.synergy-poster-close')
-        .addEventListener('click', function () {
-          try { window.localStorage.setItem(KEY, '1'); } catch (_) {}
-          wrap.remove();
-        });
-      wrap.querySelector('.synergy-poster-frame')
-        .addEventListener('click', function () {
-          try {
-            var input = document.getElementById('searchInput');
-            if (input) {
-              input.value = 'مرطبان مينتوس';
-              if (typeof window.onFilterOrSortChanged === 'function') {
-                window.onFilterOrSortChanged(true);
-              } else {
-                input.dispatchEvent(new Event('input', { bubbles: true }));
-              }
-              grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }
-          } catch (_) {}
-        });
-      var guide = document.getElementById('synergyOrderGuideV65');
-      if (guide && guide.parentNode === grid.parentNode) {
-        grid.parentNode.insertBefore(wrap, guide.nextSibling);
-      } else {
-        grid.parentNode.insertBefore(wrap, grid);
-      }
-      loadImage(wrap.querySelector('img'));
-    }
-    function boot() {
-      if (!document.body) { setTimeout(boot, 300); return; }
-      ensure();
-      var observer = new MutationObserver(function () { ensure(); });
-      observer.observe(document.body, { childList: true, subtree: true });
-      setInterval(ensure, 1500);
-    }
-    boot();
-  } catch (_) {}
-})();
-/* === mentos jars poster v76 end === */
-
+/* v77: mentos jars poster removed (owner request 2026-12-18, warned twice customer mode) */
 /* v76 deploy retrigger: Pages Deploy step intermittent failure */
