@@ -12286,13 +12286,22 @@
       '6935c15d343ecdc6.webp': 'assets/images/6935c15d343ecdc6-hd.webp',
       '77a51040b5d817b6.webp': 'assets/images/77a51040b5d817b6-hd.webp',
       '0d86b525de2e29de.webp': 'assets/images/0d86b525de2e29de-hd.webp',
-      '2bb14da396395b25.webp': 'assets/images/2bb14da396395b25-hd.webp'
+      '2bb14da396395b25.webp': 'assets/images/2bb14da396395b25-hd.webp',
+      /* Mentos mint nano 10 pcs card (product 133_0; cloud title says نعناع).
+         Only this product uses the tray photo. */
+      '052558426628614c.webp': 'assets/images/2bb14da396395b25-hd.webp'
     };
     function swap() {
       if (window.__synergyModalOpen && window.__synergyModalOpen()) return;
       document.querySelectorAll('img').forEach(function (img) {
         var src = img.getAttribute('src') || '';
+        /* The card loader reads data-src and then sets src, so keep
+           both pointing at the sharper file. */
+        var lazy = img.getAttribute('data-src') || '';
         Object.keys(MAP).forEach(function (old) {
+          if (lazy.indexOf(old) !== -1 && lazy.indexOf(MAP[old]) === -1) {
+            img.setAttribute('data-src', MAP[old]);
+          }
           if (src.indexOf(old) === -1) return;
           if (src.indexOf(MAP[old]) !== -1) return;
           img.setAttribute('src', MAP[old]);
