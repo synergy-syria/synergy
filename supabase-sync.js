@@ -10674,7 +10674,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v87';
+      window.__synergyBuild = 'synergy-sw-v88';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14021,11 +14021,12 @@
             var boxes = Math.floor(qtyPieces / bQty);
             var rem = qtyPieces % bQty;
             if (boxes > 0 && rem === 0) {
-              return formatBoxCountLabel(boxes, boxInfo.unitTitle);
+              return formatBoxCountLabel(boxes, boxInfo.unitTitle) +
+                ' (' + qtyPieces + ' قطعة)';
             }
             if (boxes > 0 && rem > 0) {
               return formatBoxCountLabel(boxes, boxInfo.unitTitle) +
-                ' + ' + rem + ' قطعة';
+                ' + ' + rem + ' قطعة (' + qtyPieces + ' قطعة)';
             }
           }
         } catch (_) {}
@@ -14105,9 +14106,39 @@
         return orig.apply(this, arguments);
       };
       wrapped.__synergyTextSend = true;
+      window.__synergySendTidyText = sendTidyText;
       window.shareCurrentOrderInvoiceImageWhatsApp = wrapped;
       return true;
     }
+    /* v88 owner: tapping the cart sends WhatsApp directly,
+       no drawer, when items exist and shop name is saved.
+       Empty name still opens drawer once to write it. */
+    document.addEventListener('click', function (ev) {
+      try {
+        if (!customerMode()) return;
+        var t = ev.target;
+        var col = t && t.closest ? t.closest(
+          '#mainCartFloatingBar .cart-summary-col') : null;
+        if (!col) return;
+        var items = (typeof currentProducts !== 'undefined')
+          ? currentProducts.filter(function (p) {
+              return p.orderedQty > 0 && !p.isHidden;
+            }) : [];
+        if (!items.length) return;
+        var nameInp = document.getElementById('currentOrderNameInput');
+        var saved = '';
+        try {
+          saved = localStorage.getItem('synergy_order_name_v1') || '';
+        } catch (_) {}
+        var orderTitle = ((nameInp ? nameInp.value : '') || saved).trim();
+        if (!orderTitle) return; /* drawer opens to write name */
+        if (nameInp && !nameInp.value) nameInp.value = saved;
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
+        if (window.__synergySendTidyText) window.__synergySendTidyText();
+      } catch (_) {}
+    }, true);
     var tries = 0;
     var boot = function () {
       if (!install() && ++tries < 40) setTimeout(boot, 500);
