@@ -10674,7 +10674,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v77';
+      window.__synergyBuild = 'synergy-sw-v78';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13826,17 +13826,17 @@
 /* v77: mentos jars poster removed (owner request 2026-12-18, warned twice customer mode) */
 /* v76 deploy retrigger: Pages Deploy step intermittent failure */
 
-/* === mentos jars card photos v77 (owner clarification 2026-12-18) ===
-   «بدي بدل صورة البطاقة، هنن مطاربين» — no poster; the two jar
-   cards themselves get the clearer poster crops. Matched by card
-   id so earlier hd swaps cannot fight it. Names/prices untouched. */
-(function mentosJarCardsV77() {
+/* === mentos jars card photos v78 (owner clarification 2026-12-18) ===
+   «بس حبيت طريقة عرض عدد الحبات» — no poster; cleaner jar card
+   photos with a big count badge (32 blue / 50 green). Matched by
+   card id. Names/prices untouched. */
+(function mentosJarCardsV78() {
   try {
-    if (window.__synergyMentosJarCardsV77) return;
-    window.__synergyMentosJarCardsV77 = true;
+    if (window.__synergyMentosJarCardsV78) return;
+    window.__synergyMentosJarCardsV78 = true;
     var ITEMS = {
-      'card-p-1796647229002_1': 'mentos-jar-blue32-v77.webp.b64.txt',
-      'card-p-1796647101160': 'mentos-jar-green50-v77.webp.b64.txt'
+      'card-p-1796647229002_1': 'mentos-jar-blue32-v78.webp.b64.txt',
+      'card-p-1796647101160': 'mentos-jar-green50-v78.webp.b64.txt'
     };
     var BASE = 'https://raw.githubusercontent.com/' +
       'synergy-syria/synergy/main/product-images/';
@@ -13879,4 +13879,4 @@
     else start();
   } catch (_) {}
 })();
-/* === mentos jars card photos v77 end === */
+/* === mentos jars card photos v78 end === */
