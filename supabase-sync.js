@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v104';
+      window.__synergyBuild = 'synergy-sw-v105';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14357,3 +14357,15 @@
   } catch (_) {}
 })();
 /* === v104 end === */
+/* === v105 owner: card order name, image, price, details === */
+(function () {
+  try {
+    var st = document.createElement('style');
+    st.textContent =
+      '.card-texts-box{order:1}' +
+      '.card-image-box{order:2}' +
+      '.card-title{margin-bottom:2px !important}';
+    document.head.appendChild(st);
+  } catch (_) {}
+})();
+/* === v105 end === */
