@@ -23,7 +23,7 @@
    The image cache name is FIXED (not derived from VERSION) so
    downloaded product images survive every shell update and are
    never re-downloaded (owner: «مابدي اضل تحمل الصور من جديد»). */
-const VERSION = 'synergy-sw-v84';
+const VERSION = 'synergy-sw-v85';
 const SHELL_CACHE = VERSION + '-shell';
 const IMAGE_CACHE = 'synergy-sw-v1-images';
 const SHELL_URLS = [
@@ -32,7 +32,8 @@ const SHELL_URLS = [
   './supabase-sync.js',
   './catalog-loader.js',
   './supabase-config.js',
-  './admin.html',
+  /* v85 speed: admin.html (145KB) not precached for customers;
+     it is fetched and cached only when actually opened. */
   './manifest.webmanifest',
   './icons/icon.svg',
 ];

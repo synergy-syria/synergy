@@ -10674,7 +10674,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v84';
+      window.__synergyBuild = 'synergy-sw-v85';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13838,7 +13838,7 @@
     if (window.__synergyMentosBlue32CardV81) return;
     window.__synergyMentosBlue32CardV81 = true;
     var ID = 'card-p-1796647229002_1';
-    var FILE = 'mentos-jar-blue32-v81.webp.b64.txt';
+    var FILE = 'mentos-jar-blue32-v85.webp.b64.txt';
     var BASE = 'https://raw.githubusercontent.com/' +
       'synergy-syria/synergy/main/product-images/';
     var blob = null, loading = false;
@@ -13890,7 +13890,7 @@
     if (window.__synergyMentosGreen50CardV82) return;
     window.__synergyMentosGreen50CardV82 = true;
     var ID = 'card-p-1796647101160';
-    var FILE = 'mentos-jar-green50-v82.webp.b64.txt';
+    var FILE = 'mentos-jar-green50-v85.webp.b64.txt';
     var BASE = 'https://raw.githubusercontent.com/' +
       'synergy-syria/synergy/main/product-images/';
     var blob = null, loading = false;
@@ -13943,9 +13943,9 @@
     if (window.__synergyMentosNano10CardsV83) return;
     window.__synergyMentosNano10CardsV83 = true;
     var ITEMS = {
-      'card-p-133_0': 'mentos-nano10-mint-v83.webp.b64.txt',
-      'card-p-1795182409000': 'mentos-nano10-bubble-v83.webp.b64.txt',
-      'card-p-1795182471283': 'mentos-nano10-strawberry-v83.webp.b64.txt'
+      'card-p-133_0': 'mentos-nano10-mint-v85.webp.b64.txt',
+      'card-p-1795182409000': 'mentos-nano10-bubble-v85.webp.b64.txt',
+      'card-p-1795182471283': 'mentos-nano10-strawberry-v85.webp.b64.txt'
     };
     var BASE = 'https://raw.githubusercontent.com/' +
       'synergy-syria/synergy/main/product-images/';
