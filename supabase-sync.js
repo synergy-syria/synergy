@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v121';
+      window.__synergyBuild = 'synergy-sw-v122';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14798,3 +14798,33 @@
   } catch (_) {}
 })();
 /* === v121 end === */
+/* === v122 panel force inline styles === */
+(function () {
+  try {
+    var KEY = 'synergy_card_settings_v1';
+    function tick() {
+      var cfg = {};
+      try { cfg = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (_) {}
+      if (!Object.keys(cfg).length) return;
+      document.querySelectorAll('.product-card').forEach(function (card) {
+        var t = card.querySelector('.card-title');
+        if (t && cfg.title) t.style.setProperty('font-size', cfg.title + 'px', 'important');
+        var img = card.querySelector('.card-hero-image-stage');
+        if (img && cfg.image) {
+          img.style.setProperty('height', cfg.image + 'px', 'important');
+          img.style.setProperty('max-height', cfg.image + 'px', 'important');
+        }
+        card.querySelectorAll('.card-pack-badge,.min-sale-badge').forEach(function (e) {
+          if (cfg.pack) e.style.setProperty('font-size', cfg.pack + 'px', 'important');
+        });
+        card.querySelectorAll('.price-syp-val,.price-usd-val,.box-syp-val,.box-usd-val').forEach(function (e) {
+          if (cfg.price) e.style.setProperty('font-size', cfg.price + 'px', 'important');
+        });
+        var add = card.querySelector('.synergy-add-big');
+        if (add && cfg.add) add.style.setProperty('font-size', cfg.add + 'px', 'important');
+      });
+    }
+    setInterval(tick, 600);
+  } catch (_) {}
+})();
+/* === v122 end === */
