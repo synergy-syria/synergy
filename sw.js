@@ -23,7 +23,7 @@
    The image cache name is FIXED (not derived from VERSION) so
    downloaded product images survive every shell update and are
    never re-downloaded (owner: «مابدي اضل تحمل الصور من جديد»). */
-const VERSION = 'synergy-sw-v70';
+const VERSION = 'synergy-sw-v71';
 const SHELL_CACHE = VERSION + '-shell';
 const IMAGE_CACHE = 'synergy-sw-v1-images';
 const SHELL_URLS = [
@@ -121,6 +121,26 @@ function fetchWithTimeout(url, options, ms) {
   });
 }
 
+/* v71: shell render was gated on DOMContentLoaded, which waits
+   for the parser-blocking 594KB supabase-sync.js at end of body;
+   on the owner's slow connection the placeholder froze forever.
+   Rewrite that one tag to async when serving HTML. Sync still
+   runs, in background; embedded catalog renders first. */
+async function asyncSyncShell(response) {
+  try {
+    const type = response.headers.get('content-type') || '';
+    if (!response.ok || type.indexOf('text/html') === -1) return response;
+    const text = await response.clone().text();
+    if (text.indexOf('<script src="./supabase-sync.js">') === -1) return response;
+    const fixed = text.replace('<script src="./supabase-sync.js">',
+      '<script async src="./supabase-sync.js">');
+    const headers = new Headers(response.headers);
+    headers.delete('content-length');
+    headers.delete('content-encoding');
+    return new Response(fixed, { status: response.status, headers });
+  } catch (_) { return response; }
+}
+
 async function networkFirst(request, event) {
   const cache = await caches.open(SHELL_CACHE);
   const cachedFirst = await cache.match(request, { ignoreSearch: true });
@@ -143,7 +163,7 @@ async function networkFirst(request, event) {
         }
         return response;
       });
-    if (!cachedFirst) return await network;
+    if (!cachedFirst) return await asyncSyncShell(await network);
     /* Weak network must never hang the open: if a cached
        shell exists and the network has not answered in
        4s, serve the cache and let the fetch finish in
@@ -152,11 +172,11 @@ async function networkFirst(request, event) {
     if (event && event.waitUntil) {
       event.waitUntil(network.catch(() => {}));
     }
-    return await Promise.race([
+    return await asyncSyncShell(await Promise.race([
       network,
       new Promise(resolve =>
         setTimeout(() => resolve(cachedFirst), 4000))
-    ]);
+    ]));
   } catch (_) {
     const cached = cachedFirst ||
       await cache.match(request, { ignoreSearch: true });
@@ -219,7 +239,7 @@ self.addEventListener('fetch', event => {
      on an old shell must always fetch the rescue page fresh
      from the network; serving any cached shell for it would
      defeat the rescue. */
-  if (url.pathname.endsWith('/fix.html')) return;
+  if (url.pathname.endsWith('/fix.html') || url.pathname.endsWith('/diag.html')) return;
   const sameOrigin = url.origin === self.location.origin;
   if (isImageRequest(request, url) || isHdImageB64(url)) {
     event.respondWith(imageCacheFirst(request, event));

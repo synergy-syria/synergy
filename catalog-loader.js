@@ -23,8 +23,31 @@
   /* MUST match VERSION in sw.js, bump both together. A stale BUILD
      here makes every new session reload once (owner 2026-12-16:
      «عم يطول الموقع ليفتح» — BUILD was v13 vs deployed v33). */
-  var BUILD = 'synergy-sw-v70';
+  var BUILD = 'synergy-sw-v71';
   window.__synergyBuild = BUILD;
+
+  /* v71: never hang silently. Capture any JS error and show it
+     on screen in the placeholder (owner stuck with no clue). */
+  window.__synergyErrors = [];
+  try {
+    window.addEventListener('error', function (e) {
+      try {
+        var msg = (e && (e.message || (e.error && e.error.message))) || 'خطأ غير معروف';
+        window.__synergyErrors.push(String(msg));
+        var hint = document.getElementById('initialBrowserHintBox');
+        if (hint && !document.querySelector('.product-card')) {
+          hint.innerHTML =
+            '<div style="font-weight:900;font-size:1.05rem;margin-bottom:8px">صار خطأ بالتحميل</div>' +
+            '<div style="font-size:.85rem;line-height:1.7;direction:ltr;text-align:left;word-break:break-word">' +
+            String(msg).replace(/</g, '&lt;') + '</div>' +
+            '<div style="font-size:.85rem;margin-top:8px">ابعت صورة هالشاشة لعيسى.</div>';
+        }
+      } catch (_) {}
+    });
+    window.addEventListener('unhandledrejection', function (e) {
+      try { window.__synergyErrors.push(String(e && e.reason && e.reason.message || e && e.reason || 'rejection')); } catch (_) {}
+    });
+  } catch (_) {}
 
   /* v70 decisive CDN block (owner still stuck 2026-12-18 after
      fix.html: original «استعادة النسخة الأصلية» placeholder and
@@ -178,7 +201,7 @@
           }, 400);
         });
       } catch (_) {}
-    }, 6000);
+    }, 4000);
   } catch (_) {}
 
   /* Dark by default (owner 2026-12-17): a visitor with no saved
