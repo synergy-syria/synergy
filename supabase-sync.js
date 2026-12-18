@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v117';
+      window.__synergyBuild = 'synergy-sw-v118';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14709,3 +14709,27 @@
   } catch (_) {}
 })();
 /* === v117 end === */
+/* === v118 owner: panel only with ?owner=1, no duplicates === */
+(function () {
+  try {
+    try { localStorage.removeItem('synergy_owner_mode'); } catch (_) {}
+    var owner = /[?&]owner=1/.test(location.search);
+    setInterval(function () {
+      var btns = document.querySelectorAll(
+        '#synergyCardSettingsBtn');
+      var panels = document.querySelectorAll(
+        '#synergyCardSettingsPanel');
+      if (!owner) {
+        btns.forEach(function (b) { b.remove(); });
+        panels.forEach(function (p) { p.remove(); });
+        document.querySelectorAll('button').forEach(function (b) {
+          if (b.textContent.trim() === 'تعديل البطاقة') b.remove();
+        });
+      } else {
+        btns.forEach(function (b, i) { if (i > 0) b.remove(); });
+        panels.forEach(function (p, i) { if (i > 0) p.remove(); });
+      }
+    }, 800);
+  } catch (_) {}
+})();
+/* === v118 end === */
