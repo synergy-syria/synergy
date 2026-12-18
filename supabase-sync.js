@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v119';
+      window.__synergyBuild = 'synergy-sw-v120';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14778,3 +14778,15 @@
   } catch (_) {}
 })();
 /* === v119b end === */
+/* === v120 owner: remove repeat previous order === */
+(function () {
+  try {
+    setInterval(function () {
+      document.querySelectorAll('button,a').forEach(function (b) {
+        if (b.textContent.indexOf('كرّر طلبي السابق') !== -1 ||
+            b.textContent.indexOf('كرر طلبي السابق') !== -1) b.remove();
+      });
+    }, 800);
+  } catch (_) {}
+})();
+/* === v120 end === */
