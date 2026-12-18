@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v110';
+      window.__synergyBuild = 'synergy-sw-v111';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14468,3 +14468,35 @@
   } catch (_) {}
 })();
 /* === v110 end === */
+/* === v111 owner: research batch ===
+   zero-result WhatsApp help, search keyboard, bigger qty targets. */
+(function () {
+  try {
+    var st = document.createElement('style');
+    st.textContent =
+      '.btn-qty-step{min-width:44px !important;min-height:44px !important}' +
+      '.sticky-controls{box-shadow:0 6px 18px rgba(0,0,0,.18)}';
+    document.head.appendChild(st);
+    function tick() {
+      var inp = document.querySelector('.search-input,#searchInput');
+      if (inp) { inp.type = 'search'; inp.setAttribute('inputmode','search'); }
+      var empty = document.querySelector(
+        '.no-results,.empty-state,[class*=no-result]');
+      if (empty && !document.getElementById('synergyZeroHelp')) {
+        var a = document.createElement('a');
+        a.id = 'synergyZeroHelp';
+        a.href = 'https://wa.me/963937281077?text=' +
+          encodeURIComponent('مرحبا، عم دوّر على مادة وما لقيتها بالكتالوج');
+        a.target = '_blank'; a.rel = 'noopener';
+        a.textContent = 'ما لقيتها؟ اسألنا واتساب';
+        a.style.cssText = 'display:block;margin:12px auto;padding:12px;' +
+          'max-width:320px;text-align:center;border-radius:14px;' +
+          'background:#16a34a;color:#fff;font-weight:800;text-decoration:none';
+        empty.appendChild(a);
+      }
+    }
+    tick();
+    setInterval(tick, 3000);
+  } catch (_) {}
+})();
+/* === v111 end === */
