@@ -10674,7 +10674,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v81';
+      window.__synergyBuild = 'synergy-sw-v82';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13879,3 +13879,55 @@
   } catch (_) {}
 })();
 /* === mentos blue32 jar card photo v81 end === */
+
+/* === mentos green50 jar card photo v82 (owner request 2026-12-18) ===
+   Green 50 jar with a small green speech-bubble sign reading 50,
+   matching the blue 32 v81 style, clean white background, bubble
+   clear of the lid/logo. Blue 32 untouched, no poster. Matched by
+   card id. Names/prices untouched. Warned twice: customer mode. */
+(function mentosGreen50CardV82() {
+  try {
+    if (window.__synergyMentosGreen50CardV82) return;
+    window.__synergyMentosGreen50CardV82 = true;
+    var ID = 'card-p-1796647101160';
+    var FILE = 'mentos-jar-green50-v82.webp.b64.txt';
+    var BASE = 'https://raw.githubusercontent.com/' +
+      'synergy-syria/synergy/main/product-images/';
+    var blob = null, loading = false;
+    function swap() {
+      if (window.__synergyModalOpen && window.__synergyModalOpen()) return;
+      var card = document.getElementById(ID);
+      if (!card) return;
+      var img = card.querySelector('img');
+      if (!img) return;
+      if (blob) {
+        if (img.src !== blob) img.src = blob;
+        img.classList.add('synergy-ux-img-loaded');
+        return;
+      }
+      if (loading) return;
+      loading = true;
+      fetch(BASE + FILE)
+        .then(function (r) { if (!r.ok) throw 0; return r.text(); })
+        .then(function (b64) {
+          var bin = atob(b64.replace(/\s+/g, ''));
+          var bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          blob = URL.createObjectURL(new Blob([bytes], { type: 'image/webp' }));
+          swap();
+        }).catch(function () { loading = false; });
+    }
+    function start() {
+      swap();
+      if (window.MutationObserver && document.body) {
+        new MutationObserver(swap).observe(document.body, {
+          childList: true, subtree: true,
+          attributes: true, attributeFilter: ['src'] });
+      }
+      window.setInterval(swap, 2000);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+  } catch (_) {}
+})();
+/* === mentos green50 jar card photo v82 end === */
