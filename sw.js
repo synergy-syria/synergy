@@ -23,7 +23,7 @@
    The image cache name is FIXED (not derived from VERSION) so
    downloaded product images survive every shell update and are
    never re-downloaded (owner: «مابدي اضل تحمل الصور من جديد»). */
-const VERSION = 'synergy-sw-v67';
+const VERSION = 'synergy-sw-v68';
 const SHELL_CACHE = VERSION + '-shell';
 const IMAGE_CACHE = 'synergy-sw-v1-images';
 const SHELL_URLS = [
@@ -216,6 +216,11 @@ self.addEventListener('fetch', event => {
     return;
   }
   if (isSupabaseApi(url)) return; /* network only, never cached */
+  /* v68 rescue page: never intercept fix.html. A phone stuck
+     on an old shell must always fetch the rescue page fresh
+     from the network; serving any cached shell for it would
+     defeat the rescue. */
+  if (url.pathname.endsWith('/fix.html')) return;
   const sameOrigin = url.origin === self.location.origin;
   if (isImageRequest(request, url) || isHdImageB64(url)) {
     event.respondWith(imageCacheFirst(request, event));

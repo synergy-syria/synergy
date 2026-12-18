@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>سينرجي — إصلاح</title>
+<style>
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+    background:#0b1220;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;
+    text-align:center;padding:24px;box-sizing:border-box}
+  .box{max-width:340px;width:100%}
+  h1{font-size:22px;margin:0 0 10px}
+  p{font-size:16px;line-height:1.7;color:#cbd5e1;margin:0 0 22px}
+  a.btn{display:block;background:#16a34a;color:#fff;text-decoration:none;font-size:18px;
+    font-weight:700;padding:16px;border-radius:14px}
+  .spin{width:38px;height:38px;margin:0 auto 18px;border-radius:50%;
+    border:4px solid #1e293b;border-top-color:#22c55e;animation:s 0.9s linear infinite}
+  @keyframes s{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="spin" aria-hidden="true"></div>
+  <h1>عم نصلّح الموقع…</h1>
+  <p id="msg">لحظة وحدة، عم نمسح النسخة القديمة العالقة ونفتح الموقع من جديد. طلباتك وجلستك ما بينمسّوا.</p>
+  <a class="btn" id="openBtn" href="./?v=68">افتح الموقع</a>
+</div>
+<script>
+/* Synergy rescue page (v68). A phone stuck on an old shell
+   (old SW/cache serving a shell whose parser-blocking CDN
+   script hangs in Syria) never receives new versions, so
+   this standalone page clears ONLY the service workers and
+   Cache Storage for this origin, then sends the browser to
+   fetch the shell fresh. It must never touch localStorage
+   (rep session, cart, order log live there) or IndexedDB.
+   No external scripts, no catalog code: it has to load even
+   when everything else is stuck. */
+(function () {
+  'use strict';
+  var TARGET = './?v=68';
+  var done = false;
+  function go() {
+    if (done) return;
+    done = true;
+    try { window.location.replace(TARGET); }
+    catch (_) { window.location.href = TARGET; }
+  }
+  /* Hard ceiling: whatever hangs below, the owner is sent to
+     the fresh shell within ~6s; the manual button above is
+     the fallback if even this redirect is blocked. */
+  var ceiling = setTimeout(go, 6000);
+  function bounded(promise, ms) {
+    return Promise.race([
+      Promise.resolve(promise).catch(function () {}),
+      new Promise(function (resolve) { setTimeout(resolve, ms); })
+    ]);
+  }
+  var steps = [];
+  if ('serviceWorker' in navigator &&
+      navigator.serviceWorker.getRegistrations) {
+    steps.push(bounded(
+      navigator.serviceWorker.getRegistrations().then(function (regs) {
+        return Promise.all((regs || []).map(function (reg) {
+          return bounded(reg.unregister(), 3000);
+        }));
+      }), 4000));
+  }
+  if (window.caches && caches.keys) {
+    steps.push(bounded(
+      caches.keys().then(function (names) {
+        return Promise.all((names || []).map(function (name) {
+          return bounded(caches.delete(name), 3000);
+        }));
+      }), 4000));
+  }
+  Promise.all(steps).then(function () {
+    clearTimeout(ceiling);
+    var msg = document.getElementById('msg');
+    if (msg) msg.textContent = 'تمام، عم نفتح الموقع…';
+    /* Small pause so the unregister/cache wipe settles before
+       the navigation re-registers the fresh worker. */
+    setTimeout(go, 350);
+  }).catch(function () {
+    clearTimeout(ceiling);
+    go();
+  });
+})();
+</script>
+</body>
+</html>

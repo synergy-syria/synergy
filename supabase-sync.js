@@ -10623,7 +10623,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v67';
+      window.__synergyBuild = 'synergy-sw-v68';
     }
   } catch (_) { /* never break the storefront */ }
 })();
