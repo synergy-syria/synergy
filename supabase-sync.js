@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v118';
+      window.__synergyBuild = 'synergy-sw-v119';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14733,3 +14733,48 @@
   } catch (_) {}
 })();
 /* === v118 end === */
+/* === v119 dedupe card settings buttons === */
+(function () {
+  try {
+    var owner = /[?&]owner=1/.test(location.search);
+    setInterval(function () {
+      var all = Array.prototype.slice.call(
+        document.querySelectorAll('button')).filter(function (b) {
+          return b.textContent.trim() === 'تعديل البطاقة';
+        });
+      if (!owner) {
+        all.forEach(function (b) { b.remove(); });
+        return;
+      }
+      var keep = all.filter(function (b) {
+        return b.id === 'synergyCardSettingsBtn';
+      })[0] || all[0];
+      all.forEach(function (b) { if (b !== keep) b.remove(); });
+    }, 800);
+  } catch (_) {}
+})();
+/* === v119 end === */
+/* === v119b fix panel targets: pack badge, USD price, image === */
+(function () {
+  try {
+    var KEY = 'synergy_card_settings_v1';
+    function tick() {
+      var cfg = {};
+      try { cfg = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (_) {}
+      var st = document.getElementById('synergyCardFixStyle');
+      if (!st) {
+        st = document.createElement('style');
+        st.id = 'synergyCardFixStyle';
+        document.head.appendChild(st);
+      }
+      var css = '';
+      if (cfg.pack) css += '.card-pack-badge,.min-sale-badge{font-size:' + cfg.pack + 'px !important}';
+      if (cfg.price) css += '.price-usd-val,.box-usd-val,.box-syp-val{font-size:' + cfg.price + 'px !important}';
+      if (cfg.add) css += '.synergy-add-big{font-size:' + cfg.add + 'px !important}';
+      st.textContent = css;
+    }
+    tick();
+    setInterval(tick, 700);
+  } catch (_) {}
+})();
+/* === v119b end === */
