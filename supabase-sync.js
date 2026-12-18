@@ -13825,3 +13825,58 @@
 
 /* v77: mentos jars poster removed (owner request 2026-12-18, warned twice customer mode) */
 /* v76 deploy retrigger: Pages Deploy step intermittent failure */
+
+/* === mentos jars card photos v77 (owner clarification 2026-12-18) ===
+   «بدي بدل صورة البطاقة، هنن مطاربين» — no poster; the two jar
+   cards themselves get the clearer poster crops. Matched by card
+   id so earlier hd swaps cannot fight it. Names/prices untouched. */
+(function mentosJarCardsV77() {
+  try {
+    if (window.__synergyMentosJarCardsV77) return;
+    window.__synergyMentosJarCardsV77 = true;
+    var ITEMS = {
+      'card-p-1796647229002_1': 'mentos-jar-blue32-v77.webp.b64.txt',
+      'card-p-1796647101160': 'mentos-jar-green50-v77.webp.b64.txt'
+    };
+    var BASE = 'https://raw.githubusercontent.com/' +
+      'synergy-syria/synergy/main/product-images/';
+    var blobs = {}, loading = {};
+    function swap() {
+      if (window.__synergyModalOpen && window.__synergyModalOpen()) return;
+      Object.keys(ITEMS).forEach(function (id) {
+        var card = document.getElementById(id);
+        if (!card) return;
+        var img = card.querySelector('img');
+        if (!img) return;
+        if (blobs[id]) {
+          if (img.src !== blobs[id]) img.src = blobs[id];
+          img.classList.add('synergy-ux-img-loaded');
+          return;
+        }
+        if (loading[id]) return;
+        loading[id] = true;
+        fetch(BASE + ITEMS[id])
+          .then(function (r) { if (!r.ok) throw 0; return r.text(); })
+          .then(function (b64) {
+            var bin = atob(b64.replace(/\s+/g, ''));
+            var bytes = new Uint8Array(bin.length);
+            for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            blobs[id] = URL.createObjectURL(new Blob([bytes], { type: 'image/webp' }));
+            swap();
+          }).catch(function () { loading[id] = false; });
+      });
+    }
+    function start() {
+      swap();
+      if (window.MutationObserver && document.body) {
+        new MutationObserver(swap).observe(document.body, {
+          childList: true, subtree: true,
+          attributes: true, attributeFilter: ['src'] });
+      }
+      window.setInterval(swap, 2000);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+  } catch (_) {}
+})();
+/* === mentos jars card photos v77 end === */
