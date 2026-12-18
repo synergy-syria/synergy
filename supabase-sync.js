@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v91';
+      window.__synergyBuild = 'synergy-sw-v92';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -11268,6 +11268,10 @@
       return m ? m[1].trim() : '';
     }
     function regroupText(text) {
+      /* v92: tidy two-line order text must pass untouched;
+         regrouping dropped qty/price lines of brand items
+         (owner: الكستانيا والايتي quantities missing). */
+      if (String(text || '').indexOf('الكمية:') !== -1) return text;
       var lines = String(text || '').split('\n');
       var idx = [];
       lines.forEach(function (l, i) {
@@ -14110,6 +14114,17 @@
       wrapped.__synergyTextSend = true;
       window.__synergySendTidyText = sendTidyText;
       window.shareCurrentOrderInvoiceImageWhatsApp = wrapped;
+      /* v92: drawer text button uses same tidy format */
+      var origDirect = window.sendOrderDirectlyToWhatsApp;
+      if (typeof origDirect === 'function' &&
+          !origDirect.__synergyTextSend) {
+        var wrappedDirect = function () {
+          if (customerMode()) return sendTidyText();
+          return origDirect.apply(this, arguments);
+        };
+        wrappedDirect.__synergyTextSend = true;
+        window.sendOrderDirectlyToWhatsApp = wrappedDirect;
+      }
       return true;
     }
     /* v88 owner: tapping the cart sends WhatsApp directly,
