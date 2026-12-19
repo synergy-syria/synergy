@@ -23,7 +23,7 @@
    The image cache name is FIXED (not derived from VERSION) so
    downloaded product images survive every shell update and are
    never re-downloaded (owner: «مابدي اضل تحمل الصور من جديد»). */
-const VERSION = 'synergy-sw-v170';
+const VERSION = 'synergy-sw-v171';
 const SHELL_CACHE = VERSION + '-shell';
 const IMAGE_CACHE = 'synergy-sw-v1-images';
 const SHELL_URLS = [
@@ -176,7 +176,7 @@ async function networkFirst(request, event) {
     return await asyncSyncShell(await Promise.race([
       network,
       new Promise(resolve =>
-        setTimeout(() => resolve(cachedFirst), 15000))
+        setTimeout(() => resolve(cachedFirst), 4000))
     ]));
   } catch (_) {
     const cached = cachedFirst ||
