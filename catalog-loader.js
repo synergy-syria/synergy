@@ -23,7 +23,7 @@
   /* MUST match VERSION in sw.js, bump both together. A stale BUILD
      here makes every new session reload once (owner 2026-12-16:
      «عم يطول الموقع ليفتح» — BUILD was v13 vs deployed v33). */
-  var BUILD = 'synergy-sw-v176';
+  var BUILD = 'synergy-sw-v177';
   window.__synergyBuild = BUILD;
 
   /* v71: never hang silently. Capture any JS error and show it
@@ -282,6 +282,11 @@
   var SB_KEY = 'sb_publishable_Uz4sLkMCZQACedWAHDoTmg_rSTxwt1e';
   var CACHE_KEY = 'synergy_cloud_catalog_cache_v1';
 
+  /* Raw products JSON of the cache as read/written, so writeCache
+     can skip an identical rewrite without re-serializing the
+     cached copy. Null when there is no usable cache. */
+  var cachedProductsJson = null;
+
   function readCache() {
     try {
       var raw = window.localStorage.getItem(CACHE_KEY);
@@ -292,36 +297,78 @@
       }
       var parsed = JSON.parse(raw);
       var products = parsed && parsed.products;
-      return Array.isArray(products) && products.length ? products : null;
+      if (!Array.isArray(products) || !products.length) return null;
+      /* Cache format is {"savedAt":...,"products":[...]} written
+         below; keep the products slice verbatim for comparison.
+         Any other shape just leaves it null (write proceeds). */
+      var marker = '"products":';
+      var at = raw.indexOf(marker);
+      if (at !== -1 && raw.charAt(raw.length - 1) === '}') {
+        cachedProductsJson = raw.slice(at + marker.length, -1);
+      }
+      return products;
     } catch (_) {
       return null;
     }
   }
 
+  /* Preview 29: most opens fetch a catalog identical to the
+     cached one, yet the full JSON.stringify + synchronous
+     localStorage write froze the main thread during first
+     paint. Now the write is deferred to browser idle, and
+     skipped entirely when the fresh products serialize to
+     exactly what is already cached. A changed catalog still
+     lands in cache (idle, forced within 3s), so offline
+     behaviour is unchanged. */
+  var cacheWritePending = null;
   function writeCache(products) {
-    try {
-      window.localStorage.setItem(
-        CACHE_KEY,
-        JSON.stringify({ savedAt: Date.now(), products: products })
-      );
-    } catch (_) {
-      // Quota or private-mode failure: retry without embedded data: images,
-      // which are by far the largest part of the payload.
+    cacheWritePending = products;
+    if (writeCache.scheduled) return;
+    writeCache.scheduled = true;
+    var run = function () {
+      writeCache.scheduled = false;
+      var pending = cacheWritePending;
+      cacheWritePending = null;
+      if (!pending) return;
       try {
-        var slim = products.map(function (p) {
-          if (p && typeof p.image === 'string' && p.image.indexOf('data:') === 0) {
-            var copy = {};
-            for (var k in p) copy[k] = p[k];
-            copy.image = '';
-            return copy;
-          }
-          return p;
-        });
+        var productsJson = JSON.stringify(pending);
+        if (productsJson === cachedProductsJson) return;
         window.localStorage.setItem(
           CACHE_KEY,
-          JSON.stringify({ savedAt: Date.now(), products: slim })
+          '{"savedAt":' + Date.now() + ',"products":' + productsJson + '}'
         );
-      } catch (__) {}
+        cachedProductsJson = productsJson;
+      } catch (_) {
+        // Quota or private-mode failure: retry without embedded data: images,
+        // which are by far the largest part of the payload.
+        try {
+          var slim = pending.map(function (p) {
+            if (p && typeof p.image === 'string' && p.image.indexOf('data:') === 0) {
+              var copy = {};
+              for (var k in p) copy[k] = p[k];
+              copy.image = '';
+              return copy;
+            }
+            return p;
+          });
+          var slimJson = JSON.stringify(slim);
+          if (slimJson === cachedProductsJson) return;
+          window.localStorage.setItem(
+            CACHE_KEY,
+            '{"savedAt":' + Date.now() + ',"products":' + slimJson + '}'
+          );
+          cachedProductsJson = slimJson;
+        } catch (__) {}
+      }
+    };
+    try {
+      if (window.requestIdleCallback) {
+        window.requestIdleCallback(run, { timeout: 3000 });
+      } else {
+        window.setTimeout(run, 1000);
+      }
+    } catch (_) {
+      window.setTimeout(run, 1000);
     }
   }
 

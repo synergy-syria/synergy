@@ -10793,7 +10793,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v176';
+      window.__synergyBuild = 'synergy-sw-v177';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -12910,9 +12910,67 @@
         queued = false; applyCards(); scan();
       }, 150);
     }
+    /* Preview 30: this guard's work only concerns the product
+       grid (applyCards) and the order-log modal (scan), yet it
+       observed the whole document, so every qty tap / toast /
+       cart-bar change anywhere queued applyCards+scan 150ms
+       later. Filter mutation batches to grid/modal changes
+       (plus our style element being removed, so injectStyle
+       can restore it); everything else is ignored. The 150ms
+       debounce in queue() and the no-op guards in
+       setImp/scan keep our own writes from retriggering a
+       storm: applyCards touches style/attributes only, and
+       scan's button/text writes settle in one extra pass.
+       class attribute is watched so opening the log (class
+       toggle, no childList change) and grid view toggles
+       (xl-feed/list) are caught directly. */
+    function nodeRelevant(node) {
+      if (!node || node.nodeType !== 1) return false;
+      if (node.id === 'synergyLogV51Style') return true;
+      try {
+        return node.matches('.catalog-grid,#orderHistoryModal') ||
+          !!node.querySelector('.catalog-grid,#orderHistoryModal');
+      } catch (_) { return false; }
+    }
+    function mutationsRelevant(mutations) {
+      for (var i = 0; i < mutations.length; i++) {
+        var m = mutations[i];
+        var t = m.target;
+        if (t && t.nodeType === 1) {
+          if (m.type === 'attributes') {
+            if (t.id === 'orderHistoryModal' ||
+                (t.classList && t.classList.contains('catalog-grid'))) {
+              return true;
+            }
+            continue;
+          }
+          try {
+            if (t.closest &&
+                t.closest('.catalog-grid,#orderHistoryModal')) {
+              return true;
+            }
+          } catch (_) {}
+        }
+        var j;
+        if (m.addedNodes) {
+          for (j = 0; j < m.addedNodes.length; j++) {
+            if (nodeRelevant(m.addedNodes[j])) return true;
+          }
+        }
+        if (m.removedNodes) {
+          for (j = 0; j < m.removedNodes.length; j++) {
+            if (nodeRelevant(m.removedNodes[j])) return true;
+          }
+        }
+      }
+      return false;
+    }
     try {
-      new MutationObserver(queue).observe(document.documentElement,
-        { childList: true, subtree: true });
+      new MutationObserver(function (mutations) {
+        if (mutationsRelevant(mutations)) queue();
+      }).observe(document.documentElement,
+        { childList: true, subtree: true,
+          attributes: true, attributeFilter: ['class'] });
     } catch (_) {}
     try { window.addEventListener('resize', queue); } catch (_) {}
     if (document.readyState === 'loading') {
