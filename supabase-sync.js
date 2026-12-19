@@ -8579,73 +8579,6 @@
   })();
   /* === end of catalog end === */
 
-  /* ================= net notice (تنبيه النت) =================
-     In the market the connection drops mid-order and the customer
-     cannot tell whether the site froze or the net did. A small
-     pill (taps pass through it) says the net is out and work can
-     continue — orders and edits already queue on-device and sync
-     when it returns — then confirms «رجع النت» briefly on
-     reconnect. Pure UI: no data, prices, rate or orders touched. */
-  /* === net notice start === */
-  (function netNotice() {
-    try {
-      if (document.getElementById('synergyNetNotice')) return;
-      const style = document.createElement('style');
-      style.id = 'synergyNetNoticeStyles';
-      style.textContent =
-        '#synergyNetNotice{position:fixed;left:50%;' +
-        'transform:translateX(-50%) translateY(16px);' +
-        'bottom:calc(env(safe-area-inset-bottom,0px) + 148px);' +
-        'z-index:9000;max-width:92vw;width:max-content;' +
-        'padding:10px 16px;border-radius:999px;' +
-        'background:#111827;color:#fff;font-size:0.85rem;' +
-        'font-weight:800;line-height:1.5;text-align:center;' +
-        'border:1px solid rgba(255,120,40,0.65);' +
-        'box-shadow:0 10px 28px rgba(2,6,23,0.45);' +
-        'opacity:0;pointer-events:none;' +
-        'transition:opacity 0.25s ease,transform 0.25s ease}' +
-        '#synergyNetNotice.show{opacity:1;' +
-        'transform:translateX(-50%) translateY(0)}' +
-        '#synergyNetNotice.online{border-color:' +
-        'rgba(16,185,129,0.7)}';
-      document.head.appendChild(style);
-      const pill = document.createElement('div');
-      pill.id = 'synergyNetNotice';
-      pill.setAttribute('role', 'status');
-      pill.setAttribute('aria-live', 'polite');
-      document.body.appendChild(pill);
-      let hideTimer = null;
-      let wasOffline = false;
-      const showOffline = () => {
-        try {
-          wasOffline = true;
-          if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
-          pill.classList.remove('online');
-          pill.textContent = '📴 انقطع النت — فيك تكمل تصفح ' +
-            'وتجهيز طلبك، وكلشي بينزامن بس يرجع النت';
-          pill.classList.add('show');
-        } catch (_) {}
-      };
-      const showOnline = () => {
-        try {
-          if (!wasOffline) return;
-          wasOffline = false;
-          pill.classList.add('online');
-          pill.textContent = '✅ رجع النت';
-          pill.classList.add('show');
-          if (hideTimer) clearTimeout(hideTimer);
-          hideTimer = setTimeout(() => {
-            pill.classList.remove('show');
-          }, 2500);
-        } catch (_) {}
-      };
-      window.addEventListener('offline', showOffline);
-      window.addEventListener('online', showOnline);
-      if (navigator.onLine === false) showOffline();
-      window.__synergyNetNotice = { showOffline, showOnline };
-    } catch (_) { /* never break the storefront */ }
-  })();
-  /* === net notice end === */
 
   showSession();
 })();
@@ -10629,7 +10562,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v168';
+      window.__synergyBuild = 'synergy-sw-v169';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13461,23 +13394,6 @@ if (++runs < 16) setTimeout(tick, 1500);
   } catch (_) {}
 })();
 /* === v93 look end === */
-/* === v106 owner: no offline balloon === */
-(function () {
-  try {
-    function kill() {
-      document.querySelectorAll('div,span').forEach(function (el) {
-        if (!el.children.length &&
-            /انقطع النت|انقطع الاتصال|لا يوجد اتصال/.test(el.textContent || '')) {
-          var box = el.closest('[class*=toast],[class*=banner],[id*=toast],[id*=offline]') || el;
-          box.style.display = 'none';
-        }
-      });
-    }
-    kill();
-    setInterval(kill, 3000);
-  } catch (_) {}
-})();
-/* === v106 end === */
 /* === v111 owner: research batch ===
    zero-result WhatsApp help, search keyboard, bigger qty targets. */
 (function () {
