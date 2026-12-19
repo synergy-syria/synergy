@@ -23,7 +23,7 @@
    The image cache name is FIXED (not derived from VERSION) so
    downloaded product images survive every shell update and are
    never re-downloaded (owner: «مابدي اضل تحمل الصور من جديد»). */
-const VERSION = 'synergy-sw-v191';
+const VERSION = 'synergy-sw-v192';
 const SHELL_CACHE = VERSION + '-shell';
 const IMAGE_CACHE = 'synergy-sw-v1-images';
 const SHELL_URLS = [
@@ -180,6 +180,13 @@ async function networkFirst(request, event) {
         return response;
       });
     if (!cachedFirst) return await asyncSyncShell(await network);
+    /* v192: a fast HTTP error (Pages deploy hiccup 404/5xx) is a
+       failure like being offline: serve the cached shell instead
+       of the error page. Errors are never cached (ok-only above),
+       next open retries the network normally. */
+    var guardedNetwork = network.then(function (response) {
+      return (response && response.ok) ? response : cachedFirst;
+    });
     /* Weak network must never hang the open: if a cached
        shell exists and the network has not answered in
        4s, serve the cache and let the fetch finish in
@@ -189,7 +196,7 @@ async function networkFirst(request, event) {
       event.waitUntil(network.catch(() => {}));
     }
     return await asyncSyncShell(await Promise.race([
-      network,
+      guardedNetwork,
       new Promise(resolve =>
         setTimeout(() => resolve(cachedFirst), 4000))
     ]));

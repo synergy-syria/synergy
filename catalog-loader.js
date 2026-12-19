@@ -31,7 +31,7 @@
   /* MUST match VERSION in sw.js, bump both together. A stale BUILD
      here makes every new session reload once (owner 2026-12-16:
      «عم يطول الموقع ليفتح» — BUILD was v13 vs deployed v33). */
-  var BUILD = 'synergy-sw-v191';
+  var BUILD = 'synergy-sw-v192';
   window.__synergyBuild = BUILD;
 
   /* v71: never hang silently. Capture any JS error and show it
@@ -298,6 +298,36 @@
 
   var SB_URL = 'https://bxnthcgjqmfsbclgnohc.supabase.co';
   var SB_KEY = 'sb_publishable_Uz4sLkMCZQACedWAHDoTmg_rSTxwt1e';
+  /* v192 single source: balloon product images live as files in the
+     published catalog (assets/images/*-balloon.webp since v174).
+     Cloud/local copies may still carry old image fields; migrate the
+     product data itself at ingestion so card, story, promo and the
+     next rep publish all use the same image. No DOM override. */
+  var BALLOON_IMAGES = {
+    '1796647229002_1': 'assets/images/mentos-jar32-balloon.webp',
+    '1796647101160': 'assets/images/mentos-jar50-balloon.webp',
+    '133_0': 'assets/images/mentos-nano10-mint-balloon.webp',
+    '1795182409000': 'assets/images/mentos-nano10-bubble-balloon.webp',
+    '1795182471283': 'assets/images/mentos-nano10-strawberry-balloon.webp'
+  };
+  window.__synergyMigrateBalloonImages = function (products) {
+    var changed = false;
+    if (!Array.isArray(products)) return false;
+    products.forEach(function (prod) {
+      if (!prod) return;
+      var img = BALLOON_IMAGES[String(prod.id)];
+      if (!img) return;
+      if (prod.image !== img) { prod.image = img; changed = true; }
+      if (prod.flavorImages && typeof prod.flavorImages === 'object') {
+        Object.keys(prod.flavorImages).forEach(function (f) {
+          if (prod.flavorImages[f] !== img) {
+            prod.flavorImages[f] = img; changed = true;
+          }
+        });
+      }
+    });
+    return changed;
+  };
   var CACHE_KEY = 'synergy_cloud_catalog_cache_v1';
   var STAMP_KEY = 'synergy_cloud_catalog_stamp_v1';
 
@@ -317,6 +347,7 @@
       var parsed = JSON.parse(raw);
       var products = parsed && parsed.products;
       if (!Array.isArray(products) || !products.length) return null;
+      window.__synergyMigrateBalloonImages(products);
       /* Cache format is {"savedAt":...,"products":[...]} written
          below; keep the products slice verbatim for comparison.
          Any other shape just leaves it null (write proceeds). */
@@ -462,6 +493,7 @@
       products.forEach(function (p) {
         if (p && String(p.id) === '1795526297792') p.isHidden = true;
       });
+      window.__synergyMigrateBalloonImages(products);
       writeCache(products, (rows[0] && rows[0].updated_at) || null);
       return products;
     })
