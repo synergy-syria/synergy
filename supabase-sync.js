@@ -10793,7 +10793,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v180';
+      window.__synergyBuild = 'synergy-sw-v181';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13817,6 +13817,9 @@ if (++runs < 16) setTimeout(tick, 1500);
     var st = document.createElement('style');
     st.textContent =
       '#synergyRepeatOrder{display:none !important}' +
+      '.product-card .card-title{position:static !important;display:block !important;margin:0 0 6px !important;padding:2px 6px 0 !important;text-align:center !important;font-weight:600 !important;line-height:1.45 !important;letter-spacing:0 !important;color:#334155 !important;z-index:auto !important}' +
+      'body.dark-theme .product-card .card-title{color:#e2e8f0 !important}' +
+      '.product-card .box-syp-val{display:none !important}' +
       '.card-hero-image-stage{transition:none !important;overflow:hidden;height:258px !important;max-height:258px !important;min-height:258px !important;aspect-ratio:auto !important}' +
       '.product-hero-img{transition:none !important;animation:none !important;width:100% !important;height:100% !important;object-fit:contain !important}' +
       '.price-badge-block{display:grid !important;grid-template-columns:1fr 1fr !important;gap:8px !important;padding:8px 10px !important;border-radius:12px !important;background:rgba(5,150,105,.08) !important;border:1.5px solid rgba(5,150,105,.28) !important;align-items:stretch !important}' +
@@ -13887,7 +13890,7 @@ if (++runs < 16) setTimeout(tick, 1500);
         card.querySelectorAll('.card-pack-badge,.min-sale-badge').forEach(function (e) {
           e.style.setProperty('font-size', c.pack + 'px', 'important');
         });
-        card.querySelectorAll('.price-syp-val,.price-usd-val,.box-syp-val,.box-usd-val').forEach(function (e) {
+        card.querySelectorAll('.price-syp-val,.price-usd-val,.box-usd-val').forEach(function (e) {
           e.style.setProperty('font-size', c.price + 'px', 'important');
         });
         var add = card.querySelector('.synergy-add-big');
