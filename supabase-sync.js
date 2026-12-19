@@ -756,7 +756,7 @@
           body.customer-mode .price-col-unit.active-unit-col::after,body.customer-mode .price-col-box.active-unit-col::after{content:'✓ مختار';color:#10b981}
           body.customer-mode .customer-welcome-strip{margin:10px 10px 4px;padding:11px 14px;font-size:0.84rem}
           .company-tab{min-height:40px}
-          body.synergy-overlay-open .floating-quick-top-pill,body.synergy-overlay-open #mainCartFloatingBar{opacity:0 !important;pointer-events:none !important;transform:translateY(14px) !important}
+          body.synergy-overlay-open .floating-quick-top-pill,body.synergy-overlay-open #mainCartFloatingBar{opacity:0 !important;pointer-events:none !important;transform:translateY(14px) !important}body.synergy-overlay-open{overflow:hidden !important}.app-header,.cart-floating-bar{backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
           #mainCartFloatingBar{transition:transform 0.25s ease,opacity 0.2s ease}
           /* light mode: header + rate bar follow the theme */
           body:not(.dark-theme) .app-header{background:linear-gradient(135deg,#ffffff,#fff7ed) !important;color:#0f172a !important;box-shadow:0 2px 14px rgba(15,23,42,0.10) !important}
@@ -5366,36 +5366,31 @@
         return false;
       }
       try {
-        /* Unregister the service worker(s) so the reload
-           navigation is not intercepted by a worker whose
-           network-first fetch can still answer from a stale
-           HTTP cache / shell. Offline is not lost: the
-           offlineSite block re-registers ./sw.js on every
-           load, and the fresh SW install re-caches the shell
-           (from the just-refreshed HTTP cache) while the
-           images cache below is kept. */
+        /* v188 root fix: never unregister/delete the shell
+           before the new worker has precached. Ask for an
+           update and wait for the new worker to activate
+           (its install now fails unless precache is complete,
+           and activate cleans old shells itself). Images and
+           offline shell stay intact throughout. */
         if ('serviceWorker' in navigator) {
-          const sw = navigator.serviceWorker;
-          let registrations = [];
-          if (typeof sw.getRegistrations === 'function') {
-            registrations = await sw.getRegistrations();
-          } else if (typeof sw.getRegistration ===
-              'function') {
-            const registration = await sw.getRegistration();
-            if (registration) registrations = [registration];
+          const reg = await navigator.serviceWorker
+            .getRegistration('./').catch(() => null);
+          if (reg) {
+            await reg.update().catch(() => {});
+            const worker = reg.installing || reg.waiting;
+            if (worker) {
+              await new Promise(resolve => {
+                const done = () => resolve();
+                const t = setTimeout(done, 8000);
+                worker.addEventListener('statechange', () => {
+                  if (worker.state === 'activated' ||
+                      worker.state === 'redundant') {
+                    clearTimeout(t); done();
+                  }
+                });
+              });
+            }
           }
-          await Promise.all(registrations.map(registration =>
-            registration.unregister().catch(() => false)));
-        }
-      } catch (_) { /* unregister failure must not block the
-                       shell refresh + reload below; the HTTP
-                       cache is already fresh either way */ }
-      try {
-        if (window.caches) {
-          const names = await caches.keys();
-          await Promise.all(names
-            .filter(name => /^synergy-sw-.*-shell$/.test(name))
-            .map(name => caches.delete(name)));
         }
       } catch (_) {}
       try {
@@ -9861,7 +9856,7 @@
           if (v != null) { todayCount = v; render(); }
         });
       }
-      try{var _vo=new MutationObserver(function(){render();if(document.querySelector('.sc-visits'))_vo.disconnect();});if(document.body)_vo.observe(document.body,{childList:true,subtree:true});}catch(_){}
+      try{if(isAdminDevice()){var _vo=new MutationObserver(function(){render();if(document.querySelector('.sc-visits'))_vo.disconnect();});if(document.body)_vo.observe(document.body,{childList:true,subtree:true});}}catch(_){}
     }
 
     var _idle=function(){if(window.requestIdleCallback)requestIdleCallback(start,{timeout:4000});else setTimeout(start,1500);};
@@ -10726,7 +10721,23 @@
       }
       return products.length + ':' + h;
     }
+    var writeCachePending = null, writeCacheScheduled = false;
     function writeCache(products) {
+      writeCachePending = products;
+      if (writeCacheScheduled) return;
+      writeCacheScheduled = true;
+      var run = function () {
+        writeCacheScheduled = false;
+        var pending = writeCachePending;
+        writeCachePending = null;
+        if (!pending) return;
+        writeCacheNow(pending);
+      };
+      if (window.requestIdleCallback) {
+        window.requestIdleCallback(run, { timeout: 3000 });
+      } else setTimeout(run, 1000);
+    }
+    function writeCacheNow(products) {
       try {
         window.localStorage.setItem(CACHE_KEY,
           JSON.stringify({ savedAt: Date.now(), products: products }));
@@ -10935,7 +10946,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v187';
+      window.__synergyBuild = 'synergy-sw-v188';
     }
   } catch (_) { /* never break the storefront */ }
 })();

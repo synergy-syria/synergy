@@ -23,7 +23,7 @@
    The image cache name is FIXED (not derived from VERSION) so
    downloaded product images survive every shell update and are
    never re-downloaded (owner: «مابدي اضل تحمل الصور من جديد»). */
-const VERSION = 'synergy-sw-v187';
+const VERSION = 'synergy-sw-v188';
 const SHELL_CACHE = VERSION + '-shell';
 const IMAGE_CACHE = 'synergy-sw-v1-images';
 const SHELL_URLS = [
@@ -38,54 +38,59 @@ const SHELL_URLS = [
   './icons/icon.svg',
 ];
 
+const ESSENTIAL_SHELL = ['./', './index.html',
+  './supabase-sync.js', './catalog-loader.js',
+  './supabase-config.js'];
 self.addEventListener('install', event => {
-  /* Take over immediately: a stale tablet PWA must not wait for
-     every tab to close before the new shell applies. */
-  self.skipWaiting();
+  /* v188 root fix (offline stuck on old version): precache
+     failures used to be swallowed, then activate deleted the
+     old shell — leaving an incomplete shell offline. Now the
+     essential shell must fully precache or install FAILS and
+     the old worker + old shell keep serving offline. Only
+     optional files (manifest/icon) may fail silently. */
   event.waitUntil(
     caches.open(SHELL_CACHE)
       .then(cache => Promise.all(SHELL_URLS
-        /* v184: './' and './index.html' are the same page;
-           download once, store under both keys below. */
         .filter(url => url !== './index.html')
         .map(url =>
-        /* Cache-busting query + 'reload' bypasses the HTTP cache
-           AND any older worker's shell cache: precaching must
-           store the NEW shell, not a stale copy (Pages max-age=600,
-           stale tablet report 2026-12-16). Stored under clean URL. */
         fetchWithTimeout(url + (url.includes('?') ? '&' : '?') +
           'v=' + VERSION, { cache: 'reload' }, 6000)
           .then(response => {
-            if (response && response.ok) {
-              if (url === './') {
-                return Promise.all([
-                  cache.put('./', response.clone()),
-                  cache.put('./index.html', response)
-                ]);
-              }
-              return cache.put(url, response);
+            if (!response || !response.ok) {
+              throw new Error('precache ' + url);
             }
+            if (url === './') {
+              return Promise.all([
+                cache.put('./', response.clone()),
+                cache.put('./index.html', response)
+              ]);
+            }
+            return cache.put(url, response);
           })
-          .catch(() => { /* one missing file must not
-                            block offline entirely */ })
+          .catch(err => {
+            if (ESSENTIAL_SHELL.includes(url)) throw err;
+          })
       )))
+      .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil(
-    caches.keys()
-      .then(names => Promise.all(names
-        /* Keep every *-images cache across versions: a shell
-           update must never wipe downloaded product images. */
-        .filter(name => name !== SHELL_CACHE &&
-          name !== IMAGE_CACHE && !name.endsWith('-images'))
-        .map(name => caches.delete(name))))
+    caches.open(SHELL_CACHE)
+      .then(cache => Promise.all(ESSENTIAL_SHELL.map(url =>
+        cache.match(url, { ignoreSearch: true }))))
+      .then(found => {
+        const complete = found.every(Boolean);
+        return caches.keys()
+          .then(names => Promise.all(names
+            .filter(name => name !== SHELL_CACHE &&
+              name !== IMAGE_CACHE && !name.endsWith('-images') &&
+              /* Keep old shell if new one is incomplete. */
+              (complete || !/-shell$/.test(name)))
+            .map(name => caches.delete(name))));
+      })
       .then(() => self.clients.claim())
-      /* NO client.navigate on activate (owner 2026-12-17:
-         «حتى بدون مواد ما بدي أحدث»): activating a new
-         worker never reloads/navigates an open page, empty
-         cart or not. New shell applies next manual open. */
   );
 });
 
