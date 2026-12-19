@@ -10843,7 +10843,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v207';
+      window.__synergyBuild = 'synergy-sw-v208';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14664,6 +14664,16 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
         var want=barUp?top+'px':'';
         if(howto.style.bottom!==want)howto.style.bottom=want;
       }
+      /* v208: back-to-top (right, bottom:84) shared the corner
+         with the how-to pill (inset-inline-start=right in RTL,
+         bottom:92) and covered its edge on first visit. Stack
+         it above the pill whenever the pill is visible. */
+      var topBtn=document.getElementById('synergyTopBtn');
+      if(topBtn){
+        var howtoUp=visible(howto)&&howto.offsetHeight>0;
+        var wantTop=howtoUp?((barUp?top:92)+howto.offsetHeight+gap)+'px':'';
+        if(topBtn.style.bottom!==wantTop)topBtn.style.bottom=wantTop;
+      }
       if(install){
         var overlay=document.body.classList.contains('synergy-overlay-open');
         var hide=barUp||visible(howto);
@@ -14680,4 +14690,5 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
      scan, signature-free because sync() is idempotent and cheap. */
   new MutationObserver(sync).observe(document.body,{childList:true});
   window.addEventListener('resize',sync);
+  window.addEventListener('scroll',sync,{passive:true});
 }catch(_){}})();
