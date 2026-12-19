@@ -454,7 +454,7 @@
       const totalUsd = Number(order.totalUSD) || sum('lineUSD');
       let totalSyp = Number(order.totalSYP) || sum('lineSYP');
       if (!totalSyp && totalUsd) {
-        totalSyp = totalUsd * (Number(order.exchangeRate) || 15900);
+        totalSyp = totalUsd * (Number(order.exchangeRate) || 14900);
       }
       const customer = String(order.name || '')
         .replace(/^[🌐📴]\s*/, '').trim().slice(0, 120) || 'زبون';
@@ -543,7 +543,7 @@
       const items = currentProducts.filter(p => p && Number(p.orderedQty) > 0 && !p.isHidden);
       if (!items.length) return null;
       const rateValue = (typeof exchangeRate !== 'undefined' && Number(exchangeRate) > 0)
-        ? Number(exchangeRate) : 15900;
+        ? Number(exchangeRate) : 14900;
       let totalUSD = 0, totalSYP = 0;
       const lines = items.map(p => {
         let lineUSD = Number(p.orderedQty) * (Number(p.unitPriceUSD) || 0);
@@ -857,8 +857,8 @@
       try {
         const RATE_VAL_KEY = 'synergy_exchange_rate_val';
         const RATE_MANUAL_KEY = 'synergy_rate_manual_v2';
-        const RATE_DEFAULT = 15900;
-        const RATE_OLD_DEFAULTS = [15600, 13900];
+        const RATE_DEFAULT = 14900;
+        const RATE_OLD_DEFAULTS = [15900, 15600, 13900];
         let rateGuardApplying = false;
         const rateStored = () => {
           const v = Number(localStorage.getItem(RATE_VAL_KEY));
@@ -868,7 +868,7 @@
           const v = Number(localStorage.getItem(RATE_MANUAL_KEY));
           return isFinite(v) && v > 0 ? v : 0;
         };
-        const rateDesired = () => rateManual() || RATE_DEFAULT;
+        const rateDesired = () => { const m = rateManual(); return (m && !RATE_OLD_DEFAULTS.includes(m)) ? m : RATE_DEFAULT; };
         const applyRate = value => {
           rateGuardApplying = true;
           try {
@@ -1239,7 +1239,7 @@
         const input = document.getElementById('exchangeRateInput');
         const fromInput = input ? Number(String(input.value)
           .replace(/[^\d.]/g, '')) : 0;
-        return fromInput > 0 ? fromInput : 15900;
+        return fromInput > 0 ? fromInput : 14900;
       };
       const parseDisplayedSYP = text => {
         const normalized = String(text || '')
@@ -3603,7 +3603,7 @@
           timestamp: meta.timestamp ||
             Date.parse(row.created_at || '') || 0,
           exchangeRate: meta.exchangeRate ||
-            Number(row.exchange_rate) || 15900,
+            Number(row.exchange_rate) || 14900,
           sypRounding: meta.sypRounding == null
             ? 0 : meta.sypRounding,
           speciesCount: meta.speciesCount == null
@@ -3630,7 +3630,7 @@
         if (meta.notes) order._syncNotes = meta.notes;
         return order;
       }
-      const rate = Number(row.exchange_rate) || 15900;
+      const rate = Number(row.exchange_rate) || 14900;
       const createdMs = Date.parse(row.created_at || '') || 0;
       const synthItems = items.map(line => {
         const qty = Number(line.orderedQty) || 0;
@@ -10412,7 +10412,7 @@
       } catch (_) {}
       var inp = document.getElementById('exchangeRateInput');
       var v = inp ? Number(inp.value) : 0;
-      return v > 0 ? v : 15900;
+      return v > 0 ? v : 14900;
     }
     function boxUsd(card) {
       var text = (card && card.textContent) || '';
@@ -10793,7 +10793,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v181';
+      window.__synergyBuild = 'synergy-sw-v182';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -11004,7 +11004,7 @@
       orders.forEach(function (o) {
         var u = Number(o.totalUSD) || 0;
         var s = Number(o.totalSYP) || 0;
-        if (!s && u) s = u * (Number(o.exchangeRate) || 15900);
+        if (!s && u) s = u * (Number(o.exchangeRate) || 14900);
         usd += u; syp += s;
       });
       return { usd: usd, syp: syp };
@@ -11620,7 +11620,7 @@
       } catch (_) {}
       var inp = document.getElementById('exchangeRateInput');
       var v = inp ? Number(inp.value) : 0;
-      return v > 0 ? v : 15900;
+      return v > 0 ? v : 14900;
     }
     function boxUsd(card) {
       var found = ((card && card.textContent) || '')
