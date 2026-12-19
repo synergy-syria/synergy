@@ -10878,7 +10878,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v212';
+      window.__synergyBuild = 'synergy-sw-v213';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14065,10 +14065,21 @@
       document.querySelectorAll('.product-card').forEach(function (card) {
         var img = card.querySelector('.card-hero-image-stage');
         var syp = card.querySelector('.price-col-unit .price-syp-val');
-        if (img && syp && syp.textContent.trim()) {
+        var txt = syp && syp.textContent.trim();
+        if (!txt) {
+          /* New template: badge is in the stage, no SYP span.
+             Recompute from USD x current rate on rate change. */
+          var usd = card.querySelector('.price-col-unit .price-usd-val');
+          var rate = Number((document.getElementById('exchangeRateInput') || {}).value) || 14900;
+          var usdVal = usd ? parseFloat(String(usd.textContent).replace(/[^\d.]/g, '')) : NaN;
+          if (isFinite(usdVal) && typeof formatSYP === 'function' && typeof roundSYP === 'function') {
+            txt = formatSYP(roundSYP(usdVal * rate));
+          }
+        }
+        if (img && txt) {
           var badge = img.querySelector('.synergy-syp-badge');
           if (!badge) { badge = document.createElement('span'); badge.className = 'synergy-syp-badge'; img.appendChild(badge); }
-          if (badge.textContent !== syp.textContent.trim()) badge.textContent = syp.textContent.trim();
+          if (badge.textContent !== txt) badge.textContent = txt;
         }
       });
     }
