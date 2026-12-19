@@ -203,6 +203,9 @@
       const imageCount = await externalizeImages(products);
       const payload = {
         products,
+        exchangeRate: (typeof exchangeRate !== 'undefined' &&
+          Number(exchangeRate) > 0) ? Number(exchangeRate) :
+          (Number((document.getElementById('exchangeRateInput') || {}).value) || 14900),
         version: 2,
         source: 'synergy-catalog',
         savedAt: new Date().toISOString()
@@ -340,6 +343,7 @@
       const rows = await response.json();
       const products = rows && rows[0] && rows[0].payload && rows[0].payload.products;
       if (!Array.isArray(products) || !products.length) return null;
+      try { window.__synergyApplyPublishedRate && window.__synergyApplyPublishedRate(rows[0].payload.exchangeRate); } catch (_) {}
       fixLargePectolBox(products);
       try { window.__synergyMigrateBalloonImages && window.__synergyMigrateBalloonImages(products); } catch (_) {}
       writeCache(products);
@@ -7590,6 +7594,10 @@
      prices, no orders touched. */
   /* === result count start === */
   (function resultCount() {
+    window.__synergyCountLabel = function (n) {
+      return 'عرض ' + (n === 1 ? 'مادة وحدة' : n === 2 ? 'مادتين' :
+        n + (n >= 3 && n <= 10 ? ' مواد' : ' مادة'));
+    };
     let observing = false;
     function update() {
       try {
@@ -7628,7 +7636,7 @@
         } catch (_) { count = null; }
         const loading = !!document.getElementById('initialBrowserHintBox');
         const text = (!loading && count !== null)
-          ? 'عرض ' + count + ' مادة' : '';
+          ? window.__synergyCountLabel(count) : '';
         if (label.textContent !== text) label.textContent = text;
         return true;
       } catch (_) { return true; /* never break the storefront */ }
@@ -10176,7 +10184,7 @@
     function updateResultCount(n) {
       var label = document.getElementById('synergyResultCount');
       if (label) {
-        var text = 'عرض ' + n + ' مادة';
+        var text = window.__synergyCountLabel ? window.__synergyCountLabel(n) : 'عرض ' + n + ' مادة';
         if (label.textContent !== text) label.textContent = text;
       }
     }
@@ -10798,6 +10806,7 @@
           if (!row) return;
           if (row.updated_at) lastStamp = row.updated_at;
           var products = row.payload && row.payload.products;
+          try { window.__synergyApplyPublishedRate && window.__synergyApplyPublishedRate(row.payload && row.payload.exchangeRate); } catch (_) {}
           applyProducts(products);
         });
     }
@@ -10898,7 +10907,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v201';
+      window.__synergyBuild = 'synergy-sw-v202';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14002,8 +14011,7 @@
       '.card-hero-image-stage{position:relative !important}' +
       /* v199 owner preferred previous badge: calm pill on image,
          soft background, light border, static soft glow. */
-      '.synergy-syp-badge{position:absolute;top:8px;inset-inline-start:8px;z-index:5;display:inline-flex;align-items:baseline;gap:3px;background:rgba(255,255,255,.9);color:#1e293b;font-size:13px;font-weight:900;line-height:1.3;padding:3px 9px;border:1px solid rgba(148,163,184,.55);border-radius:999px;box-shadow:0 2px 10px rgba(15,23,42,.18);pointer-events:none;font-variant-numeric:tabular-nums}' +
-      '.synergy-syp-badge small{font-size:9px;font-weight:700;opacity:.75}' +
+      '.synergy-syp-badge{position:absolute;top:8px;inset-inline-start:8px;z-index:5;background:rgba(15,23,42,.88);color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border:1px solid rgba(255,255,255,.85);border-radius:999px;box-shadow:0 0 8px rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.3);pointer-events:none}' +
       '.card-hero-image-stage{transition:none !important;overflow:hidden;height:258px !important;max-height:258px !important;min-height:258px !important;aspect-ratio:auto !important}' +
       '.product-hero-img{transition:none !important;animation:none !important;width:100% !important;height:100% !important;object-fit:contain !important}' +
       '.price-badge-block{display:grid !important;grid-template-columns:1fr 1fr !important;gap:8px !important;padding:8px 10px !important;border-radius:12px !important;background:rgba(5,150,105,.08) !important;border:1.5px solid rgba(5,150,105,.28) !important;align-items:stretch !important}' +
@@ -14086,16 +14094,7 @@
         if (img && syp && syp.textContent.trim()) {
           var badge = img.querySelector('.synergy-syp-badge');
           if (!badge) { badge = document.createElement('span'); badge.className = 'synergy-syp-badge'; img.appendChild(badge); }
-          var _t = syp.textContent.trim();
-          if (badge.dataset.v !== _t) {
-            badge.dataset.v = _t;
-            var _m = _t.match(/^([\d.,]+)\s*(.*)$/);
-            badge.innerHTML = '';
-            badge.appendChild(document.createTextNode(_m ? _m[1] : _t));
-            var _s = document.createElement('small');
-            _s.textContent = (_m && _m[2]) ? _m[2] : 'ل.س';
-            badge.appendChild(_s);
-          }
+          if (badge.textContent !== syp.textContent.trim()) badge.textContent = syp.textContent.trim();
         }
       });
     }
@@ -14623,4 +14622,47 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
       drawer.addEventListener('touchcancel',endSwipe,{passive:true});
     }
   }catch(_){}
+}catch(_){}})();
+
+/* v202: published USD rate reaches customers; send-button label
+   follows mode; image filters are rep-only. */
+(function(){try{
+  if(window.__synergyV202)return;window.__synergyV202=true;
+  window.__synergyApplyPublishedRate=function(rate){
+    try{
+      rate=Number(rate); if(!isFinite(rate)||rate<=0)return;
+      var cur=Number(localStorage.getItem('synergy_exchange_rate_val'));
+      localStorage.setItem('synergy_exchange_rate_val',String(rate));
+      localStorage.removeItem('synergy_rate_manual_v2');
+      var inp=document.getElementById('exchangeRateInput');
+      if(inp&&Number(inp.value)!==rate)inp.value=String(rate);
+      if(cur!==rate&&typeof onRateInputChanged==='function')onRateInputChanged(String(rate));
+    }catch(_){}
+  };
+  var st=document.createElement('style');
+  st.textContent='body.customer-mode #chip-filter-hasImages,body.customer-mode #chip-filter-noImages{display:none !important}';
+  (document.head||document.documentElement).appendChild(st);
+  function tick(){
+    try{
+      var cust=document.body.classList.contains('customer-mode');
+      document.querySelectorAll('.btn-inv-wa span:last-child,.wa-btn-label').forEach(function(el){
+        if(!el.dataset.repLabel)el.dataset.repLabel=el.textContent;
+        var want=cust?'إرسال الطلبية واتساب':el.dataset.repLabel;
+        if(el.textContent!==want)el.textContent=want;
+      });
+      var icon=document.querySelector('.btn-inv-wa span:first-child');
+      if(icon){if(!icon.dataset.repLabel)icon.dataset.repLabel=icon.textContent;
+        var wi=cust?'💬':icon.dataset.repLabel;
+        if(icon.textContent!==wi)icon.textContent=wi;}
+      var fab=document.getElementById('btnCartSendAlways');
+      if(fab)fab.title=cust?'إرسال الطلبية واتساب':'إرسال الفاتورة كصورة HD مباشرة عبر واتساب';
+      if(cust){
+        var active=document.querySelector('#chip-filter-hasImages.active,#chip-filter-noImages.active');
+        if(active&&typeof setQuickFilter==='function')setQuickFilter('all');
+      }
+    }catch(_){}
+  }
+  tick();
+  new MutationObserver(function(){clearTimeout(window.__synergyV202T);window.__synergyV202T=setTimeout(tick,300);})
+    .observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
 }catch(_){}})();

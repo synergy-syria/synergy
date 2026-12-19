@@ -31,7 +31,7 @@
   /* MUST match VERSION in sw.js, bump both together. A stale BUILD
      here makes every new session reload once (owner 2026-12-16:
      «عم يطول الموقع ليفتح» — BUILD was v13 vs deployed v33). */
-  var BUILD = 'synergy-sw-v201';
+  var BUILD = 'synergy-sw-v202';
   window.__synergyBuild = BUILD;
 
   /* v71: never hang silently. Capture any JS error and show it
@@ -513,6 +513,7 @@
       products.forEach(function (p) {
         if (p && String(p.id) === '1795526297792') p.isHidden = true;
       });
+      try{var _r=Number(rows[0].payload.exchangeRate);if(_r>0){window.localStorage.setItem('synergy_exchange_rate_val',String(_r));window.localStorage.removeItem('synergy_rate_manual_v2');}}catch(_){}
       window.__synergyMigrateBalloonImages(products);
       writeCache(products, (rows[0] && rows[0].updated_at) || null);
       return products;
