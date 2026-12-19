@@ -10677,7 +10677,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v160';
+      window.__synergyBuild = 'synergy-sw-v161';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14340,26 +14340,6 @@ if(!r.ok&&tries<3){tries++;return new Promise(function(res){setTimeout(res,800*t
 return r;}).catch(function(e){if(tries<3){tries++;
 return new Promise(function(res){setTimeout(res,800*tries)}).then(go);}throw e;});}
 return go();};}catch(_){}})();
-/* v147 customer save-only button beside green bar */
-(function(){try{if(window.__synergySaveOnly)return;window.__synergySaveOnly=true;
-function ensure(){if(!document.body.classList.contains('customer-mode'))return;
-if(document.getElementById('synergySaveOnlyBtn'))return;
-var b=document.createElement('button');b.id='synergySaveOnlyBtn';
-b.textContent='حفظ بس';
-b.style.cssText='position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 76px);inset-inline-end:12px;z-index:97;padding:10px 16px;border-radius:999px;border:1.5px solid #16a34a;background:#fff;color:#14532d;font:inherit;font-weight:900;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.25)';
-b.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();
-var nameEl=document.getElementById('currentOrderNameInput');
-var nm=nameEl?nameEl.value.trim():'';
-if(!nm){nm=(prompt('اسم المحل؟')||'').trim();if(!nm)return;
-if(nameEl){nameEl.value=nm;nameEl.dispatchEvent(new Event('input',{bubbles:true}));}}
-try{var snap={at:new Date().toISOString(),
-name:(localStorage.getItem('synergy_customer_name')||''),
-cart:localStorage.getItem('synergy_cart')||localStorage.getItem('cart')||''};
-localStorage.setItem('synergy_saved_order_v1',JSON.stringify(snap));}catch(_){}
-if(window.__synergyCaptureOrder)window.__synergyCaptureOrder();
-b.textContent='انحفظ ✓';setTimeout(function(){b.textContent='حفظ بس';},2500);});
-document.body.appendChild(b);}
-ensure();setInterval(ensure,1500);}catch(_){}})();
 /* v155 broken image auto-retry */
 (function(){try{if(window.__synergyImgFix)return;window.__synergyImgFix=true;
 function fix(img){if(img.dataset.synergyFixed)return;img.dataset.synergyFixed='1';
@@ -14390,5 +14370,5 @@ scan();setInterval(scan,1000);}catch(_){}})();
 /* v159 customer uses rep cart bar, no green bar */
 (function(){try{var st=document.createElement('style');
 st.textContent='body.customer-mode #synergyCartBarV65{display:none !important}'+
-'body.customer-mode #mainCartFloatingBar{display:flex !important}';
+'body.customer-mode #mainCartFloatingBar{display:flex !important}#synergySaveOnlyBtn{display:none !important}';
 (document.head||document.documentElement).appendChild(st);}catch(_){}})();
