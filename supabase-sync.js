@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v141';
+      window.__synergyBuild = 'synergy-sw-v142';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14606,3 +14606,59 @@
   } catch (_) {}
 })();
 /* === v135 end === */
+
+/* === v140 PROPOSAL (daily improve 2026-12-19, NOT published,
+   awaiting owner approval — customer mode) ===
+   1) Speed: first 4 card hero images load eager + high priority
+      (all card images are lazy today, so the first screen waits);
+      the rest stay lazy. One-shot, no interval, observer
+      disconnects after it fires.
+   2) Shape (mobile <=640px): compact welcome strip padding/font
+      so the first product rises higher; nothing removed.
+   3) Back-to-top button slightly smaller (44->40px) so it covers
+      less of a card title; position above cart bar unchanged.
+   Pure UI: no product names, prices, hidden items, cart or
+   WhatsApp order logic touched. No auto-reload. */
+(function () {
+  try {
+    if (window.__synergyV140Proposal) return;
+    window.__synergyV140Proposal = true;
+
+    var st = document.createElement('style');
+    st.id = 'synergyV140ProposalStyle';
+    st.textContent =
+      '#synergyTopBtn{width:40px !important;height:40px !important}' +
+      '@media (max-width:640px){' +
+      'body.customer-mode .customer-welcome-strip{' +
+      'padding:6px 10px !important;font-size:0.78rem !important;' +
+      'margin-top:6px !important;margin-bottom:6px !important}}';
+    (document.head || document.documentElement).appendChild(st);
+
+    var done = false;
+    function prioritiseFirstImages() {
+      if (done) return true;
+      var imgs = document.querySelectorAll(
+        '.product-card .product-hero-img');
+      if (!imgs.length) return false;
+      done = true;
+      for (var i = 0; i < Math.min(4, imgs.length); i++) {
+        imgs[i].loading = 'eager';
+        imgs[i].setAttribute('fetchpriority', 'high');
+        if (!imgs[i].getAttribute('src') &&
+            imgs[i].dataset && imgs[i].dataset.src) {
+          imgs[i].src = imgs[i].dataset.src;
+        }
+      }
+      return true;
+    }
+    if (!prioritiseFirstImages() && window.MutationObserver) {
+      var obs = new MutationObserver(function () {
+        if (prioritiseFirstImages()) obs.disconnect();
+      });
+      obs.observe(document.documentElement,
+        { childList: true, subtree: true });
+      setTimeout(function () { obs.disconnect(); }, 15000);
+    }
+  } catch (_) { /* never break the storefront */ }
+})();
+/* === v140 proposal end === */
