@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v133';
+      window.__synergyBuild = 'synergy-sw-v134';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14713,7 +14713,7 @@
 (function () {
   try {
     try { localStorage.removeItem('synergy_owner_mode'); } catch (_) {}
-    var owner = /[?&]owner=1/.test(location.search);
+    var owner = true; /* v134 root fix: rep interval controls visibility */
     setInterval(function () {
       var btns = document.querySelectorAll(
         '#synergyCardSettingsBtn');
@@ -14736,7 +14736,7 @@
 /* === v119 dedupe card settings buttons === */
 (function () {
   try {
-    var owner = /[?&]owner=1/.test(location.search);
+    var owner = true; /* v134 root fix: rep interval controls visibility */
     setInterval(function () {
       var all = Array.prototype.slice.call(
         document.querySelectorAll('button')).filter(function (b) {
@@ -14879,7 +14879,7 @@
 /* === v127 stop panel fighting customer view === */
 (function () {
   try {
-    var owner = /[?&]owner=1/.test(location.search);
+    var owner = true; /* v134 root fix: rep interval controls visibility */
     if (!owner) {
       try { localStorage.removeItem('synergy_card_settings_v1'); } catch (_) {}
     }
