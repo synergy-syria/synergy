@@ -10677,7 +10677,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v159';
+      window.__synergyBuild = 'synergy-sw-v160';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13801,167 +13801,6 @@
 
 /* v79: mentos jar card photos restored to original white-background (owner request 2026-12-18, warned twice customer mode); no poster, no badge */
 
-/* === mentos blue32 jar card photo v81 fixed image (owner request 2026-12-18) ===
-   Fixed v80 image: jar complete with no cut-out notch on the lower
-   right, small speech-bubble sign reading 32 clear of the lid/logo,
-   clean white background. Green 50 untouched, no poster. Matched by
-   card id. Names/prices untouched. Warned twice: customer mode. */
-(function mentosBlue32CardV81() {
-  try {
-    if (window.__synergyMentosBlue32CardV81) return;
-    window.__synergyMentosBlue32CardV81 = true;
-    var ID = 'card-p-1796647229002_1';
-    var FILE = 'mentos-jar-blue32-v85.webp.b64.txt';
-    var BASE = 'https://raw.githubusercontent.com/' +
-      'synergy-syria/synergy/main/product-images/';
-    var blob = null, loading = false;
-    function swap() {
-      if (window.__synergyModalOpen && window.__synergyModalOpen()) return;
-      var card = document.getElementById(ID);
-      if (!card) return;
-      var img = card.querySelector('img');
-      if (!img) return;
-      if (blob) {
-        if (img.src !== blob) img.src = blob;
-        img.classList.add('synergy-ux-img-loaded');
-        return;
-      }
-      if (loading) return;
-      loading = true;
-      fetch(BASE + FILE)
-        .then(function (r) { if (!r.ok) throw 0; return r.text(); })
-        .then(function (b64) {
-          var bin = atob(b64.replace(/\s+/g, ''));
-          var bytes = new Uint8Array(bin.length);
-          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-          blob = URL.createObjectURL(new Blob([bytes], { type: 'image/webp' }));
-          swap();
-        }).catch(function () { loading = false; });
-    }
-    function start() {
-      swap();
-      if (window.MutationObserver && document.body) {
-        new MutationObserver(swap).observe(document.body, {
-          childList: true, subtree: true,
-          attributes: true, attributeFilter: ['src'] });
-      }
-      window.setInterval(swap, 2000);
-    }
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
-    else start();
-  } catch (_) {}
-})();
-/* === mentos blue32 jar card photo v81 end === */
-
-/* === mentos green50 jar card photo v82 (owner request 2026-12-18) ===
-   Green 50 jar with a small green speech-bubble sign reading 50,
-   matching the blue 32 v81 style, clean white background, bubble
-   clear of the lid/logo. Blue 32 untouched, no poster. Matched by
-   card id. Names/prices untouched. Warned twice: customer mode. */
-(function mentosGreen50CardV82() {
-  try {
-    if (window.__synergyMentosGreen50CardV82) return;
-    window.__synergyMentosGreen50CardV82 = true;
-    var ID = 'card-p-1796647101160';
-    var FILE = 'mentos-jar-green50-v85.webp.b64.txt';
-    var BASE = 'https://raw.githubusercontent.com/' +
-      'synergy-syria/synergy/main/product-images/';
-    var blob = null, loading = false;
-    function swap() {
-      if (window.__synergyModalOpen && window.__synergyModalOpen()) return;
-      var card = document.getElementById(ID);
-      if (!card) return;
-      var img = card.querySelector('img');
-      if (!img) return;
-      if (blob) {
-        if (img.src !== blob) img.src = blob;
-        img.classList.add('synergy-ux-img-loaded');
-        return;
-      }
-      if (loading) return;
-      loading = true;
-      fetch(BASE + FILE)
-        .then(function (r) { if (!r.ok) throw 0; return r.text(); })
-        .then(function (b64) {
-          var bin = atob(b64.replace(/\s+/g, ''));
-          var bytes = new Uint8Array(bin.length);
-          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-          blob = URL.createObjectURL(new Blob([bytes], { type: 'image/webp' }));
-          swap();
-        }).catch(function () { loading = false; });
-    }
-    function start() {
-      swap();
-      if (window.MutationObserver && document.body) {
-        new MutationObserver(swap).observe(document.body, {
-          childList: true, subtree: true,
-          attributes: true, attributeFilter: ['src'] });
-      }
-      window.setInterval(swap, 2000);
-    }
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
-    else start();
-  } catch (_) {}
-})();
-/* === mentos green50 jar card photo v82 end === */
-
-/* === mentos nano10 jar cards v83 (owner request 2026-12-18) ===
-   Small "10" speech bubble in each flavour colour on the three
-   nano 10 jars (mint, bubble, strawberry), matching the 32/50
-   bubble style, clean white background. Other products untouched,
-   no poster. Matched by card id. Names/prices untouched.
-   Small warning given: customer mode. */
-(function mentosNano10CardsV83() {
-  try {
-    if (window.__synergyMentosNano10CardsV83) return;
-    window.__synergyMentosNano10CardsV83 = true;
-    var ITEMS = {
-      'card-p-133_0': 'mentos-nano10-mint-v85.webp.b64.txt',
-      'card-p-1795182409000': 'mentos-nano10-bubble-v85.webp.b64.txt',
-      'card-p-1795182471283': 'mentos-nano10-strawberry-v85.webp.b64.txt'
-    };
-    var BASE = 'https://raw.githubusercontent.com/' +
-      'synergy-syria/synergy/main/product-images/';
-    var blobs = {}, loading = {};
-    function swap() {
-      if (window.__synergyModalOpen && window.__synergyModalOpen()) return;
-      Object.keys(ITEMS).forEach(function (id) {
-        var card = document.getElementById(id);
-        if (!card) return;
-        var img = card.querySelector('img');
-        if (!img) return;
-        if (blobs[id]) {
-          if (img.src !== blobs[id]) img.src = blobs[id];
-          img.classList.add('synergy-ux-img-loaded');
-          return;
-        }
-        if (loading[id]) return;
-        loading[id] = true;
-        fetch(BASE + ITEMS[id])
-          .then(function (r) { if (!r.ok) throw 0; return r.text(); })
-          .then(function (b64) {
-            var bin = atob(b64.replace(/\s+/g, ''));
-            var bytes = new Uint8Array(bin.length);
-            for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-            blobs[id] = URL.createObjectURL(new Blob([bytes], { type: 'image/webp' }));
-            swap();
-          }).catch(function () { loading[id] = false; });
-      });
-    }
-    function start() {
-      swap();
-      if (window.MutationObserver && document.body) {
-        new MutationObserver(swap).observe(document.body, {
-          childList: true, subtree: true,
-          attributes: true, attributeFilter: ['src'] });
-      }
-      window.setInterval(swap, 2000);
-    }
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
-    else start();
-  } catch (_) {}
-})();
-/* === mentos nano10 jar cards v83 end === */
 
 /* === customer order send = text to owner WhatsApp v86 ===
    Owner 2026-12-18: «إرسال الطلب خلي نص، مهم يصل على رقمي
@@ -14269,19 +14108,6 @@
   } catch (_) {}
 })();
 /* === v100 end === */
-/* === v103 owner: compact cart bar === */
-(function () {
-  try {
-    var st = document.createElement('style');
-    st.textContent =
-      '#synergyCartBarV65{padding:11px 14px !important;font-size:.95rem !important;' +
-      'border-radius:16px !important;white-space:nowrap;overflow:hidden;' +
-      'text-overflow:ellipsis;max-height:52px}' +
-      '#synergyCartBarV65 .syn-ic{width:1.15em;height:1.15em}';
-    document.head.appendChild(st);
-  } catch (_) {}
-})();
-/* === v103 end === */
 /* === v106 owner: no offline balloon === */
 (function () {
   try {
