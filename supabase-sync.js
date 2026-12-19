@@ -10677,7 +10677,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v158';
+      window.__synergyBuild = 'synergy-sw-v159';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14561,3 +14561,8 @@ set:function(v){if(this.complete&&this.naturalWidth>0&&
 String(v).indexOf('blob:')===0)return;desc.set.call(this,v);}});}
 function scan(){document.querySelectorAll('.product-card img').forEach(guard);}
 scan();setInterval(scan,1000);}catch(_){}})();
+/* v159 customer uses rep cart bar, no green bar */
+(function(){try{var st=document.createElement('style');
+st.textContent='body.customer-mode #synergyCartBarV65{display:none !important}'+
+'body.customer-mode #mainCartFloatingBar{display:flex !important}';
+(document.head||document.documentElement).appendChild(st);}catch(_){}})();
