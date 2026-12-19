@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v138';
+      window.__synergyBuild = 'synergy-sw-v139';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -12140,8 +12140,8 @@
                 curCard, btn);
             }
           });
-          var anchor = host.querySelector(
-            ':scope > .synergy-combo-offer');
+          var anchor = card && card.querySelector(
+            '.card-hero-image-stage');
           if (anchor && anchor.nextSibling) {
             host.insertBefore(btn, anchor.nextSibling);
           } else if (anchor) {
