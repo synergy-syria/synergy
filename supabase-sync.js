@@ -5887,14 +5887,14 @@
            «حتى بدون مواد ما بدي أحدث»): a new worker taking
            control never reloads this open page. The new shell
            applies on the next manual open / manual update. */
-        navigator.serviceWorker
-          .register('./sw.js',
-            { scope: './', updateViaCache: 'none' })
+        /* v186: loader already registered + checked; only
+           register here as fallback if none exists. */
+        navigator.serviceWorker.getRegistration('./')
+          .then(existing => existing || navigator.serviceWorker
+            .register('./sw.js',
+              { scope: './', updateViaCache: 'none' }))
           .then(registration => {
-            const checkForUpdate = () => {
-              registration.update().catch(() => {});
-            };
-            checkForUpdate();
+            if (!registration) return;
             /* No visibility/hourly update checks (owner
                2026-12-17: no auto-update at all while open). */
           })
@@ -7449,6 +7449,11 @@
         btn.addEventListener('click', () => {
           input.value = '';
           update();
+          try {
+            if (window.__synergyRecentSearches) {
+              window.__synergyRecentSearches.render();
+            }
+          } catch (_) {}
           if (typeof window.onFilterOrSortChanged === 'function') {
             window.onFilterOrSortChanged(true);
           } else {
@@ -7547,6 +7552,11 @@
           btn.textContent = 'عرض كل المواد';
           btn.addEventListener('click', () => {
             input.value = '';
+            try {
+              if (window.__synergyRecentSearches) {
+                window.__synergyRecentSearches.render();
+              }
+            } catch (_) {}
             if (window.__synergySearchClear &&
                 typeof window.__synergySearchClear.update === 'function') {
               window.__synergySearchClear.update();
@@ -8504,11 +8514,11 @@
         '.btn-stepper,.btn-qty-step{transition:none}' +
         '.btn-stepper:active,.btn-qty-step:active{transform:none}}';
       document.head.appendChild(style);
-      document.addEventListener('pointerdown', event => {
+      document.addEventListener('click', event => {
         try {
           const btn = event.target && event.target.closest &&
             event.target.closest('.btn-stepper,.btn-qty-step');
-          if (btn && navigator.vibrate) navigator.vibrate(8);
+          if (btn && !btn.disabled && navigator.vibrate) navigator.vibrate(8);
         } catch (_) {}
       }, { capture: true, passive: true });
       window.__synergyStepperTapFeedback = true;
@@ -10925,7 +10935,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v185';
+      window.__synergyBuild = 'synergy-sw-v186';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13765,11 +13775,19 @@
           return;
         }
         var totalUSD = 0;
+        var totalPieces = 0, totalBoxes = 0, boxedPieces = 0;
         var lines = ['*طلبية سينرجي للتوزيع*',
           'الزبون: ' + orderTitle, '——————'];
         items.forEach(function (p, i) {
           var totals = getProductOrderTotals(p);
           totalUSD += totals.lineUSD;
+          totalPieces += Number(p.orderedQty) || 0;
+          var perBox = Number(p.piecesBox) || 0;
+          if (perBox > 1) {
+            var bx = Math.floor((Number(p.orderedQty) || 0) / perBox);
+            totalBoxes += bx;
+            boxedPieces += bx * perBox;
+          }
           lines.push((i + 1) + ') ' + p.name);
           if (p.flavorQuantities &&
               Object.keys(p.flavorQuantities).length > 0) {
@@ -13783,7 +13801,15 @@
           lines.push('');
         });
         lines.push('——————');
-        lines.push('*المجموع: ' + formatUSD(totalUSD) + '*');
+        var remPieces = totalPieces - boxedPieces;
+        var countText = items.length + ' أصناف | ' +
+          (totalBoxes > 0
+            ? totalBoxes + ' علبة' +
+              (remPieces > 0 ? ' + ' + remPieces + ' قطعة' : '') +
+              ' (' + totalPieces + ' قطعة)'
+            : totalPieces + ' قطعة');
+        lines.push('*المجموع: ' + formatUSD(totalUSD) +
+          ' | ' + countText + '*');
         var url = 'https://wa.me/963937281077?text=' +
           encodeURIComponent(lines.join('\n'));
         window.open(url, '_blank', 'noopener,noreferrer');
