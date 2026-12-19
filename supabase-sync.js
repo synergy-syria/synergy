@@ -8197,7 +8197,8 @@
 #synergyHowtoBtn.synergy-howto-pulse{animation:synergyHowtoPulse 1.6s ease-in-out infinite}
 @keyframes synergyHowtoPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
 @media (prefers-reduced-motion:reduce){#synergyHowtoBtn.synergy-howto-pulse{animation:none}}
-#synergyHowtoOverlay{position:fixed;inset:0;z-index:10003;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,0.72);padding:16px}
+#synergyHowtoOverlay{position:fixed;inset:0;z-index:10003;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,0.72);padding:16px;backdrop-filter:none;-webkit-backdrop-filter:none}
+#synergyHowtoOverlay.active{display:flex}
 #synergyHowtoPanel{width:min(380px,100%);background:linear-gradient(160deg,#0f172a,#1e293b);color:#f8fafc;border:1px solid rgba(255,120,40,0.45);border-radius:20px;padding:22px 20px;direction:rtl;font-family:inherit;box-shadow:0 18px 50px rgba(0,0,0,0.5)}
 #synergyHowtoPanel h2{font-size:1.2rem;font-weight:900;margin:0 0 16px;text-align:center}
 .synergy-howto-step{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:13px 14px;margin-bottom:10px}
@@ -8222,6 +8223,7 @@
 
       const overlay = document.createElement('div');
       overlay.id = 'synergyHowtoOverlay';
+      overlay.className = 'modal-overlay';
       overlay.innerHTML =
         '<section id="synergyHowtoPanel" role="dialog" ' +
         'aria-modal="true" aria-label="كيف بطلب؟">' +
@@ -8244,9 +8246,9 @@
         '<button type="button" id="synergyHowtoClose">' +
         'يلا نبلّش ✅</button></section>';
 
-      function close() { overlay.style.display = 'none'; }
+      function close() { overlay.classList.remove('active'); }
       btn.addEventListener('click', () => {
-        overlay.style.display = 'flex';
+        overlay.classList.add('active');
         btn.classList.remove('synergy-howto-pulse');
         markSeen();
       });
@@ -10843,7 +10845,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v208';
+      window.__synergyBuild = 'synergy-sw-v209';
     }
   } catch (_) { /* never break the storefront */ }
 })();
