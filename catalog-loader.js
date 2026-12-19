@@ -31,7 +31,44 @@
   /* MUST match VERSION in sw.js, bump both together. A stale BUILD
      here makes every new session reload once (owner 2026-12-16:
      «عم يطول الموقع ليفتح» — BUILD was v13 vs deployed v33). */
-  var BUILD = 'synergy-sw-v210';
+  /* v211 first-paint root fix: card layout (title above image,
+     SYP badge only, panel sizes) used to arrive with
+     supabase-sync.js at end of <body>, so reload flashed the old
+     layout (name under image, SYP under USD) then swapped. This
+     loader runs in <head>: inject the critical layout + the
+     owner's panel values before first paint. display:contents
+     lets the nested title flex-order above the stage with pure
+     CSS, matching the post-sync layout exactly. */
+  try {
+    var _cfg = { title: 12, image: 258, pack: 10, price: 17, add: 12 };
+    try { Object.assign(_cfg, JSON.parse(localStorage.getItem('synergy_card_settings_v1') || '{}')); } catch (e) {}
+    var _root = document.documentElement.style;
+    _root.setProperty('--syn-card-title', _cfg.title + 'px');
+    _root.setProperty('--syn-card-image', _cfg.image + 'px');
+    _root.setProperty('--syn-card-pack', _cfg.pack + 'px');
+    _root.setProperty('--syn-card-price', _cfg.price + 'px');
+    _root.setProperty('--syn-card-add', _cfg.add + 'px');
+    var _g = '.catalog-grid:not(.list-view):not(.xl-feed-view) ';
+    var _st = document.createElement('style');
+    _st.id = 'synergyCriticalCardCss';
+    _st.textContent =
+      _g + '.product-card{display:flex !important;flex-direction:column !important;justify-content:flex-start !important;gap:0 !important}' +
+      _g + '.product-card-body,' + _g + '.product-card-body>div:first-child{display:contents !important}' +
+      _g + '.product-card .card-title{order:-1 !important;position:static !important;display:block !important;flex:0 0 auto !important;width:100% !important;box-sizing:border-box !important;margin:0 !important;padding:8px 6px 6px !important;text-align:center !important;z-index:auto !important;transform:none !important;text-wrap:balance;line-height:1.45 !important;height:auto !important;overflow:visible !important;min-height:calc(var(--syn-card-title,12px)*2.9 + 14px) !important;font-size:var(--syn-card-title,12px) !important;font-weight:600 !important}' +
+      _g + '.card-hero-image-stage{order:0 !important;flex:0 0 auto !important;margin-top:0 !important;position:relative !important;overflow:hidden;height:var(--syn-card-image,258px) !important;max-height:var(--syn-card-image,258px) !important;min-height:var(--syn-card-image,258px) !important;aspect-ratio:auto !important}' +
+      _g + '.product-hero-img{width:100% !important;height:100% !important;object-fit:contain !important}' +
+      _g + '.card-meta-badges-row,' + _g + '.bestseller-rank-pill{order:1 !important;margin:12px 14px 0 !important}' +
+      _g + '.flavor-selector-box{order:1 !important;margin:8px 14px 0 !important}' +
+      _g + '.product-card-body>div:last-child{order:2 !important;padding:8px 14px 14px !important}' +
+      _g + '.product-card .box-syp-val,' + _g + '.product-card .price-col-unit .price-syp-val{display:none !important}' +
+      _g + '.price-badge-block{display:grid !important;grid-template-columns:1fr 1fr !important;gap:8px !important}' +
+      _g + '.price-col-unit,' + _g + '.price-col-box{display:flex !important;flex-direction:column !important;justify-content:center !important;align-items:center !important;text-align:center !important}' +
+      _g + '.product-card .card-pack-badge,' + _g + '.product-card .min-sale-badge{font-size:var(--syn-card-pack,10px) !important}' +
+      _g + '.product-card .price-usd-val,' + _g + '.product-card .box-usd-val{font-size:var(--syn-card-price,17px) !important}' +
+      '.synergy-syp-badge{position:absolute;top:8px;inset-inline-start:8px;z-index:5;background:rgba(15,23,42,.88);color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border:1px solid rgba(255,255,255,.85);border-radius:999px;box-shadow:0 0 8px rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.3);pointer-events:none}';
+    (document.head || document.documentElement).appendChild(_st);
+  } catch (e) {}
+  var BUILD = 'synergy-sw-v211';
   window.__synergyBuild = BUILD;
 
   /* v71: never hang silently. Capture any JS error and show it
