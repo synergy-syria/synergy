@@ -10898,7 +10898,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v200';
+      window.__synergyBuild = 'synergy-sw-v201';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14018,9 +14018,10 @@
          never re-ran (same card count/cfg), so sizes fell back
          to defaults. Variables inherit into every new card. */
       '.product-card .card-title{font-size:var(--syn-card-title,12px) !important}' +
-      /* v200 balanced two-line title, fixed height: images align
-         across cards, title above image, no overlap. */
-      '.product-card .card-title{display:-webkit-box !important;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-wrap:balance;height:calc(var(--syn-card-title,12px)*2.9 + 2px) !important;min-height:calc(var(--syn-card-title,12px)*2.9 + 2px) !important;box-sizing:border-box !important}' +
+      /* v201: balanced-title sizing lives in the v196 title rule
+         below (single source). v200 put a fixed height+overflow
+         here that ignored that rule's 8px+6px padding, so the
+         second line was clipped behind the image stage. */
       '.card-hero-image-stage{height:var(--syn-card-image,258px) !important;max-height:var(--syn-card-image,258px) !important;min-height:var(--syn-card-image,258px) !important}' +
       '.product-card .card-pack-badge,.product-card .min-sale-badge{font-size:var(--syn-card-pack,10px) !important}' +
       '.product-card .price-usd-val,.product-card .box-usd-val{font-size:var(--syn-card-price,17px) !important}' +
@@ -14367,7 +14368,7 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
   var st=document.createElement('style');
   st.textContent=
     '.catalog-grid .product-card{display:flex !important;flex-direction:column !important;justify-content:flex-start !important;gap:0 !important}'+
-    '.catalog-grid .product-card>.card-title{order:-1 !important;position:static !important;display:block !important;flex:0 0 auto !important;width:100% !important;box-sizing:border-box !important;margin:0 !important;padding:8px 6px 6px !important;text-align:center !important;z-index:auto !important;transform:none !important}'+
+    '.catalog-grid .product-card>.card-title{order:-1 !important;position:static !important;display:block !important;flex:0 0 auto !important;width:100% !important;box-sizing:border-box !important;margin:0 !important;padding:8px 6px 6px !important;text-align:center !important;z-index:auto !important;transform:none !important;text-wrap:balance;line-height:1.45 !important;height:auto !important;overflow:visible !important;min-height:calc(var(--syn-card-title,12px)*2.9 + 14px) !important}'+
     '.catalog-grid .product-card>.card-hero-image-stage{flex:0 0 auto !important;margin-top:0 !important}'+
     '.card-title,.synergy-contact-card,#quickCartDrawer .drawer-item-name,.inv-table td,.inv-totals-box{user-select:text !important;-webkit-user-select:text !important;-webkit-touch-callout:default !important}';
   (document.head||document.documentElement).appendChild(st);
