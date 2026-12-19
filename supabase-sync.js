@@ -10981,7 +10981,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v192';
+      window.__synergyBuild = 'synergy-sw-v193';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14379,3 +14379,45 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
     } catch (_) {}
   } catch (_) {}
 })();
+
+/* v193 cart single source across windows + flush on hide.
+   Storage event never fires in the writing window, so no loop.
+   Pagehide writes the same shape saveOrders() debounces by 40ms,
+   so the last tap survives tab discard on weak phones. */
+(function(){try{
+  if(window.__synergyCartSync)return;window.__synergyCartSync=true;
+  var KEY='synergy_piece_orders_v10';
+  function flush(){
+    try{
+      if(typeof currentProducts==='undefined'||!Array.isArray(currentProducts))return;
+      var toSave=currentProducts.filter(function(p){return p&&(p.orderedQty>0||p.orderUnitMode);})
+        .map(function(p){return{id:p.id,orderedQty:p.orderedQty||0,flavorQuantities:p.flavorQuantities,selectedFlavor:p.selectedFlavor,orderUnitMode:p.orderUnitMode};});
+      localStorage.setItem(KEY,JSON.stringify(toSave));
+    }catch(_){}
+  }
+  window.addEventListener('pagehide',flush);
+  document.addEventListener('visibilitychange',function(){if(document.hidden)flush();});
+  window.addEventListener('storage',function(e){
+    try{
+      if(!e||e.key!==KEY)return;
+      if(typeof currentProducts==='undefined'||!Array.isArray(currentProducts))return;
+      var list=JSON.parse(e.newValue||'[]');
+      if(!Array.isArray(list))return;
+      var byId={};
+      list.forEach(function(it){if(it)byId[String(it.id)]=it;});
+      currentProducts.forEach(function(p){
+        if(!p)return;
+        var it=byId[String(p.id)];
+        if(typeof isCustomerMode!=='undefined'&&isCustomerMode&&p.isHidden){
+          p.orderedQty=0;p.flavorQuantities={};return;
+        }
+        p.orderedQty=it?(it.orderedQty||0):0;
+        p.flavorQuantities=it&&it.flavorQuantities?it.flavorQuantities:{};
+        if(it&&it.selectedFlavor&&p.flavors&&p.flavors.indexOf(it.selectedFlavor)!==-1)p.selectedFlavor=it.selectedFlavor;
+        if(it&&(it.orderUnitMode==='box'||it.orderUnitMode==='piece'))p.orderUnitMode=it.orderUnitMode;
+      });
+      if(typeof renderCatalog==='function')renderCatalog();
+      if(typeof updateHubTotals==='function')updateHubTotals();
+    }catch(_){}
+  });
+}catch(_){}})();
