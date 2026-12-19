@@ -10677,7 +10677,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v154';
+      window.__synergyBuild = 'synergy-sw-v155';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14534,3 +14534,11 @@ if(window.__synergyCaptureOrder)window.__synergyCaptureOrder();
 b.textContent='انحفظ ✓';setTimeout(function(){b.textContent='حفظ بس';},2500);});
 document.body.appendChild(b);}
 ensure();setInterval(ensure,1500);}catch(_){}})();
+/* v155 broken image auto-retry */
+(function(){try{if(window.__synergyImgFix)return;window.__synergyImgFix=true;
+function fix(img){if(img.dataset.synergyFixed)return;img.dataset.synergyFixed='1';
+img.addEventListener('error',function(){var n=+(img.dataset.retry||0);
+if(n<3){img.dataset.retry=n+1;var src=img.src.split('?')[0];
+setTimeout(function(){img.src=src+'?r='+Date.now();},600*(n+1));}});}
+function scan(){document.querySelectorAll('.product-card img').forEach(fix);}
+scan();setInterval(scan,2000);}catch(_){}})();
