@@ -18,12 +18,13 @@
 //   update button. Catalog DATA still syncs live without reload.
 (function () {
   'use strict';
+  try{['https://bxnthcgjqmfsbclgnohc.supabase.co','https://fonts.googleapis.com','https://fonts.gstatic.com'].forEach(function(h){var l=document.createElement('link');l.rel='preconnect';l.href=h;l.crossOrigin='anonymous';document.head.appendChild(l);});}catch(e){}
   if (window.__synergyCloudCatalogPromise) return;
 
   /* MUST match VERSION in sw.js, bump both together. A stale BUILD
      here makes every new session reload once (owner 2026-12-16:
      «عم يطول الموقع ليفتح» — BUILD was v13 vs deployed v33). */
-  var BUILD = 'synergy-sw-v177';
+  var BUILD = 'synergy-sw-v178';
   window.__synergyBuild = BUILD;
 
   /* v71: never hang silently. Capture any JS error and show it
