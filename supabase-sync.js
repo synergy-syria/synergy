@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v136';
+      window.__synergyBuild = 'synergy-sw-v137';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14506,7 +14506,7 @@
     var st = document.createElement('style');
     st.textContent =
       '#synergyRepeatOrder{display:none !important}' +
-      '.card-hero-image-stage{height:320px !important;max-height:320px !important;min-height:320px !important;transition:none !important;overflow:hidden}' +
+      '.card-hero-image-stage{transition:none !important;overflow:hidden}' +
       '.product-hero-img{transition:none !important;animation:none !important;width:100% !important;height:100% !important;object-fit:contain !important}' +
       '.price-badge-block{display:grid !important;grid-template-columns:1fr 1fr !important;gap:8px !important;padding:8px 10px !important;border-radius:12px !important;background:rgba(5,150,105,.08) !important;border:1.5px solid rgba(5,150,105,.28) !important;align-items:stretch !important}' +
       '.price-col-unit,.price-col-box{display:flex !important;flex-direction:column !important;justify-content:center !important;align-items:center !important;text-align:center !important;padding:8px 6px !important;min-height:64px;border-radius:9px !important}' +
@@ -14557,7 +14557,7 @@
           t.style.setProperty('font-size', c.title + 'px', 'important');
         }
         var img = card.querySelector('.card-hero-image-stage');
-        if (img) {
+        if (img && window.innerWidth > 1200) {
           img.style.setProperty('height', c.image + 'px', 'important');
           img.style.setProperty('max-height', c.image + 'px', 'important');
           img.style.setProperty('min-height', c.image + 'px', 'important');
