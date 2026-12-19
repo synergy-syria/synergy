@@ -31,7 +31,7 @@
   /* MUST match VERSION in sw.js, bump both together. A stale BUILD
      here makes every new session reload once (owner 2026-12-16:
      «عم يطول الموقع ليفتح» — BUILD was v13 vs deployed v33). */
-  var BUILD = 'synergy-sw-v196';
+  var BUILD = 'synergy-sw-v197';
   window.__synergyBuild = BUILD;
 
   /* v71: never hang silently. Capture any JS error and show it
@@ -244,6 +244,26 @@
       }
     } catch (_) {}
     window.__synergyThemeChoice = themeChoice;
+    if (themeChoice === 'light') {
+      /* v197: light choice must actually apply next open — the
+         shell body ships with dark-theme hardcoded, so remove it
+         as soon as body exists, with a light background from the
+         first frame (no dark flash). Dark default untouched. */
+      var ls = document.createElement('style');
+      ls.id = 'synergyLightChoiceStyle';
+      ls.textContent = 'html{background:#f8fafc}html body{background:#f8fafc}';
+      (document.head || document.documentElement).appendChild(ls);
+      var applyLight = function () {
+        try {
+          if (window.__synergyThemeChoice === 'light' && document.body) {
+            document.body.classList.remove('dark-theme');
+          }
+        } catch (_) {}
+      };
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', applyLight);
+      } else { applyLight(); }
+    }
     if (themeChoice !== 'light') {
       document.documentElement.classList.add('synergy-dark-default');
       var ds = document.createElement('style');
@@ -521,7 +541,15 @@
           return cached;
         }
         return fetchFull();
-      }).catch(function () { return fetchFull(); })
+      }).catch(function () {
+        /* v197: stamp check failed (weak net/server error) but the
+           cached catalog is already shown — do NOT fire a full
+           download at the same failing server. Record the cached
+           stamp so instant-sync compares correctly and fetches the
+           full catalog only if it actually changed. */
+        window.__synergyCloudCatalogFreshStamp = cachedStamp;
+        return cached;
+      })
     : fetchFull();
 
   function after(ms, value) {
