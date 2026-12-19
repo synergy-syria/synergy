@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v139';
+      window.__synergyBuild = 'synergy-sw-v140';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14547,6 +14547,16 @@
         });
         wrap.appendChild(val); wrap.appendChild(input); panel.appendChild(wrap);
       });
+      var copy = document.createElement('button');
+      copy.textContent = 'انسخ القيم وابعتها للعبد';
+      copy.style.cssText = 'margin-top:10px;padding:10px 13px;border-radius:11px;border:0;background:#ff7828;color:#fff;font:inherit;font-weight:800;cursor:pointer;width:100%';
+      copy.addEventListener('click', function () {
+        var txt = 'قيم البطاقة: عنوان ' + c.title + '، صورة ' + c.image +
+          '، تعبئة ' + c.pack + '، سعر ' + c.price + '، إضافة ' + c.add;
+        if (navigator.clipboard) navigator.clipboard.writeText(txt);
+        copy.textContent = 'اننسخت، ابعتها هون';
+      });
+      panel.appendChild(copy);
       return panel;
     }
     function apply(c) {
