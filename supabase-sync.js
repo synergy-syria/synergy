@@ -751,7 +751,6 @@
           body.dark-theme .price-syp-val,body.dark-theme .box-syp-val{color:#cbd5e1 !important}
           body:not(.dark-theme) .price-syp-val,body:not(.dark-theme) .box-syp-val{color:#334155 !important}
           body.customer-mode .price-col-unit,body.customer-mode .price-col-box{min-height:58px;border-radius:10px}
-          body.customer-mode .price-col-unit::after,body.customer-mode .price-col-box::after{content:'+ اضغط للإضافة';display:block;margin-top:3px;font-size:0.6rem;font-weight:800;line-height:1.2;color:#ff7828;text-align:center}
           body.customer-mode .price-col-unit.active-unit-col,body.customer-mode .price-col-box.active-unit-col{box-shadow:inset 0 0 0 2px rgba(16,185,129,0.75),0 2px 10px rgba(16,185,129,0.18) !important}
           body.customer-mode .price-col-unit.active-unit-col::after,body.customer-mode .price-col-box.active-unit-col::after{content:'✓ مختار';color:#10b981}
           body.customer-mode .customer-welcome-strip{margin:10px 10px 4px;padding:11px 14px;font-size:0.84rem}
@@ -10946,7 +10945,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v189';
+      window.__synergyBuild = 'synergy-sw-v190';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14048,7 +14047,7 @@
       'body.dark-theme .product-card .card-title{color:#e2e8f0 !important}' +
       '.product-card .box-syp-val,.product-card .price-col-unit .price-syp-val{display:none !important}' +
       '.card-hero-image-stage{position:relative !important}' +
-      '.synergy-syp-badge{position:absolute;top:8px;inset-inline-start:8px;z-index:5;background:rgba(15,23,42,.85);color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;pointer-events:none}' +
+      '.synergy-syp-badge{position:absolute;top:8px;inset-inline-start:8px;z-index:5;background:linear-gradient(135deg,#f59e0b,#f97316);color:#fff;font-size:11px;font-weight:900;padding:3px 8px;border:1.5px solid rgba(255,255,255,.95);border-radius:999px;box-shadow:0 0 0 2px rgba(249,115,22,.35),0 0 14px 3px rgba(245,158,11,.75),0 2px 8px rgba(0,0,0,.35);text-shadow:0 1px 2px rgba(0,0,0,.45);pointer-events:none}' +
       '.card-hero-image-stage{transition:none !important;overflow:hidden;height:258px !important;max-height:258px !important;min-height:258px !important;aspect-ratio:auto !important}' +
       '.product-hero-img{transition:none !important;animation:none !important;width:100% !important;height:100% !important;object-fit:contain !important}' +
       '.price-badge-block{display:grid !important;grid-template-columns:1fr 1fr !important;gap:8px !important;padding:8px 10px !important;border-radius:12px !important;background:rgba(5,150,105,.08) !important;border:1.5px solid rgba(5,150,105,.28) !important;align-items:stretch !important}' +
