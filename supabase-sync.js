@@ -2206,6 +2206,27 @@
         window.localStorage.removeItem(PUBLISH_PENDING_KEY);
       } catch (_) {}
     }
+    async function publishWithAuthRecovery(report, options) {
+      /* v210 root: publish was the only authenticated write with
+         no expired-token recovery, so a stale access token made
+         every auto-publish fail silently and edits never reached
+         the cloud. Refresh first when expired; on failure refresh
+         once and retry once. */
+      const expMs = repSession && Number(repSession.expires_at) > 0
+        ? Number(repSession.expires_at) * 1000 : 0;
+      if (expMs && expMs < Date.now() + 60000) {
+        await refreshRepSessionOnce();
+      }
+      let ok = await publishCatalogFromPage(report, options);
+      if (!ok && repVerified && repSession &&
+          Date.now() >= repAuthRetryAfter) {
+        const refreshed = await refreshRepSessionOnce();
+        if (refreshed.ok) {
+          ok = await publishCatalogFromPage(report, options);
+        }
+      }
+      return ok;
+    }
     function scheduleAutoPublish() {
       if (!repLoggedIn() || !repModeActive) return false;
       const snap = catalogSnapshot();
@@ -2268,7 +2289,7 @@
       repToast('⏳ جاري نشر التعديلات…');
       let ok = false;
       try {
-        ok = await publishCatalogFromPage(
+        ok = await publishWithAuthRecovery(
           message => repStatus(message), { skipConfirm: true });
       } catch (_) { ok = false; }
       autoPublishInFlight = false;
@@ -2285,6 +2306,11 @@
         }
       } else {
         writePublishPending(snap.hash);
+        if (autoPublishTimer) clearTimeout(autoPublishTimer);
+        autoPublishTimer = setTimeout(() => {
+          autoPublishTimer = null;
+          runAutoPublish(true);
+        }, 30000);
         repStatus('⚠️ ما اننشرت التعديلات — بتنعاد المحاولة بس ' +
           'يرجع النت، أو كبس «نشر التعديلات» يدوياً.', true);
         repToast('⚠️ ما اننشرت، كبس نشر التعديلات');
@@ -5614,14 +5640,13 @@
           btn.disabled = true;
           const snap = catalogSnapshot();
           try {
-            const ok = await publishCatalogFromPage(
+            const ok = await publishWithAuthRecovery(
               message => repStatus(message));
             if (ok && snap) {
               baselineCatalogText = snap.text;
-              const pending = readPublishPending();
-              if (pending && pending.hash === snap.hash) {
-                clearPublishPending();
-              }
+              /* Cloud now equals this device: any pending flag is
+                 resolved, even if its hash was from an older edit. */
+              clearPublishPending();
             }
           } finally {
             btn.disabled = false;
@@ -10659,6 +10684,14 @@
     function applyProducts(products) {
       if (!Array.isArray(products) || !products.length) return false;
       if (repEditing()) return false;
+      /* v210 root: an unpublished rep edit on this device is the
+         single source until it reaches the cloud. Applying the
+         cloud copy over it silently reverted owner edits (Bictol
+         5 -> 6) whenever auto-publish had not landed yet. */
+      try {
+        if (window.localStorage.getItem(
+            'synergy_rep_publish_pending_v1')) return false;
+      } catch (_) {}
       /* داريلو hidden by owner 2026-12-17; cloud flag still false
          (his admin hide was overwritten by the old force-visible
          normalization), so normalize to hidden on every device:
@@ -10845,7 +10878,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v209';
+      window.__synergyBuild = 'synergy-sw-v210';
     }
   } catch (_) { /* never break the storefront */ }
 })();
