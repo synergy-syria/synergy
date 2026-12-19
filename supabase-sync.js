@@ -10677,7 +10677,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v153';
+      window.__synergyBuild = 'synergy-sw-v154';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14522,6 +14522,10 @@ var b=document.createElement('button');b.id='synergySaveOnlyBtn';
 b.textContent='حفظ بس';
 b.style.cssText='position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 76px);inset-inline-end:12px;z-index:97;padding:10px 16px;border-radius:999px;border:1.5px solid #16a34a;background:#fff;color:#14532d;font:inherit;font-weight:900;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.25)';
 b.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();
+var nameEl=document.getElementById('currentOrderNameInput');
+var nm=nameEl?nameEl.value.trim():'';
+if(!nm){nm=(prompt('اسم المحل؟')||'').trim();if(!nm)return;
+if(nameEl){nameEl.value=nm;nameEl.dispatchEvent(new Event('input',{bubbles:true}));}}
 try{var snap={at:new Date().toISOString(),
 name:(localStorage.getItem('synergy_customer_name')||''),
 cart:localStorage.getItem('synergy_cart')||localStorage.getItem('cart')||''};
