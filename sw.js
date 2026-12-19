@@ -23,7 +23,7 @@
    The image cache name is FIXED (not derived from VERSION) so
    downloaded product images survive every shell update and are
    never re-downloaded (owner: «مابدي اضل تحمل الصور من جديد»). */
-const VERSION = 'synergy-sw-v184';
+const VERSION = 'synergy-sw-v185';
 const SHELL_CACHE = VERSION + '-shell';
 const IMAGE_CACHE = 'synergy-sw-v1-images';
 const SHELL_URLS = [
@@ -210,7 +210,11 @@ async function imageCacheFirst(request, event) {
        background when the stored copy is over a week old, so a
        replaced product photo eventually updates. */
     const storedAt = Date.parse(cached.headers.get('date') || '');
-    if (storedAt && Date.now() - storedAt > IMAGE_REFRESH_AGE_MS) {
+    /* v185: content-hash filenames never change in place. */
+    const hashNamed = /\/assets\/images\/[a-f0-9]{16,}\./i
+      .test(new URL(request.url).pathname);
+    if (!hashNamed && storedAt &&
+        Date.now() - storedAt > IMAGE_REFRESH_AGE_MS) {
       const refresh = fetch(request)
         .then(response => {
           if (response && (response.ok || response.type === 'opaque')) {

@@ -959,12 +959,14 @@
         } catch (_) {}
       };
       let imageObserver = null;
+      const observedImgs = new Set();
       if ('IntersectionObserver' in window) {
         imageObserver = new IntersectionObserver(entries => {
           entries.forEach(entry => {
             if (entry.isIntersecting) {
               loadImage(entry.target);
               imageObserver.unobserve(entry.target);
+              observedImgs.delete(entry.target);
             }
           });
         }, { rootMargin: '900px 0px' });
@@ -987,6 +989,13 @@
       };
       const scanImages = (addedRoots) => {
         if (!grid) return;
+        /* v185: release detached card images. */
+        if (imageObserver) observedImgs.forEach(img => {
+          if (!img.isConnected) {
+            imageObserver.unobserve(img);
+            observedImgs.delete(img);
+          }
+        });
         const roots = (addedRoots && addedRoots.length)
           ? addedRoots : [grid];
         collectIn(roots,'input.input-qty-box:not([aria-label])').forEach(el=>el.setAttribute('aria-label','الكمية'));
@@ -1005,6 +1014,7 @@
           }
           if (imageObserver && img.dataset.src && !img._loadedLazy) {
             imageObserver.observe(img);
+            observedImgs.add(img);
           }
         });
       };
@@ -5892,9 +5902,22 @@
       }
       /* Ask the browser to keep our caches (downloaded images)
          instead of evicting them under storage pressure. */
-      if (navigator.storage && navigator.storage.persist) {
-        navigator.storage.persist().catch(() => {});
-      }
+      try {
+        var standalone = window.matchMedia &&
+          window.matchMedia('(display-mode: standalone)').matches;
+        var rep = document.body &&
+          !document.body.classList.contains('customer-mode');
+        if ((standalone || rep) && navigator.storage &&
+            navigator.storage.persist) {
+          var ask = () => navigator.storage.persist()
+            .catch(() => {});
+          if (navigator.storage.persisted) {
+            navigator.storage.persisted().then(done => {
+              if (!done) ask();
+            }).catch(() => {});
+          } else ask();
+        }
+      } catch (_) {}
     } catch (_) {}
 
     function toast(message) {
@@ -6330,7 +6353,9 @@
     function updateChip() {
       if (!chip) return;
       const show = !!deferredPrompt && !isStandalone() &&
-        !isDismissed() && !store.get(INSTALLED_KEY);
+        !isDismissed() && !store.get(INSTALLED_KEY) &&
+        !(document.body &&
+          document.body.classList.contains('customer-mode'));
       chip.style.display = show ? 'inline-flex' : 'none';
     }
     function updateRepButton() {
@@ -7678,10 +7703,7 @@
             try {
               const grid = document.getElementById('productsGrid');
               if (!grid) return;
-              const controls =
-                document.getElementById('topControlsSection');
-              const offset = 64 + (controls
-                ? controls.getBoundingClientRect().height : 0);
+              const offset = 64;
               const target = Math.max(0,
                 grid.getBoundingClientRect().top +
                 (window.scrollY || 0) - offset - 4);
@@ -10779,10 +10801,21 @@
       } catch (_) {}
       return true;
     }
+    function timeoutSignal(ms) {
+      try {
+        if (!window.AbortController) return undefined;
+        var c = new AbortController();
+        setTimeout(function () {
+          try { c.abort(); } catch (_) {}
+        }, ms);
+        return c.signal;
+      } catch (_) { return undefined; }
+    }
     function fetchPayload() {
       return fetch(SB_URL +
         '/rest/v1/catalog_state?select=payload,updated_at&id=eq.main',
-        { method: 'GET', headers: headers(), cache: 'no-store' })
+        { method: 'GET', headers: headers(), cache: 'no-store',
+          signal: timeoutSignal(20000) })
         .then(function (r) {
           if (!r.ok) throw new Error('HTTP ' + r.status);
           return r.json();
@@ -10802,7 +10835,8 @@
       checking = true;
       fetch(SB_URL +
         '/rest/v1/catalog_state?select=updated_at&id=eq.main',
-        { method: 'GET', headers: headers(), cache: 'no-store' })
+        { method: 'GET', headers: headers(), cache: 'no-store',
+          signal: timeoutSignal(8000) })
         .then(function (r) {
           if (!r.ok) throw new Error('HTTP ' + r.status);
           return r.json();
@@ -10891,7 +10925,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v184';
+      window.__synergyBuild = 'synergy-sw-v185';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14157,7 +14191,7 @@ if(n<3){img.dataset.retry=n+1;var src=img.src.split('?')[0];
 setTimeout(function(){img.src=src+'?r='+Date.now();},600*(n+1));}});}
 document.addEventListener('error',function(e){var i=e.target;if(i&&i.tagName==='IMG'&&i.closest&&i.closest('.product-card')){var n=+(i.dataset.retry||0);if(n<3){i.dataset.retry=n+1;var src=i.src.split('?')[0];setTimeout(function(){i.src=src+'?r='+Date.now();},600*(n+1));}}},true);}catch(_){}})();
 /* v156 keep images on device */
-(function(){try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(_){}})();
+/* v185: persist request consolidated above. */
 /* v157 precache all product images for offline */
 (function(){try{if(window.__synergyPrecache)return;window.__synergyPrecache=true;
 var seen={};function run(){if(!navigator.onLine)return;

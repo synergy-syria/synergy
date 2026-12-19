@@ -31,7 +31,7 @@
   /* MUST match VERSION in sw.js, bump both together. A stale BUILD
      here makes every new session reload once (owner 2026-12-16:
      «عم يطول الموقع ليفتح» — BUILD was v13 vs deployed v33). */
-  var BUILD = 'synergy-sw-v184';
+  var BUILD = 'synergy-sw-v185';
   window.__synergyBuild = BUILD;
 
   /* v71: never hang silently. Capture any JS error and show it
@@ -367,13 +367,31 @@
         // which are by far the largest part of the payload.
         try {
           var slim = pending.map(function (p) {
-            if (p && typeof p.image === 'string' && p.image.indexOf('data:') === 0) {
-              var copy = {};
-              for (var k in p) copy[k] = p[k];
-              copy.image = '';
-              return copy;
+            if (!p) return p;
+            var copy = null;
+            for (var k in p) {
+              var v = p[k];
+              var isData = typeof v === 'string' &&
+                v.indexOf('data:') === 0;
+              var arrData = Array.isArray(v) && v.some(
+                function (x) {
+                  return typeof x === 'string' &&
+                    x.indexOf('data:') === 0;
+                });
+              if (isData || arrData) {
+                if (!copy) {
+                  copy = {};
+                  for (var k2 in p) copy[k2] = p[k2];
+                }
+                copy[k] = Array.isArray(v)
+                  ? v.map(function (x) {
+                      return (typeof x === 'string' &&
+                        x.indexOf('data:') === 0) ? '' : x;
+                    })
+                  : '';
+              }
             }
-            return p;
+            return copy || p;
           });
           var slimJson = JSON.stringify(slim);
           if (slimJson === cachedProductsJson) return;
