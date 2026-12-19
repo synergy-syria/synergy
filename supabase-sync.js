@@ -792,7 +792,7 @@
             #mainCartFloatingBar .cart-syp-total{font-size:0.74rem !important}
           }
           /* --- smaller text, price stays biggest (2026-12-14.24) --- */
-          .card-title{font-size:var(--synergy-name-size,0.86rem) !important;line-height:1.35 !important}
+          .card-title{font-size:var(--syn-card-title,12px)!important;line-height:1.35 !important}
           .card-pack,.card-pack-badge{font-size:0.7rem !important;line-height:1.35 !important}
           .brand-title{font-size:1.02rem !important}
           .brand-subtitle{font-size:0.7rem !important}
@@ -808,7 +808,7 @@
           .catalog-grid:not(.xl-feed-view):not(.list-view) .price-syp-val,
           .catalog-grid:not(.xl-feed-view):not(.list-view) .box-syp-val{font-size:0.98rem !important;font-weight:900 !important;line-height:1.2 !important}
           @media (max-width:640px){
-            .card-title{font-size:calc(var(--synergy-name-size,0.86rem) - 0.02rem) !important}
+            .card-title{font-size:var(--syn-card-title,12px)!important}
             .catalog-grid:not(.xl-feed-view):not(.list-view) .price-usd-val,
             .catalog-grid:not(.xl-feed-view):not(.list-view) .box-usd-val{font-size:1.16rem !important}
             .catalog-grid:not(.xl-feed-view):not(.list-view) .price-syp-val,
@@ -10907,7 +10907,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v203';
+      window.__synergyBuild = 'synergy-sw-v204';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -12908,7 +12908,7 @@
         'html body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage .product-hero-img{height:100% !important;width:100% !important;object-fit:contain !important}' +
         'html body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-title,' +
         'html body.card-size-custom .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-title' +
-        '{font-size:.95rem !important;line-height:1.35 !important}}',
+        '{font-size:var(--syn-card-title,12px)!important;line-height:1.35 !important}}',
         /* v55 owner «قلنالك 2 وكبار»: photo device is tablet-width and still
            showed 3/row because v52-v54 guard was phone-only (<=640) while the
            older tablet guard forces 3 cols 641-899 / 4 cols 900-1400.
@@ -12922,7 +12922,7 @@
         'html body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage .product-hero-img{height:100% !important;width:100% !important;object-fit:contain !important}' +
         'html body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-title,' +
         'html body.card-size-custom .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-title' +
-        '{font-size:1.05rem !important;line-height:1.35 !important}}'
+        '{font-size:var(--syn-card-title,12px)!important;line-height:1.35 !important}}'
       ].join('\n');
       (document.head || document.documentElement).appendChild(st);
     }
@@ -14025,7 +14025,7 @@
          with no inline styles, and the signature-gated apply()
          never re-ran (same card count/cfg), so sizes fell back
          to defaults. Variables inherit into every new card. */
-      '.product-card .card-title{font-size:var(--syn-card-title,12px) !important}' +
+      '.product-card .card-title{font-size:var(--syn-card-title,12px)!important}' +
       /* v201: balanced-title sizing lives in the v196 title rule
          below (single source). v200 put a fixed height+overflow
          here that ignored that rule's 8px+6px padding, so the
