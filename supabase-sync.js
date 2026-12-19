@@ -10898,7 +10898,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v197';
+      window.__synergyBuild = 'synergy-sw-v198';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14000,7 +14000,10 @@
       'body.dark-theme .product-card .card-title{color:#e2e8f0 !important}' +
       '.product-card .box-syp-val,.product-card .price-col-unit .price-syp-val{display:none !important}' +
       '.card-hero-image-stage{position:relative !important}' +
-      '.synergy-syp-badge{position:absolute;top:8px;inset-inline-start:8px;z-index:5;background:rgba(15,23,42,.88);color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border:1px solid rgba(255,255,255,.85);border-radius:999px;box-shadow:0 0 8px rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.3);pointer-events:none}' +
+      /* v198 glass strip (owner approved): translucent dark strip
+         at image bottom, white bold price, small ل.س, no animation. */
+      '.synergy-syp-badge{position:absolute;left:0;right:0;bottom:0;z-index:5;display:flex;align-items:baseline;justify-content:center;gap:4px;background:rgba(15,23,42,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;font-size:14px;font-weight:900;line-height:1.3;padding:4px 8px;border-top:1px solid rgba(255,255,255,.35);pointer-events:none;font-variant-numeric:tabular-nums}' +
+      '.synergy-syp-badge small{font-size:10px;font-weight:700;opacity:.85}' +
       '.card-hero-image-stage{transition:none !important;overflow:hidden;height:258px !important;max-height:258px !important;min-height:258px !important;aspect-ratio:auto !important}' +
       '.product-hero-img{transition:none !important;animation:none !important;width:100% !important;height:100% !important;object-fit:contain !important}' +
       '.price-badge-block{display:grid !important;grid-template-columns:1fr 1fr !important;gap:8px !important;padding:8px 10px !important;border-radius:12px !important;background:rgba(5,150,105,.08) !important;border:1.5px solid rgba(5,150,105,.28) !important;align-items:stretch !important}' +
@@ -14079,7 +14082,16 @@
         if (img && syp && syp.textContent.trim()) {
           var badge = img.querySelector('.synergy-syp-badge');
           if (!badge) { badge = document.createElement('span'); badge.className = 'synergy-syp-badge'; img.appendChild(badge); }
-          if (badge.textContent !== syp.textContent.trim()) badge.textContent = syp.textContent.trim();
+          var _t = syp.textContent.trim();
+          if (badge.dataset.v !== _t) {
+            badge.dataset.v = _t;
+            var _m = _t.match(/^([\d.,]+)\s*(.*)$/);
+            badge.innerHTML = '';
+            badge.appendChild(document.createTextNode(_m ? _m[1] : _t));
+            var _s = document.createElement('small');
+            _s.textContent = (_m && _m[2]) ? _m[2] : 'ل.س';
+            badge.appendChild(_s);
+          }
         }
       });
     }
