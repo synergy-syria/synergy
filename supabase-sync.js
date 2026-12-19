@@ -10677,7 +10677,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v157';
+      window.__synergyBuild = 'synergy-sw-v158';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14552,3 +14552,12 @@ var s=i.currentSrc||i.src;if(s&&s.indexOf('data:')!==0)srcs[s]=1;});
 Object.keys(srcs).forEach(function(s,i){setTimeout(function(){
 fetch(s).catch(function(){});},i*120);});}
 setTimeout(run,4000);setInterval(run,60000);}catch(_){}})();
+/* v158 good image never replaced */
+(function(){try{if(window.__synergyKeepImg)return;window.__synergyKeepImg=true;
+function guard(img){if(img.dataset.synergyKeep)return;img.dataset.synergyKeep='1';
+var desc=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');
+Object.defineProperty(img,'src',{get:function(){return desc.get.call(this);},
+set:function(v){if(this.complete&&this.naturalWidth>0&&
+String(v).indexOf('blob:')===0)return;desc.set.call(this,v);}});}
+function scan(){document.querySelectorAll('.product-card img').forEach(guard);}
+scan();setInterval(scan,1000);}catch(_){}})();
