@@ -10898,7 +10898,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v198';
+      window.__synergyBuild = 'synergy-sw-v199';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14000,10 +14000,10 @@
       'body.dark-theme .product-card .card-title{color:#e2e8f0 !important}' +
       '.product-card .box-syp-val,.product-card .price-col-unit .price-syp-val{display:none !important}' +
       '.card-hero-image-stage{position:relative !important}' +
-      /* v198 glass strip (owner approved): translucent dark strip
-         at image bottom, white bold price, small ل.س, no animation. */
-      '.synergy-syp-badge{position:absolute;left:0;right:0;bottom:0;z-index:5;display:flex;align-items:baseline;justify-content:center;gap:4px;background:rgba(15,23,42,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;font-size:14px;font-weight:900;line-height:1.3;padding:4px 8px;border-top:1px solid rgba(255,255,255,.35);pointer-events:none;font-variant-numeric:tabular-nums}' +
-      '.synergy-syp-badge small{font-size:10px;font-weight:700;opacity:.85}' +
+      /* v199 owner preferred previous badge: calm pill on image,
+         soft background, light border, static soft glow. */
+      '.synergy-syp-badge{position:absolute;top:8px;inset-inline-start:8px;z-index:5;display:inline-flex;align-items:baseline;gap:3px;background:rgba(255,255,255,.9);color:#1e293b;font-size:13px;font-weight:900;line-height:1.3;padding:3px 9px;border:1px solid rgba(148,163,184,.55);border-radius:999px;box-shadow:0 2px 10px rgba(15,23,42,.18);pointer-events:none;font-variant-numeric:tabular-nums}' +
+      '.synergy-syp-badge small{font-size:9px;font-weight:700;opacity:.75}' +
       '.card-hero-image-stage{transition:none !important;overflow:hidden;height:258px !important;max-height:258px !important;min-height:258px !important;aspect-ratio:auto !important}' +
       '.product-hero-img{transition:none !important;animation:none !important;width:100% !important;height:100% !important;object-fit:contain !important}' +
       '.price-badge-block{display:grid !important;grid-template-columns:1fr 1fr !important;gap:8px !important;padding:8px 10px !important;border-radius:12px !important;background:rgba(5,150,105,.08) !important;border:1.5px solid rgba(5,150,105,.28) !important;align-items:stretch !important}' +
