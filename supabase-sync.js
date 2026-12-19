@@ -2315,54 +2315,6 @@
           }
         } catch (_) { /* page without the function: manual publish */ }
       }
-      /* Company order lives only in localStorage in the page, so a
-         manual publish never conveyed it to customers either.
-         Translate it into product sortOrder (preserving the order
-         inside each company), then let the save hook auto-publish. */
-      if (!companyOrderHookInstalled) {
-        try {
-          const original = (typeof applyCustomCompanyOrder === 'function')
-            ? applyCustomCompanyOrder : null;
-          if (original && original.__synergyAutoPublishHook) {
-            companyOrderHookInstalled = true;
-          } else if (original) {
-            const wrapper = function (...args) {
-              const result = original.apply(this, args);
-              try {
-                if (repVerified && repModeActive &&
-                    typeof currentProducts !== 'undefined' &&
-                    Array.isArray(currentProducts)) {
-                  const order = JSON.parse(window.localStorage
-                    .getItem('synergy_custom_company_order_v1') || '[]');
-                  if (Array.isArray(order) && order.length) {
-                    const rank = brand => {
-                      const i = order.indexOf(brand || 'عام');
-                      return i === -1 ? 999 : i;
-                    };
-                    const pos = new Map(
-                      currentProducts.map((p, i) => [p, i]));
-                    const key = p => (typeof p.sortOrder === 'number'
-                      ? p.sortOrder : 1e6 + pos.get(p));
-                    [...currentProducts]
-                      .sort((a, b) =>
-                        (rank(a.brand || a.category) -
-                         rank(b.brand || b.category)) ||
-                        (key(a) - key(b)))
-                      .forEach((p, i) => { p.sortOrder = i; });
-                    if (typeof saveProductsList === 'function') {
-                      saveProductsList();
-                    }
-                  }
-                }
-              } catch (_) {}
-              return result;
-            };
-            wrapper.__synergyAutoPublishHook = true;
-            applyCustomCompanyOrder = wrapper;
-            companyOrderHookInstalled = true;
-          }
-        } catch (_) {}
-      }
       return catalogHookInstalled;
     }
 
@@ -10677,7 +10629,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v167';
+      window.__synergyBuild = 'synergy-sw-v168';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13122,13 +13074,7 @@
       'body.customer-mode .product-card.synergy-clarity-empty .synergy-add-big{display:block}',
       'body.customer-mode .product-card.synergy-clarity-empty .stepper-bar{display:none !important}',
       '#synergyAddedToast{position:fixed;top:calc(env(safe-area-inset-top,0px) + 70px);inset-inline-start:50%;transform:translateX(50%) translateY(-8px);z-index:10004;background:#16a34a;color:#fff;font-weight:900;font-size:1rem;padding:10px 22px;border-radius:999px;box-shadow:0 10px 28px rgba(22,163,74,.5);opacity:0;pointer-events:none;transition:opacity .22s ease,transform .22s ease;direction:rtl;white-space:nowrap}',
-      '#synergyAddedToast.show{opacity:1;transform:translateX(50%) translateY(0)}',
-      '#synergyCartBarV65{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);inset-inline:12px;z-index:96;border:1.5px solid #22c55e;border-radius:16px;background:#14532d;color:#fff;font:inherit;font-weight:900;font-size:1.05rem;padding:15px 14px;text-align:center;cursor:pointer;touch-action:manipulation;box-shadow:0 12px 32px rgba(0,0,0,.45);display:none;direction:rtl}',
-      '#synergyCartBarV65:active{transform:scale(.99)}',
-      'body.customer-mode.synergy-clarity-has-items #synergyCartBarV65{display:block}',
-      '',
-      'body.synergy-overlay-open #synergyCartBarV65{opacity:0 !important;pointer-events:none !important}',
-      '#synergyOrderGuideV65{margin:10px 12px 4px;background:#172554;border:1.5px solid #3b82f6;border-radius:14px;padding:12px 14px;font-size:.95rem;line-height:1.9;color:#dbeafe;direction:rtl;position:relative}',
+      '#synergyAddedToast.show{opacity:1;transform:translateX(50%) translateY(0)}',      '#synergyOrderGuideV65{margin:10px 12px 4px;background:#172554;border:1.5px solid #3b82f6;border-radius:14px;padding:12px 14px;font-size:.95rem;line-height:1.9;color:#dbeafe;direction:rtl;position:relative}',
       '#synergyOrderGuideV65 b{color:#fff}',
       '#synergyOrderGuideV65 .synergy-guide-close{position:absolute;top:6px;inset-inline-end:8px;background:none;border:0;color:#93c5fd;font-size:1.15rem;font-weight:900;cursor:pointer;padding:6px 10px;touch-action:manipulation}',
       'body:not(.customer-mode) #synergyOrderGuideV65{display:none !important}'
@@ -13170,36 +13116,6 @@
       toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 1600);
     }
 
-    var bar = null;
-    function ensureBar() {
-      if (bar && document.body.contains(bar)) return bar;
-      bar = document.createElement('button');
-      bar.type = 'button';
-      bar.id = 'synergyCartBarV65';
-      bar.setAttribute('aria-label', 'ابعت الطلب واتساب');
-      bar.addEventListener('click', function () {
-        try {
-          if (typeof openQuickCartDrawer === 'function') openQuickCartDrawer();
-        } catch (_) {}
-      });
-      document.body.appendChild(bar);
-      return bar;
-    }
-    function updateBar() {
-      var badge = document.getElementById('footerSelectedSpeciesBadge');
-      var count = badge ? parseInt(badge.textContent, 10) || 0 : 0;
-      var totalEl = document.getElementById('hubTotalUSD');
-      var total = totalEl ? totalEl.textContent.trim() : '$0.00';
-      var has = isCustomer() && count > 0;
-      document.body.classList.toggle('synergy-clarity-has-items', has);
-      if (has) {
-        var barText = '🛒 سلتك: ' + count + (count === 1 ? ' مادة' : ' مواد') +
-          ' — ' + total + ' — ابعت واتساب ←';
-        var barEl = ensureBar();
-        if (barEl.textContent !== barText) barEl.textContent = barText;
-      }
-    }
-
     function ensureGuide() {
       if (!isCustomer() || guideSeen()) return;
       if (document.getElementById('synergyOrderGuideV65')) return;
@@ -13212,7 +13128,7 @@
         '<b>الطلب بـ٣ خطوات:</b><br>' +
         '١- اكبس «أضف» تحت المادة<br>' +
         '٢- كمّل اختيار موادك<br>' +
-        '٣- اكبس الشريط الأخضر تحت وابعت واتساب';
+        '٣- اكبس شريط السلة تحت وابعت واتساب';
       guide.querySelector('.synergy-guide-close')
         .addEventListener('click', function () {
           markGuideSeen();
@@ -13290,9 +13206,7 @@
       try {
         scanCards();
         ensureGuide();
-        updateBar();
         if (!isCustomer()) {
-          document.body.classList.remove('synergy-clarity-has-items');
           var guide = document.getElementById('synergyOrderGuideV65');
           if (guide) guide.remove();
         }
@@ -13465,7 +13379,7 @@
         if (!customerMode()) return;
         var t = ev.target;
         var col = t && t.closest ? t.closest(
-          '#mainCartFloatingBar .cart-summary-col, #synergyCartBarV65') : null;
+          '#mainCartFloatingBar .cart-summary-col') : null;
         if (!col) return;
         var items = (typeof currentProducts !== 'undefined')
           ? currentProducts.filter(function (p) {
@@ -13539,7 +13453,7 @@
     var runs = 0;
     var tick = function () {
       swap(document.body);
-      var bar=document.getElementById('synergyCartBarV65'); if(bar&&bar.innerHTML.indexOf('🛒')!==-1){bar.innerHTML=bar.innerHTML.split('🛒').join(svg('🛒'));} if (++runs < 16) setTimeout(tick, 1500);
+if (++runs < 16) setTimeout(tick, 1500);
     };
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', tick);
@@ -13797,19 +13711,9 @@ var s=i.currentSrc||i.src;if(s&&s.indexOf('data:')!==0)srcs[s]=1;});
 Object.keys(srcs).forEach(function(s,i){setTimeout(function(){
 fetch(s).catch(function(){});},i*120);});}
 setTimeout(run,4000);setInterval(run,60000);}catch(_){}})();
-/* v158 good image never replaced */
-(function(){try{if(window.__synergyKeepImg)return;window.__synergyKeepImg=true;
-function guard(img){if(img.dataset.synergyKeep)return;img.dataset.synergyKeep='1';
-var desc=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');
-Object.defineProperty(img,'src',{get:function(){return desc.get.call(this);},
-set:function(v){if(this.complete&&this.naturalWidth>0&&
-String(v).indexOf('blob:')===0)return;desc.set.call(this,v);}});}
-function scan(){document.querySelectorAll('.product-card img').forEach(guard);}
-scan();setInterval(scan,1000);}catch(_){}})();
 /* v159 customer uses rep cart bar, no green bar */
 (function(){try{var st=document.createElement('style');
-st.textContent='body.customer-mode #synergyCartBarV65{display:none !important}'+
-'body.customer-mode #mainCartFloatingBar{display:flex !important}';
+st.textContent='body.customer-mode #mainCartFloatingBar{display:flex !important}';
 (document.head||document.documentElement).appendChild(st);}catch(_){}})();
 /* v164 title no overlap */
 (function(){try{var st=document.createElement('style');
