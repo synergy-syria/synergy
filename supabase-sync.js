@@ -10793,7 +10793,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v179';
+      window.__synergyBuild = 'synergy-sw-v180';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13829,7 +13829,7 @@ if (++runs < 16) setTimeout(tick, 1500);
     try { localStorage.removeItem('synergy_custom_company_order_v1'); } catch (_) {}
     window.applyCustomCompanyOrder = function () {};
     var KEY = 'synergy_card_settings_v1';
-    var def = { title: 10, image: 258, pack: 10, price: 11, add: 12 };
+    var def = { title: 12, image: 258, pack: 10, price: 17, add: 12 };
     function cfg() {
       var c = Object.assign({}, def);
       try { Object.assign(c, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (_) {}
