@@ -238,68 +238,9 @@
   // blocking first paint on a slow network, and store the fresh copy for
   // the next visit. First visit (no cache) waits up to 4s, then falls back
   // to the catalog embedded in the page.
-  /* Pectol correction (essa, 2026-12-14): the large Damel Pectol box
-     holds 24 sachets, not 38, and costs $6 (unit $6 / 24 = $0.25).
-     Applied to cached/fresh cloud catalog and,
-     via the interval below, to the embedded fallback. The next rep
-     publish writes the corrected values back to catalog_state. */
-  const fixLargePectolBox = products => {
-    if (!Array.isArray(products)) return false;
-    let changed = false;
-    products.forEach(p => {
-      if (!p || !String(p.name || '').includes('بيكتول')) return;
-      /* رأس بيكتول (114_*): box holds 24 sachets (owner
-         2026-12-16 «زبط البيكتول العلبة 24»). Lemon/mint had
-         piecesBox/customBoxQty = 18 (carton count) in cloud.
-         Pack text already says العلبة: 24 ظرف; prices/names
-         untouched. */
-      if (p.id === '114_0' || p.id === '114_1' ||
-          p.id === '114_2' || p.id === '114_3') {
-        const before = JSON.stringify([p.piecesBox, p.customBoxQty,
-          p.minSaleQty]);
-        p.piecesBox = 24;
-        p.customBoxQty = 24;
-        p.minSaleQty = 24;
-        if (!p.minSaleNote) p.minSaleNote = '24 قطعة';
-        if (JSON.stringify([p.piecesBox, p.customBoxQty,
-          p.minSaleQty]) !== before) changed = true;
-        return;
-      }
-      if (p.id !== '118_0' && p.id !== '118_1') return;
-      const before = JSON.stringify([p.name, p.pack, p.customBoxQty,
-        p.customBoxPriceUSD, p.unitPriceUSD]);
-      p.name = String(p.name).replace('38 ظرف', '24 ظرف');
-      p.pack = 'الطرد: 12 علبة / العلبة: 24 ظرف';
-      p.packDetail = p.pack;
-      p.piecesBox = 24;
-      p.customBoxQty = 24;
-      p.minSaleQty = 24;
-      p.minSaleNote = '24 قطعة (علبة)';
-      p.customBoxPriceUSD = 6;
-      p.unitPriceUSD = 0.25;
-      if (JSON.stringify([p.name, p.pack, p.customBoxQty,
-        p.customBoxPriceUSD, p.unitPriceUSD]) !== before) changed = true;
-    });
-    return changed;
-  };
-  window.__synergyFixLargePectolBox = fixLargePectolBox;
-  let pectolFixTries = 0;
-  const pectolFixTimer = setInterval(() => {
-    pectolFixTries += 1;
-    try {
-      if (typeof currentProducts !== 'undefined' &&
-          Array.isArray(currentProducts) && currentProducts.length) {
-        if (fixLargePectolBox(currentProducts) &&
-            typeof onFilterOrSortChanged === 'function') {
-          onFilterOrSortChanged(true);
-        }
-        clearInterval(pectolFixTimer);
-        return;
-      }
-    } catch (_) {}
-    if (pectolFixTries > 40) clearInterval(pectolFixTimer);
-  }, 500);
-
+  /* بيكتول: catalog data is the single source for price/pack;
+     no load-time override (removed v206: the old pin reverted
+     owner edits on every refresh). */
   if (!window.__synergyCloudCatalogPromise) {
     const CACHE_KEY = 'synergy_cloud_catalog_cache_v1';
     let cached = null;
@@ -307,7 +248,6 @@
       const parsed = JSON.parse(window.localStorage.getItem(CACHE_KEY) || 'null');
       if (parsed && Array.isArray(parsed.products) && parsed.products.length) {
         cached = parsed.products;
-        fixLargePectolBox(cached);
         try { window.__synergyMigrateBalloonImages && window.__synergyMigrateBalloonImages(cached); } catch (_) {}
       }
     } catch (_) {}
@@ -344,7 +284,6 @@
       const products = rows && rows[0] && rows[0].payload && rows[0].payload.products;
       if (!Array.isArray(products) || !products.length) return null;
       try { window.__synergyApplyPublishedRate && window.__synergyApplyPublishedRate(rows[0].payload.exchangeRate); } catch (_) {}
-      fixLargePectolBox(products);
       try { window.__synergyMigrateBalloonImages && window.__synergyMigrateBalloonImages(products); } catch (_) {}
       writeCache(products);
       return products;
@@ -10727,9 +10666,6 @@
         if (p && String(p.id) === '1795526297792') p.isHidden = true;
       });
       try {
-        if (typeof window.__synergyFixLargePectolBox === 'function') {
-          window.__synergyFixLargePectolBox(products);
-        }
         if (window.__synergyMigrateBalloonImages) {
           window.__synergyMigrateBalloonImages(products);
         }
@@ -10907,7 +10843,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v205';
+      window.__synergyBuild = 'synergy-sw-v206';
     }
   } catch (_) { /* never break the storefront */ }
 })();
