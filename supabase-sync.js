@@ -10907,7 +10907,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v204';
+      window.__synergyBuild = 'synergy-sw-v205';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14489,7 +14489,7 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
     if(cartHasItems()&&prevTs&&ageDays>3){
       setTimeout(function(){
         if(!cartHasItems())return;
-        var bar=document.createElement('div');
+        var bar=document.createElement('div');bar.id='synergyStaleCartBar';
         bar.setAttribute('dir','rtl');
         bar.style.cssText='position:fixed;left:12px;right:12px;bottom:96px;z-index:99999;background:#0f172a;color:#fff;border:1px solid rgba(148,163,184,.4);border-radius:16px;padding:14px;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.35)';
         bar.innerHTML='<div style="margin-bottom:10px">سلتك محفوظة من قبل '+ageDays+' أيام، الأسعار ممكن تغيّرت — راجعها</div>'+
@@ -14563,7 +14563,7 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
   function showUndo(){
     if(undoShown||!snapshot||!snapshot.length)return;undoShown=true;
     var snap=snapshot;
-    var bar=document.createElement('div');
+    var bar=document.createElement('div');bar.id='synergyUndoBar';
     bar.setAttribute('dir','rtl');
     bar.style.cssText='position:fixed;left:12px;right:12px;bottom:96px;z-index:99999;background:#0f172a;color:#fff;border:1px solid rgba(148,163,184,.4);border-radius:16px;padding:12px 14px;font-weight:800;display:flex;align-items:center;gap:10px;box-shadow:0 10px 30px rgba(0,0,0,.35)';
     bar.innerHTML='<span style="flex:1">انصفّرت الكمية</span><button type="button" style="min-height:44px;padding:0 20px;border-radius:12px;border:none;background:#16b981;color:#04150e;font-weight:900">تراجع</button>';
@@ -14690,4 +14690,46 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
   tick();
   new MutationObserver(function(){clearTimeout(window.__synergyV203T);window.__synergyV203T=setTimeout(tick,300);})
     .observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+}catch(_){}})();
+
+/* v205 bottom-screen coordinator (owner: overlaps fixed immediately,
+   stability first). Root cause: install card, how-to pill, undo bar
+   and stale-cart bar were each fixed independently at bottom:92-96px,
+   so any two covered each other. One coordinator now owns the zone:
+   undo first, stale stacked above it, how-to above both, and the
+   optional install card hidden while any of them is up (returns
+   after). No element's look or text changes. */
+(function(){try{
+  if(window.__synergyV205)return;window.__synergyV205=true;
+  function visible(el){return el&&el.isConnected&&el.style.display!=='none';}
+  function sync(){
+    try{
+      var undo=document.getElementById('synergyUndoBar');
+      var stale=document.getElementById('synergyStaleCartBar');
+      var howto=document.getElementById('synergyHowtoBtn');
+      var install=document.getElementById('synergyInstallPrompt');
+      var base=96,gap=10,top=base;
+      if(visible(undo)){undo.style.bottom=base+'px';top=base+undo.offsetHeight+gap;}
+      if(visible(stale)){stale.style.bottom=top+'px';top=top+stale.offsetHeight+gap;}
+      var barUp=visible(undo)||visible(stale);
+      if(howto){
+        var want=barUp?top+'px':'';
+        if(howto.style.bottom!==want)howto.style.bottom=want;
+      }
+      if(install){
+        var overlay=document.body.classList.contains('synergy-overlay-open');
+        var hide=barUp||visible(howto);
+        if(hide&&install.style.display!=='none'){
+          install.dataset.synergyCoordHidden='1';install.style.display='none';
+        }else if(!hide&&install.dataset.synergyCoordHidden&&!overlay){
+          delete install.dataset.synergyCoordHidden;install.style.display='';
+        }
+      }
+    }catch(_){}
+  }
+  sync();
+  /* All four are direct body children: childList only, no subtree
+     scan, signature-free because sync() is idempotent and cheap. */
+  new MutationObserver(sync).observe(document.body,{childList:true});
+  window.addEventListener('resize',sync);
 }catch(_){}})();
