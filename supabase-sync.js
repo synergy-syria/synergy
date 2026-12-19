@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v146';
+      window.__synergyBuild = 'synergy-sw-v147';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14683,3 +14683,18 @@ if(!r.ok&&tries<3){tries++;return new Promise(function(res){setTimeout(res,800*t
 return r;}).catch(function(e){if(tries<3){tries++;
 return new Promise(function(res){setTimeout(res,800*tries)}).then(go);}throw e;});}
 return go();};}catch(_){}})();
+/* v147 customer save-only button beside green bar */
+(function(){try{if(window.__synergySaveOnly)return;window.__synergySaveOnly=true;
+function ensure(){if(!document.body.classList.contains('customer-mode'))return;
+if(document.getElementById('synergySaveOnlyBtn'))return;
+var b=document.createElement('button');b.id='synergySaveOnlyBtn';
+b.textContent='حفظ بس';
+b.style.cssText='position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 76px);inset-inline-start:12px;z-index:97;padding:10px 16px;border-radius:999px;border:1.5px solid #16a34a;background:#fff;color:#14532d;font:inherit;font-weight:900;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.25)';
+b.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();
+try{var snap={at:new Date().toISOString(),
+name:(localStorage.getItem('synergy_customer_name')||''),
+cart:localStorage.getItem('synergy_cart')||localStorage.getItem('cart')||''};
+localStorage.setItem('synergy_saved_order_v1',JSON.stringify(snap));}catch(_){}
+b.textContent='انحفظ ✓';setTimeout(function(){b.textContent='حفظ بس';},2500);});
+document.body.appendChild(b);}
+ensure();setInterval(ensure,1500);}catch(_){}})();
