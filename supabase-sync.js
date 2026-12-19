@@ -10981,7 +10981,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v194';
+      window.__synergyBuild = 'synergy-sw-v195';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14420,4 +14420,53 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
       if(typeof updateHubTotals==='function')updateHubTotals();
     }catch(_){}
   });
+}catch(_){}})();
+
+/* v195 title stays above image after reset/re-render (no flicker),
+   copyable text, WhatsApp popup-block fallback. */
+(function(){try{
+  if(window.__synergyV195)return;window.__synergyV195=true;
+  var st=document.createElement('style');
+  st.textContent=
+    '.catalog-grid .product-card{display:flex !important;flex-direction:column !important}'+
+    '.catalog-grid .product-card>.card-title{order:-1 !important}'+
+    '.card-title,.synergy-contact-card,#quickCartDrawer .drawer-item-name,.inv-table td,.inv-totals-box{user-select:text !important;-webkit-user-select:text !important;-webkit-touch-callout:default !important}';
+  (document.head||document.documentElement).appendChild(st);
+  function fixTitle(card){
+    try{
+      var t=card.querySelector(':scope>.card-title');
+      if(t&&card.firstElementChild!==t)card.insertBefore(t,card.firstElementChild);
+    }catch(_){}
+  }
+  document.querySelectorAll('.product-card').forEach(fixTitle);
+  /* MutationObserver callbacks run before next paint: title is
+     moved synchronously on insert, so reset never shows it below. */
+  new MutationObserver(function(muts){
+    muts.forEach(function(m){
+      m.addedNodes.forEach(function(n){
+        if(!n||n.nodeType!==1)return;
+        if(n.classList&&n.classList.contains('product-card'))fixTitle(n);
+        if(n.querySelectorAll)n.querySelectorAll('.product-card').forEach(fixTitle);
+      });
+    });
+  }).observe(document.body,{childList:true,subtree:true});
+  var COPYABLE='.card-title,.synergy-contact-card,#quickCartDrawer .drawer-item-name,.inv-table td,.inv-totals-box';
+  ['selectstart','contextmenu'].forEach(function(type){
+    document.addEventListener(type,function(e){
+      try{
+        if(e.target&&e.target.closest&&e.target.closest(COPYABLE))e.stopPropagation();
+      }catch(_){}
+    },true);
+  });
+  var origOpen=window.open;
+  window.open=function(url){
+    var win=origOpen.apply(window,arguments);
+    try{
+      if(!win&&typeof url==='string'&&url.indexOf('https://wa.me/')===0){
+        window.location.href=url;
+        return window;
+      }
+    }catch(_){}
+    return win;
+  };
 }catch(_){}})();
