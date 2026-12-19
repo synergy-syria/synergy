@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v134';
+      window.__synergyBuild = 'synergy-sw-v135';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14500,142 +14500,32 @@
   } catch (_) {}
 })();
 /* === v111 end === */
-/* === v112 owner: card settings window === */
+/* === v135 consolidated card panel (replaces v112-v134) === */
 (function () {
   try {
-    if (window.__synergyCardSettings) return;
-    window.__synergyCardSettings = true;
+    var st = document.createElement('style');
+    st.textContent =
+      '#synergyRepeatOrder{display:none !important}' +
+      '.card-hero-image-stage{height:320px !important;max-height:320px !important;min-height:320px !important;transition:none !important;overflow:hidden}' +
+      '.product-hero-img{transition:none !important;animation:none !important;width:100% !important;height:100% !important;object-fit:contain !important}' +
+      '.price-badge-block{display:grid !important;grid-template-columns:1fr 1fr !important;gap:8px !important;padding:8px 10px !important;border-radius:12px !important;background:rgba(5,150,105,.08) !important;border:1.5px solid rgba(5,150,105,.28) !important;align-items:stretch !important}' +
+      '.price-col-unit,.price-col-box{display:flex !important;flex-direction:column !important;justify-content:center !important;align-items:center !important;text-align:center !important;padding:8px 6px !important;min-height:64px;border-radius:9px !important}' +
+      '.price-col-unit{background:rgba(34,197,94,.1) !important;border:1px solid rgba(34,197,94,.4) !important}' +
+      '.price-col-box{background:rgba(251,146,60,.12) !important;border:1px solid rgba(251,146,60,.55) !important}' +
+      '.price-col-unit .price-syp-val,.price-col-unit .price-usd-val{color:#22c55e !important}' +
+      '.price-col-box .box-syp-val,.price-col-box .box-usd-val{color:#fb923c !important}';
+    document.head.appendChild(st);
+    try { localStorage.removeItem('synergy_custom_company_order_v1'); } catch (_) {}
+    window.applyCustomCompanyOrder = function () {};
     var KEY = 'synergy_card_settings_v1';
     var def = { title: 13, image: 320, pack: 12, price: 15, add: 15 };
-    var cfg = Object.assign({}, def);
-    try {
-      var saved = JSON.parse(localStorage.getItem(KEY) || '{}');
-      Object.assign(cfg, saved);
-    } catch (_) {}
-    var st = document.createElement('style');
-    document.head.appendChild(st);
-    function apply() {
-      st.textContent =
-        '.product-card>.card-title{font-size:' + cfg.title + 'px !important}' +
-        '.card-hero-image-stage{height:' + cfg.image + 'px !important;max-height:' + cfg.image + 'px !important}' +
-        '.card-pack{font-size:' + cfg.pack + 'px !important}' +
-        '.price-syp-val{font-size:' + cfg.price + 'px !important}' +
-        '.product-card button{font-size:' + cfg.add + 'px}';
-      try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (_) {}
+    function cfg() {
+      var c = Object.assign({}, def);
+      try { Object.assign(c, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (_) {}
+      return c;
     }
-    apply();
-    var btn = document.createElement('button');
-    btn.textContent = 'تعديل البطاقة';
-    btn.style.cssText = 'position:fixed;left:12px;bottom:76px;z-index:9998;' +
-      'padding:9px 13px;border-radius:999px;border:1px solid #ff7828;' +
-      'background:#1e293b;color:#fff;font:inherit;font-weight:800;cursor:pointer';
-    var panel = document.createElement('div');
-    panel.style.cssText = 'position:fixed;left:12px;bottom:124px;z-index:9999;' +
-      'width:min(300px,calc(100vw - 24px));padding:16px;border-radius:18px;' +
-      'background:#0f172a;color:#f8fafc;border:1px solid #334155;' +
-      'box-shadow:0 18px 50px rgba(0,0,0,.5);display:none;direction:rtl';
-    var rows = [
-      ['title', 'حجم خط العنوان', 10, 22],
-      ['image', 'حجم الصورة', 140, 420],
-      ['pack', 'حجم شرح التعبئة', 10, 18],
-      ['price', 'حجم السعر', 11, 24],
-      ['add', 'حجم كبسة الإضافة', 12, 22]
-    ];
-    panel.innerHTML = '<div style="font-weight:900;margin-bottom:10px">تعديل بطاقات المواد</div>';
-    rows.forEach(function (r) {
-      var wrap = document.createElement('label');
-      wrap.style.cssText = 'display:block;margin:10px 0;font-size:13px;font-weight:700';
-      wrap.textContent = r[1] + ' ';
-      var val = document.createElement('span');
-      val.textContent = cfg[r[0]];
-      var input = document.createElement('input');
-      input.type = 'range'; input.min = r[2]; input.max = r[3];
-      input.value = cfg[r[0]];
-      input.style.cssText = 'width:100%;margin-top:5px';
-      input.oninput = function () {
-        cfg[r[0]] = Number(input.value);
-        val.textContent = input.value;
-        apply();
-      };
-      wrap.appendChild(val);
-      wrap.appendChild(input);
-      panel.appendChild(wrap);
-    });
-    var reset = document.createElement('button');
-    reset.textContent = 'رجّع الافتراضي';
-    reset.style.cssText = 'margin-top:8px;padding:9px 13px;border-radius:11px;' +
-      'border:0;background:#ff7828;color:#fff;font:inherit;font-weight:800;cursor:pointer';
-    reset.onclick = function () {
-      cfg = Object.assign({}, def);
-      apply();
-      panel.querySelectorAll('input').forEach(function (input, i) {
-        input.value = cfg[rows[i][0]];
-      });
-    };
-    panel.appendChild(reset);
-    btn.onclick = function () {
-      panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
-    };
-    document.body.appendChild(btn);
-    document.body.appendChild(panel);
-  } catch (_) {}
-})();
-/* === v112 end === */
-/* === v113 owner: new price buttons shape === */
-(function () {
-  try {
-    var st = document.createElement('style');
-    st.textContent =
-      '.price-badge-block{background:transparent !important;border:0 !important;gap:10px !important;padding:0 !important}' +
-      '.price-col-unit,.price-col-box{border-radius:999px !important;padding:9px 14px !important;' +
-      'border:1.5px solid rgba(148,163,184,.45) !important;background:rgba(148,163,184,.08) !important;' +
-      'text-align:center;cursor:pointer;transition:all .15s ease}' +
-      '.price-col-unit:active,.price-col-box:active{transform:scale(.97)}';
-    document.head.appendChild(st);
-  } catch (_) {}
-})();
-/* === v113 end === */
-/* === v114 owner: price segmented bar === */
-(function () {
-  try {
-    var st = document.createElement('style');
-    st.textContent =
-      '.price-badge-block{display:grid !important;grid-template-columns:1fr 1fr !important;' +
-      'gap:0 !important;padding:4px !important;border-radius:999px !important;' +
-      'background:rgba(148,163,184,.14) !important;border:1px solid rgba(148,163,184,.35) !important}' +
-      '.price-col-unit,.price-col-box{border:0 !important;border-radius:999px !important;' +
-      'background:transparent !important;padding:8px 10px !important;text-align:center;cursor:pointer}';
-    document.head.appendChild(st);
-  } catch (_) {}
-})();
-/* === v114 end === */
-/* === v115 fix: card settings panel mount === */
-(function () {
-  function mount() {
-    try {
-      if (!document.body) return false;
-      if (document.getElementById('synergyCardSettingsBtn')) return true;
-      var KEY = 'synergy_card_settings_v1';
-      var def = { title: 13, image: 320, pack: 12, price: 15, add: 15 };
-      var cfg = Object.assign({}, def);
-      try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (_) {}
-      var st = document.createElement('style');
-      st.id = 'synergyCardSettingsStyle';
-      document.head.appendChild(st);
-      function apply() {
-        st.textContent =
-          '.product-card>.card-title{font-size:' + cfg.title + 'px !important}' +
-          '.card-hero-image-stage{height:' + cfg.image + 'px !important;max-height:' + cfg.image + 'px !important}' +
-          '.card-pack{font-size:' + cfg.pack + 'px !important}' +
-          '.price-syp-val{font-size:' + cfg.price + 'px !important}' +
-          '.product-card button{font-size:' + cfg.add + 'px}';
-        try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (_) {}
-      }
-      apply();
-      var btn = document.createElement('button');
-      btn.id = 'synergyCardSettingsBtn';
-      btn.textContent = 'تعديل البطاقة';
-      btn.style.cssText = 'position:fixed;left:12px;bottom:76px;z-index:99998;padding:10px 14px;border-radius:999px;border:1px solid #ff7828;background:#1e293b;color:#fff;font:inherit;font-weight:800;cursor:pointer';
+    function buildPanel() {
+      var c = cfg();
       var panel = document.createElement('div');
       panel.id = 'synergyCardSettingsPanel';
       panel.style.cssText = 'position:fixed;left:12px;bottom:128px;z-index:99999;width:min(300px,calc(100vw - 24px));padding:16px;border-radius:18px;background:#0f172a;color:#f8fafc;border:1px solid #334155;box-shadow:0 18px 50px rgba(0,0,0,.5);display:none;direction:rtl';
@@ -14646,365 +14536,63 @@
         var wrap = document.createElement('label');
         wrap.style.cssText = 'display:block;margin:10px 0;font-size:13px;font-weight:700';
         wrap.textContent = r[1] + ' ';
-        var val = document.createElement('span'); val.textContent = cfg[r[0]];
+        var val = document.createElement('span'); val.textContent = c[r[0]];
         var input = document.createElement('input');
-        input.type = 'range'; input.min = r[2]; input.max = r[3]; input.value = cfg[r[0]];
+        input.type = 'range'; input.min = r[2]; input.max = r[3]; input.value = c[r[0]];
         input.style.cssText = 'width:100%;margin-top:5px';
         input.addEventListener('input', function () {
-          cfg[r[0]] = Number(input.value); val.textContent = input.value; apply();
+          c[r[0]] = Number(input.value); val.textContent = input.value;
+          try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (_) {}
+          apply(c);
         });
         wrap.appendChild(val); wrap.appendChild(input); panel.appendChild(wrap);
       });
-      btn.addEventListener('click', function () {
-        panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
-      });
-      document.body.appendChild(btn);
-      document.body.appendChild(panel);
-      return true;
-    } catch (_) { return false; }
-  }
-  if (!mount()) {
-    var n = 0;
-    var iv = setInterval(function () { if (mount() || ++n > 40) clearInterval(iv); }, 500);
-    document.addEventListener('DOMContentLoaded', mount);
-  }
-})();
-/* === v115 end === */
-/* === v116 owner: restore price boxes === */
-(function () {
-  try {
-    var st = document.createElement('style');
-    st.textContent =
-      '.price-badge-block{display:grid !important;grid-template-columns:1fr 1fr !important;gap:8px !important;' +
-      'padding:8px 10px !important;border-radius:12px !important;' +
-      'background:rgba(5,150,105,.08) !important;border:1.5px solid rgba(5,150,105,.28) !important}' +
-      '.price-col-unit{border:0 !important;border-radius:0 !important;background:transparent !important;' +
-      'padding:0 0 0 6px !important;text-align:right !important}' +
-      '.price-col-box{border:1px solid rgba(255,120,40,.32) !important;border-radius:9px !important;' +
-      'background:rgba(255,120,40,.1) !important;padding:5px 8px !important;text-align:right !important}';
-    document.head.appendChild(st);
-  } catch (_) {}
-})();
-/* === v116 end === */
-/* === v117 owner: hide card settings from customers ===
-   Panel only with ?owner=1 (saved), hidden for customers. */
-(function () {
-  try {
-    if (/[?&]owner=1/.test(location.search)) {
-      try { localStorage.setItem('synergy_owner_mode', '1'); } catch (_) {}
+      return panel;
     }
-    var owner = false;
-    try { owner = localStorage.getItem('synergy_owner_mode') === '1'; } catch (_) {}
-    if (!owner) {
-      var st = document.createElement('style');
-      st.textContent = '#synergyCardSettingsBtn,#synergyCardSettingsPanel{display:none !important}';
-      document.head.appendChild(st);
-      setInterval(function () {
-        var b = document.getElementById('synergyCardSettingsBtn');
-        var p = document.getElementById('synergyCardSettingsPanel');
-        if (b) b.remove();
-        if (p) p.remove();
-      }, 1000);
-    }
-  } catch (_) {}
-})();
-/* === v117 end === */
-/* === v118 owner: panel only with ?owner=1, no duplicates === */
-(function () {
-  try {
-    try { localStorage.removeItem('synergy_owner_mode'); } catch (_) {}
-    var owner = true; /* v134 root fix: rep interval controls visibility */
-    setInterval(function () {
-      var btns = document.querySelectorAll(
-        '#synergyCardSettingsBtn');
-      var panels = document.querySelectorAll(
-        '#synergyCardSettingsPanel');
-      if (!owner) {
-        btns.forEach(function (b) { b.remove(); });
-        panels.forEach(function (p) { p.remove(); });
-        document.querySelectorAll('button').forEach(function (b) {
-          if (b.textContent.trim() === 'تعديل البطاقة') b.remove();
-        });
-      } else {
-        btns.forEach(function (b, i) { if (i > 0) b.remove(); });
-        panels.forEach(function (p, i) { if (i > 0) p.remove(); });
-      }
-    }, 800);
-  } catch (_) {}
-})();
-/* === v118 end === */
-/* === v119 dedupe card settings buttons === */
-(function () {
-  try {
-    var owner = true; /* v134 root fix: rep interval controls visibility */
-    setInterval(function () {
-      var all = Array.prototype.slice.call(
-        document.querySelectorAll('button')).filter(function (b) {
-          return b.textContent.trim() === 'تعديل البطاقة';
-        });
-      if (!owner) {
-        all.forEach(function (b) { b.remove(); });
-        return;
-      }
-      var keep = all.filter(function (b) {
-        return b.id === 'synergyCardSettingsBtn';
-      })[0] || all[0];
-      all.forEach(function (b) { if (b !== keep) b.remove(); });
-    }, 800);
-  } catch (_) {}
-})();
-/* === v119 end === */
-/* === v119b fix panel targets: pack badge, USD price, image === */
-(function () {
-  try {
-    var KEY = 'synergy_card_settings_v1';
-    function tick() {
-      var cfg = {};
-      try { cfg = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (_) {}
-      var st = document.getElementById('synergyCardFixStyle');
-      if (!st) {
-        st = document.createElement('style');
-        st.id = 'synergyCardFixStyle';
-        document.head.appendChild(st);
-      }
-      var css = '';
-      if (cfg.pack) css += '.card-pack-badge,.min-sale-badge{font-size:' + cfg.pack + 'px !important}';
-      if (cfg.price) css += '.price-usd-val,.box-usd-val,.box-syp-val{font-size:' + cfg.price + 'px !important}';
-      if (cfg.add) css += '.synergy-add-big{font-size:' + cfg.add + 'px !important}';
-      st.textContent = css;
-    }
-    tick();
-    setInterval(tick, 700);
-  } catch (_) {}
-})();
-/* === v119b end === */
-/* === v120 owner: remove repeat previous order === */
-(function () {
-  try {
-    setInterval(function () {
-      document.querySelectorAll('button,a').forEach(function (b) {
-        if (b.textContent.indexOf('كرّر طلبي السابق') !== -1 ||
-            b.textContent.indexOf('كرر طلبي السابق') !== -1) b.remove();
-      });
-    }, 800);
-  } catch (_) {}
-})();
-/* === v120 end === */
-/* === v121 owner: companies fixed order, no custom ordering === */
-(function () {
-  try {
-    try { localStorage.removeItem('synergy_custom_company_order_v1'); } catch (_) {}
-    window.applyCustomCompanyOrder = function () {};
-  } catch (_) {}
-})();
-/* === v121 end === */
-/* === v122 panel force inline styles === */
-(function () {
-  try {
-    var KEY = 'synergy_card_settings_v1';
-    function tick() {
-      var cfg = {};
-      try { cfg = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (_) {}
-      if (!Object.keys(cfg).length) return;
+    function apply(c) {
       document.querySelectorAll('.product-card').forEach(function (card) {
         var t = card.querySelector('.card-title');
-        if (t && cfg.title) t.style.setProperty('font-size', cfg.title + 'px', 'important');
+        if (t) {
+          if (card.firstElementChild !== t) card.insertBefore(t, card.firstElementChild);
+          t.style.setProperty('font-size', c.title + 'px', 'important');
+        }
         var img = card.querySelector('.card-hero-image-stage');
-        if (img && cfg.image) {
-          img.style.setProperty('height', cfg.image + 'px', 'important');
-          img.style.setProperty('max-height', cfg.image + 'px', 'important');
+        if (img) {
+          img.style.setProperty('height', c.image + 'px', 'important');
+          img.style.setProperty('max-height', c.image + 'px', 'important');
+          img.style.setProperty('min-height', c.image + 'px', 'important');
         }
         card.querySelectorAll('.card-pack-badge,.min-sale-badge').forEach(function (e) {
-          if (cfg.pack) e.style.setProperty('font-size', cfg.pack + 'px', 'important');
+          e.style.setProperty('font-size', c.pack + 'px', 'important');
         });
         card.querySelectorAll('.price-syp-val,.price-usd-val,.box-syp-val,.box-usd-val').forEach(function (e) {
-          if (cfg.price) e.style.setProperty('font-size', cfg.price + 'px', 'important');
+          e.style.setProperty('font-size', c.price + 'px', 'important');
         });
         var add = card.querySelector('.synergy-add-big');
-        if (add && cfg.add) add.style.setProperty('font-size', cfg.add + 'px', 'important');
+        if (add) add.style.setProperty('font-size', c.add + 'px', 'important');
       });
     }
-    setInterval(tick, 600);
-  } catch (_) {}
-})();
-/* === v122 end === */
-/* === v123 owner: price colors === */
-(function () {
-  try {
-    var st = document.createElement('style');
-    st.textContent =
-      '.price-col-unit .price-syp-val,.price-col-unit .price-usd-val{color:#22c55e !important}' +
-      '.price-col-box .box-syp-val,.price-col-box .box-usd-val{color:#fb923c !important}' +
-      '.price-col-box{border-color:rgba(251,146,60,.55) !important;background:rgba(251,146,60,.12) !important}';
-    document.head.appendChild(st);
-  } catch (_) {}
-})();
-/* === v123 end === */
-/* === v124 owner: price boxes coordinated === */
-(function () {
-  try {
-    var st = document.createElement('style');
-    st.textContent =
-      '.price-badge-block{align-items:stretch !important}' +
-      '.price-col-unit,.price-col-box{display:flex !important;flex-direction:column !important;' +
-      'justify-content:center !important;align-items:center !important;text-align:center !important;' +
-      'padding:8px 6px !important;min-height:64px}' +
-      '.price-col-unit{border-radius:9px !important;background:rgba(34,197,94,.1) !important;' +
-      'border:1px solid rgba(34,197,94,.4) !important}';
-    document.head.appendChild(st);
-  } catch (_) {}
-})();
-/* === v124 end === */
-/* === v125 fix images resizing === */
-(function () {
-  try {
-    var st = document.createElement('style');
-    st.textContent =
-      '.card-hero-image-stage{transition:none !important;overflow:hidden}' +
-      '.product-hero-img{transition:none !important;animation:none !important;' +
-      'width:100% !important;height:100% !important;object-fit:contain !important}';
-    document.head.appendChild(st);
-  } catch (_) {}
-})();
-/* === v125 end === */
-/* === v126 hide repeat button no flicker === */
-(function () {
-  try {
-    var st = document.createElement('style');
-    st.textContent = '#synergyRepeatOrder{display:none !important}';
-    document.head.appendChild(st);
-  } catch (_) {}
-})();
-/* === v126 end === */
-/* === v127 stop panel fighting customer view === */
-(function () {
-  try {
-    var owner = true; /* v134 root fix: rep interval controls visibility */
-    if (!owner) {
-      try { localStorage.removeItem('synergy_card_settings_v1'); } catch (_) {}
-    }
-    var st = document.createElement('style');
-    st.textContent =
-      '.card-hero-image-stage{height:320px !important;max-height:320px !important;' +
-      'min-height:320px !important;transition:none !important}' +
-      '#synergyRepeatOrder{display:none !important;visibility:hidden !important}';
-    if (!owner) document.head.appendChild(st);
-  } catch (_) {}
-})();
-/* === v127 end === */
-/* === v128 owner: edit button visible customer mode === */
-(function () {
-  try {
     setInterval(function () {
-      var b = document.getElementById('synergyCardSettingsBtn');
-      if (b) {
-        b.style.setProperty('display', 'block', 'important');
-        b.style.setProperty('visibility', 'visible', 'important');
-      }
-    }, 300);
-  } catch (_) {}
-})();
-/* === v128 end === */
-/* === v129 owner: edit button rep mode only === */
-(function () {
-  try {
-    setInterval(function () {
+      if (!document.body) return;
       var rep = !document.body.classList.contains('customer-mode');
       var b = document.getElementById('synergyCardSettingsBtn');
       var p = document.getElementById('synergyCardSettingsPanel');
-      if (b) b.style.setProperty('display', rep ? 'block' : 'none', 'important');
-      if (p && !rep) p.style.setProperty('display', 'none', 'important');
-    }, 300);
-  } catch (_) {}
-})();
-/* === v129 end === */
-/* === v130 title always above image === */
-(function () {
-  try {
-    setInterval(function () {
-      document.querySelectorAll('.product-card').forEach(function (card) {
-        var t = card.querySelector('.card-title');
-        var stage = card.querySelector('.card-hero-image-stage');
-        if (t && stage && t.parentNode === card &&
-            stage.parentNode === card &&
-            (t.compareDocumentPosition(stage) &
-             Node.DOCUMENT_POSITION_PRECEDING)) {
-          card.insertBefore(t, stage);
-        }
-      });
-    }, 700);
-  } catch (_) {}
-})();
-/* === v130 end === */
-/* === v131 recreate edit button in rep mode === */
-(function () {
-  try {
-    setInterval(function () {
-      var rep = !document.body.classList.contains('customer-mode');
-      var b = document.getElementById('synergyCardSettingsBtn');
-      if (rep && !b && document.body) {
+      if (rep && !b) {
         b = document.createElement('button');
         b.id = 'synergyCardSettingsBtn';
         b.textContent = 'تعديل البطاقة';
         b.style.cssText = 'position:fixed;left:12px;bottom:76px;z-index:99998;padding:10px 14px;border-radius:999px;border:1px solid #ff7828;background:#1e293b;color:#fff;font:inherit;font-weight:800;cursor:pointer';
         b.addEventListener('click', function () {
-          var p = document.getElementById('synergyCardSettingsPanel');
-          if (p) p.style.display = p.style.display === 'none' ? 'block' : 'none';
+          var panel = document.getElementById('synergyCardSettingsPanel');
+          if (panel) panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
         });
         document.body.appendChild(b);
       }
+      if (rep && !p) document.body.appendChild(buildPanel());
       if (b) b.style.setProperty('display', rep ? 'block' : 'none', 'important');
-    }, 500);
-  } catch (_) {}
-})();
-/* === v131 end === */
-/* === v132 recreate panel in rep mode === */
-(function () {
-  try {
-    setInterval(function () {
-      var rep = !document.body.classList.contains('customer-mode');
-      if (!rep || !document.body) return;
-      if (document.getElementById('synergyCardSettingsPanel')) return;
-      var KEY = 'synergy_card_settings_v1';
-      var def = { title: 13, image: 320, pack: 12, price: 15, add: 15 };
-      var cfg = Object.assign({}, def);
-      try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (_) {}
-      var panel = document.createElement('div');
-      panel.id = 'synergyCardSettingsPanel';
-      panel.style.cssText = 'position:fixed;left:12px;bottom:128px;z-index:99999;width:min(300px,calc(100vw - 24px));padding:16px;border-radius:18px;background:#0f172a;color:#f8fafc;border:1px solid #334155;box-shadow:0 18px 50px rgba(0,0,0,.5);display:none;direction:rtl';
-      panel.innerHTML = '<div style="font-weight:900;margin-bottom:10px">تعديل بطاقات المواد</div>';
-      [['title','حجم خط العنوان',10,22],['image','حجم الصورة',140,420],
-       ['pack','حجم شرح التعبئة',10,18],['price','حجم السعر',11,24],
-       ['add','حجم كبسة الإضافة',12,22]].forEach(function (r) {
-        var wrap = document.createElement('label');
-        wrap.style.cssText = 'display:block;margin:10px 0;font-size:13px;font-weight:700';
-        wrap.textContent = r[1] + ' ';
-        var val = document.createElement('span'); val.textContent = cfg[r[0]];
-        var input = document.createElement('input');
-        input.type = 'range'; input.min = r[2]; input.max = r[3]; input.value = cfg[r[0]];
-        input.style.cssText = 'width:100%;margin-top:5px';
-        input.addEventListener('input', function () {
-          cfg[r[0]] = Number(input.value); val.textContent = input.value;
-          try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (_) {}
-        });
-        wrap.appendChild(val); wrap.appendChild(input); panel.appendChild(wrap);
-      });
-      document.body.appendChild(panel);
+      if (p && !rep) p.style.setProperty('display', 'none', 'important');
+      apply(cfg());
     }, 700);
   } catch (_) {}
 })();
-/* === v132 end === */
-/* === v133 title first child always === */
-(function () {
-  try {
-    setInterval(function () {
-      document.querySelectorAll('.product-card').forEach(function (card) {
-        var t = card.querySelector('.card-title');
-        if (t && card.firstElementChild !== t) {
-          card.insertBefore(t, card.firstElementChild);
-        }
-      });
-    }, 700);
-  } catch (_) {}
-})();
-/* === v133 end === */
+/* === v135 end === */
