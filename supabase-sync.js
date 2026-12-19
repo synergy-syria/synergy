@@ -939,12 +939,8 @@
         document.addEventListener('DOMContentLoaded', assertRate);
         window.addEventListener('load', assertRate);
         window.addEventListener('pageshow', assertRate);
-        let rateGuardChecks = 0;
-        const rateGuardTimer = setInterval(() => {
-          rateGuardChecks += 1;
-          assertRate();
-          if (rateGuardChecks >= 60) clearInterval(rateGuardTimer);
-        }, 1000);
+        /* v184: no 1s x 60 polling; open/load/pageshow checks
+           above cover late overwrites. */
       } catch (_) {}
 
       if (tabsBar && 'MutationObserver' in window) {
@@ -1193,15 +1189,32 @@
       };
       syncOverlayState();
       if ('MutationObserver' in window) {
+        /* v184: watch body + overlay elements only, not every
+           class change in the page (image loads etc.). */
+        const overlayObs = new MutationObserver(() => {
+          syncThemeIcon(); syncOverlayState();
+        });
+        const watchOverlay = el => {
+          try {
+            overlayObs.observe(el,
+              { attributes: true, attributeFilter: ['class'] });
+          } catch (_) {}
+        };
+        overlayObs.observe(document.body,
+          { attributes: true, attributeFilter: ['class'] });
+        document.querySelectorAll(
+          '.modal-overlay,.bottom-sheet-overlay')
+          .forEach(watchOverlay);
         new MutationObserver(mutations => {
-          const relevant = mutations.some(m =>
-            m.target === document.body ||
-            (m.target.classList &&
-              (m.target.classList.contains('modal-overlay') ||
-               m.target.classList.contains('bottom-sheet-overlay'))));
-          if (relevant) { syncThemeIcon(); syncOverlayState(); }
-        }).observe(document.body,
-            { attributes: true, attributeFilter: ['class'], subtree: true });
+          mutations.forEach(m => m.addedNodes.forEach(node => {
+            if (node.nodeType !== 1) return;
+            if (node.classList && (node.classList
+                .contains('modal-overlay') || node.classList
+                .contains('bottom-sheet-overlay'))) {
+              watchOverlay(node); syncOverlayState();
+            }
+          }));
+        }).observe(document.body, { childList: true });
       }
 
       /* --- precise unit/box USD display (2026-12-12) ---
@@ -7170,7 +7183,8 @@
         el.setAttribute(attr, key);
         document.head.appendChild(el);
       }
-      if (!el.getAttribute('content')) {
+      var cur = el.getAttribute('content') || '';
+      if (!cur || cur.indexOf('essa332211-source') !== -1) {
         el.setAttribute('content', content);
       }
       return el;
@@ -7196,11 +7210,15 @@
       setMeta('name', 'twitter:description', DESCRIPTION);
       setMeta('name', 'twitter:image',
         url + 'icons/icon-512.png');
-      if (!document.head.querySelector('link[rel="canonical"]')) {
-        const link = document.createElement('link');
-        link.rel = 'canonical';
-        link.href = url;
-        document.head.appendChild(link);
+      let canon = document.head.querySelector('link[rel="canonical"]');
+      if (!canon) {
+        canon = document.createElement('link');
+        canon.rel = 'canonical';
+        document.head.appendChild(canon);
+      }
+      if (!canon.href ||
+          canon.href.indexOf('essa332211-source') !== -1) {
+        canon.href = url;
       }
     }
     function toast(message) {
@@ -7691,14 +7709,20 @@
     try {
       const tag = root => {
         try {
-          (root.querySelectorAll
-            ? root.querySelectorAll('input.input-qty-box')
-            : []).forEach(el => {
+          const boxes = root.classList &&
+            root.classList.contains('input-qty-box')
+            ? [root]
+            : (root.querySelectorAll
+              ? root.querySelectorAll('input.input-qty-box') : []);
+          boxes.forEach(el => {
               if (!el.getAttribute('inputmode')) {
                 el.setAttribute('inputmode', 'decimal');
               }
               if (!el.getAttribute('enterkeyhint')) {
                 el.setAttribute('enterkeyhint', 'done');
+              }
+              if (!el.getAttribute('aria-label')) {
+                el.setAttribute('aria-label', 'الكمية');
               }
             });
         } catch (_) { /* never break the storefront */ }
@@ -8512,6 +8536,8 @@
       }
       function init() {
         try {
+          /* v184: hint only where Chrome can actually help. */
+          if (!isAndroid || isChrome) return true;
           const input = document.getElementById('searchInput');
           if (!input) return false;
           if (document.getElementById('synergyChromeHint')) return true;
@@ -8663,7 +8689,16 @@
           } catch (_) {}
         };
         syncVisibility();
-        setInterval(syncVisibility, 1500);
+        /* v184: react to grid renders only, no 1.5s timer. */
+        try {
+          let visTimer = null;
+          new MutationObserver(() => {
+            if (visTimer) return;
+            visTimer = setTimeout(() => {
+              visTimer = null; syncVisibility();
+            }, 400);
+          }).observe(grid, { childList: true });
+        } catch (_) {}
         window.__synergyCatalogEnd = true;
         return true;
       } catch (_) { return true; /* never break the storefront */ }
@@ -9416,21 +9451,32 @@
 
     /* 2) Tabs edge fade. RTL: scroll starts at the right edge;
        |scrollLeft| grows as the customer swipes toward the left. */
+    var lastFadeState = null;
     function updateTabsFade() {
       try {
         var row = document.querySelector('.company-tabs-container');
         if (!row) return;
         var max = row.scrollWidth - row.clientWidth;
+        var state = '';
+        if (max > 4) {
+          var pos = Math.abs(row.scrollLeft || 0);
+          if (pos <= 4) state = 'synergy-fade-end';
+          else if (pos >= max - 4) state = 'synergy-fade-start';
+          else state = 'synergy-fade-both';
+        }
+        if (state === lastFadeState) return;
+        lastFadeState = state;
         row.classList.remove('synergy-fade-start',
           'synergy-fade-end', 'synergy-fade-both');
-        if (max <= 4) return;
-        var pos = Math.abs(row.scrollLeft || 0);
-        var atStart = pos <= 4;
-        var atEnd = pos >= max - 4;
-        if (!atStart && !atEnd) row.classList.add('synergy-fade-both');
-        else if (atStart) row.classList.add('synergy-fade-end');
-        else if (atEnd) row.classList.add('synergy-fade-start');
+        if (state) row.classList.add(state);
       } catch (_) {}
+    }
+    var fadeRaf = 0;
+    function scheduleTabsFade() {
+      if (fadeRaf) return;
+      fadeRaf = requestAnimationFrame(function () {
+        fadeRaf = 0; updateTabsFade();
+      });
     }
 
     /* 3) No-results suggestions. */
@@ -9565,10 +9611,10 @@
     document.addEventListener('scroll', function (e) {
       if (e.target && e.target.classList &&
           e.target.classList.contains('company-tabs-container')) {
-        updateTabsFade();
+        scheduleTabsFade();
       }
-    }, true);
-    window.addEventListener('resize', updateTabsFade);
+    }, { capture: true, passive: true });
+    window.addEventListener('resize', scheduleTabsFade);
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', function () {
         tick();
@@ -10039,12 +10085,13 @@
       return input ? (input.value || '') : '';
     }
 
-    function hideNonMatchingCards() {
+    function hideNonMatchingCards(onlyCards) {
       if (!activeWords) return;
       var grid = document.getElementById('productsGrid');
       if (!grid) return;
       Array.prototype.forEach.call(
-        grid.querySelectorAll('.product-card'), function (card) {
+        onlyCards || grid.querySelectorAll('.product-card'),
+        function (card) {
           var ok = matchesAll(fold(card.textContent || ''), activeWords);
           if (!ok && card.style.display !== 'none') {
             card.style.display = 'none';
@@ -10065,8 +10112,21 @@
       gridObserved = true;
       // Chunked rendering appends more cards on scroll; hide the
       // non-matching ones as they arrive.
-      new MutationObserver(function () { hideNonMatchingCards(); })
-        .observe(grid, { childList: true });
+      new MutationObserver(function (records) {
+        var added = [];
+        records.forEach(function (r) {
+          r.addedNodes.forEach(function (n) {
+            if (n.nodeType !== 1) return;
+            if (n.classList && n.classList.contains('product-card')) {
+              added.push(n);
+            } else if (n.querySelectorAll) {
+              n.querySelectorAll('.product-card').forEach(
+                function (c) { added.push(c); });
+            }
+          });
+        });
+        if (added.length) hideNonMatchingCards(added);
+      }).observe(grid, { childList: true });
     }
 
     function updateResultCount(n) {
@@ -10498,30 +10558,49 @@
       if (btn.textContent !== label) btn.textContent = label;
     }
 
-    function apply() {
+    function apply(root) {
       if (window.__synergyModalOpen && window.__synergyModalOpen()) return; /* v57 */
       try {
-        var titles = document.querySelectorAll('.card-title');
+        var scope = root && root.querySelectorAll ? root : document;
+        var titles = scope.querySelectorAll('.card-title');
         titles.forEach(function (t) {
           if (isComboTitle(t.textContent)) {
             badgeFor(t, t.closest('.product-card') || t.parentNode);
           }
         });
+        if (root && root.classList &&
+            root.classList.contains('card-title') &&
+            isComboTitle(root.textContent)) {
+          badgeFor(root, root.closest('.product-card') || root.parentNode);
+        }
       } catch (_) { /* never break the storefront */ }
     }
 
+    var pendingRoots = [];
     var timer = null;
-    function schedule() {
+    function schedule(roots) {
+      pendingRoots = pendingRoots.concat(roots || []);
       if (timer) clearTimeout(timer);
-      timer = setTimeout(apply, 400);
+      timer = setTimeout(function () {
+        var roots2 = pendingRoots; pendingRoots = [];
+        if (!roots2.length) { apply(); return; }
+        roots2.forEach(function (r) { apply(r); });
+      }, 400);
     }
     function start() {
       apply();
       try {
-        if (window.MutationObserver && document.body) {
-          new MutationObserver(schedule).observe(document.body, {
-            childList: true, subtree: true
-          });
+        var grid = document.getElementById('productsGrid');
+        if (window.MutationObserver && grid) {
+          new MutationObserver(function (records) {
+            var roots = [];
+            records.forEach(function (rec) {
+              rec.addedNodes.forEach(function (n) {
+                if (n.nodeType === 1) roots.push(n);
+              });
+            });
+            if (roots.length) schedule(roots);
+          }).observe(grid, { childList: true, subtree: true });
         }
       } catch (_) {}
     }
@@ -10586,10 +10665,29 @@
     }
     function signature(products) {
       var h = 0;
+      /* v184: every catalog field counts (image/company/offer/
+         order...), except the customer's own cart fields.
+         Long image strings enter as a light fingerprint. */
       var str = products.map(function (p) {
-        return p ? [p.id, p.isHidden ? 1 : 0, p.name,
-          p.unitPriceUSD, p.customBoxPriceUSD, p.piecesBox,
-          p.customBoxQty, p.pack].join('|') : '';
+        if (!p) return '';
+        var parts = [];
+        Object.keys(p).sort().forEach(function (k) {
+          if (k === 'orderedQty' || k === 'selectedFlavor' ||
+              k === 'flavorQuantities' || k.charAt(0) === '_') return;
+          var v = p[k];
+          if (typeof v === 'string' && v.length > 200) {
+            v = v.length + ':' + v.slice(0, 60) + ':' +
+              v.slice(-60);
+          } else if (v && typeof v === 'object') {
+            try { v = JSON.stringify(v); } catch (_) { v = ''; }
+            if (v.length > 400) {
+              v = v.length + ':' + v.slice(0, 120) + ':' +
+                v.slice(-120);
+            }
+          }
+          parts.push(k + '=' + v);
+        });
+        return parts.join('|');
       }).join(';');
       for (var i = 0; i < str.length; i++) {
         h = ((h << 5) - h + str.charCodeAt(i)) | 0;
@@ -10793,7 +10891,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v183';
+      window.__synergyBuild = 'synergy-sw-v184';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -12317,8 +12415,15 @@
       apply();
       try {
         if (window.MutationObserver && document.body) {
-          new MutationObserver(schedule).observe(document.body, {
+          /* v184: customers never trigger page scans; only
+             rep-mode page changes and mode flips schedule. */
+          new MutationObserver(function () {
+            if (repMode()) schedule();
+          }).observe(document.body, {
             childList: true, subtree: true
+          });
+          new MutationObserver(schedule).observe(document.body, {
+            attributes: true, attributeFilter: ['class']
           });
         }
       } catch (_) {}
@@ -13762,10 +13867,46 @@
         }
       }
     }
-    var runs = 0;
     var tick = function () {
       swap(document.body);
-if (++runs < 16) setTimeout(tick, 1500);
+      /* v184: after one full pass, swap only added nodes
+         (debounced) instead of 15 more full-page scans. */
+      try {
+        var roots = [], timer = null;
+        new MutationObserver(function (records) {
+          records.forEach(function (r) {
+            r.addedNodes.forEach(function (n) {
+              if (n.nodeType === 1) roots.push(n);
+            });
+          });
+          if (!roots.length || timer) return;
+          timer = setTimeout(function () {
+            timer = null;
+            var rs = roots; roots = [];
+            rs.forEach(function (n) {
+              if (n.children && !n.children.length &&
+                  !n.dataset.synIc) {
+                var wrap = document.createElement('div');
+                /* swap() scans descendants; include leaf itself
+                   via a detached check on its text. */
+                var t = n.textContent || '';
+                for (var k = 0; k < keys.length; k++) {
+                  if (t.indexOf(keys[k]) !== -1 && t.length < 90 &&
+                      /^(BUTTON|A|SPAN|DIV|H1|H2|H3|LI|LABEL)$/
+                        .test(n.tagName)) {
+                    n.innerHTML =
+                      t.split(keys[k]).join(svg(keys[k]));
+                    n.dataset.synIc = '1';
+                    break;
+                  }
+                }
+              }
+              swap(n);
+            });
+          }, 400);
+        }).observe(document.body,
+          { childList: true, subtree: true });
+      } catch (_) {}
     };
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', tick);

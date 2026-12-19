@@ -19,12 +19,19 @@
 (function () {
   'use strict';
   try{['https://bxnthcgjqmfsbclgnohc.supabase.co','https://fonts.googleapis.com','https://fonts.gstatic.com'].forEach(function(h){var l=document.createElement('link');l.rel='preconnect';l.href=h;l.crossOrigin='anonymous';document.head.appendChild(l);});}catch(e){}
+  /* v184: Cairo is embedded in supabase-sync.js and the page
+     re-adds Google Fonts deferred on load; the static head
+     stylesheet only blocks first paint on weak nets. */
+  try {
+    var fl = document.querySelector('link[data-cairo-font]');
+    if (fl && fl.parentNode) fl.parentNode.removeChild(fl);
+  } catch (_) {}
   if (window.__synergyCloudCatalogPromise) return;
 
   /* MUST match VERSION in sw.js, bump both together. A stale BUILD
      here makes every new session reload once (owner 2026-12-16:
      «عم يطول الموقع ليفتح» — BUILD was v13 vs deployed v33). */
-  var BUILD = 'synergy-sw-v183';
+  var BUILD = 'synergy-sw-v184';
   window.__synergyBuild = BUILD;
 
   /* v71: never hang silently. Capture any JS error and show it
@@ -74,6 +81,7 @@
      cart, order log, hidden ids and settings are NOT in here. */
   var CATALOG_CACHE_KEYS = [
     'synergy_cloud_catalog_cache_v1',
+    'synergy_cloud_catalog_stamp_v1',
     'synergy_custom_products_v10',
     'synergy_custom_products_backup_v1',
     'synergy_products_saved_at_v1',
@@ -192,6 +200,9 @@
             if (window.caches && caches.keys) {
               caches.keys().then(function (names) {
                 (names || []).forEach(function (n) {
+                  /* v184: keep downloaded product images. */
+                  if (n === 'synergy-sw-v1-images' ||
+                      /-images$/.test(n)) return;
                   try { caches.delete(n); } catch (_) {}
                 });
               }).catch(function () {});
@@ -202,7 +213,7 @@
           }, 400);
         });
       } catch (_) {}
-    }, 4000);
+    }, 8000);
   } catch (_) {}
 
   /* Dark by default (owner 2026-12-17): a visitor with no saved
@@ -282,6 +293,7 @@
   var SB_URL = 'https://bxnthcgjqmfsbclgnohc.supabase.co';
   var SB_KEY = 'sb_publishable_Uz4sLkMCZQACedWAHDoTmg_rSTxwt1e';
   var CACHE_KEY = 'synergy_cloud_catalog_cache_v1';
+  var STAMP_KEY = 'synergy_cloud_catalog_stamp_v1';
 
   /* Raw products JSON of the cache as read/written, so writeCache
      can skip an identical rewrite without re-serializing the
@@ -322,23 +334,34 @@
      lands in cache (idle, forced within 3s), so offline
      behaviour is unchanged. */
   var cacheWritePending = null;
-  function writeCache(products) {
+  function writeCache(products, stamp) {
     cacheWritePending = products;
+    if (stamp !== undefined) writeCache.stamp = stamp;
     if (writeCache.scheduled) return;
     writeCache.scheduled = true;
     var run = function () {
       writeCache.scheduled = false;
       var pending = cacheWritePending;
       cacheWritePending = null;
+      var stamp = writeCache.stamp;
+      writeCache.stamp = undefined;
       if (!pending) return;
       try {
         var productsJson = JSON.stringify(pending);
-        if (productsJson === cachedProductsJson) return;
+        if (productsJson === cachedProductsJson) {
+          if (stamp) try {
+            window.localStorage.setItem(STAMP_KEY, stamp);
+          } catch (_) {}
+          return;
+        }
         window.localStorage.setItem(
           CACHE_KEY,
           '{"savedAt":' + Date.now() + ',"products":' + productsJson + '}'
         );
         cachedProductsJson = productsJson;
+        if (stamp) try {
+          window.localStorage.setItem(STAMP_KEY, stamp);
+        } catch (_) {}
       } catch (_) {
         // Quota or private-mode failure: retry without embedded data: images,
         // which are by far the largest part of the payload.
@@ -359,6 +382,9 @@
             '{"savedAt":' + Date.now() + ',"products":' + slimJson + '}'
           );
           cachedProductsJson = slimJson;
+          /* Slim cache (images stripped) must not shortcut. */
+          try { window.localStorage.removeItem(STAMP_KEY); }
+          catch (_) {}
         } catch (__) {}
       }
     };
@@ -375,20 +401,24 @@
 
   var cached = readCache();
 
-  var freshController = null;
-  try {
-    if (window.AbortController) {
-      freshController = new AbortController();
+  /* v184: each request gets its own abort timer, so a slow
+     stamp check cannot eat the full download's budget. */
+  function timeoutSignal(ms) {
+    try {
+      if (!window.AbortController) return undefined;
+      var c = new AbortController();
       window.setTimeout(function () {
-        try { freshController.abort(); } catch (_) {}
-      }, 8000);
-    }
-  } catch (_) { freshController = null; }
-  var fresh = fetch(SB_URL + '/rest/v1/catalog_state?select=payload,updated_at&id=eq.main', {
+        try { c.abort(); } catch (_) {}
+      }, ms);
+      return c.signal;
+    } catch (_) { return undefined; }
+  }
+  function fetchFull() {
+    return fetch(SB_URL + '/rest/v1/catalog_state?select=payload,updated_at&id=eq.main', {
     method: 'GET',
     headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY },
     cache: 'no-store',
-    signal: freshController ? freshController.signal : undefined
+    signal: timeoutSignal(8000)
   })
     .then(function (response) {
       if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -408,13 +438,35 @@
       products.forEach(function (p) {
         if (p && String(p.id) === '1795526297792') p.isHidden = true;
       });
-      writeCache(products);
+      writeCache(products, (rows[0] && rows[0].updated_at) || null);
       return products;
     })
     .catch(function (error) {
       if (window.console) console.warn('Supabase catalog startup fallback:', error.message);
       return null;
     });
+  }
+  var cachedStamp = null;
+  try { cachedStamp = window.localStorage.getItem(STAMP_KEY); }
+  catch (_) {}
+  var fresh = (cached && cachedStamp)
+    ? fetch(SB_URL + '/rest/v1/catalog_state?select=updated_at&id=eq.main', {
+        method: 'GET',
+        headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY },
+        cache: 'no-store',
+        signal: timeoutSignal(4000)
+      }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      }).then(function (rows) {
+        var stamp = rows && rows[0] && rows[0].updated_at;
+        if (stamp && stamp === cachedStamp) {
+          window.__synergyCloudCatalogFreshStamp = stamp;
+          return cached;
+        }
+        return fetchFull();
+      }).catch(function () { return fetchFull(); })
+    : fetchFull();
 
   function after(ms, value) {
     return new Promise(function (resolve) {

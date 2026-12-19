@@ -23,7 +23,7 @@
    The image cache name is FIXED (not derived from VERSION) so
    downloaded product images survive every shell update and are
    never re-downloaded (owner: «مابدي اضل تحمل الصور من جديد»). */
-const VERSION = 'synergy-sw-v183';
+const VERSION = 'synergy-sw-v184';
 const SHELL_CACHE = VERSION + '-shell';
 const IMAGE_CACHE = 'synergy-sw-v1-images';
 const SHELL_URLS = [
@@ -44,7 +44,11 @@ self.addEventListener('install', event => {
   self.skipWaiting();
   event.waitUntil(
     caches.open(SHELL_CACHE)
-      .then(cache => Promise.all(SHELL_URLS.map(url =>
+      .then(cache => Promise.all(SHELL_URLS
+        /* v184: './' and './index.html' are the same page;
+           download once, store under both keys below. */
+        .filter(url => url !== './index.html')
+        .map(url =>
         /* Cache-busting query + 'reload' bypasses the HTTP cache
            AND any older worker's shell cache: precaching must
            store the NEW shell, not a stale copy (Pages max-age=600,
@@ -53,6 +57,12 @@ self.addEventListener('install', event => {
           'v=' + VERSION, { cache: 'reload' }, 6000)
           .then(response => {
             if (response && response.ok) {
+              if (url === './') {
+                return Promise.all([
+                  cache.put('./', response.clone()),
+                  cache.put('./index.html', response)
+                ]);
+              }
               return cache.put(url, response);
             }
           })
