@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v142';
+      window.__synergyBuild = 'synergy-sw-v143';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14567,10 +14567,11 @@
           t.style.setProperty('font-size', c.title + 'px', 'important');
         }
         var img = card.querySelector('.card-hero-image-stage');
-        if (img && window.innerWidth > 1200) {
+        if (img) {
           img.style.setProperty('height', c.image + 'px', 'important');
           img.style.setProperty('max-height', c.image + 'px', 'important');
           img.style.setProperty('min-height', c.image + 'px', 'important');
+          img.style.setProperty('aspect-ratio', 'auto', 'important');
         }
         card.querySelectorAll('.card-pack-badge,.min-sale-badge').forEach(function (e) {
           e.style.setProperty('font-size', c.pack + 'px', 'important');
