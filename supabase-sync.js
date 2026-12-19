@@ -10843,7 +10843,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v206';
+      window.__synergyBuild = 'synergy-sw-v207';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14056,6 +14056,18 @@
       }
       if (rep && !p) document.body.appendChild(buildPanel());
       if (b) b.style.setProperty('display', rep ? 'block' : 'none', 'important');
+      /* v207 overlap root fix: edit-card button (bottom:76) and
+         sync dock (bottom:105) shared the bottom-left corner, so
+         the button covered مزامنة الكتالوج and its panel covered
+         the sync panel. Stack dynamically above the sync dock
+         when visible; panel above the button. */
+      try {
+        var dock = document.getElementById('sbSyncDock');
+        var dockH = (dock && dock.style.display !== 'none' &&
+          dock.offsetHeight) ? dock.offsetHeight + 37 : 0;
+        if (b) b.style.bottom = (76 + dockH) + 'px';
+        if (p) p.style.bottom = (128 + dockH) + 'px';
+      } catch (_) {}
       if (p && !rep) p.style.setProperty('display', 'none', 'important');
       apply(cfg(), true); /* panel values reflect customer too */
     }, 700);
