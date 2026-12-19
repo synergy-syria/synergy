@@ -10553,7 +10553,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v174';
+      window.__synergyBuild = 'synergy-sw-v175';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13427,7 +13427,7 @@ if (++runs < 16) setTimeout(tick, 1500);
     var st = document.createElement('style');
     st.textContent =
       '#synergyRepeatOrder{display:none !important}' +
-      '.card-hero-image-stage{transition:none !important;overflow:hidden;height:420px !important;max-height:420px !important;min-height:420px !important;aspect-ratio:auto !important}' +
+      '.card-hero-image-stage{transition:none !important;overflow:hidden;height:258px !important;max-height:258px !important;min-height:258px !important;aspect-ratio:auto !important}' +
       '.product-hero-img{transition:none !important;animation:none !important;width:100% !important;height:100% !important;object-fit:contain !important}' +
       '.price-badge-block{display:grid !important;grid-template-columns:1fr 1fr !important;gap:8px !important;padding:8px 10px !important;border-radius:12px !important;background:rgba(5,150,105,.08) !important;border:1.5px solid rgba(5,150,105,.28) !important;align-items:stretch !important}' +
       '.price-col-unit,.price-col-box{display:flex !important;flex-direction:column !important;justify-content:center !important;align-items:center !important;text-align:center !important;padding:8px 6px !important;min-height:64px;border-radius:9px !important}' +
@@ -13439,7 +13439,7 @@ if (++runs < 16) setTimeout(tick, 1500);
     try { localStorage.removeItem('synergy_custom_company_order_v1'); } catch (_) {}
     window.applyCustomCompanyOrder = function () {};
     var KEY = 'synergy_card_settings_v1';
-    var def = { title: 10, image: 420, pack: 10, price: 11, add: 12 };
+    var def = { title: 10, image: 258, pack: 10, price: 11, add: 12 };
     function cfg() {
       var c = Object.assign({}, def);
       try { Object.assign(c, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (_) {}
