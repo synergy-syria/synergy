@@ -10793,7 +10793,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v178';
+      window.__synergyBuild = 'synergy-sw-v179';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13916,7 +13916,7 @@ if (++runs < 16) setTimeout(tick, 1500);
       if (rep && !p) document.body.appendChild(buildPanel());
       if (b) b.style.setProperty('display', rep ? 'block' : 'none', 'important');
       if (p && !rep) p.style.setProperty('display', 'none', 'important');
-      if (rep) apply(cfg()); else { try { localStorage.removeItem(KEY); } catch (_) {} document.querySelectorAll('.product-card .card-title').forEach(function(t){ var card=t.closest('.product-card'); if(card && card.firstElementChild!==t) card.insertBefore(t,card.firstElementChild); }); }
+      if (rep) apply(cfg()); else apply(def);
     }, 700);
   } catch (_) {}
 })();
