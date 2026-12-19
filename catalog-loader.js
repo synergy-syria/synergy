@@ -23,7 +23,7 @@
   /* MUST match VERSION in sw.js, bump both together. A stale BUILD
      here makes every new session reload once (owner 2026-12-16:
      «عم يطول الموقع ليفتح» — BUILD was v13 vs deployed v33). */
-  var BUILD = 'synergy-sw-v175';
+  var BUILD = 'synergy-sw-v176';
   window.__synergyBuild = BUILD;
 
   /* v71: never hang silently. Capture any JS error and show it
@@ -336,7 +336,7 @@
       }, 8000);
     }
   } catch (_) { freshController = null; }
-  var fresh = fetch(SB_URL + '/rest/v1/catalog_state?select=payload&id=eq.main', {
+  var fresh = fetch(SB_URL + '/rest/v1/catalog_state?select=payload,updated_at&id=eq.main', {
     method: 'GET',
     headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY },
     cache: 'no-store',
@@ -349,6 +349,11 @@
     .then(function (rows) {
       var products = rows && rows[0] && rows[0].payload && rows[0].payload.products;
       if (!Array.isArray(products) || !products.length) return null;
+      /* Stamp of this fresh copy, so instant-sync's first check can
+         tell "same catalog" from "changed since the loader fetch"
+         without downloading the payload a second time. */
+      window.__synergyCloudCatalogFreshStamp =
+        (rows[0] && rows[0].updated_at) || null;
       /* داريلو hidden by owner 2026-12-17; cloud flag still false,
          normalize to hidden so every device agrees. Nothing is
          force-visible anymore (بيكتول follows its cloud flag). */
@@ -402,7 +407,8 @@
     var INSTALLED_KEY = 'synergy_app_installed';
     var deferredPrompt = null;
     var card = null;
-    var watchTimer = null;
+    var watchObserver = null;
+    var lastWatchSig = '';
 
     function storageGet(key) {
       try { return window.localStorage.getItem(key); } catch (_) { return null; }
@@ -453,8 +459,41 @@
     function removeCard() {
       if (card && card.parentNode) card.parentNode.removeChild(card);
       card = null;
-      if (watchTimer) { window.clearInterval(watchTimer); watchTimer = null; }
+      if (watchObserver) {
+        watchObserver.disconnect();
+        watchObserver = null;
+      }
+      window.removeEventListener('resize', syncCardSoft);
+      window.removeEventListener('storage', syncCardForce);
+      window.removeEventListener('hashchange', syncCardForce);
     }
+    /* 18:15: no 500ms polling. The card reacts to actual changes:
+       body class tokens (overlay open / customer-mode off = rep),
+       resize across the width limit, storage/hash changes. The
+       token signature means unrelated body-class churn costs
+       nothing and eligible() storage reads stay rare. */
+    function watchSig() {
+      var cls = (document.body && document.body.className) || '';
+      return (cls.indexOf('synergy-overlay-open') !== -1 ? 'o' : '-') +
+        (cls.indexOf('customer-mode') !== -1 ? 'c' : '-') +
+        (window.innerWidth <= 1024 ? 'w' : '-');
+    }
+    function syncCard(force) {
+      if (!card) return;
+      var sig = watchSig();
+      if (!force && sig === lastWatchSig) return;
+      lastWatchSig = sig;
+      if (!eligible()) { removeCard(); return; }
+      /* Never cover the cart/order sheet or any open overlay. */
+      var overlayOpen = document.body.classList
+        .contains('synergy-overlay-open');
+      var display = overlayOpen ? 'none' : '';
+      if (card.style.display !== display) {
+        card.style.display = display;
+      }
+    }
+    function syncCardSoft() { syncCard(false); }
+    function syncCardForce() { syncCard(true); }
     function dismiss() {
       storageSet(DISMISS_KEY,
         String(Date.now() + 14 * 24 * 60 * 60 * 1000));
@@ -545,14 +584,21 @@
         });
 
       document.body.appendChild(card);
-      /* If rep mode turns on while the card is up, take it away. */
-      watchTimer = window.setInterval(function () {
-        if (!eligible()) { removeCard(); return; }
-        /* Never cover the cart/order sheet or any open overlay. */
-        var overlayOpen = document.body.classList
-          .contains('synergy-overlay-open');
-        if (card) card.style.display = overlayOpen ? 'none' : '';
-      }, 500);
+      /* If rep mode turns on while the card is up, take it away;
+         hide while an overlay/cart sheet is open. Event-driven
+         only (see syncCard) — no timer. Body class only, no
+         subtree, so this never scans the page. */
+      lastWatchSig = '';
+      if (window.MutationObserver) {
+        watchObserver = new MutationObserver(syncCardSoft);
+        watchObserver.observe(document.body, {
+          attributes: true, attributeFilter: ['class']
+        });
+      }
+      window.addEventListener('resize', syncCardSoft);
+      window.addEventListener('storage', syncCardForce);
+      window.addEventListener('hashchange', syncCardForce);
+      syncCardForce();
     }
 
     function start() {

@@ -973,12 +973,30 @@
           });
         }, { rootMargin: '900px 0px' });
       }
-      const scanImages = () => {
+      /* 18:05: prepare only newly added cards. Full scan only on
+         first call (no roots); observer passes added nodes, so a
+         search/filter re-render never re-walks all ~167 cards.
+         Self-trigger impossible: observer is childList-only and
+         this writes attributes only. */
+      const collectIn = (roots, selector) => {
+        const out = [];
+        roots.forEach(root => {
+          if (!root || root.nodeType !== 1) return;
+          if (root.matches && root.matches(selector)) out.push(root);
+          if (root.querySelectorAll) {
+            root.querySelectorAll(selector).forEach(el => out.push(el));
+          }
+        });
+        return out;
+      };
+      const scanImages = (addedRoots) => {
         if (!grid) return;
-        grid.querySelectorAll('input.input-qty-box:not([aria-label])').forEach(el=>el.setAttribute('aria-label','الكمية'));
-        grid.querySelectorAll('.btn-stepper:not([aria-label])').forEach(el=>{const t=(el.textContent||'').trim();el.setAttribute('aria-label',t.includes('-')||t.includes('−')?'إنقاص الكمية':'زيادة الكمية');});
+        const roots = (addedRoots && addedRoots.length)
+          ? addedRoots : [grid];
+        collectIn(roots,'input.input-qty-box:not([aria-label])').forEach(el=>el.setAttribute('aria-label','الكمية'));
+        collectIn(roots,'.btn-stepper:not([aria-label])').forEach(el=>{const t=(el.textContent||'').trim();el.setAttribute('aria-label',t.includes('-')||t.includes('−')?'إنقاص الكمية':'زيادة الكمية');});
         const cartBar=document.getElementById('mainCartFloatingBar'); if(cartBar&&!cartBar.getAttribute('aria-live'))cartBar.setAttribute('aria-live','polite');
-        grid.querySelectorAll('img.product-hero-img').forEach(img => {
+        collectIn(roots,'img.product-hero-img').forEach(img => {
           if (img.dataset.uxObserved) return;
           img.dataset.uxObserved = '1';
           img.decoding = 'async';
@@ -998,6 +1016,7 @@
       /* --- cold-load empty state --- */
       const bootAt = Date.now();
       let userInteracted = false;
+      let emptyStateDone = false;
       const clearEmptyPending = () => {
         if (!grid) return;
         grid.querySelectorAll('.synergy-ux-empty-pending')
@@ -1009,12 +1028,14 @@
       ['pointerdown', 'keydown', 'input', 'change'].forEach(type =>
         document.addEventListener(type, onInteract, { capture: true, passive: true }));
       const checkEmptyState = () => {
-        if (!grid) return;
+        /* 18:05: cold-load check stops for good once settled. */
+        if (!grid || emptyStateDone) return;
         const hasCards = !!grid.querySelector('.product-card');
         const productsReady = (typeof currentProducts !== 'undefined' &&
           Array.isArray(currentProducts) && currentProducts.length > 0);
         if (hasCards || productsReady || userInteracted ||
             Date.now() - bootAt > 7000) {
+          emptyStateDone = true;
           clearEmptyPending();
           return;
         }
@@ -1034,13 +1055,21 @@
           grid.appendChild(loading);
         }
       };
-      setTimeout(clearEmptyPending, 7200);
+      setTimeout(() => { emptyStateDone = true; clearEmptyPending(); }, 7200);
 
       scanImages();
       checkEmptyState();
       if (grid && 'MutationObserver' in window) {
-        new MutationObserver(() => { scanImages(); checkEmptyState(); })
-          .observe(grid, { childList: true });
+        new MutationObserver(mutations => {
+          const added = [];
+          mutations.forEach(m => {
+            (m.addedNodes || []).forEach(n => {
+              if (n.nodeType === 1) added.push(n);
+            });
+          });
+          if (added.length) scanImages(added);
+          if (!emptyStateDone) checkEmptyState();
+        }).observe(grid, { childList: true });
       }
       /* --- welcome instruction: prices + ease of ordering --- */
       try {
@@ -1221,14 +1250,20 @@
         return value > 0 ? value : 0;
       };
       let rewritingPrices = false;
-      const rewriteUnitPrices = () => {
+      /* 18:45: remember our own writes (el -> text) so the observer
+         ignores the mutation our write causes instead of rescanning.
+         A later shell write with different text still reprocesses. */
+      const ownPriceWrites = ('WeakMap' in window) ? new WeakMap() : null;
+      const rewriteUnitPrices = (onlyCols) => {
         if (rewritingPrices) return;
         if (!document.body.classList.contains('customer-mode')) return;
         rewritingPrices = true;
         try {
           const rate = currentExchangeRate();
-          document.querySelectorAll('.price-col-unit, .price-col-box')
-            .forEach(col => {
+          const cols = (onlyCols && onlyCols.length)
+            ? onlyCols
+            : document.querySelectorAll('.price-col-unit, .price-col-box');
+          cols.forEach(col => {
               const usdEl = col.querySelector(
                 '.price-usd-val, .box-usd-val');
               const sypEl = col.querySelector(
@@ -1244,7 +1279,10 @@
               if (!/\$[\d,]+(?:\.\d+)?/.test(current)) return;
               const next = current.replace(
                 /\$[\d,]+(?:\.\d+)?/, precise);
-              if (next !== current) usdEl.textContent = next;
+              if (next !== current) {
+                if (ownPriceWrites) ownPriceWrites.set(usdEl, next);
+                usdEl.textContent = next;
+              }
             });
         } catch (_) {
         } finally {
@@ -1252,12 +1290,26 @@
         }
       };
       let priceRewriteScheduled = false;
-      const schedulePriceRewrite = () => {
+      const pendingPriceCols = new Set();
+      let pendingPriceFull = false;
+      /* No cols = full pass (initial / rate change / mode return).
+         With cols = only those columns (signature: Set dedupe).
+         rAF, not 400ms: a delayed pass would flash rounded prices. */
+      const schedulePriceRewrite = (cols) => {
+        if (cols && cols.length) {
+          cols.forEach(col => pendingPriceCols.add(col));
+        } else {
+          pendingPriceFull = true;
+        }
         if (priceRewriteScheduled) return;
         priceRewriteScheduled = true;
         const run = () => {
           priceRewriteScheduled = false;
-          rewriteUnitPrices();
+          const full = pendingPriceFull;
+          const only = Array.from(pendingPriceCols);
+          pendingPriceFull = false;
+          pendingPriceCols.clear();
+          rewriteUnitPrices(full ? null : only);
         };
         if ('requestAnimationFrame' in window) {
           requestAnimationFrame(run);
@@ -1273,25 +1325,42 @@
            is debounced to one animation frame and writes only on
            actual change, so it settles instead of looping. */
         new MutationObserver(mutations => {
-          const relevant = mutations.some(m => {
+          const changed = new Set();
+          const isOwnWrite = (node) => {
+            if (!ownPriceWrites || !node || !node.closest) return false;
+            const usd = node.closest('.price-usd-val, .box-usd-val');
+            return !!(usd &&
+              ownPriceWrites.get(usd) === (usd.textContent || ''));
+          };
+          mutations.forEach(m => {
             const node = m.target.nodeType === 1
               ? m.target : m.target.parentElement;
-            if (node && node.closest &&
-                node.closest('.price-col-unit, .price-col-box')) {
-              return true;
+            if (node && node.closest && !isOwnWrite(node)) {
+              const col = node.closest(
+                '.price-col-unit, .price-col-box');
+              if (col) changed.add(col);
             }
-            return Array.from(m.addedNodes || []).some(added =>
-              added.nodeType === 1 &&
-              (added.classList.contains('price-col-unit') ||
-               added.classList.contains('price-col-box') ||
-               (added.querySelector &&
-                added.querySelector('.price-col-unit, .price-col-box'))));
+            Array.from(m.addedNodes || []).forEach(added => {
+              if (added.nodeType !== 1) return;
+              if (added.classList &&
+                  (added.classList.contains('price-col-unit') ||
+                   added.classList.contains('price-col-box'))) {
+                changed.add(added);
+              }
+              if (added.querySelectorAll) {
+                added.querySelectorAll(
+                  '.price-col-unit, .price-col-box')
+                  .forEach(col => changed.add(col));
+              }
+            });
           });
-          if (relevant) schedulePriceRewrite();
+          if (changed.size) {
+            schedulePriceRewrite(Array.from(changed));
+          }
         }).observe(document.body,
             { childList: true, characterData: true, subtree: true });
         /* Returning from admin to customer mode re-enables rewriting. */
-        new MutationObserver(schedulePriceRewrite)
+        new MutationObserver(() => schedulePriceRewrite())
           .observe(document.body,
             { attributes: true, attributeFilter: ['class'] });
       }
@@ -7370,22 +7439,51 @@
   /* === empty search show-all start === */
   (function emptySearchShowAll() {
     let observing = false;
-    function scan() {
+    let scanTimer = null;
+    let lastScanSig = '';
+    function scan(force) {
       try {
         const grid = document.getElementById('productsGrid');
         const input = document.getElementById('searchInput');
         if (!grid || !input) return false;
         if (!observing && 'MutationObserver' in window) {
           observing = true;
-          new MutationObserver(scan).observe(grid, { childList: true });
+          /* 400ms debounce + signature (below): chunked card
+             renders during search coalesce into one check. */
+          new MutationObserver(() => {
+            if (scanTimer) clearTimeout(scanTimer);
+            scanTimer = setTimeout(() => {
+              scanTimer = null;
+              scan(false);
+            }, 400);
+          }).observe(grid, { childList: true });
         }
         if (!input.value || !input.value.trim()) return true;
+        /* 18:50: the empty message can only exist with zero
+           cards, so one card in the grid ends the check at the
+           first match — no ~500-button / full-text scan on every
+           chunked render of a search that has results. */
+        if (grid.querySelector('.product-card')) return true;
+        const sig = input.value.trim() + '|' + grid.children.length +
+          '|' + (grid.firstElementChild
+            ? String(grid.firstElementChild.textContent || '')
+                .slice(0, 60) : '');
+        if (force === false && sig === lastScanSig) return true;
+        lastScanSig = sig;
         /* The page itself may already show a «عرض كل المواد»
            button in this state — never stack a duplicate. */
         const existing = Array.from(grid.querySelectorAll('button'))
           .some(b => !b.classList.contains('synergy-show-all-btn') &&
             b.textContent && b.textContent.includes('عرض كل المواد'));
         if (existing) return true;
+        /* Refresh signature after our own button lands so the
+           next observer pass is a no-op, not a rescan. */
+        const refreshSig = () => {
+          lastScanSig = input.value.trim() + '|' +
+            grid.children.length + '|' + (grid.firstElementChild
+              ? String(grid.firstElementChild.textContent || '')
+                  .slice(0, 60) : '');
+        };
         Array.from(grid.children).forEach(el => {
           if (!el.textContent ||
               !el.textContent.includes('لا توجد قطع مطابقة في هذا التبويب') ||
@@ -7418,6 +7516,7 @@
           });
           el.appendChild(btn);
         });
+        refreshSig();
         return true;
       } catch (_) { return true; /* never break the storefront */ }
     }
@@ -8880,34 +8979,71 @@
   // Belt and braces: if a hidden card was rendered before this guard
   // installed (or by a code path that bypasses renderCatalog), remove
   // it from the customer DOM. Rep viewing is never touched.
-  function purgeHiddenCards() {
+  /* 18:20: with roots, only those added nodes (and the card each
+     sits in) are checked; no roots = one full pass (open/enforce).
+     Removals never re-trigger: observer ignores removed-only
+     mutations, so deleting a hidden card costs no second scan.
+     50ms coalesce kept (not 400): a hidden card must not flash. */
+  function purgeHiddenCards(roots) {
     if (repViewing() || !document.body) return;
-    var badges = document.querySelectorAll(
-      '.hidden-status-pill, .badge-hidden, .is-hidden-card'
-    );
-    badges.forEach(function (badge) {
+    var badgeSel = '.hidden-status-pill, .badge-hidden, .is-hidden-card';
+    var cards = [];
+    var seen = ('Set' in window) ? new Set() : null;
+    function addCard(card) {
+      if (!card) return;
+      if (seen) { if (seen.has(card)) return; seen.add(card); }
+      cards.push(card);
+    }
+    function checkBadge(badge) {
       var card = badge.closest
-        ? badge.closest('.product-card') || badge
-        : badge;
-      if (card && card.parentNode) card.parentNode.removeChild(card);
-    });
-    var cards = document.querySelectorAll('.product-card');
+        ? badge.closest('.product-card') : null;
+      if (card) addCard(card);
+      else if (badge.parentNode) badge.parentNode.removeChild(badge);
+    }
+    if (roots && roots.length) {
+      roots.forEach(function (root) {
+        if (!root || root.nodeType !== 1) return;
+        if (root.matches && root.matches(badgeSel)) checkBadge(root);
+        if (root.querySelectorAll) {
+          root.querySelectorAll(badgeSel).forEach(checkBadge);
+          root.querySelectorAll('.product-card').forEach(addCard);
+        }
+        if (root.matches && root.matches('.product-card')) addCard(root);
+        if (root.closest) addCard(root.closest('.product-card'));
+      });
+    } else {
+      document.querySelectorAll(badgeSel).forEach(checkBadge);
+      document.querySelectorAll('.product-card').forEach(addCard);
+    }
     cards.forEach(function (card) {
-      if (card.textContent &&
-          card.textContent.indexOf('🙈 مخفية') !== -1 &&
-          card.parentNode) {
+      if (!card.parentNode) return;
+      var badged = card.querySelector && card.querySelector(badgeSel);
+      if (badged ||
+          (card.textContent &&
+           card.textContent.indexOf('🙈 مخفية') !== -1)) {
         card.parentNode.removeChild(card);
       }
     });
   }
 
   var purgeQueued = false;
-  function queuePurge() {
+  var purgePendingRoots = [];
+  var purgePendingFull = false;
+  function queuePurge(roots) {
+    if (roots && roots.length) {
+      roots.forEach(function (r) { purgePendingRoots.push(r); });
+    } else {
+      purgePendingFull = true;
+    }
     if (purgeQueued) return;
     purgeQueued = true;
     window.setTimeout(function () {
       purgeQueued = false;
-      purgeHiddenCards();
+      var full = purgePendingFull;
+      var pending = purgePendingRoots;
+      purgePendingFull = false;
+      purgePendingRoots = [];
+      purgeHiddenCards(full ? null : pending);
     }, 50);
   }
 
@@ -8952,19 +9088,39 @@
   }, 250);
 
   try {
-    if (window.MutationObserver && document.body) {
-      new MutationObserver(queuePurge).observe(document.body, {
-        childList: true,
-        subtree: true
-      });
-    } else if (window.MutationObserver) {
-      document.addEventListener('DOMContentLoaded', function () {
-        new MutationObserver(queuePurge).observe(document.body, {
-          childList: true,
-          subtree: true
-        });
+    if (window.MutationObserver) {
+      var attachHiddenObserver = function () {
+        var grid = document.getElementById('productsGrid');
+        if (!grid) return false;
+        new MutationObserver(function (mutations) {
+          var added = [];
+          mutations.forEach(function (m) {
+            Array.prototype.forEach.call(m.addedNodes || [],
+              function (n) {
+                if (n.nodeType === 1) added.push(n);
+                else if (n.nodeType === 3 && n.parentElement) {
+                  added.push(n.parentElement);
+                }
+              });
+          });
+          if (added.length) queuePurge(added);
+        }).observe(grid, { childList: true, subtree: true });
         queuePurge();
-      });
+        return true;
+      };
+      if (!attachHiddenObserver()) {
+        /* Grid not in DOM yet: watch body childList only (no
+           subtree) until it appears, then narrow to the grid. */
+        var waitGrid = function () {
+          if (!document.body) return;
+          var waiter = new MutationObserver(function () {
+            if (attachHiddenObserver()) waiter.disconnect();
+          });
+          waiter.observe(document.body, { childList: true });
+        };
+        if (document.body) waitGrid();
+        else document.addEventListener('DOMContentLoaded', waitGrid);
+      }
     }
   } catch (_) {}
 
@@ -9008,6 +9164,11 @@
 
   function purgePlusOneBoxButtons(root) {
     var scope = root && root.querySelectorAll ? root : document;
+    if (scope !== document && isPlusOneBoxButton(scope) &&
+        scope.parentNode) {
+      scope.parentNode.removeChild(scope);
+      return;
+    }
     var buttons = scope.querySelectorAll('button');
     buttons.forEach(function (btn) {
       if (isPlusOneBoxButton(btn) && btn.parentNode) {
@@ -9039,15 +9200,39 @@
     run();
   }
 
+  /* 18:30: body scope stays (lightbox lives outside the grid) but
+     only added elements are checked, never all ~500 buttons.
+     Removal-only mutations are ignored, so deleting the button
+     cannot retrigger a scan. 50ms coalesce kept (not 400): the
+     cancelled button must not flash on a new card/lightbox. */
   try {
     if (window.MutationObserver && document.body) {
       var queued = false;
-      new MutationObserver(function () {
-        if (queued) return;
+      var pendingRoots = [];
+      new MutationObserver(function (mutations) {
+        mutations.forEach(function (m) {
+          Array.prototype.forEach.call(m.addedNodes || [],
+            function (n) {
+              if (n.nodeType === 1) pendingRoots.push(n);
+              else if (n.nodeType === 3 && n.parentElement) {
+                pendingRoots.push(n.parentElement);
+              }
+            });
+        });
+        if (!pendingRoots.length || queued) return;
         queued = true;
         window.setTimeout(function () {
           queued = false;
-          purgePlusOneBoxButtons(document);
+          var roots = pendingRoots;
+          pendingRoots = [];
+          var seen = ('Set' in window) ? new Set() : null;
+          roots.forEach(function (root) {
+            if (seen) {
+              if (seen.has(root)) return;
+              seen.add(root);
+            }
+            purgePlusOneBoxButtons(root);
+          });
         }, 50);
       }).observe(document.body, { childList: true, subtree: true });
     }
@@ -9250,11 +9435,21 @@
 
     /* 3) No-results suggestions. */
     var SUGGESTIONS = ['كومبو', 'مينتوس', 'مارشميلو', 'قهوة', 'شوكولا'];
+    var lastEmptySig = '';
     function scanEmpty() {
       try {
         var grid = document.getElementById('productsGrid');
         var input = document.getElementById('searchInput');
         if (!grid || !input || !input.value.trim()) return;
+        /* Signature gate: same search + same grid shape + chips
+           already there = zero work. */
+        var sig = input.value.trim() + '|' + grid.children.length +
+          '|' + (grid.querySelector('.synergy-suggest-wrap') ? 1 : 0) +
+          '|' + (grid.firstElementChild
+            ? String(grid.firstElementChild.textContent || '')
+                .slice(0, 40) : '');
+        if (sig === lastEmptySig) return;
+        lastEmptySig = sig;
         Array.prototype.forEach.call(grid.children, function (el) {
           if (!el.textContent ||
               el.textContent.indexOf('لا توجد قطع مطابقة') === -1 ||
@@ -9282,6 +9477,9 @@
             wrap.appendChild(chip);
           });
           el.appendChild(wrap);
+          /* Stored sig must reflect chips now present, so a later
+             re-render that drops them (wrap back to 0) rescans. */
+          lastEmptySig = sig.replace(/\|0\|/, '|1|');
         });
       } catch (_) {}
     }
@@ -9290,7 +9488,8 @@
     function ensureFooterActions() {
       try {
         var card = document.getElementById('synergyContact');
-        if (!card || card.querySelector('.sc-actions')) return;
+        if (!card) return false;
+        if (card.querySelector('.sc-actions')) return true;
         var row = document.createElement('div');
         row.className = 'sc-actions';
         var share = document.createElement('button');
@@ -9320,14 +9519,48 @@
         row.appendChild(share);
         row.appendChild(top);
         card.appendChild(row);
-      } catch (_) {}
+        return true;
+      } catch (_) { return false; }
     }
 
     function tick() { updateTabsFade(); scanEmpty(); ensureFooterActions(); }
+    /* 18:00: no whole-page observer. Suggestions watch the grid
+       only (400ms debounce + signature in scanEmpty); footer
+       actions watch the grid's parent childList only and stop
+       for good once placed; tabs fade stays on scroll/resize.
+       The bounded startup interval also stops as soon as the
+       footer is placed and the tabs row exists. */
+    var polishAttached = false;
+    function attachPolishObservers() {
+      if (polishAttached || !window.MutationObserver) return;
+      var grid = document.getElementById('productsGrid');
+      if (!grid) return;
+      polishAttached = true;
+      var scanTimer = null;
+      new MutationObserver(function () {
+        if (scanTimer) window.clearTimeout(scanTimer);
+        scanTimer = window.setTimeout(function () {
+          scanTimer = null;
+          scanEmpty();
+        }, 400);
+      }).observe(grid, { childList: true });
+      if (!ensureFooterActions() && grid.parentNode) {
+        var footerObs = new MutationObserver(function () {
+          if (ensureFooterActions()) footerObs.disconnect();
+        });
+        footerObs.observe(grid.parentNode, { childList: true });
+      }
+    }
     var tries = 0;
     var timer = window.setInterval(function () {
-      tick();
-      if (++tries > 40) window.clearInterval(timer);
+      attachPolishObservers();
+      updateTabsFade();
+      var footerDone = ensureFooterActions();
+      var tabsReady = !!document.querySelector(
+        '.company-tabs-container');
+      if ((footerDone && tabsReady) || ++tries > 40) {
+        window.clearInterval(timer);
+      }
     }, 500);
     document.addEventListener('scroll', function (e) {
       if (e.target && e.target.classList &&
@@ -9336,19 +9569,12 @@
       }
     }, true);
     window.addEventListener('resize', updateTabsFade);
-    try {
-      if (window.MutationObserver && document.body) {
-        var queued = false;
-        new MutationObserver(function () {
-          if (queued) return;
-          queued = true;
-          window.setTimeout(function () { queued = false; tick(); }, 120);
-        }).observe(document.body, { childList: true, subtree: true });
-      }
-    } catch (_) {}
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', tick);
-    } else { tick(); }
+      document.addEventListener('DOMContentLoaded', function () {
+        tick();
+        attachPolishObservers();
+      });
+    } else { tick(); attachPolishObservers(); }
   } catch (_) { /* never break the storefront */ }
 })();
 /* === customer polish batch end === */
@@ -10487,11 +10713,25 @@
           var stamp = rows && rows[0] && rows[0].updated_at;
           if (!stamp) return null;
           if (lastStamp === null) {
-            /* First check after open: always fetch the payload once
-               and apply if it differs from what rendered (stale
-               tablet caches showed hidden items the phone did not).
-               applyProducts no-ops when signature matches. */
+            /* 18:25: the loader already downloaded the full catalog
+               fresh on open and start() applies it, so the first
+               check only records the stamp — no second download.
+               Fetch the payload only if the loader copy is missing
+               or the catalog changed after the loader fetched it
+               (fresh stamp differs from the stamp just read). */
             lastStamp = stamp;
+            var fresh = window.__synergyCloudCatalogFreshPromise;
+            if (fresh && typeof fresh.then === 'function') {
+              return fresh.then(function (products) {
+                var freshStamp =
+                  window.__synergyCloudCatalogFreshStamp;
+                if (products && products.length &&
+                    (!freshStamp || freshStamp === stamp)) {
+                  return null;
+                }
+                return fetchPayload();
+              }).catch(function () { return fetchPayload(); });
+            }
             return fetchPayload();
           }
           if (stamp !== lastStamp) return fetchPayload();
@@ -10553,7 +10793,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v175';
+      window.__synergyBuild = 'synergy-sw-v176';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -10854,18 +11094,60 @@
        intervals retry); zero writes mid-scroll = no jump. */
     if (!window.__synergyModalBusy) {
       window.__synergyModalScrollAt = 0;
+      /* 18:40: scroll/touch/wheel listeners exist only while the
+         order log is open (rep mode). Customer scrolling pays
+         nothing; markScroll itself is now a bare timestamp. */
       var markScroll = function () {
-        var m = document.getElementById('orderHistoryModal');
-        if (m && m.classList.contains('active')) {
-          window.__synergyModalScrollAt = Date.now();
-        }
+        window.__synergyModalScrollAt = Date.now();
+      };
+      var scrollBound = false;
+      var bindScrollGuard = function (open) {
+        if (open === scrollBound) return;
+        scrollBound = open;
+        try {
+          if (open) {
+            document.addEventListener('scroll', markScroll, true);
+            document.addEventListener('touchmove', markScroll,
+              { capture: true, passive: true });
+            document.addEventListener('wheel', markScroll,
+              { capture: true, passive: true });
+          } else {
+            document.removeEventListener('scroll', markScroll, true);
+            document.removeEventListener('touchmove', markScroll,
+              { capture: true, passive: true });
+            document.removeEventListener('wheel', markScroll,
+              { capture: true, passive: true });
+          }
+        } catch (_) {}
       };
       try {
-        document.addEventListener('scroll', markScroll, true);
-        document.addEventListener('touchmove', markScroll,
-          { capture: true, passive: true });
-        document.addEventListener('wheel', markScroll,
-          { capture: true, passive: true });
+        var watchModal = function () {
+          var modal = document.getElementById('orderHistoryModal');
+          if (!modal) return false;
+          var syncBound = function () {
+            bindScrollGuard(modal.classList.contains('active'));
+          };
+          syncBound();
+          if (window.MutationObserver) {
+            /* Class of this one element only — never the page. */
+            new MutationObserver(syncBound).observe(modal, {
+              attributes: true, attributeFilter: ['class']
+            });
+          }
+          return true;
+        };
+        if (!watchModal() && window.MutationObserver) {
+          var waitModal = function () {
+            if (!document.body) return;
+            var waiter = new MutationObserver(function () {
+              if (watchModal()) waiter.disconnect();
+            });
+            waiter.observe(document.body, { childList: true });
+          };
+          if (document.body) waitModal();
+          else document.addEventListener(
+            'DOMContentLoaded', waitModal);
+        }
       } catch (_) {}
       window.__synergyModalBusy = function () {
         var m = document.getElementById('orderHistoryModal');
@@ -12362,16 +12644,66 @@
           childList: true, characterData: true, subtree: true
         });
         if (document.body) {
+          /* 18:35: only added invoice/preview nodes are stripped;
+             browsing/search/quantity taps schedule nothing. Roots
+             are deduped in a Set (signature), 400ms debounce kept,
+             and stripping text inside a root cannot retrigger a
+             page scan (added text nodes are ignored here). Full
+             stripInvoiceSyp still runs in tidy()/before HD render. */
           var __stripT = null;
-          new MutationObserver(function () {
-            wrapInvoiceRender();
-            if (__stripT) return; /* v57 debounce */
+          var __stripRoots = ('Set' in window) ? new Set() : null;
+          var INV_SEL = '.inv-table,.inv-totals-box,' +
+            '.history-invoice-img-wrap';
+          var queueStrip = function () {
+            if (__stripT) return;
             __stripT = setTimeout(function () {
               __stripT = null;
               if (window.__synergyModalBusy &&
-                  window.__synergyModalBusy()) return;
-              stripInvoiceSyp();
+                  window.__synergyModalBusy()) {
+                queueStrip();
+                return;
+              }
+              var roots = __stripRoots
+                ? Array.from(__stripRoots) : [];
+              if (__stripRoots) __stripRoots.clear();
+              roots.forEach(function (root) {
+                if (root && root.isConnected !== false) {
+                  stripSypText(root, true);
+                }
+              });
             }, 400);
+          };
+          new MutationObserver(function (mutations) {
+            var found = false;
+            mutations.forEach(function (m) {
+              Array.prototype.forEach.call(m.addedNodes || [],
+                function (n) {
+                  if (n.nodeType !== 1) return;
+                  var hit = false;
+                  if (n.matches && n.matches(INV_SEL)) {
+                    if (__stripRoots) __stripRoots.add(n);
+                    hit = true;
+                  }
+                  if (n.querySelectorAll) {
+                    n.querySelectorAll(INV_SEL).forEach(
+                      function (el) {
+                        if (__stripRoots) __stripRoots.add(el);
+                        hit = true;
+                      });
+                  }
+                  if (!hit && n.closest) {
+                    var host = n.closest(INV_SEL);
+                    if (host) {
+                      if (__stripRoots) __stripRoots.add(host);
+                      hit = true;
+                    }
+                  }
+                  if (hit) found = true;
+                });
+            });
+            if (!found) return;
+            wrapInvoiceRender();
+            queueStrip();
           }).observe(document.body, {
             childList: true, subtree: true
           });
