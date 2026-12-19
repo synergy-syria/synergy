@@ -623,6 +623,7 @@
     captureSheetOrder(row);
     return true;
   }
+  window.__synergyCaptureOrder = captureStorefrontOrder;
   document.addEventListener('click', event => {
     try {
       const btn = event.target && event.target.closest
@@ -10676,7 +10677,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v152';
+      window.__synergyBuild = 'synergy-sw-v153';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14525,6 +14526,7 @@ try{var snap={at:new Date().toISOString(),
 name:(localStorage.getItem('synergy_customer_name')||''),
 cart:localStorage.getItem('synergy_cart')||localStorage.getItem('cart')||''};
 localStorage.setItem('synergy_saved_order_v1',JSON.stringify(snap));}catch(_){}
+if(window.__synergyCaptureOrder)window.__synergyCaptureOrder();
 b.textContent='انحفظ ✓';setTimeout(function(){b.textContent='حفظ بس';},2500);});
 document.body.appendChild(b);}
 ensure();setInterval(ensure,1500);}catch(_){}})();
