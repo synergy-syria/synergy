@@ -68,7 +68,7 @@
       '.synergy-syp-badge{position:absolute;top:8px;inset-inline-start:8px;z-index:5;background:rgba(15,23,42,.88);color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border:1px solid rgba(255,255,255,.85);border-radius:999px;box-shadow:0 0 8px rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.3);pointer-events:none}';
     (document.head || document.documentElement).appendChild(_st);
   } catch (e) {}
-  var BUILD = 'synergy-sw-v211';
+  var BUILD = 'synergy-sw-v212';
   window.__synergyBuild = BUILD;
 
   /* v71: never hang silently. Capture any JS error and show it
