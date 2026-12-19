@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v144';
+      window.__synergyBuild = 'synergy-sw-v145';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -12917,7 +12917,7 @@
         'html body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage,' +
         'html body.card-size-custom .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage,' +
         'html body.card-size-custom.customer-mode .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage' +
-        '{height:auto !important;min-height:0 !important;max-height:none !important;aspect-ratio:1/1 !important;width:100% !important;padding:0 !important}' +
+        '{width:100% !important;padding:0 !important}' +
         'html body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage .product-hero-img{height:100% !important;width:100% !important;object-fit:contain !important}' +
         'html body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-title,' +
         'html body.card-size-custom .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-title' +
@@ -12931,7 +12931,7 @@
         'html body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage,' +
         'html body.card-size-custom .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage,' +
         'html body.card-size-custom.customer-mode .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage' +
-        '{height:auto !important;min-height:0 !important;max-height:none !important;aspect-ratio:1/1 !important;width:100% !important;padding:0 !important}' +
+        '{width:100% !important;padding:0 !important}' +
         'html body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage .product-hero-img{height:100% !important;width:100% !important;object-fit:contain !important}' +
         'html body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-title,' +
         'html body.card-size-custom .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-title' +
@@ -14418,7 +14418,7 @@
   try {
     var st = document.createElement('style');
     st.textContent =
-      '.card-hero-image-stage{height:200px !important;max-height:200px !important}' +
+      '' +
       '.product-card>.card-title{padding:10px 12px 4px;text-align:center}';
     document.head.appendChild(st);
     function fix() {
@@ -14448,7 +14448,7 @@
   try {
     var st = document.createElement('style');
     st.textContent =
-      '.card-hero-image-stage{height:320px !important;max-height:320px !important}' +
+      '' +
       '.product-card>.card-title{font-size:.82rem !important;font-weight:600 !important;opacity:.75}';
     document.head.appendChild(st);
   } catch (_) {}
