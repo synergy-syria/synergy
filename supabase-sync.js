@@ -10946,7 +10946,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v188';
+      window.__synergyBuild = 'synergy-sw-v189';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14260,3 +14260,82 @@ st.textContent='body.customer-mode #mainCartFloatingBar{display:flex !important}
 (function(){try{var st=document.createElement('style');
 st.textContent='.product-card .card-title{position:static !important;display:block !important;margin:0 0 6px !important;z-index:auto !important}';
 (document.head||document.documentElement).appendChild(st);}catch(_){}})();
+
+/* === v189: selected counter + barcode camera leak guard === */
+(function () {
+  try {
+    function fixSelectedCount() {
+      try {
+        var el = document.getElementById('tabCartCount');
+        if (!el || typeof currentProducts === 'undefined' ||
+            !Array.isArray(currentProducts)) return;
+        var n = currentProducts.filter(function (p) {
+          return p && p.orderedQty > 0 && !p.isHidden;
+        }).length;
+        if (el.textContent !== String(n)) {
+          el.textContent = String(n);
+        }
+      } catch (_) {}
+    }
+    var fixTimer = null;
+    function scheduleFix() {
+      if (fixTimer) return;
+      fixTimer = setTimeout(function () {
+        fixTimer = null; fixSelectedCount();
+      }, 400);
+    }
+    fixSelectedCount();
+    document.addEventListener('click', scheduleFix,
+      { capture: true, passive: true });
+    try {
+      var tabs = document.querySelector('.company-tabs-container');
+      if (tabs && window.MutationObserver) {
+        new MutationObserver(scheduleFix)
+          .observe(tabs, { childList: true });
+      }
+    } catch (_) {}
+
+    function stopBarcodeTracks() {
+      try {
+        var v = document.getElementById('barcodeVideo');
+        if (v && v.srcObject) {
+          v.srcObject.getTracks().forEach(function (t) {
+            try { t.stop(); } catch (_) {}
+          });
+          v.srcObject = null;
+        }
+      } catch (_) {}
+    }
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        stopBarcodeTracks();
+        try {
+          if (typeof closeBarcodeScanner === 'function') {
+            closeBarcodeScanner();
+          }
+        } catch (_) {}
+      }
+    });
+    try {
+      var modal = document.getElementById('barcodeScannerModal');
+      if (modal && window.MutationObserver) {
+        new MutationObserver(function () {
+          if (!modal.classList.contains('active')) {
+            /* Late getUserMedia may land after close: keep
+               stopping tracks for a few seconds. */
+            stopBarcodeTracks();
+            var tries = 0;
+            var iv = setInterval(function () {
+              stopBarcodeTracks();
+              if (++tries > 10 ||
+                  modal.classList.contains('active')) {
+                clearInterval(iv);
+              }
+            }, 300);
+          }
+        }).observe(modal,
+          { attributes: true, attributeFilter: ['class'] });
+      }
+    } catch (_) {}
+  } catch (_) {}
+})();
