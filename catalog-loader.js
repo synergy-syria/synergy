@@ -31,7 +31,7 @@
   /* MUST match VERSION in sw.js, bump both together. A stale BUILD
      here makes every new session reload once (owner 2026-12-16:
      «عم يطول الموقع ليفتح» — BUILD was v13 vs deployed v33). */
-  var BUILD = 'synergy-sw-v186';
+  var BUILD = 'synergy-sw-v187';
   window.__synergyBuild = BUILD;
 
   /* v71: never hang silently. Capture any JS error and show it
@@ -166,6 +166,12 @@
         /^https?:$/.test(window.location.protocol)) {
       navigator.serviceWorker
         .register('./sw.js', { scope: './', updateViaCache: 'none' })
+        .then(function (reg) {
+          /* v187: explicit update check every open so a stuck
+             old shell (v80 report) converges next open online.
+             No reload is forced. */
+          try { if (reg) reg.update(); } catch (_) {}
+        })
         .catch(function () { /* offline is an enhancement */ });
     }
   } catch (_) {}

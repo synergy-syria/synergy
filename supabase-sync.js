@@ -10935,7 +10935,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v186';
+      window.__synergyBuild = 'synergy-sw-v187';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13773,6 +13773,21 @@
             }, 350);
           }
           return;
+        }
+        /* v187: warn (not block) on below-minimum items. */
+        var belowMin = items.filter(function (p) {
+          return (Number(p.minSaleQty) || 1) > 1 &&
+            (Number(p.orderedQty) || 0) <
+              (Number(p.minSaleQty) || 1);
+        });
+        if (belowMin.length) {
+          var msg = 'في مواد تحت الحد الأدنى:\n' +
+            belowMin.map(function (p) {
+              return '- ' + p.name + ': طلبت ' + p.orderedQty +
+                ' والحد الأدنى ' + p.minSaleQty;
+            }).join('\n') +
+            '\n\nتبعت الطلبية متل ما هي؟';
+          if (!window.confirm(msg)) return;
         }
         var totalUSD = 0;
         var totalPieces = 0, totalBoxes = 0, boxedPieces = 0;
