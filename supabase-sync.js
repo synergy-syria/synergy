@@ -10907,7 +10907,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v202';
+      window.__synergyBuild = 'synergy-sw-v203';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14664,5 +14664,30 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
   }
   tick();
   new MutationObserver(function(){clearTimeout(window.__synergyV202T);window.__synergyV202T=setTimeout(tick,300);})
+    .observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+}catch(_){}})();
+
+/* v203: hide trivial min-qty badge for customers; theme-color follows mode. */
+(function(){try{
+  if(window.__synergyV203)return;window.__synergyV203=true;
+  function tick(){
+    try{
+      var cust=document.body.classList.contains('customer-mode');
+      document.querySelectorAll('.product-card .min-sale-badge').forEach(function(el){
+        var strong=el.querySelector('strong');
+        var trivial=strong&&/^\s*1\s*قطعة\s*$/.test(strong.textContent);
+        var hide=cust&&trivial;
+        var want=hide?'none':'';
+        if(el.style.display!==want)el.style.display=want;
+      });
+      var dark=document.body.classList.contains('dark-theme');
+      var color=dark?'#030712':'#ffffff';
+      var meta=document.querySelector('meta[name="theme-color"]');
+      if(!meta){meta=document.createElement('meta');meta.name='theme-color';document.head.appendChild(meta);}
+      if(meta.getAttribute('content')!==color)meta.setAttribute('content',color);
+    }catch(_){}
+  }
+  tick();
+  new MutationObserver(function(){clearTimeout(window.__synergyV203T);window.__synergyV203T=setTimeout(tick,300);})
     .observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
 }catch(_){}})();
