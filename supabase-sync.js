@@ -10676,7 +10676,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v151';
+      window.__synergyBuild = 'synergy-sw-v152';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13031,40 +13031,6 @@
           grid.style.removeProperty('max-width');
           grid.style.removeProperty('box-sizing');
           grid.removeAttribute('data-synergy-cards');
-        }
-        var stages = grid.querySelectorAll('.card-hero-image-stage');
-        for (var i = 0; i < stages.length; i++) {
-          var st = stages[i];
-          var img = st.querySelector('.product-hero-img,img');
-          if (big) {
-            setImp(st, 'height', 'auto');
-            setImp(st, 'min-height', '0px');
-            setImp(st, 'max-height', 'none');
-            setImp(st, 'aspect-ratio', '1 / 1');
-            setImp(st, 'width', '100%');
-            setImp(st, 'padding', '0px');
-            if (st.getAttribute('data-synergy-cards') !== 'v73') st.setAttribute('data-synergy-cards', 'v73');
-            if (img) {
-              setImp(img, 'height', '100%');
-              setImp(img, 'width', '100%');
-              setImp(img, 'object-fit', 'contain');
-              if (img.getAttribute('data-synergy-cards') !== 'v73') img.setAttribute('data-synergy-cards', 'v73');
-            }
-          } else if (st.getAttribute('data-synergy-cards')) {
-            st.style.removeProperty('height');
-            st.style.removeProperty('min-height');
-            st.style.removeProperty('max-height');
-            st.style.removeProperty('aspect-ratio');
-            st.style.removeProperty('width');
-            st.style.removeProperty('padding');
-            st.removeAttribute('data-synergy-cards');
-            if (img && img.getAttribute('data-synergy-cards')) {
-              img.style.removeProperty('height');
-              img.style.removeProperty('width');
-              img.style.removeProperty('object-fit');
-              img.removeAttribute('data-synergy-cards');
-            }
-          }
         }
       }
     }
