@@ -10981,7 +10981,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v195';
+      window.__synergyBuild = 'synergy-sw-v196';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14422,20 +14422,32 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
   });
 }catch(_){}})();
 
-/* v195 title stays above image after reset/re-render (no flicker),
-   copyable text, WhatsApp popup-block fallback. */
+/* v196 title own row above image, always (reset/re-render too),
+   copyable text, WhatsApp popup-block fallback.
+   Root cause of v195 miss: template nests title inside
+   .product-card-body>div, so ':scope>.card-title' matched nothing;
+   the panel apply() that used to lift it is signature-gated and
+   reset re-renders with the same card count, so it never re-ran.
+   Fix: lift title from any depth on insert (observer runs before
+   paint, no flicker) + title is a static flex row that cannot
+   shrink/overlap the stage; card no longer space-between. */
 (function(){try{
-  if(window.__synergyV195)return;window.__synergyV195=true;
+  if(window.__synergyV196)return;window.__synergyV196=true;
   var st=document.createElement('style');
   st.textContent=
-    '.catalog-grid .product-card{display:flex !important;flex-direction:column !important}'+
-    '.catalog-grid .product-card>.card-title{order:-1 !important}'+
+    '.catalog-grid .product-card{display:flex !important;flex-direction:column !important;justify-content:flex-start !important;gap:0 !important}'+
+    '.catalog-grid .product-card>.card-title{order:-1 !important;position:static !important;display:block !important;flex:0 0 auto !important;width:100% !important;box-sizing:border-box !important;margin:0 !important;padding:8px 6px 6px !important;text-align:center !important;z-index:auto !important;transform:none !important}'+
+    '.catalog-grid .product-card>.card-hero-image-stage{flex:0 0 auto !important;margin-top:0 !important}'+
     '.card-title,.synergy-contact-card,#quickCartDrawer .drawer-item-name,.inv-table td,.inv-totals-box{user-select:text !important;-webkit-user-select:text !important;-webkit-touch-callout:default !important}';
   (document.head||document.documentElement).appendChild(st);
   function fixTitle(card){
     try{
-      var t=card.querySelector(':scope>.card-title');
-      if(t&&card.firstElementChild!==t)card.insertBefore(t,card.firstElementChild);
+      var t=card.querySelector('.card-title');
+      if(t&&t.parentNode!==card)card.insertBefore(t,card.firstElementChild);
+      else if(t&&card.firstElementChild!==t&&
+        !(card.firstElementChild&&card.firstElementChild.classList&&
+          card.firstElementChild.classList.contains('synergy-admin-hidden-badge')))
+        card.insertBefore(t,card.firstElementChild);
     }catch(_){}
   }
   document.querySelectorAll('.product-card').forEach(fixTitle);
