@@ -10835,7 +10835,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v232';
+      window.__synergyBuild = 'synergy-sw-v233';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -11250,7 +11250,7 @@
       '.synergy-log-summary.open .cloud{display:block !important}',
       '.synergy-log-more{float:left;background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:10px;min-height:36px;padding:6px 12px;font:inherit;font-weight:900;cursor:pointer}',
       /* تم الطلب primary, neighbours quiet */
-      '#activeInvoiceQuickBar{display:flex !important;gap:8px !important;align-items:stretch !important}',
+      '#activeInvoiceQuickBar{gap:8px !important;align-items:stretch !important}',
       '#btnQuickCompleteOrder{flex:2 !important;min-height:52px !important;font-size:1.1rem !important;font-weight:900 !important;border-radius:14px !important;background:#059669 !important;color:#fff !important;border:0 !important}',
       '#activeInvoiceQuickBar button:not(#btnQuickCompleteOrder){flex:1;opacity:.75;font-size:.85rem !important;border-radius:12px !important}',
       /* log modal: calm, roomy list, quiet secondary buttons */
@@ -12590,9 +12590,23 @@
         drawer.querySelectorAll('button,a,[role="button"]')
           .forEach(function (btn) {
             var t = cleanText(btn);
-            if (!t) return;
-            if (t.indexOf('إرسال نص') !== -1 ||
+            if (!t && !btn.dataset.synergyInvoicePreview) return;
+            if (btn.dataset.synergyInvoicePreview ||
                 t.indexOf('معاينة الفاتورة') !== -1) {
+              btn.dataset.synergyInvoicePreview = '1';
+              if (document.body.classList.contains('customer-mode')) {
+                btn.classList.add('synergy-cart-removed');
+                btn.setAttribute('aria-hidden', 'true');
+                try { btn.disabled = true; } catch (_) {}
+                btn.textContent = '';
+              } else {
+                btn.classList.remove('synergy-cart-removed');
+                btn.removeAttribute('aria-hidden');
+                try { btn.disabled = false; } catch (_) {}
+                if (!btn.textContent.trim())
+                  btn.textContent = '📄 معاينة الفاتورة';
+              }
+            } else if (t.indexOf('إرسال نص') !== -1) {
               /* Owner: both cancelled (2026-12-17). Hide + disable
                  + clear so they are gone for customers and never
                  fire; the node stays so page code referencing it
@@ -13910,14 +13924,20 @@
     var tickTimer = null, lastTickSig = '';
     function tick() {
       var inp = document.querySelector('.search-input,#searchInput');
-      var sig = (inp ? inp.type : '') + '|' +
-        !!document.querySelector('.no-results,.empty-state,[class*=no-result]') + '|' +
+      var grid = document.getElementById('productsGrid');
+      var empty = null;
+      if (grid && inp && inp.value.trim()) {
+        Array.prototype.forEach.call(grid.children, function (el) {
+          if (!empty && el.textContent &&
+              el.textContent.indexOf('لا توجد قطع مطابقة') !== -1)
+            empty = el;
+        });
+      }
+      var sig = (inp ? inp.type + inp.value : '') + '|' + !!empty + '|' +
         !!document.getElementById('synergyZeroHelp');
       if (sig === lastTickSig) return;
       lastTickSig = sig;
       if (inp) { inp.type = 'search'; inp.setAttribute('inputmode','search'); }
-      var empty = document.querySelector(
-        '.no-results,.empty-state,[class*=no-result]');
       if (empty && !document.getElementById('synergyZeroHelp')) {
         var a = document.createElement('a');
         a.id = 'synergyZeroHelp';
@@ -13971,8 +13991,18 @@
       '.product-card .card-pack-badge,.product-card .min-sale-badge{font-size:var(--syn-card-pack,10px) !important}' +
       '.product-card .price-usd-val,.product-card .box-usd-val{font-size:var(--syn-card-price,17px) !important}' +
       '.product-card .synergy-add-big{font-size:var(--syn-card-add,12px) !important}' +
-      '[id^="card-offer-wrap-"]{max-width:100%;min-width:0}' +
-      '[id^="card-offer-wrap-"] .offer-ribbon-badge{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}';
+      '[id^="card-offer-wrap-"],#quickOfferPreviewWrap{max-width:100%;min-width:0}' +
+      '[id^="card-offer-wrap-"] .offer-ribbon-badge,#quickOfferPreviewWrap .offer-ribbon-badge{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '#invoiceStudioModal .inv-table{display:block !important;width:100% !important;margin:0 !important;font-size:0.9rem !important}' +
+      '#invoiceStudioModal .inv-table thead{display:none !important}' +
+      '#invoiceStudioModal .inv-table tbody{display:block !important}' +
+      '#invoiceStudioModal .inv-table tr{display:grid !important;grid-template-columns:26px 1fr auto;grid-template-areas:"num name total" "num qty unit";column-gap:8px;row-gap:3px;align-items:center;padding:9px 8px;border-bottom:1px solid #e2e8f0;border-radius:10px}' +
+      '#invoiceStudioModal .inv-table td{display:block !important;border:none !important;background:transparent !important;padding:0 !important;white-space:normal !important;word-break:break-word !important;line-height:1.45 !important}' +
+      '#invoiceStudioModal .inv-table td:nth-child(1){grid-area:num;text-align:center}' +
+      '#invoiceStudioModal .inv-table td:nth-child(2){grid-area:name}' +
+      '#invoiceStudioModal .inv-table td:nth-child(3){grid-area:qty;justify-self:start;white-space:nowrap !important}' +
+      '#invoiceStudioModal .inv-table td:nth-child(4){grid-area:unit;justify-self:end;white-space:nowrap !important}' +
+      '#invoiceStudioModal .inv-table td:nth-child(5){grid-area:total;justify-self:end;white-space:nowrap !important}';
     document.head.appendChild(st);
     try { localStorage.removeItem('synergy_custom_company_order_v1'); } catch (_) {}
     window.applyCustomCompanyOrder = function () {};
