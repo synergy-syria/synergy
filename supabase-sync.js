@@ -10835,7 +10835,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v226';
+      window.__synergyBuild = 'synergy-sw-v227';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14805,3 +14805,61 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
   window.addEventListener('resize',function(){safeCache=null;sync();});
   window.addEventListener('scroll',sync,{passive:true});
 }catch(_){}})();
+
+/* === v227 owner: hide USD prices toggle (customer + rep) ===
+   Hides the USD piece/box price area on cards and the USD lines
+   in the enlarged product view; the SYP balloon on the image
+   stays, cart totals stay. State persists per device; the
+   critical CSS in catalog-loader.js applies it before first
+   paint (html.synergy-hide-usd), this block owns the button. */
+(function () {
+  try {
+    var KEY = 'synergy_hide_usd_v1';
+    var st = document.createElement('style');
+    st.textContent =
+      'html.synergy-hide-usd .product-card .price-badge-block{display:none !important}' +
+      'html.synergy-hide-usd .lightbox-price-banner .price-usd-val,html.synergy-hide-usd .lightbox-price-banner .box-usd-val{display:none !important}' +
+      '#synergyHideUsdBtn{flex:0 0 auto;min-height:38px;padding:8px 12px;border-radius:999px;border:1.5px solid #cbd5e1;background:#fff;color:#0f172a;font:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap}' +
+      'body.dark-theme #synergyHideUsdBtn{background:#1e293b;border-color:#475569;color:#f8fafc}' +
+      '#synergyHideUsdBtn[aria-pressed="true"]{background:#0f172a;border-color:#0f172a;color:#fff}' +
+      'body.dark-theme #synergyHideUsdBtn[aria-pressed="true"]{background:#f8fafc;border-color:#f8fafc;color:#0f172a}';
+    document.head.appendChild(st);
+    function hidden() {
+      try { return localStorage.getItem(KEY) === '1'; } catch (_) { return false; }
+    }
+    function apply() {
+      var on = hidden();
+      document.documentElement.classList.toggle('synergy-hide-usd', on);
+      var b = document.getElementById('synergyHideUsdBtn');
+      if (b) {
+        var label = on ? 'إظهار الدولار' : 'إخفاء الدولار';
+        if (b.textContent !== label) b.textContent = label;
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+    }
+    function ensure() {
+      if (document.getElementById('synergyHideUsdBtn')) { apply(); return; }
+      var row = document.querySelector('.search-and-sort-row');
+      if (!row) return;
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.id = 'synergyHideUsdBtn';
+      b.title = 'إخفاء أسعار الدولار وترك سعر السوري على الصورة';
+      b.addEventListener('click', function () {
+        try { localStorage.setItem(KEY, hidden() ? '0' : '1'); } catch (_) {}
+        apply();
+      });
+      row.appendChild(b);
+      apply();
+    }
+    ensure();
+    var t = null;
+    try {
+      new MutationObserver(function () {
+        if (document.getElementById('synergyHideUsdBtn')) return;
+        if (t) clearTimeout(t);
+        t = setTimeout(ensure, 400);
+      }).observe(document.body, { childList: true, subtree: true });
+    } catch (_) {}
+  } catch (_) {}
+})();
