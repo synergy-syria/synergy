@@ -10835,7 +10835,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v227';
+      window.__synergyBuild = 'synergy-sw-v228';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14822,7 +14822,10 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
       '#synergyHideUsdBtn{flex:0 0 auto;min-height:38px;padding:8px 12px;border-radius:999px;border:1.5px solid #cbd5e1;background:#fff;color:#0f172a;font:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap}' +
       'body.dark-theme #synergyHideUsdBtn{background:#1e293b;border-color:#475569;color:#f8fafc}' +
       '#synergyHideUsdBtn[aria-pressed="true"]{background:#0f172a;border-color:#0f172a;color:#fff}' +
-      'body.dark-theme #synergyHideUsdBtn[aria-pressed="true"]{background:#f8fafc;border-color:#f8fafc;color:#0f172a}';
+      'body.dark-theme #synergyHideUsdBtn[aria-pressed="true"]{background:#f8fafc;border-color:#f8fafc;color:#0f172a}' +
+      /* v228: customer sees the rate, cannot edit it; rep edits. */
+      'body.customer-mode #mainRateBar .rate-step-btn{display:none !important}' +
+      'body.customer-mode #mainRateBar .rate-input{pointer-events:none}';
     document.head.appendChild(st);
     function hidden() {
       try { return localStorage.getItem(KEY) === '1'; } catch (_) { return false; }
@@ -14837,7 +14840,13 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
       }
     }
+    function lockRate() {
+      var inp = document.getElementById('exchangeRateInput');
+      if (inp) inp.readOnly =
+        document.body.classList.contains('customer-mode');
+    }
     function ensure() {
+      lockRate();
       if (document.getElementById('synergyHideUsdBtn')) { apply(); return; }
       var row = document.querySelector('.search-and-sort-row');
       if (!row) return;
@@ -14856,10 +14865,12 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
     var t = null;
     try {
       new MutationObserver(function () {
+        lockRate();
         if (document.getElementById('synergyHideUsdBtn')) return;
         if (t) clearTimeout(t);
         t = setTimeout(ensure, 400);
-      }).observe(document.body, { childList: true, subtree: true });
+      }).observe(document.body, { childList: true, subtree: true,
+        attributes: true, attributeFilter: ['class'] });
     } catch (_) {}
   } catch (_) {}
 })();
