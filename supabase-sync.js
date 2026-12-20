@@ -736,6 +736,9 @@
             #mainCartFloatingBar .cart-syp-total{font-size:0.74rem !important}
           }
           /* --- smaller text, price stays biggest (2026-12-14.24) --- */
+          .stepper-input-wrap{display:flex !important;align-items:center;gap:4px;min-width:0}
+          .stepper-input-wrap .input-qty-box{flex:1 1 auto;min-width:0;padding-left:4px !important;padding-right:4px !important}
+          .stepper-unit-tag{position:static !important;transform:none !important;flex-shrink:0}
           .card-title{font-size:var(--syn-card-title,12px)!important;line-height:1.35 !important}
           .card-pack,.card-pack-badge{font-size:0.7rem !important;line-height:1.35 !important}
           .brand-title{font-size:1.02rem !important}
@@ -958,7 +961,10 @@
           img.decoding = 'async';
           if (!img.loading) img.loading = 'lazy';
           if (!img.alt) { const t = img.closest('.product-card')?.querySelector('.card-title'); if (t && t.textContent.trim()) img.alt = t.textContent.trim(); }
-          if (img.complete && img.naturalWidth > 0) markLoaded(img);
+          /* v220: complete with a src = settled, success or
+             broken; waiting for an event that already fired
+             left broken images at opacity:0 forever. */
+          if (img.complete && (img.naturalWidth > 0 || img.src)) markLoaded(img);
           else {
             img.addEventListener('load', () => markLoaded(img), { once: true });
             img.addEventListener('error', () => markLoaded(img), { once: true });
@@ -10846,7 +10852,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v219';
+      window.__synergyBuild = 'synergy-sw-v220';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -12047,9 +12053,16 @@
          and no phone number on status images. */
       var rows = [];
       if (pr && pr.pack) {
-        ctx.font = '800 48px Arial, sans-serif';
-        var packLines = wrapLines(ctx, String(pr.pack), W - 240, 1);
-        if (packLines[0]) rows.push({ text: packLines[0], size: 72,
+        /* v220: was measured at 48 but drawn at 72, so long
+           packing lines overflowed the panel. Measure at draw
+           size and shrink only when needed, like the name. */
+        var packText = String(pr.pack), packSize = 72;
+        while (packSize > 40) {
+          ctx.font = '900 ' + packSize + 'px Arial, sans-serif';
+          if (ctx.measureText(packText).width <= W - 240) break;
+          packSize -= 4;
+        }
+        rows.push({ text: packText, size: packSize,
           color: '#c8e6c9' });
       }
       var panelH = 78 + rows.length * 104;
@@ -12419,7 +12432,7 @@
       st.id = 'synergyCartTidyStyles';
       st.textContent = [
         '#quickCartDrawer .bottom-sheet-footer{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px)) !important}',
-        '#bulkReorderBar{top:auto !important;bottom:calc(84px + env(safe-area-inset-bottom,0px)) !important}',
+        '#bulkReorderBar{top:auto !important;bottom:calc(84px + env(safe-area-inset-bottom,0px)) !important;left:calc(10px + var(--synergy-safe-left,env(safe-area-inset-left,0px))) !important;right:calc(10px + var(--synergy-safe-right,env(safe-area-inset-right,0px))) !important}',
         '#quickCartDrawer .synergy-cart-primary-wrap{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px)) !important}',
         '#quickCartDrawer .synergy-cart-title{font-size:1.3rem !important;font-weight:900 !important;line-height:1.3 !important;white-space:nowrap}',
         '#quickCartDrawer .synergy-cart-counts{display:none !important}',
@@ -13975,7 +13988,9 @@
       '.card-hero-image-stage{height:var(--syn-card-image,258px) !important;max-height:var(--syn-card-image,258px) !important;min-height:var(--syn-card-image,258px) !important}' +
       '.product-card .card-pack-badge,.product-card .min-sale-badge{font-size:var(--syn-card-pack,10px) !important}' +
       '.product-card .price-usd-val,.product-card .box-usd-val{font-size:var(--syn-card-price,17px) !important}' +
-      '.product-card .synergy-add-big{font-size:var(--syn-card-add,12px) !important}';
+      '.product-card .synergy-add-big{font-size:var(--syn-card-add,12px) !important}' +
+      '[id^="card-offer-wrap-"]{max-width:100%;min-width:0}' +
+      '[id^="card-offer-wrap-"] .offer-ribbon-badge{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}';
     document.head.appendChild(st);
     try { localStorage.removeItem('synergy_custom_company_order_v1'); } catch (_) {}
     window.applyCustomCompanyOrder = function () {};
@@ -14030,7 +14045,39 @@
         if (root.getPropertyValue(kv[0]) !== v) root.setProperty(kv[0], v);
       });
       if (!badgeToo) return;
+      var offerById = {};
+      try {
+        if (typeof currentProducts !== 'undefined' &&
+            Array.isArray(currentProducts))
+          currentProducts.forEach(function (p) {
+            if (p && p.offerBadge && String(p.offerBadge).trim())
+              offerById[String(p.id)] = p;
+          });
+      } catch (_) {}
       document.querySelectorAll('.product-card').forEach(function (card) {
+        /* v220: card template never had card-offer-wrap, so the
+           offer badge only showed in the lightbox. Create the
+           element the template update path expects, inside the
+           wrapping badges row. */
+        try {
+          var pid = card.id.replace('card-p-', '');
+          var prod = offerById[pid];
+          var wrap = card.querySelector('[id^="card-offer-wrap-"]');
+          if (prod) {
+            if (!wrap) {
+              var row = card.querySelector('.card-meta-badges-row');
+              if (row) {
+                wrap = document.createElement('span');
+                wrap.id = 'card-offer-wrap-' + pid;
+                row.appendChild(wrap);
+              }
+            }
+            if (wrap && typeof buildProductOfferBadgeHtml === 'function') {
+              var html = buildProductOfferBadgeHtml(prod);
+              if (wrap.innerHTML !== html) wrap.innerHTML = html;
+            }
+          } else if (wrap && wrap.innerHTML) wrap.innerHTML = '';
+        } catch (_) {}
         var img = card.querySelector('.card-hero-image-stage');
         var syp = card.querySelector('.price-col-unit .price-syp-val');
         var txt = syp && syp.textContent.trim();
@@ -14082,6 +14129,12 @@
         var dock = document.getElementById('sbSyncDock');
         var dockH = (dock && dock.style.display !== 'none' &&
           dock.offsetHeight) ? dock.offsetHeight + 37 : 0;
+        /* v220: sort bar (bottom:84) also under the button;
+           stack above it like the sync dock. */
+        var sortBar = document.getElementById('bulkReorderBar');
+        if (sortBar && sortBar.offsetHeight &&
+            getComputedStyle(sortBar).display !== 'none')
+          dockH += sortBar.offsetHeight + 16;
         if (b) b.style.bottom = 'calc(' + (76 + dockH) + 'px + var(--synergy-safe-bottom,0px))';
         if (p) p.style.bottom = 'calc(' + (128 + dockH) + 'px + var(--synergy-safe-bottom,0px))';
       } catch (_) {}
@@ -14173,11 +14226,15 @@ return new Promise(function(res){setTimeout(res,800*tries)}).then(go);}throw e;}
 return go();};}catch(_){}})();
 /* v155 broken image auto-retry */
 (function(){try{if(window.__synergyImgFix)return;window.__synergyImgFix=true;
-function fix(img){if(img.dataset.synergyFixed)return;img.dataset.synergyFixed='1';
-img.addEventListener('error',function(){var n=+(img.dataset.retry||0);
-if(n<3){img.dataset.retry=n+1;var src=img.src.split('?')[0];
-setTimeout(function(){img.src=src+'?r='+Date.now();},600*(n+1));}});}
-document.addEventListener('error',function(e){var i=e.target;if(i&&i.tagName==='IMG'&&i.closest&&i.closest('.product-card')){var n=+(i.dataset.retry||0);if(n<3){i.dataset.retry=n+1;var src=i.src.split('?')[0];setTimeout(function(){i.src=src+'?r='+Date.now();},600*(n+1));}}},true);}catch(_){}})();
+function retryImg(i){var n=+(i.dataset.retry||0);
+if(n<3&&i.src){i.dataset.retry=n+1;var src=i.src.split('?')[0];
+setTimeout(function(){i.src=src+'?r='+Date.now();},600*(n+1));}}
+document.addEventListener('error',function(e){var i=e.target;if(i&&i.tagName==='IMG'&&i.closest&&i.closest('.product-card'))retryImg(i);},true);
+/* v220: images already broken before this listener existed
+   never fire error again; scan for them at start. */
+function scanBroken(){document.querySelectorAll('.product-card img').forEach(function(i){
+if(i.complete&&i.src&&!i.naturalWidth)retryImg(i);});}
+scanBroken();setTimeout(scanBroken,3000);}catch(_){}})();
 /* v156 keep images on device */
 /* v185: persist request consolidated above. */
 /* v157 precache all product images for offline */

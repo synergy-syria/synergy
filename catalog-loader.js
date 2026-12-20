@@ -74,7 +74,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v219';
+  var BUILD = 'synergy-sw-v220';
   window.__synergyBuild = BUILD;
 
   /* v71: never hang silently. Capture any JS error and show it
@@ -715,7 +715,8 @@
       /* Never cover the cart/order sheet or any open overlay. */
       var overlayOpen = document.body.classList
         .contains('synergy-overlay-open');
-      var display = overlayOpen ? 'none' : '';
+      var display = (overlayOpen ||
+        card.dataset.synergyCoordHidden) ? 'none' : '';
       if (card.style.display !== display) {
         card.style.display = display;
       }
