@@ -10846,7 +10846,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v216';
+      window.__synergyBuild = 'synergy-sw-v217';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14666,6 +14666,23 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
    after). No element's look or text changes. */
 (function(){try{
   if(window.__synergyV205)return;window.__synergyV205=true;
+  /* v217: single safe-area source for the whole bottom zone.
+     Cart bar already used env(safe-area-inset-bottom) but this
+     coordinator stacked at fixed 92/96px, so on iPhone the cart
+     bar rose by the inset and covered undo/howto. Measure the
+     inset once (probe) and add it to every stacked offset. */
+  var safeCache=null;
+  function safeBottom(){
+    if(safeCache!==null)return safeCache;
+    try{
+      var p=document.createElement('div');
+      p.style.cssText='position:fixed;bottom:0;left:0;width:0;height:0;padding-bottom:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none';
+      document.body.appendChild(p);
+      safeCache=parseFloat(getComputedStyle(p).paddingBottom)||0;
+      p.remove();
+    }catch(_){safeCache=0;}
+    return safeCache;
+  }
   function visible(el){return el&&el.isConnected&&el.style.display!=='none';}
   function sync(){
     try{
@@ -14673,12 +14690,12 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
       var stale=document.getElementById('synergyStaleCartBar');
       var howto=document.getElementById('synergyHowtoBtn');
       var install=document.getElementById('synergyInstallPrompt');
-      var base=96,gap=10,top=base;
+      var safe=safeBottom(),base=96+safe,gap=10,top=base;
       if(visible(undo)){undo.style.bottom=base+'px';top=base+undo.offsetHeight+gap;}
       if(visible(stale)){stale.style.bottom=top+'px';top=top+stale.offsetHeight+gap;}
       var barUp=visible(undo)||visible(stale);
       if(howto){
-        var want=barUp?top+'px':'';
+        var want=(barUp?top:92+safe)+'px';
         if(howto.style.bottom!==want)howto.style.bottom=want;
       }
       /* v208: back-to-top (right, bottom:84) shared the corner
@@ -14688,7 +14705,7 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
       var topBtn=document.getElementById('synergyTopBtn');
       if(topBtn){
         var howtoUp=visible(howto)&&howto.offsetHeight>0;
-        var wantTop=howtoUp?((barUp?top:92)+howto.offsetHeight+gap)+'px':'';
+        var wantTop=howtoUp?((barUp?top:92+safe)+howto.offsetHeight+gap)+'px':'';
         if(topBtn.style.bottom!==wantTop)topBtn.style.bottom=wantTop;
       }
       if(install){
@@ -14706,6 +14723,6 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
   /* All four are direct body children: childList only, no subtree
      scan, signature-free because sync() is idempotent and cheap. */
   new MutationObserver(sync).observe(document.body,{childList:true});
-  window.addEventListener('resize',sync);
+  window.addEventListener('resize',function(){safeCache=null;sync();});
   window.addEventListener('scroll',sync,{passive:true});
 }catch(_){}})();
