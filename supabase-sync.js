@@ -5471,7 +5471,7 @@
       style.textContent = `
         #synergyRepBtn{white-space:nowrap;border-color:rgba(255,120,40,0.55) !important}
         #synergyRepOverlay{z-index:10000}
-        #synergyRepPanel{width:min(360px,calc(100vw - 24px));background:linear-gradient(160deg,#0f172a,#1e293b);color:#f8fafc;border:1px solid rgba(255,120,40,0.45);border-radius:18px;padding:20px 18px;direction:rtl;font-family:inherit;box-shadow:0 18px 50px rgba(0,0,0,0.5)}
+        #synergyRepPanel{width:min(360px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;background:linear-gradient(160deg,#0f172a,#1e293b);color:#f8fafc;border:1px solid rgba(255,120,40,0.45);border-radius:18px;padding:20px 18px;direction:rtl;font-family:inherit;box-shadow:0 18px 50px rgba(0,0,0,0.5)}
         #synergyRepPanel h2{font-size:1.05rem;font-weight:900;margin:0 0 4px}
         #synergyRepPanel p{font-size:0.8rem;color:#cbd5e1;line-height:1.6;margin:0 0 12px}
         #synergyRepPanel label{display:block;font-size:0.78rem;font-weight:800;color:#fdba74;margin:10px 0 4px}
@@ -6367,7 +6367,7 @@
         #synergyInstallChip button{border:0;background:transparent;color:#fff;font:inherit;font-size:0.8rem;font-weight:900;cursor:pointer;padding:6px 2px;min-height:36px}
         #synergyInstallDismiss{opacity:0.85;font-size:0.95rem !important;padding:6px 8px !important}
         #synergyInstallOverlay{z-index:10001;display:none;align-items:center;justify-content:center}
-        #synergyInstallPanel{width:min(360px,calc(100vw - 24px));background:linear-gradient(160deg,#0f172a,#1e293b);color:#f8fafc;border:1px solid rgba(255,120,40,0.45);border-radius:18px;padding:20px 18px;direction:rtl;font-family:inherit;box-shadow:0 18px 50px rgba(0,0,0,0.5)}
+        #synergyInstallPanel{width:min(360px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;background:linear-gradient(160deg,#0f172a,#1e293b);color:#f8fafc;border:1px solid rgba(255,120,40,0.45);border-radius:18px;padding:20px 18px;direction:rtl;font-family:inherit;box-shadow:0 18px 50px rgba(0,0,0,0.5)}
         #synergyInstallPanel h2{font-size:1.05rem;font-weight:900;margin:0 0 8px}
         #synergyInstallPanel p{font-size:0.85rem;color:#e2e8f0;line-height:1.8;margin:0 0 10px}
       `;
@@ -8192,7 +8192,7 @@
 @media (prefers-reduced-motion:reduce){#synergyHowtoBtn.synergy-howto-pulse{animation:none}}
 #synergyHowtoOverlay{position:fixed;inset:0;z-index:10003;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,0.72);padding:16px;backdrop-filter:none;-webkit-backdrop-filter:none}
 #synergyHowtoOverlay.active{display:flex}
-#synergyHowtoPanel{width:min(380px,100%);background:linear-gradient(160deg,#0f172a,#1e293b);color:#f8fafc;border:1px solid rgba(255,120,40,0.45);border-radius:20px;padding:22px 20px;direction:rtl;font-family:inherit;box-shadow:0 18px 50px rgba(0,0,0,0.5)}
+#synergyHowtoPanel{width:min(380px,100%);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;background:linear-gradient(160deg,#0f172a,#1e293b);color:#f8fafc;border:1px solid rgba(255,120,40,0.45);border-radius:20px;padding:22px 20px;direction:rtl;font-family:inherit;box-shadow:0 18px 50px rgba(0,0,0,0.5)}
 #synergyHowtoPanel h2{font-size:1.2rem;font-weight:900;margin:0 0 16px;text-align:center}
 .synergy-howto-step{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:13px 14px;margin-bottom:10px}
 .synergy-howto-num{flex-shrink:0;width:36px;height:36px;border-radius:999px;background:linear-gradient(135deg,#ff7828,#ea580c);color:#fff;font-weight:900;font-size:1.05rem;display:flex;align-items:center;justify-content:center}
@@ -10846,7 +10846,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v215';
+      window.__synergyBuild = 'synergy-sw-v216';
     }
   } catch (_) { /* never break the storefront */ }
 })();
