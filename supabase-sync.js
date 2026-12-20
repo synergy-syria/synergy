@@ -717,8 +717,10 @@
             /* v241 capsule total clipped at 360-390px: shrink
                send label/button so total stays fully visible */
             #mainCartFloatingBar .wa-btn-label{font-size:0.74rem !important}
-            #mainCartFloatingBar{gap:4px !important}
-            #mainCartFloatingBar .cart-actions-group button{padding-left:9px !important;padding-right:9px !important}
+            #mainCartFloatingBar .cart-fab-shell{gap:4px !important}
+            #mainCartFloatingBar .cart-fab-wa-always{padding-left:9px !important;padding-right:9px !important}
+            #mainCartFloatingBar .cart-fab-icon-wrap{width:34px !important;height:34px !important;flex:0 0 34px !important}
+            #mainCartFloatingBar .cart-fab-more-btn{width:28px !important;min-width:28px !important;margin:0 !important}
           }
           /* --- prices + ease of ordering (2026-12-12) --- */
           .catalog-grid:not(.xl-feed-view):not(.list-view) .price-syp-val,
@@ -10831,7 +10833,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v241';
+      window.__synergyBuild = 'synergy-sw-v242';
     }
   } catch (_) { /* never break the storefront */ }
 })();
