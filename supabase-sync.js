@@ -10828,7 +10828,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v239';
+      window.__synergyBuild = 'synergy-sw-v240';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -15043,6 +15043,9 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
     window.__synergyV239RateBtn = true;
     var st = document.createElement('style');
     st.textContent =
+      /* Narrow phones: button wraps to its own line instead of
+         clipping at the edge (template .rate-group has no wrap). */
+      '#mainRateBar .rate-group{flex-wrap:wrap}' +
       '#synergyEditRateBtn{flex:0 0 auto;min-height:38px;padding:8px 14px;border-radius:999px;border:1.5px solid #fdba74;background:#ea580c;color:#fff;font:inherit;font-size:13px;font-weight:900;cursor:pointer;white-space:nowrap}' +
       '#synergyEditRateBtn:active{transform:scale(0.97)}' +
       'body.customer-mode #synergyEditRateBtn,body.customer-mode #synergyRateEditor{display:none !important}' +
