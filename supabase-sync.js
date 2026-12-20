@@ -724,13 +724,31 @@
             .catalog-grid:not(.xl-feed-view):not(.list-view) .price-syp-val,
             .catalog-grid:not(.xl-feed-view):not(.list-view) .box-syp-val{font-size:0.94rem !important;font-weight:900 !important}
             .min-sale-badge{font-size:0.6rem !important;padding:1px 5px !important}
-            .btn-stepper{width:44px !important;height:44px !important;min-width:44px;min-height:44px}
-            .stepper-bar{height:44px !important;min-height:44px}
-            .input-qty-box{min-height:44px;font-size:1rem !important}
+            /* v236 owner: quantity number under the image vanished,
+               +/- buttons too big over it. Root: this layer forced
+               min-width/min-height 44px on the steppers, so the used
+               size was 44x44 even though the template card rule says
+               34x36 (!important width loses to min-width). Two 44px
+               buttons + gaps left ~47px for input+unit tag on a
+               360px phone (card 171, inner 143), i.e. ~11px for the
+               number itself. This layer owns card stepper geometry:
+               32x40 buttons, number keeps >=34px, tag stays beside. */
+            body .catalog-grid:not(.xl-feed-view):not(.list-view) .stepper-bar{height:40px !important;min-height:40px !important;gap:3px !important}
+            body .catalog-grid:not(.xl-feed-view):not(.list-view) .btn-stepper{width:32px !important;height:40px !important;min-width:32px !important;min-height:40px !important;flex:0 0 32px !important;font-size:1.15rem !important}
+            body .catalog-grid:not(.xl-feed-view):not(.list-view) .stepper-input-wrap{flex:1 1 auto !important;min-width:0 !important;gap:3px !important}
+            body .catalog-grid:not(.xl-feed-view):not(.list-view) .stepper-input-wrap .input-qty-box,body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card.has-order .input-qty-box{height:40px !important;min-height:40px !important;min-width:34px !important;font-size:1rem !important}
+            body .catalog-grid:not(.xl-feed-view):not(.list-view) .stepper-unit-tag{font-size:0.58rem !important;padding:1px 3px !important;flex-shrink:0 !important}
             .search-input{min-height:48px;font-size:1rem !important}
             .company-tab{min-height:44px}
             .floating-quick-top-pill{padding:4px 8px !important;font-size:0.68rem !important;max-width:46vw;opacity:0.94}
             #mainCartFloatingBar .cart-syp-total{font-size:0.74rem !important}
+          }
+          @media (max-width:380px){
+            body .catalog-grid:not(.xl-feed-view):not(.list-view) .stepper-bar{gap:2px !important}
+            body .catalog-grid:not(.xl-feed-view):not(.list-view) .btn-stepper{width:30px !important;min-width:30px !important;flex-basis:30px !important}
+            body .catalog-grid:not(.xl-feed-view):not(.list-view) .stepper-input-wrap{gap:2px !important}
+            body .catalog-grid:not(.xl-feed-view):not(.list-view) .stepper-input-wrap .input-qty-box,body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card.has-order .input-qty-box{min-width:30px !important}
+            body .catalog-grid:not(.xl-feed-view):not(.list-view) .stepper-unit-tag{font-size:0.55rem !important;padding:1px 2px !important}
           }
           /* --- smaller text, price stays biggest (2026-12-14.24) --- */
           .stepper-input-wrap{display:flex !important;align-items:center;gap:4px;min-width:0}
@@ -9146,9 +9164,12 @@
     var style = document.createElement('style');
     style.id = 'synergy-stable-stepper-css';
     style.textContent =
+      /* v236: no size pin here. This 44px min-size was a second
+         owner fighting the card geometry above and squeezed the
+         quantity number out on narrow phones. Sizes live in the
+         template + the ux layer's card stepper rules only. */
       '.stepper-bar{display:flex;align-items:center;gap:4px}' +
-      '.btn-stepper{flex:0 0 auto;width:44px;height:44px;' +
-      'min-width:44px;min-height:44px;touch-action:manipulation}' +
+      '.btn-stepper{flex:0 0 auto;touch-action:manipulation}' +
       '.stepper-input-wrap{flex:1 1 auto;min-width:0}';
     (document.head || document.documentElement).appendChild(style);
   }
@@ -10803,7 +10824,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v235';
+      window.__synergyBuild = 'synergy-sw-v236';
     }
   } catch (_) { /* never break the storefront */ }
 })();

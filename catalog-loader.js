@@ -93,7 +93,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v235';
+  var BUILD = 'synergy-sw-v236';
   window.__synergyBuild = BUILD;
 
   /* v71: never hang silently. Capture any JS error and show it
