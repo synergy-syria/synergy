@@ -74,7 +74,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v218';
+  var BUILD = 'synergy-sw-v219';
   window.__synergyBuild = BUILD;
 
   /* v71: never hang silently. Capture any JS error and show it
@@ -751,7 +751,7 @@
       card.setAttribute('role', 'region');
       card.setAttribute('aria-label', 'تثبيت تطبيق سينرجي');
       card.style.cssText =
-        'position:fixed;inset-inline-start:12px;inset-inline-end:12px;' +
+        'position:fixed;inset-inline-start:calc(12px + var(--synergy-safe-right,env(safe-area-inset-right,0px)));inset-inline-end:calc(12px + var(--synergy-safe-left,env(safe-area-inset-left,0px)));' +
         'bottom:calc(96px + env(safe-area-inset-bottom,0px));' +
         'max-width:380px;margin-inline:auto;z-index:2147483000;' +
         'background:#0f172a;color:#fff;border:1px solid rgba(255,255,255,.18);' +

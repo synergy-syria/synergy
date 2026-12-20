@@ -15,7 +15,7 @@
   } catch (_) {}
 
   const style = document.createElement('style');
-  /* v218: single safe-area source for bottom zone */ style.textContent = ':root{--synergy-safe-bottom:env(safe-area-inset-bottom,0px)}#sbSyncDock{position:fixed;left:12px;bottom:calc(105px + var(--synergy-safe-bottom));z-index:9999;direction:rtl;font-family:inherit}#sbSyncPanel{display:none;width:min(340px,calc(100vw - 24px));max-height:calc(100dvh - 160px);overflow-y:auto;overscroll-behavior:contain;margin-bottom:8px;padding:14px;background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:15px;box-shadow:0 8px 32px #0003}#sbSyncPanel input{box-sizing:border-box;width:100%;margin:5px 0 9px;padding:10px;border:1px solid #cbd5e1;border-radius:9px;font:inherit}#sbSyncPanel button,#sbSyncMain{border:0;border-radius:9px;padding:9px 11px;margin:3px 2px;font:inherit;font-weight:800;cursor:pointer;background:#e2e8f0;color:#0f172a}#sbSyncPanel button.primary,#sbSyncMain{background:#0369a1;color:#fff}#sbSyncStatus{font-size:12px;line-height:1.6;margin:8px 0;color:#475569}#sbSyncMain{box-shadow:0 4px 16px #0003}';
+  /* v219: single safe-area source, all sides (landscape iPhone notch) */ style.textContent = ':root{--synergy-safe-bottom:env(safe-area-inset-bottom,0px);--synergy-safe-left:env(safe-area-inset-left,0px);--synergy-safe-right:env(safe-area-inset-right,0px)}#sbSyncDock{position:fixed;left:calc(12px + var(--synergy-safe-left));bottom:calc(105px + var(--synergy-safe-bottom));z-index:9999;direction:rtl;font-family:inherit}#sbSyncPanel{display:none;width:min(340px,calc(100vw - 24px - var(--synergy-safe-left) - var(--synergy-safe-right)));max-height:calc(100dvh - 160px);overflow-y:auto;overscroll-behavior:contain;margin-bottom:8px;padding:14px;background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:15px;box-shadow:0 8px 32px #0003}#sbSyncPanel input{box-sizing:border-box;width:100%;margin:5px 0 9px;padding:10px;border:1px solid #cbd5e1;border-radius:9px;font:inherit}#sbSyncPanel button,#sbSyncMain{border:0;border-radius:9px;padding:9px 11px;margin:3px 2px;font:inherit;font-weight:800;cursor:pointer;background:#e2e8f0;color:#0f172a}#sbSyncPanel button.primary,#sbSyncMain{background:#0369a1;color:#fff}#sbSyncStatus{font-size:12px;line-height:1.6;margin:8px 0;color:#475569}#sbSyncMain{box-shadow:0 4px 16px #0003}';
   document.head.appendChild(style);
 
   const dock = document.createElement('div');
@@ -643,12 +643,12 @@
         uxStyle.id = 'synergyCustomerUxStyles';
         uxStyle.textContent = `
           html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 72px);scroll-padding-bottom:calc(env(safe-area-inset-bottom,0px) + 124px)}
-          body{padding-bottom:calc(118px + env(safe-area-inset-bottom,0px)) !important}
+          body{padding-bottom:calc(118px + env(safe-area-inset-bottom,0px)) !important;padding-left:var(--synergy-safe-left,env(safe-area-inset-left,0px)) !important;padding-right:var(--synergy-safe-right,env(safe-area-inset-right,0px)) !important} /* v219 main content (header/search/grid) clear of landscape notch; portrait insets are 0 */
           #productsGrid{padding-bottom:calc(36px + env(safe-area-inset-bottom,0px)) !important}
           .product-card{scroll-margin-top:76px;scroll-margin-bottom:124px}
-          .floating-quick-top-pill{top:calc(env(safe-area-inset-top,0px) + 8px) !important;left:calc(env(safe-area-inset-left,0px) + 8px) !important;padding:5px 10px !important;font-size:0.72rem !important;max-width:calc(100vw - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-          #mainCartFloatingBar.cart-floating-bar{bottom:calc(env(safe-area-inset-bottom,0px) + 10px) !important;left:calc(env(safe-area-inset-left,0px) + 10px) !important;max-width:calc(100vw - 20px) !important}
-          .floating-toast{top:calc(20px + env(safe-area-inset-top,0px)) !important;width:max-content !important;max-width:calc(100vw - 24px) !important}
+          .floating-quick-top-pill{top:calc(env(safe-area-inset-top,0px) + 8px) !important;left:calc(var(--synergy-safe-left,env(safe-area-inset-left,0px)) + 8px) !important;padding:5px 10px !important;font-size:0.72rem !important;max-width:calc(100vw - 16px - var(--synergy-safe-left,env(safe-area-inset-left,0px)) - var(--synergy-safe-right,env(safe-area-inset-right,0px)));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+          #mainCartFloatingBar.cart-floating-bar{bottom:calc(env(safe-area-inset-bottom,0px) + 10px) !important;left:calc(var(--synergy-safe-left,env(safe-area-inset-left,0px)) + 10px) !important;max-width:calc(100vw - 20px - var(--synergy-safe-left,env(safe-area-inset-left,0px)) - var(--synergy-safe-right,env(safe-area-inset-right,0px))) !important}
+          .floating-toast{top:calc(20px + env(safe-area-inset-top,0px)) !important;width:max-content !important;max-width:calc(100vw - 24px - var(--synergy-safe-left,env(safe-area-inset-left,0px)) - var(--synergy-safe-right,env(safe-area-inset-right,0px))) !important}
           .lightbox-box{max-height:calc(100dvh - 24px) !important;overflow-y:auto !important;overscroll-behavior:contain}
           .bottom-sheet-box{max-height:82dvh !important;min-height:0 !important}
           .bottom-sheet-content{min-height:0 !important}
@@ -7292,7 +7292,7 @@
       const style = document.createElement('style');
       style.id = 'synergyTopStyles';
       style.textContent =
-        '#synergyTopBtn{position:fixed;right:12px;' +
+        '#synergyTopBtn{position:fixed;right:calc(12px + var(--synergy-safe-right,env(safe-area-inset-right,0px)));' +
         'bottom:calc(84px + env(safe-area-inset-bottom,0px));' +
         'z-index:9000;width:44px;height:44px;border-radius:50%;' +
         'border:1px solid rgba(255,120,40,0.55);' +
@@ -8185,7 +8185,7 @@
       const style = document.createElement('style');
       style.id = 'synergyHowtoStyle';
       style.textContent = `
-#synergyHowtoBtn{position:fixed;inset-inline-start:12px;bottom:92px;z-index:95;border:none;border-radius:999px;background:linear-gradient(135deg,#ff7828,#ea580c);color:#fff;font:inherit;font-size:0.92rem;font-weight:900;padding:11px 18px;box-shadow:0 8px 22px rgba(234,88,12,0.45);cursor:pointer;touch-action:manipulation}
+#synergyHowtoBtn{position:fixed;inset-inline-start:calc(12px + var(--synergy-safe-right,env(safe-area-inset-right,0px)));bottom:92px;z-index:95;border:none;border-radius:999px;background:linear-gradient(135deg,#ff7828,#ea580c);color:#fff;font:inherit;font-size:0.92rem;font-weight:900;padding:11px 18px;box-shadow:0 8px 22px rgba(234,88,12,0.45);cursor:pointer;touch-action:manipulation}
 #synergyHowtoBtn:active{transform:scale(0.96)}
 #synergyHowtoBtn.synergy-howto-pulse{animation:synergyHowtoPulse 1.6s ease-in-out infinite}
 @keyframes synergyHowtoPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
@@ -10846,7 +10846,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v218';
+      window.__synergyBuild = 'synergy-sw-v219';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13990,7 +13990,7 @@
       var c = cfg();
       var panel = document.createElement('div');
       panel.id = 'synergyCardSettingsPanel';
-      panel.style.cssText = 'position:fixed;left:12px;bottom:128px;z-index:99999;width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 148px);overflow-y:auto;overscroll-behavior:contain;padding:16px;border-radius:18px;background:#0f172a;color:#f8fafc;border:1px solid #334155;box-shadow:0 18px 50px rgba(0,0,0,.5);display:none;direction:rtl';
+      panel.style.cssText = 'position:fixed;left:calc(12px + var(--synergy-safe-left,env(safe-area-inset-left,0px)));bottom:128px;z-index:99999;width:min(300px,calc(100vw - 24px - var(--synergy-safe-left,env(safe-area-inset-left,0px)) - var(--synergy-safe-right,env(safe-area-inset-right,0px))));max-height:calc(100dvh - 148px);overflow-y:auto;overscroll-behavior:contain;padding:16px;border-radius:18px;background:#0f172a;color:#f8fafc;border:1px solid #334155;box-shadow:0 18px 50px rgba(0,0,0,.5);display:none;direction:rtl';
       panel.innerHTML = '<div style="font-weight:900;margin-bottom:10px">تعديل بطاقات المواد</div>';
       [['title','حجم خط العنوان',10,22],['image','حجم الصورة',140,420],
        ['pack','حجم شرح التعبئة',10,18],['price','حجم السعر',11,24],
@@ -14064,7 +14064,7 @@
         b = document.createElement('button');
         b.id = 'synergyCardSettingsBtn';
         b.textContent = 'تعديل البطاقة';
-        b.style.cssText = 'position:fixed;left:12px;bottom:calc(76px + var(--synergy-safe-bottom,0px));z-index:99998;padding:10px 14px;border-radius:999px;border:1px solid #ff7828;background:#1e293b;color:#fff;font:inherit;font-weight:800;cursor:pointer';
+        b.style.cssText = 'position:fixed;left:calc(12px + var(--synergy-safe-left,env(safe-area-inset-left,0px)));bottom:calc(76px + var(--synergy-safe-bottom,0px));z-index:99998;padding:10px 14px;border-radius:999px;border:1px solid #ff7828;background:#1e293b;color:#fff;font:inherit;font-weight:800;cursor:pointer';
         b.addEventListener('click', function () {
           var panel = document.getElementById('synergyCardSettingsPanel');
           if (panel) panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
@@ -14456,7 +14456,7 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
         if(!cartHasItems())return;
         var bar=document.createElement('div');bar.id='synergyStaleCartBar';
         bar.setAttribute('dir','rtl');
-        bar.style.cssText='position:fixed;left:12px;right:12px;bottom:96px;z-index:99999;background:#0f172a;color:#fff;border:1px solid rgba(148,163,184,.4);border-radius:16px;padding:14px;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.35)';
+        bar.style.cssText='position:fixed;left:calc(12px + var(--synergy-safe-left,env(safe-area-inset-left,0px)));right:calc(12px + var(--synergy-safe-right,env(safe-area-inset-right,0px)));bottom:96px;z-index:99999;background:#0f172a;color:#fff;border:1px solid rgba(148,163,184,.4);border-radius:16px;padding:14px;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.35)';
         bar.innerHTML='<div style="margin-bottom:10px">سلتك محفوظة من قبل '+ageDays+' أيام، الأسعار ممكن تغيّرت — راجعها</div>'+
           '<div style="display:flex;gap:8px"><button type="button" data-a="clear" style="flex:1;min-height:44px;border-radius:12px;border:none;background:#dc2626;color:#fff;font-weight:900">صفّرها</button>'+
           '<button type="button" data-a="keep" style="flex:1;min-height:44px;border-radius:12px;border:none;background:#16b981;color:#04150e;font-weight:900">كمّل فيها</button></div>';
@@ -14530,7 +14530,7 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
     var snap=snapshot;
     var bar=document.createElement('div');bar.id='synergyUndoBar';
     bar.setAttribute('dir','rtl');
-    bar.style.cssText='position:fixed;left:12px;right:12px;bottom:96px;z-index:99999;background:#0f172a;color:#fff;border:1px solid rgba(148,163,184,.4);border-radius:16px;padding:12px 14px;font-weight:800;display:flex;align-items:center;gap:10px;box-shadow:0 10px 30px rgba(0,0,0,.35)';
+    bar.style.cssText='position:fixed;left:calc(12px + var(--synergy-safe-left,env(safe-area-inset-left,0px)));right:calc(12px + var(--synergy-safe-right,env(safe-area-inset-right,0px)));bottom:96px;z-index:99999;background:#0f172a;color:#fff;border:1px solid rgba(148,163,184,.4);border-radius:16px;padding:12px 14px;font-weight:800;display:flex;align-items:center;gap:10px;box-shadow:0 10px 30px rgba(0,0,0,.35)';
     bar.innerHTML='<span style="flex:1">انصفّرت الكمية</span><button type="button" style="min-height:44px;padding:0 20px;border-radius:12px;border:none;background:#16b981;color:#04150e;font-weight:900">تراجع</button>';
     document.body.appendChild(bar);
     var timer=setTimeout(function(){bar.remove();},6000);
