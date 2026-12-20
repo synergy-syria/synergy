@@ -10835,7 +10835,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v233';
+      window.__synergyBuild = 'synergy-sw-v234';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14113,7 +14113,17 @@
     var _panelSig='';
     setInterval(function () {
       if (!document.body) return;
-      apply(cfg(), true); /* badge every tick: signature gate made it vanish after same-count re-render */
+      /* v234 freeze fix: full all-cards badge scan every 700ms
+         kept weak phones busy. Scan only when card count/rate
+         changed or a card is actually missing its badge (covers
+         same-count re-render, the old signature-gate failure). */
+      var _cards=document.querySelectorAll('.product-card').length;
+      var _badges=document.querySelectorAll('.product-card .synergy-syp-badge').length;
+      var _rate=(document.getElementById('exchangeRateInput')||{}).value||'';
+      var _badgeSig=_cards+'|'+_rate;
+      var _needBadge=_badges<_cards||_badgeSig!==window.__synergyBadgeSig;
+      window.__synergyBadgeSig=_badgeSig;
+      apply(cfg(), _needBadge);
       var _sb=document.getElementById('bulkReorderBar');
       var _sig=(document.body.classList.contains('customer-mode')?'c':'r')+document.querySelectorAll('.product-card').length+JSON.stringify(cfg())+((document.getElementById('exchangeRateInput')||{}).value||'')+((_sb&&_sb.offsetHeight)||0)+((document.getElementById('sbSyncDock')||{}).offsetHeight||0)+((document.getElementById('synergyUndoBar')||{}).offsetHeight||0)+((document.getElementById('synergyStaleCartBar')||{}).offsetHeight||0);
       if(_sig===_panelSig)return; _panelSig=_sig;
@@ -14713,9 +14723,15 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
       var fab=document.getElementById('btnCartSendAlways');
       if(fab)fab.title=cust?'إرسال الطلبية واتساب':'إرسال الفاتورة كصورة HD مباشرة عبر واتساب';
       if(cust){
-        var active=document.querySelector('[id^="chip-filter-"].active:not(#chip-filter-all)');
-        if(active&&typeof setQuickFilter==='function')setQuickFilter('all');
-      }
+        /* v234: once per customer-mode entry; calling
+           setQuickFilter (full renderCatalog) on every debounced
+           mutation re-rendered the whole catalog forever. */
+        if(!window.__synergyCustFilterReset){
+          window.__synergyCustFilterReset=true;
+          var active=document.querySelector('[id^="chip-filter-"].active:not(#chip-filter-all)');
+          if(active&&typeof setQuickFilter==='function')setQuickFilter('all');
+        }
+      }else window.__synergyCustFilterReset=false;
     }catch(_){}
   }
   tick();
@@ -14840,7 +14856,11 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
      scan, signature-free because sync() is idempotent and cheap. */
   new MutationObserver(sync).observe(document.body,{childList:true,attributes:true,attributeFilter:['class']});
   window.addEventListener('resize',function(){safeCache=null;sync();});
-  window.addEventListener('scroll',sync,{passive:true});
+  var scrollQueued=false;
+  window.addEventListener('scroll',function(){
+    if(scrollQueued)return;scrollQueued=true;
+    requestAnimationFrame(function(){scrollQueued=false;sync();});
+  },{passive:true});
 }catch(_){}})();
 
 /* === v227 owner: hide USD prices toggle (customer + rep) ===
@@ -14870,12 +14890,18 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
     }
     function apply() {
       var on = hidden();
-      document.documentElement.classList.toggle('synergy-hide-usd', on);
+      /* v234 freeze root fix: write only on change. Unconditional
+         setAttribute/class writes on every DOM mutation fed the
+         other body observers and kept the phone busy forever. */
+      if (document.documentElement.classList.contains('synergy-hide-usd') !== on)
+        document.documentElement.classList.toggle('synergy-hide-usd', on);
       var b = document.getElementById('synergyHideUsdBtn');
       if (b) {
         var label = on ? 'إظهار الدولار' : 'إخفاء الدولار';
         if (b.textContent !== label) b.textContent = label;
-        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        var pressed = on ? 'true' : 'false';
+        if (b.getAttribute('aria-pressed') !== pressed)
+          b.setAttribute('aria-pressed', pressed);
       }
     }
     function lockRate() {
@@ -14892,8 +14918,12 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
           localStorage.removeItem('synergy_catalog_price_mode_v2');
         }
       } catch (_) {}
-      document.body.classList.remove('hide-usd','hide-syp','hide-all-prices');
-      try { localStorage.removeItem('synergy_view_mode_v3_large'); } catch (_) {}
+      if (document.body.classList.contains('hide-usd') ||
+          document.body.classList.contains('hide-syp') ||
+          document.body.classList.contains('hide-all-prices'))
+        document.body.classList.remove('hide-usd','hide-syp','hide-all-prices');
+      try { if (localStorage.getItem('synergy_view_mode_v3_large') !== null)
+        localStorage.removeItem('synergy_view_mode_v3_large'); } catch (_) {}
       document.querySelectorAll('.catalog-grid.list-view,.catalog-grid.xl-feed-view').forEach(function(g){g.classList.remove('list-view','xl-feed-view');});
       var ob = document.getElementById('btnToggleUSD');
       if (ob) ob.remove();
@@ -14919,12 +14949,15 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
     ensure();
     var t = null;
     try {
+      /* v234: was synchronous killOld()+lockRate()+apply() on
+         EVERY mutation in the whole body subtree (localStorage +
+         querySelectorAll each time) — during catalog render that
+         is thousands of runs and the page froze (owner: جامدة).
+         Debounce 400ms like every other block; ensure() is
+         idempotent and writes only on change. */
       new MutationObserver(function () {
-        killOld();
-        lockRate();
-        if (document.getElementById('synergyHideUsdBtn')) { apply(); return; }
-        if (t) clearTimeout(t);
-        t = setTimeout(ensure, 400);
+        if (t) return;
+        t = setTimeout(function () { t = null; ensure(); }, 400);
       }).observe(document.body, { childList: true, subtree: true,
         attributes: true, attributeFilter: ['class'] });
     } catch (_) {}
