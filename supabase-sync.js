@@ -10835,7 +10835,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v228';
+      window.__synergyBuild = 'synergy-sw-v229';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14817,7 +14817,7 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
     var KEY = 'synergy_hide_usd_v1';
     var st = document.createElement('style');
     st.textContent =
-      'html.synergy-hide-usd .product-card .price-badge-block{display:none !important}' +
+      'html.synergy-hide-usd body .catalog-grid .product-card .price-badge-block,html.synergy-hide-usd body .product-card .price-usd-val,html.synergy-hide-usd body .product-card .box-usd-val{display:none !important}' +
       'html.synergy-hide-usd .lightbox-price-banner .price-usd-val,html.synergy-hide-usd .lightbox-price-banner .box-usd-val{display:none !important}' +
       '#synergyHideUsdBtn{flex:0 0 auto;min-height:38px;padding:8px 12px;border-radius:999px;border:1.5px solid #cbd5e1;background:#fff;color:#0f172a;font:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap}' +
       'body.dark-theme #synergyHideUsdBtn{background:#1e293b;border-color:#475569;color:#f8fafc}' +
