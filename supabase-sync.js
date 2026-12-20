@@ -11,6 +11,32 @@
   const RATE_VERSION = 4;
   window.__synergyRateDefault = RATE_DEFAULT;
   window.__synergyRateVersion = RATE_VERSION;
+  /* v239: the rate in the bar is plain display text (a span),
+     never an input. This is the single read/write path for that
+     text; the rep-only editor is the only place a rate is typed.
+     The span keeps the legacy id only so template promo code that
+     reads #exchangeRateInput.value keeps seeing the same number
+     through the span's value accessor — there is no field, no
+     spinbutton and no cover layer in the DOM. */
+  window.__synergyRateValue = function () {
+    var el = document.getElementById('exchangeRateInput');
+    var raw = el ? (el.tagName === 'INPUT' ? el.value : el.textContent) : '';
+    var v = Number(String(raw || '').replace(/[^\d.]/g, ''));
+    if (isFinite(v) && v > 0) return v;
+    try { v = Number(localStorage.getItem('synergy_exchange_rate_val')); }
+    catch (_) { v = 0; }
+    return (isFinite(v) && v > 0) ? v : RATE_DEFAULT;
+  };
+  window.__synergySetRateDisplay = function (value) {
+    var v = Number(value);
+    if (!isFinite(v) || v <= 0) return;
+    var el = document.getElementById('exchangeRateInput');
+    if (el) {
+      if (el.tagName === 'INPUT') el.value = String(v);
+      else if (el.textContent !== String(v)) el.textContent = String(v);
+    }
+    try { exchangeRate = v; } catch (_) {}
+  };
   let session = null;
   /* Remembered-device session (localStorage) wins over the
      tab-scoped one. Trusted devices only: anyone holding the
@@ -212,7 +238,7 @@
         products,
         exchangeRate: (typeof exchangeRate !== 'undefined' &&
           Number(exchangeRate) > 0) ? Number(exchangeRate) :
-          (Number((document.getElementById('exchangeRateInput') || {}).value) || RATE_DEFAULT),
+          window.__synergyRateValue(),
         rateVersion: RATE_VERSION,
         version: 2,
         source: 'synergy-catalog',
@@ -714,9 +740,7 @@
           body:not(.dark-theme) #mainRateBar{background:linear-gradient(135deg,#fff7ed,#ffffff) !important;color:#0f172a !important}
           body:not(.dark-theme) #mainRateBar .rate-label{color:#c2410c !important}
           body:not(.dark-theme) #mainRateBar .rate-group>span:not(.rate-label){color:#c2410c !important}
-          body:not(.dark-theme) #mainRateBar .rate-control{background:rgba(15,23,42,0.06) !important}
-          body:not(.dark-theme) #mainRateBar .rate-input{color:#0f172a !important}
-          body:not(.dark-theme) #mainRateBar .rate-step-btn{background:rgba(15,23,42,0.10) !important;color:#0f172a !important}
+          body:not(.dark-theme) #mainRateBar .synergy-rate-value{color:#0f172a !important}
           body:not(.dark-theme) #mainRateBar .rate-hint{color:#475569 !important}
           @media (max-width:640px){
             .catalog-grid:not(.xl-feed-view):not(.list-view) .price-usd-val,
@@ -852,8 +876,7 @@
             localStorage.setItem(RATE_VAL_KEY, String(value));
             localStorage.setItem('synergy_rate_default_14800_v4', '1');
             localStorage.removeItem('synergy_rate_manual_v4');
-            const rateInput = document.getElementById('exchangeRateInput');
-            if (rateInput) rateInput.value = String(value);
+            window.__synergySetRateDisplay(value);
             if (typeof onRateInputChanged === 'function') {
               onRateInputChanged(String(value));
             }
@@ -865,10 +888,7 @@
           try {
             const desired = rateDesired();
             const stored = rateStored();
-            const rateInput = document.getElementById('exchangeRateInput');
-            const shown = rateInput
-              ? Number(String(rateInput.value).replace(/[^\d.]/g, ''))
-              : 0;
+            const shown = window.__synergyRateValue();
             const stale = v => !v || RATE_OLD_DEFAULTS.includes(v);
             /* v238: a stored rate only survives the 14800 reset if
                it arrived as a published rateVersion>=4 payload (a
@@ -892,34 +912,6 @@
             }
           } catch (_) {}
         };
-        const noteManualRate = () => {
-          if (rateGuardApplying) return;
-          try {
-            const rateInput = document.getElementById('exchangeRateInput');
-            const v = rateInput
-              ? Number(String(rateInput.value).replace(/[^\d.]/g, ''))
-              : rateStored();
-            if (isFinite(v) && v > 0) {
-              localStorage.setItem(RATE_MANUAL_KEY, String(v));
-              localStorage.setItem(RATE_VAL_KEY, String(v));
-            }
-          } catch (_) {}
-        };
-        document.addEventListener('input', event => {
-          if (event.isTrusted && event.target &&
-              event.target.id === 'exchangeRateInput') noteManualRate();
-        }, { capture: true, passive: true });
-        document.addEventListener('change', event => {
-          if (event.isTrusted && event.target &&
-              event.target.id === 'exchangeRateInput') noteManualRate();
-        }, { capture: true, passive: true });
-        document.addEventListener('click', event => {
-          if (!event.isTrusted || !event.target ||
-              !event.target.closest) return;
-          const btn = event.target.closest(
-            '.rate-step-btn, [onclick*="Rate"], [onclick*="rate"]');
-          if (btn) setTimeout(noteManualRate, 0);
-        }, { capture: true, passive: true });
         assertRate();
         document.addEventListener('DOMContentLoaded', assertRate);
         window.addEventListener('load', assertRate);
@@ -1231,10 +1223,7 @@
           if (typeof exchangeRate !== 'undefined' &&
               Number(exchangeRate) > 0) return Number(exchangeRate);
         } catch (_) {}
-        const input = document.getElementById('exchangeRateInput');
-        const fromInput = input ? Number(String(input.value)
-          .replace(/[^\d.]/g, '')) : 0;
-        return fromInput > 0 ? fromInput : RATE_DEFAULT;
+        return window.__synergyRateValue();
       };
       const parseDisplayedSYP = text => {
         const normalized = String(text || '')
@@ -1359,11 +1348,6 @@
           .observe(document.body,
             { attributes: true, attributeFilter: ['class'] });
       }
-      document.addEventListener('input', event => {
-        if (event.target && event.target.id === 'exchangeRateInput') {
-          schedulePriceRewrite();
-        }
-      }, { capture: true, passive: true });
 
       window.__synergyCustomerUx = {
         scanImages, checkEmptyState, showCompanyTabs, rewriteUnitPrices
@@ -2210,7 +2194,7 @@
            change" and never reached customers. */
         const rateNow = (typeof exchangeRate !== 'undefined' &&
           Number(exchangeRate) > 0) ? Number(exchangeRate) :
-          (Number((document.getElementById('exchangeRateInput') || {}).value) || 0);
+          window.__synergyRateValue();
         const text = JSON.stringify(
           { products: currentProducts, exchangeRate: rateNow },
           (key, value) =>
@@ -10388,9 +10372,7 @@
         if (typeof exchangeRate !== 'undefined' &&
             Number(exchangeRate) > 0) return Number(exchangeRate);
       } catch (_) {}
-      var inp = document.getElementById('exchangeRateInput');
-      var v = inp ? Number(inp.value) : 0;
-      return v > 0 ? v : RATE_DEFAULT;
+      return window.__synergyRateValue();
     }
     function boxUsd(card) {
       var text = (card && card.textContent) || '';
@@ -10846,7 +10828,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v238';
+      window.__synergyBuild = 'synergy-sw-v239';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -11671,9 +11653,7 @@
         if (typeof exchangeRate !== 'undefined' &&
             Number(exchangeRate) > 0) return Number(exchangeRate);
       } catch (_) {}
-      var inp = document.getElementById('exchangeRateInput');
-      var v = inp ? Number(inp.value) : 0;
-      return v > 0 ? v : RATE_DEFAULT;
+      return window.__synergyRateValue();
     }
     function boxUsd(card) {
       var found = ((card && card.textContent) || '')
@@ -14109,7 +14089,7 @@
           /* New template: badge is in the stage, no SYP span.
              Recompute from USD x current rate on rate change. */
           var usd = card.querySelector('.price-col-unit .price-usd-val');
-          var rate = Number((document.getElementById('exchangeRateInput') || {}).value) || RATE_DEFAULT;
+          var rate = window.__synergyRateValue();
           var usdVal = usd ? parseFloat(String(usd.textContent).replace(/[^\d.]/g, '')) : NaN;
           if (isFinite(usdVal) && typeof formatSYP === 'function' && typeof roundSYP === 'function') {
             txt = formatSYP(roundSYP(usdVal * rate));
@@ -14131,13 +14111,13 @@
          same-count re-render, the old signature-gate failure). */
       var _cards=document.querySelectorAll('.product-card').length;
       var _badges=document.querySelectorAll('.product-card .synergy-syp-badge').length;
-      var _rate=(document.getElementById('exchangeRateInput')||{}).value||'';
+      var _rate=window.__synergyRateValue();
       var _badgeSig=_cards+'|'+_rate;
       var _needBadge=_badges<_cards||_badgeSig!==window.__synergyBadgeSig;
       window.__synergyBadgeSig=_badgeSig;
       apply(cfg(), _needBadge);
       var _sb=document.getElementById('bulkReorderBar');
-      var _sig=(document.body.classList.contains('customer-mode')?'c':'r')+document.querySelectorAll('.product-card').length+JSON.stringify(cfg())+((document.getElementById('exchangeRateInput')||{}).value||'')+((_sb&&_sb.offsetHeight)||0)+((document.getElementById('sbSyncDock')||{}).offsetHeight||0)+((document.getElementById('synergyUndoBar')||{}).offsetHeight||0)+((document.getElementById('synergyStaleCartBar')||{}).offsetHeight||0);
+      var _sig=(document.body.classList.contains('customer-mode')?'c':'r')+document.querySelectorAll('.product-card').length+JSON.stringify(cfg())+window.__synergyRateValue()+((_sb&&_sb.offsetHeight)||0)+((document.getElementById('sbSyncDock')||{}).offsetHeight||0)+((document.getElementById('synergyUndoBar')||{}).offsetHeight||0)+((document.getElementById('synergyStaleCartBar')||{}).offsetHeight||0);
       if(_sig===_panelSig)return; _panelSig=_sig;
       var rep = !document.body.classList.contains('customer-mode');
       var b = document.getElementById('synergyCardSettingsBtn');
@@ -14714,8 +14694,7 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
       localStorage.setItem('synergy_rate_version_applied',String(Number(version)));
       localStorage.removeItem('synergy_rate_manual_v5');
       localStorage.removeItem('synergy_rate_manual_v4');
-      var inp=document.getElementById('exchangeRateInput');
-      if(inp&&Number(inp.value)!==rate)inp.value=String(rate);
+      if(window.__synergyRateValue()!==rate)window.__synergySetRateDisplay(rate);
       if(cur!==rate&&typeof onRateInputChanged==='function')onRateInputChanged(String(rate));
     }catch(_){}
   };
@@ -14895,9 +14874,7 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
       'body.dark-theme #synergyHideUsdBtn{background:#1e293b;border-color:#475569;color:#f8fafc}' +
       '#synergyHideUsdBtn[aria-pressed="true"]{background:#0f172a;border-color:#0f172a;color:#fff}' +
       'body.dark-theme #synergyHideUsdBtn[aria-pressed="true"]{background:#f8fafc;border-color:#f8fafc;color:#0f172a}' +
-      /* v228: customer sees the rate, cannot edit it; rep edits. */
-      'body.customer-mode #mainRateBar .rate-step-btn{display:none !important}' +
-      'body.customer-mode #mainRateBar .rate-input{pointer-events:none}';
+      '';
     document.head.appendChild(st);
     function hidden() {
       try { return localStorage.getItem(KEY) === '1'; } catch (_) { return false; }
@@ -14917,11 +14894,6 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
         if (b.getAttribute('aria-pressed') !== pressed)
           b.setAttribute('aria-pressed', pressed);
       }
-    }
-    function lockRate() {
-      var inp = document.getElementById('exchangeRateInput');
-      if (inp) inp.readOnly =
-        document.body.classList.contains('customer-mode');
     }
     function killOld() {
       try {
@@ -14945,7 +14917,6 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
     }
     function ensure() {
       killOld();
-      lockRate();
       if (document.getElementById('synergyHideUsdBtn')) { apply(); return; }
       var row = document.querySelector('.search-and-sort-row');
       if (!row) return;
@@ -14963,7 +14934,7 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
     ensure();
     var t = null;
     try {
-      /* v234: was synchronous killOld()+lockRate()+apply() on
+      /* v234: was synchronous killOld()+apply() on
          EVERY mutation in the whole body subtree (localStorage +
          querySelectorAll each time) — during catalog render that
          is thousands of runs and the page froze (owner: جامدة).
@@ -15050,29 +15021,35 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
 })();
 
 /* v238 owner 2026-12-20: «بدي بس الي اذا تغير صرف» +
-   «الغي تعديل بوضع الزبون» + «دولار صار 14800».
+   «الغي تعديل بوضع الزبون» + «دولار صار 14800», then v239
+   20:11: «ماعدت تغطي؟ الغيا من جذورها».
    One clear «تعديل الدولار» button for rep mode only, beside the
-   rate in #mainRateBar. It replaces the template's editable input
-   + +/- steppers (removed from the DOM, not just hidden), so there
-   is a single edit path. Customer mode: no button, no editor, no
-   steppers, rate input read-only — display only, unchanged look.
-   Saving writes the same rate source the page already uses
-   (exchangeRate + synergy_exchange_rate_val + onRateInputChanged,
-   so SYP prices/balloon/cart update instantly) and schedules the
-   existing rep auto-publish; the snapshot now includes the rate,
-   so a rate-only edit publishes to customers and is cached for
-   offline. Invalid/empty values change and publish nothing. */
+   rate in #mainRateBar. The template's rate input and +/- steppers
+   are removed from the DOM outright — no cover layer, no
+   pointer-events shield, no read-only field — and the rate itself
+   is a plain text span for everyone, customer and rep alike. The
+   rep editor opened by the button is the single place a rate can
+   be typed. Saving writes the same rate source the page already
+   uses (exchangeRate + synergy_exchange_rate_val +
+   onRateInputChanged, so SYP prices/balloon/cart update instantly)
+   and schedules the existing rep auto-publish; the snapshot
+   includes the rate, so a rate-only edit publishes to customers
+   and is cached for offline. Invalid/empty values change and
+   publish nothing. */
 (function () {
   'use strict';
   try {
-    if (window.__synergyV238RateBtn) return;
-    window.__synergyV238RateBtn = true;
+    if (window.__synergyV239RateBtn) return;
+    window.__synergyV239RateBtn = true;
     var st = document.createElement('style');
     st.textContent =
+      /* Narrow phones: button wraps to its own line instead of
+         clipping at the edge (template .rate-group has no wrap). */
+      '#mainRateBar .rate-group{flex-wrap:wrap}' +
       '#synergyEditRateBtn{flex:0 0 auto;min-height:38px;padding:8px 14px;border-radius:999px;border:1.5px solid #fdba74;background:#ea580c;color:#fff;font:inherit;font-size:13px;font-weight:900;cursor:pointer;white-space:nowrap}' +
       '#synergyEditRateBtn:active{transform:scale(0.97)}' +
       'body.customer-mode #synergyEditRateBtn,body.customer-mode #synergyRateEditor{display:none !important}' +
-      '#mainRateBar .rate-input{pointer-events:none}' +
+      '#mainRateBar .synergy-rate-value{font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}' +
       '#synergyRateEditor{flex:1 1 100%;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 0 2px}' +
       '#synergyRateEditor label{font-size:13px;font-weight:900}' +
       '#synergyRateEditorInput{width:130px;min-height:42px;padding:8px 10px;border-radius:10px;border:1.5px solid #fdba74;background:#fff;color:#0f172a;font:inherit;font-size:16px;font-weight:900;text-align:center}' +
@@ -15086,13 +15063,7 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
       return document.body.classList.contains('customer-mode');
     }
     function currentRate() {
-      var inp = document.getElementById('exchangeRateInput');
-      var v = inp ? Number(String(inp.value).replace(/[^\d.]/g, '')) : 0;
-      if (isFinite(v) && v > 0) return v;
-      try {
-        v = Number(localStorage.getItem('synergy_exchange_rate_val'));
-      } catch (_) { v = 0; }
-      return (isFinite(v) && v > 0) ? v : 14800;
+      return window.__synergyRateValue();
     }
     function closeEditor() {
       var ed = document.getElementById('synergyRateEditor');
@@ -15114,9 +15085,7 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
         localStorage.setItem('synergy_rate_version_applied', '4');
         localStorage.removeItem('synergy_rate_manual_v4');
       } catch (_) {}
-      try { exchangeRate = v; } catch (_) {}
-      var inp = document.getElementById('exchangeRateInput');
-      if (inp) inp.value = String(v);
+      window.__synergySetRateDisplay(v);
       try {
         if (typeof onRateInputChanged === 'function')
           onRateInputChanged(String(v));
@@ -15166,15 +15135,31 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
       if (field) { field.focus(); field.select(); }
     }
     function ensure() {
-      /* Single edit path: template steppers are gone for everyone;
-         the rate value itself is display-only outside the editor. */
+      /* Root removal, not covering: template steppers and the rate
+         input leave the DOM; a plain text span shows the number.
+         The span keeps the legacy id + a value accessor only so
+         template promo code reading #exchangeRateInput.value sees
+         the same single-source number — it is not a field, has no
+         spinbutton role and cannot take focus or typing. */
       document.querySelectorAll('#mainRateBar .rate-step-btn')
         .forEach(function (b) { b.remove(); });
       var inp = document.getElementById('exchangeRateInput');
-      if (inp) {
-        inp.readOnly = true;
-        inp.setAttribute('aria-label', 'سعر الصرف');
-        inp.tabIndex = -1;
+      if (inp && inp.tagName === 'INPUT') {
+        var span = document.createElement('span');
+        span.id = 'exchangeRateInput';
+        span.className = 'synergy-rate-value';
+        span.textContent = String(window.__synergyRateValue());
+        Object.defineProperty(span, 'value', {
+          get: function () { return span.textContent; },
+          set: function (val) {
+            var n = Number(String(val).replace(/[^\d.]/g, ''));
+            if (isFinite(n) && n > 0) span.textContent = String(n);
+          }
+        });
+        inp.replaceWith(span);
+        var control = span.parentElement;
+        if (control && control.classList.contains('rate-control'))
+          control.replaceWith(span);
       }
       if (isCustomer()) {
         closeEditor();
