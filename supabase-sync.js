@@ -4,6 +4,13 @@
   const SB_KEY = 'sb_publishable_Uz4sLkMCZQACedWAHDoTmg_rSTxwt1e';
   const SESSION_KEY = 'synergy_supabase_admin_session_v1';
   const BUCKET = 'synergy-catalog';
+  /* v221 owner rate 15900, single source + version so old
+     published/local RATE_DEFAULT cannot override; future rep manual
+     rates publish with this version and win. */
+  const RATE_DEFAULT = 15900;
+  const RATE_VERSION = 2;
+  window.__synergyRateDefault = RATE_DEFAULT;
+  window.__synergyRateVersion = RATE_VERSION;
   let session = null;
   /* Remembered-device session (localStorage) wins over the
      tab-scoped one. Trusted devices only: anyone holding the
@@ -15,7 +22,7 @@
   } catch (_) {}
 
   const style = document.createElement('style');
-  /* v219: single safe-area source, all sides (landscape iPhone notch) */ style.textContent = ':root{--synergy-safe-bottom:env(safe-area-inset-bottom,0px);--synergy-safe-left:env(safe-area-inset-left,0px);--synergy-safe-right:env(safe-area-inset-right,0px)}#sbSyncDock{position:fixed;left:calc(12px + var(--synergy-safe-left));bottom:calc(105px + var(--synergy-safe-bottom));z-index:9999;direction:rtl;font-family:inherit}#sbSyncPanel{display:none;width:min(340px,calc(100vw - 24px - var(--synergy-safe-left) - var(--synergy-safe-right)));max-height:calc(100dvh - 160px);overflow-y:auto;overscroll-behavior:contain;margin-bottom:8px;padding:14px;background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:15px;box-shadow:0 8px 32px #0003}#sbSyncPanel input{box-sizing:border-box;width:100%;margin:5px 0 9px;padding:10px;border:1px solid #cbd5e1;border-radius:9px;font:inherit}#sbSyncPanel button,#sbSyncMain{border:0;border-radius:9px;padding:9px 11px;margin:3px 2px;font:inherit;font-weight:800;cursor:pointer;background:#e2e8f0;color:#0f172a}#sbSyncPanel button.primary,#sbSyncMain{background:#0369a1;color:#fff}#sbSyncStatus{font-size:12px;line-height:1.6;margin:8px 0;color:#475569}#sbSyncMain{box-shadow:0 4px 16px #0003}';
+  /* v219: single safe-area source, all sides (landscape iPhone notch) */ style.textContent = ':root{--synergy-safe-bottom:env(safe-area-inset-bottom,0px);--synergy-safe-left:env(safe-area-inset-left,0px);--synergy-safe-right:env(safe-area-inset-right,0px)}#sbSyncDock{position:fixed;left:calc(12px + var(--synergy-safe-left));bottom:calc(105px + var(--synergy-safe-bottom));z-index:9999;direction:rtl;font-family:inherit}#sbSyncPanel{display:none;width:min(340px,calc(100vw - 24px - var(--synergy-safe-left) - var(--synergy-safe-right)));max-height:calc(100dvh - 160px - var(--synergy-safe-bottom));overflow-y:auto;overscroll-behavior:contain;margin-bottom:8px;padding:14px;background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:15px;box-shadow:0 8px 32px #0003}#sbSyncPanel input{box-sizing:border-box;width:100%;margin:5px 0 9px;padding:10px;border:1px solid #cbd5e1;border-radius:9px;font:inherit}#sbSyncPanel button,#sbSyncMain{border:0;border-radius:9px;padding:9px 11px;margin:3px 2px;font:inherit;font-weight:800;cursor:pointer;background:#e2e8f0;color:#0f172a}#sbSyncPanel button.primary,#sbSyncMain{background:#0369a1;color:#fff}#sbSyncStatus{font-size:12px;line-height:1.6;margin:8px 0;color:#475569}#sbSyncMain{box-shadow:0 4px 16px #0003}';
   document.head.appendChild(style);
 
   const dock = document.createElement('div');
@@ -205,7 +212,8 @@
         products,
         exchangeRate: (typeof exchangeRate !== 'undefined' &&
           Number(exchangeRate) > 0) ? Number(exchangeRate) :
-          (Number((document.getElementById('exchangeRateInput') || {}).value) || 14900),
+          (Number((document.getElementById('exchangeRateInput') || {}).value) || RATE_DEFAULT),
+        rateVersion: RATE_VERSION,
         version: 2,
         source: 'synergy-catalog',
         savedAt: new Date().toISOString()
@@ -283,7 +291,7 @@
       const rows = await response.json();
       const products = rows && rows[0] && rows[0].payload && rows[0].payload.products;
       if (!Array.isArray(products) || !products.length) return null;
-      try { window.__synergyApplyPublishedRate && window.__synergyApplyPublishedRate(rows[0].payload.exchangeRate); } catch (_) {}
+      try { window.__synergyApplyPublishedRate && window.__synergyApplyPublishedRate(rows[0].payload.exchangeRate, rows[0].payload.rateVersion); } catch (_) {}
       try { window.__synergyMigrateBalloonImages && window.__synergyMigrateBalloonImages(products); } catch (_) {}
       writeCache(products);
       return products;
@@ -401,7 +409,7 @@
       const totalUsd = Number(order.totalUSD) || sum('lineUSD');
       let totalSyp = Number(order.totalSYP) || sum('lineSYP');
       if (!totalSyp && totalUsd) {
-        totalSyp = totalUsd * (Number(order.exchangeRate) || 14900);
+        totalSyp = totalUsd * (Number(order.exchangeRate) || RATE_DEFAULT);
       }
       const customer = String(order.name || '')
         .replace(/^[🌐📴]\s*/, '').trim().slice(0, 120) || 'زبون';
@@ -490,7 +498,7 @@
       const items = currentProducts.filter(p => p && Number(p.orderedQty) > 0 && !p.isHidden);
       if (!items.length) return null;
       const rateValue = (typeof exchangeRate !== 'undefined' && Number(exchangeRate) > 0)
-        ? Number(exchangeRate) : 14900;
+        ? Number(exchangeRate) : RATE_DEFAULT;
       let totalUSD = 0, totalSYP = 0;
       const lines = items.map(p => {
         let lineUSD = Number(p.orderedQty) * (Number(p.unitPriceUSD) || 0);
@@ -810,9 +818,8 @@
          manual choice and left alone. */
       try {
         const RATE_VAL_KEY = 'synergy_exchange_rate_val';
-        const RATE_MANUAL_KEY = 'synergy_rate_manual_v2';
-        const RATE_DEFAULT = 14900;
-        const RATE_OLD_DEFAULTS = [15900, 15600, 13900];
+        const RATE_MANUAL_KEY = 'synergy_rate_manual_v3';
+        const RATE_OLD_DEFAULTS = [14900, 15600, 13900];
         let rateGuardApplying = false;
         const rateStored = () => {
           const v = Number(localStorage.getItem(RATE_VAL_KEY));
@@ -853,8 +860,7 @@
               localStorage.setItem(RATE_MANUAL_KEY, String(stored));
               return;
             }
-            if (desired !== RATE_OLD_DEFAULTS[0] &&
-                (stale(stored) || RATE_OLD_DEFAULTS.includes(shown))) {
+            if (stale(stored) || RATE_OLD_DEFAULTS.includes(shown)) {
               if (stored !== desired || shown !== desired) {
                 applyRate(desired);
               }
@@ -1219,7 +1225,7 @@
         const input = document.getElementById('exchangeRateInput');
         const fromInput = input ? Number(String(input.value)
           .replace(/[^\d.]/g, '')) : 0;
-        return fromInput > 0 ? fromInput : 14900;
+        return fromInput > 0 ? fromInput : RATE_DEFAULT;
       };
       const parseDisplayedSYP = text => {
         const normalized = String(text || '')
@@ -3609,7 +3615,7 @@
           timestamp: meta.timestamp ||
             Date.parse(row.created_at || '') || 0,
           exchangeRate: meta.exchangeRate ||
-            Number(row.exchange_rate) || 14900,
+            Number(row.exchange_rate) || RATE_DEFAULT,
           sypRounding: meta.sypRounding == null
             ? 0 : meta.sypRounding,
           speciesCount: meta.speciesCount == null
@@ -3636,7 +3642,7 @@
         if (meta.notes) order._syncNotes = meta.notes;
         return order;
       }
-      const rate = Number(row.exchange_rate) || 14900;
+      const rate = Number(row.exchange_rate) || RATE_DEFAULT;
       const createdMs = Date.parse(row.created_at || '') || 0;
       const synthItems = items.map(line => {
         const qty = Number(line.orderedQty) || 0;
@@ -5838,12 +5844,6 @@
         link.href = './manifest.webmanifest';
         document.head.appendChild(link);
       }
-      if (!document.querySelector('meta[name="theme-color"]')) {
-        const meta = document.createElement('meta');
-        meta.name = 'theme-color';
-        meta.content = '#0f172a';
-        document.head.appendChild(meta);
-      }
     } catch (_) {}
     try {
       if ('serviceWorker' in navigator &&
@@ -7162,7 +7162,6 @@
         document.title = title;
       }
       setMeta('name', 'description', DESCRIPTION);
-      setMeta('name', 'theme-color', '#0f172a');
       setMeta('property', 'og:type', 'website');
       setMeta('property', 'og:site_name', SITE_NAME);
       setMeta('property', 'og:title', title);
@@ -10396,7 +10395,7 @@
       } catch (_) {}
       var inp = document.getElementById('exchangeRateInput');
       var v = inp ? Number(inp.value) : 0;
-      return v > 0 ? v : 14900;
+      return v > 0 ? v : RATE_DEFAULT;
     }
     function boxUsd(card) {
       var text = (card && card.textContent) || '';
@@ -10751,7 +10750,7 @@
           if (!row) return;
           if (row.updated_at) lastStamp = row.updated_at;
           var products = row.payload && row.payload.products;
-          try { window.__synergyApplyPublishedRate && window.__synergyApplyPublishedRate(row.payload && row.payload.exchangeRate); } catch (_) {}
+          try { window.__synergyApplyPublishedRate && window.__synergyApplyPublishedRate(row.payload && row.payload.exchangeRate, row.payload && row.payload.rateVersion); } catch (_) {}
           applyProducts(products);
         });
     }
@@ -10852,7 +10851,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v220';
+      window.__synergyBuild = 'synergy-sw-v221';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -11063,7 +11062,7 @@
       orders.forEach(function (o) {
         var u = Number(o.totalUSD) || 0;
         var s = Number(o.totalSYP) || 0;
-        if (!s && u) s = u * (Number(o.exchangeRate) || 14900);
+        if (!s && u) s = u * (Number(o.exchangeRate) || RATE_DEFAULT);
         usd += u; syp += s;
       });
       return { usd: usd, syp: syp };
@@ -11679,7 +11678,7 @@
       } catch (_) {}
       var inp = document.getElementById('exchangeRateInput');
       var v = inp ? Number(inp.value) : 0;
-      return v > 0 ? v : 14900;
+      return v > 0 ? v : RATE_DEFAULT;
     }
     function boxUsd(card) {
       var found = ((card && card.textContent) || '')
@@ -14085,7 +14084,7 @@
           /* New template: badge is in the stage, no SYP span.
              Recompute from USD x current rate on rate change. */
           var usd = card.querySelector('.price-col-unit .price-usd-val');
-          var rate = Number((document.getElementById('exchangeRateInput') || {}).value) || 14900;
+          var rate = Number((document.getElementById('exchangeRateInput') || {}).value) || RATE_DEFAULT;
           var usdVal = usd ? parseFloat(String(usd.textContent).replace(/[^\d.]/g, '')) : NaN;
           if (isFinite(usdVal) && typeof formatSYP === 'function' && typeof roundSYP === 'function') {
             txt = formatSYP(roundSYP(usdVal * rate));
@@ -14102,7 +14101,8 @@
     setInterval(function () {
       if (!document.body) return;
       apply(cfg(), true); /* badge every tick: signature gate made it vanish after same-count re-render */
-      var _sig=(document.body.classList.contains('customer-mode')?'c':'r')+document.querySelectorAll('.product-card').length+JSON.stringify(cfg())+((document.getElementById('exchangeRateInput')||{}).value||'');
+      var _sb=document.getElementById('bulkReorderBar');
+      var _sig=(document.body.classList.contains('customer-mode')?'c':'r')+document.querySelectorAll('.product-card').length+JSON.stringify(cfg())+((document.getElementById('exchangeRateInput')||{}).value||'')+((_sb&&_sb.offsetHeight)||0)+((document.getElementById('sbSyncDock')||{}).offsetHeight||0);
       if(_sig===_panelSig)return; _panelSig=_sig;
       var rep = !document.body.classList.contains('customer-mode');
       var b = document.getElementById('synergyCardSettingsBtn');
@@ -14132,11 +14132,19 @@
         /* v220: sort bar (bottom:84) also under the button;
            stack above it like the sync dock. */
         var sortBar = document.getElementById('bulkReorderBar');
-        if (sortBar && sortBar.offsetHeight &&
+        var sortH = (sortBar && sortBar.offsetHeight &&
             getComputedStyle(sortBar).display !== 'none')
-          dockH += sortBar.offsetHeight + 16;
+          ? sortBar.offsetHeight + 16 : 0;
+        /* v221: sync dock itself lifts above sort bar too. */
+        if (dock) dock.style.bottom = sortH
+          ? 'calc(' + (105 + sortH) + 'px + var(--synergy-safe-bottom,0px))' : '';
+        dockH += sortH;
         if (b) b.style.bottom = 'calc(' + (76 + dockH) + 'px + var(--synergy-safe-bottom,0px))';
-        if (p) p.style.bottom = 'calc(' + (128 + dockH) + 'px + var(--synergy-safe-bottom,0px))';
+        if (p) {
+          p.style.bottom = 'calc(' + (128 + dockH) + 'px + var(--synergy-safe-bottom,0px))';
+          p.style.maxHeight = 'calc(100dvh - ' + (148 + dockH) +
+            'px - var(--synergy-safe-bottom,0px))';
+        }
       } catch (_) {}
       if (p && !rep) p.style.setProperty('display', 'none', 'important');
       apply(cfg(), true); /* panel values reflect customer too */
@@ -14650,12 +14658,15 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
    follows mode; image filters are rep-only. */
 (function(){try{
   if(window.__synergyV202)return;window.__synergyV202=true;
-  window.__synergyApplyPublishedRate=function(rate){
+  window.__synergyApplyPublishedRate=function(rate,version){
     try{
+      /* Pre-v221 payloads carry old 14900: ignore them, the
+         15900 default stands until rep publishes anew. */
+      if(Number(version||0)<2)return;
       rate=Number(rate); if(!isFinite(rate)||rate<=0)return;
       var cur=Number(localStorage.getItem('synergy_exchange_rate_val'));
       localStorage.setItem('synergy_exchange_rate_val',String(rate));
-      localStorage.removeItem('synergy_rate_manual_v2');
+      localStorage.removeItem('synergy_rate_manual_v3');
       var inp=document.getElementById('exchangeRateInput');
       if(inp&&Number(inp.value)!==rate)inp.value=String(rate);
       if(cur!==rate&&typeof onRateInputChanged==='function')onRateInputChanged(String(rate));
@@ -14748,6 +14759,14 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
       var howto=document.getElementById('synergyHowtoBtn');
       var install=document.getElementById('synergyInstallPrompt');
       var safe=safeBottom(),base=96+safe,gap=10,top=base;
+      var overlayOpen=document.body.classList.contains('synergy-overlay-open');
+      if(stale){
+        if(overlayOpen&&stale.style.display!=='none'){
+          stale.dataset.synergyCoordHidden='1';stale.style.display='none';
+        }else if(!overlayOpen&&stale.dataset.synergyCoordHidden){
+          delete stale.dataset.synergyCoordHidden;stale.style.display='';
+        }
+      }
       if(visible(undo)){undo.style.bottom=base+'px';top=base+undo.offsetHeight+gap;}
       if(visible(stale)){stale.style.bottom=top+'px';top=top+stale.offsetHeight+gap;}
       var barUp=visible(undo)||visible(stale);
@@ -14762,7 +14781,11 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
       var topBtn=document.getElementById('synergyTopBtn');
       if(topBtn){
         var howtoUp=visible(howto)&&howto.offsetHeight>0;
-        var wantTop=howtoUp?((barUp?top:92+safe)+howto.offsetHeight+gap)+'px':'';
+        var wantPx=howtoUp?((barUp?top:92+safe)+howto.offsetHeight+gap):0;
+        /* v221: install card must not cover back-to-top. */
+        if(visible(install)&&!install.dataset.synergyCoordHidden&&install.offsetHeight)
+          wantPx=Math.max(wantPx,96+safe+install.offsetHeight+gap);
+        var wantTop=wantPx?wantPx+'px':'';
         if(topBtn.style.bottom!==wantTop)topBtn.style.bottom=wantTop;
       }
       if(install){
@@ -14779,7 +14802,7 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
   sync();
   /* All four are direct body children: childList only, no subtree
      scan, signature-free because sync() is idempotent and cheap. */
-  new MutationObserver(sync).observe(document.body,{childList:true});
+  new MutationObserver(sync).observe(document.body,{childList:true,attributes:true,attributeFilter:['class']});
   window.addEventListener('resize',function(){safeCache=null;sync();});
   window.addEventListener('scroll',sync,{passive:true});
 }catch(_){}})();
