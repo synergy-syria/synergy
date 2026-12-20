@@ -4,11 +4,11 @@
   const SB_KEY = 'sb_publishable_Uz4sLkMCZQACedWAHDoTmg_rSTxwt1e';
   const SESSION_KEY = 'synergy_supabase_admin_session_v1';
   const BUCKET = 'synergy-catalog';
-  /* v221 owner rate 15900, single source + version so old
-     published/local RATE_DEFAULT cannot override; future rep manual
+  /* v223 owner rate 14800, single source + version so old
+     published/local rates cannot override; future rep manual
      rates publish with this version and win. */
-  const RATE_DEFAULT = 15900;
-  const RATE_VERSION = 2;
+  const RATE_DEFAULT = 14800;
+  const RATE_VERSION = 3;
   window.__synergyRateDefault = RATE_DEFAULT;
   window.__synergyRateVersion = RATE_VERSION;
   let session = null;
@@ -818,8 +818,8 @@
          manual choice and left alone. */
       try {
         const RATE_VAL_KEY = 'synergy_exchange_rate_val';
-        const RATE_MANUAL_KEY = 'synergy_rate_manual_v3';
-        const RATE_OLD_DEFAULTS = [14900, 15600, 13900];
+        const RATE_MANUAL_KEY = 'synergy_rate_manual_v4';
+        const RATE_OLD_DEFAULTS = [15900, 14900, 15600, 13900];
         let rateGuardApplying = false;
         const rateStored = () => {
           const v = Number(localStorage.getItem(RATE_VAL_KEY));
@@ -834,8 +834,7 @@
           rateGuardApplying = true;
           try {
             localStorage.setItem(RATE_VAL_KEY, String(value));
-            localStorage.setItem('synergy_rate_default_15900_v1', '1');
-            localStorage.setItem('synergy_rate_default_15900_v2', '1');
+            localStorage.setItem('synergy_rate_default_14800_v3', '1');
             const rateInput = document.getElementById('exchangeRateInput');
             if (rateInput) rateInput.value = String(value);
             if (typeof onRateInputChanged === 'function') {
@@ -2595,7 +2594,7 @@
             image: p.image ? (embedded.get(p.image) || '') : ''
           };
         });
-        let rate = 15900;
+        let rate = RATE_DEFAULT;
         try {
           if (typeof exchangeRate !== 'undefined' &&
               Number(exchangeRate) > 0) rate = Number(exchangeRate);
@@ -10851,7 +10850,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v222';
+      window.__synergyBuild = 'synergy-sw-v223';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14660,13 +14659,13 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
   if(window.__synergyV202)return;window.__synergyV202=true;
   window.__synergyApplyPublishedRate=function(rate,version){
     try{
-      /* Pre-v221 payloads carry old 14900: ignore them, the
-         15900 default stands until rep publishes anew. */
-      if(Number(version||0)<2)return;
+      /* Pre-v223 payloads carry old rates: ignore them, the
+         14800 default stands until rep publishes anew. */
+      if(Number(version||0)<3)return;
       rate=Number(rate); if(!isFinite(rate)||rate<=0)return;
       var cur=Number(localStorage.getItem('synergy_exchange_rate_val'));
       localStorage.setItem('synergy_exchange_rate_val',String(rate));
-      localStorage.removeItem('synergy_rate_manual_v3');
+      localStorage.removeItem('synergy_rate_manual_v4');
       var inp=document.getElementById('exchangeRateInput');
       if(inp&&Number(inp.value)!==rate)inp.value=String(rate);
       if(cur!==rate&&typeof onRateInputChanged==='function')onRateInputChanged(String(rate));

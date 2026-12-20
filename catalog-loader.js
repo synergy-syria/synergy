@@ -74,7 +74,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v222';
+  var BUILD = 'synergy-sw-v223';
   window.__synergyBuild = BUILD;
 
   /* v71: never hang silently. Capture any JS error and show it
@@ -556,7 +556,7 @@
       products.forEach(function (p) {
         if (p && String(p.id) === '1795526297792') p.isHidden = true;
       });
-      try{var _p=rows[0].payload;if(Number(_p.rateVersion||0)>=2){var _r=Number(_p.exchangeRate);if(_r>0){window.localStorage.setItem('synergy_exchange_rate_val',String(_r));window.localStorage.removeItem('synergy_rate_manual_v3');}}else if(!window.localStorage.getItem('synergy_rate_manual_v3')){window.localStorage.setItem('synergy_exchange_rate_val','15900');}}catch(_){}
+      try{var _p=rows[0].payload;if(Number(_p.rateVersion||0)>=3){var _r=Number(_p.exchangeRate);if(_r>0){window.localStorage.setItem('synergy_exchange_rate_val',String(_r));window.localStorage.removeItem('synergy_rate_manual_v4');}}else if(!window.localStorage.getItem('synergy_rate_manual_v4')){window.localStorage.setItem('synergy_exchange_rate_val','14800');}}catch(_){}
       window.__synergyMigrateBalloonImages(products);
       writeCache(products, (rows[0] && rows[0].updated_at) || null);
       return products;
