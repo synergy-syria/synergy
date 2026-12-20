@@ -675,7 +675,7 @@
           .lightbox-box{max-height:calc(100dvh - 24px) !important;overflow-y:auto !important;overscroll-behavior:contain}
           .bottom-sheet-box{max-height:82dvh !important;min-height:0 !important}
           .bottom-sheet-content{min-height:0 !important}
-          .bottom-sheet-footer{flex:0 0 auto !important}
+          .bottom-sheet-footer{flex:0 1 auto !important;min-height:0 !important;overflow-y:auto !important} /* v241 short screens/keyboard: footer scrolls instead of clipping */
           body.dark-theme .card-title{color:#ffffff !important;font-weight:900 !important}
           body.dark-theme .card-pack{color:#e2e8f0 !important}
           body.dark-theme .card-pack-badge{color:#e2e8f0 !important;background:rgba(148,163,184,0.14) !important;border-color:rgba(148,163,184,0.30) !important}
@@ -713,9 +713,12 @@
           /* Floating send label always visible (owner 2026-12-17:
              icon-only was unrecognisable). */
           #mainCartFloatingBar .wa-btn-label{display:inline !important;font-weight:900 !important;white-space:nowrap}
-          @media (max-width:380px){
-            #mainCartFloatingBar .wa-btn-label{font-size:0.82rem !important}
-            #mainCartFloatingBar{gap:6px !important}
+          @media (max-width:430px){
+            /* v241 capsule total clipped at 360-390px: shrink
+               send label/button so total stays fully visible */
+            #mainCartFloatingBar .wa-btn-label{font-size:0.74rem !important}
+            #mainCartFloatingBar{gap:4px !important}
+            #mainCartFloatingBar .cart-actions-group button{padding-left:9px !important;padding-right:9px !important}
           }
           /* --- prices + ease of ordering (2026-12-12) --- */
           .catalog-grid:not(.xl-feed-view):not(.list-view) .price-syp-val,
@@ -10828,7 +10831,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v240';
+      window.__synergyBuild = 'synergy-sw-v241';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14913,6 +14916,22 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
       document.querySelectorAll('.catalog-grid.list-view,.catalog-grid.xl-feed-view').forEach(function(g){g.classList.remove('list-view','xl-feed-view');});
       var ob = document.getElementById('btnToggleUSD');
       if (ob) ob.remove();
+      /* v241: duplicate hideAll checkbox in rep customer-lock
+         modal deleted; only hide-USD checkbox remains. Its
+         saved flag is cleared in catalog-loader <head>. */
+      var hb = document.getElementById('autoHideAllPricesOnLockCheck');
+      if (hb) hb.remove();
+      try { localStorage.removeItem('synergy_customer_auto_hide_all_prices_v1'); } catch (_) {}
+      if (!window.__synergyPriceModeKilled) {
+        window.__synergyPriceModeKilled = true;
+        /* Template lock/unlock still calls setCatalogPriceMode:
+           route 'syp'/'both' to the single hide-USD toggle,
+           cancelled 'hideAll'/'usd' do nothing. */
+        window.setCatalogPriceMode = function (mode) {
+          if (mode === 'syp') { try { localStorage.setItem(KEY, '1'); } catch (_) {} apply(); }
+          else if (mode === 'both') { try { localStorage.setItem(KEY, '0'); } catch (_) {} apply(); }
+        };
+      }
       try { window.toggleUSDVisibility = function(){}; window.cycleCatalogPriceMode = function(){}; window.applyCatalogPriceModeUI = function(){}; window.applyUSDVisibilityUI = function(){}; } catch (_) {}
     }
     function ensure() {

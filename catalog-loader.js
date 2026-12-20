@@ -69,6 +69,10 @@
        before first paint so USD prices never flash. SYP badge
        on the image stays. */
     try { localStorage.removeItem('synergy_view_mode_v3_large'); } catch (e) {}
+    /* v241: cancelled hideAll mode deleted at root; clear its
+       saved flag in <head> before the template script reads it,
+       so a previously-checked box can never hide all prices. */
+    try { localStorage.removeItem('synergy_customer_auto_hide_all_prices_v1'); } catch (e) {}
     try {
       var _oldMode = localStorage.getItem('synergy_catalog_price_mode_v2');
       if (_oldMode !== null) {
@@ -109,7 +113,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v240';
+  var BUILD = 'synergy-sw-v241';
   window.__synergyBuild = BUILD;
 
   /* v71: never hang silently. Capture any JS error and show it
