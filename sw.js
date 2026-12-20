@@ -5,9 +5,15 @@
    Pages workflow unzips into site/.
 
    Strategies:
-   - Shell (HTML/JS/manifest): network-first, cache fallback, so
-     updates are never stuck behind a stale shell; offline reload
-     serves the last shell.
+   - Shell HTML: network-first with a short race, cache fallback.
+   - Shell JS/manifest/icon: cache-first. They are immutable within
+     one VERSION (a release bumps VERSION and the new worker
+     precaches the complete new shell before activating), so
+     revalidating them on every open only delayed the cached
+     supabase-sync.js layer behind a slow network and flashed the
+     old template shape for seconds (owner 2026-12-20). Updates
+     still arrive via the new worker's install; no auto-reload,
+     the new shell applies on the next manual open.
    - Images (assets/images/*.webp + Supabase storage public
      images): cache-first, served from cache with NO network
      re-download (owner: «مابدي اضل تحمل الصور من جديد»).
@@ -23,7 +29,7 @@
    The image cache name is FIXED (not derived from VERSION) so
    downloaded product images survive every shell update and are
    never re-downloaded (owner: «مابدي اضل تحمل الصور من جديد»). */
-const VERSION = 'synergy-sw-v236';
+const VERSION = 'synergy-sw-v237';
 const SHELL_CACHE = VERSION + '-shell';
 const IMAGE_CACHE = 'synergy-sw-v1-images';
 const SHELL_URLS = [
@@ -54,7 +60,12 @@ self.addEventListener('install', event => {
         .filter(url => url !== './index.html')
         .map(url =>
         fetchWithTimeout(url + (url.includes('?') ? '&' : '?') +
-          'v=' + VERSION, { cache: 'reload' }, 6000)
+          /* v237: 45s, not 6s. Install runs in the background
+             while the old worker keeps serving, and the shell
+             is ~440KB gzipped: on a weak connection 6s made
+             install fail repeatedly and stuck the phone on the
+             old version. */
+          'v=' + VERSION, { cache: 'reload' }, 45000)
           .then(response => {
             if (!response || !response.ok) {
               throw new Error('precache ' + url);
@@ -189,8 +200,10 @@ async function networkFirst(request, event) {
     });
     /* Weak network must never hang the open: if a cached
        shell exists and the network has not answered in
-       4s, serve the cache and let the fetch finish in
+       1.2s, serve the cache and let the fetch finish in
        the background to refresh it for the next open.
+       (Was 4s: the old template sat visible for seconds
+       before the new layer landed — owner 2026-12-20.)
        No reload is forced (owner rule). */
     if (event && event.waitUntil) {
       event.waitUntil(network.catch(() => {}));
@@ -198,7 +211,7 @@ async function networkFirst(request, event) {
     return await asyncSyncShell(await Promise.race([
       guardedNetwork,
       new Promise(resolve =>
-        setTimeout(() => resolve(cachedFirst), 4000))
+        setTimeout(() => resolve(cachedFirst), 1200))
     ]));
   } catch (_) {
     const cached = cachedFirst ||
@@ -211,6 +224,35 @@ async function networkFirst(request, event) {
     }
     throw _;
   }
+}
+
+/* v237: versioned shell subresources are immutable within one
+   VERSION, so serve the precached copy immediately instead of
+   revalidating over a slow network on every open. That
+   revalidation (network-first, up to a 4s race) is what left
+   the old template shape on screen for seconds before the
+   supabase-sync.js layer arrived. A release bumps VERSION;
+   the new worker precaches the complete new shell and only
+   then activates, so the next manual open gets the whole new
+   set at once — never a seconds-late swap mid-open, and no
+   auto-reload (owner rule). Cache miss (first visit, or a
+   shell the install could not complete) falls back to the
+   network and fills the cache. */
+const SHELL_SUBRESOURCES = [
+  '/catalog-loader.js',
+  '/supabase-sync.js',
+  '/supabase-config.js',
+  '/manifest.webmanifest',
+  '/icons/icon.svg'
+];
+function isShellSubresource(url) {
+  return SHELL_SUBRESOURCES.some(p => url.pathname.endsWith(p));
+}
+async function shellCacheFirst(request, event) {
+  const cache = await caches.open(SHELL_CACHE);
+  const cached = await cache.match(request, { ignoreSearch: true });
+  if (cached) return cached;
+  return networkFirst(request, event);
 }
 
 const IMAGE_REFRESH_AGE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -273,5 +315,9 @@ self.addEventListener('fetch', event => {
     return;
   }
   if (!sameOrigin) return;
+  if (isShellSubresource(url)) {
+    event.respondWith(shellCacheFirst(request, event));
+    return;
+  }
   event.respondWith(networkFirst(request, event));
 });

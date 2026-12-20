@@ -19,6 +19,22 @@
 (function () {
   'use strict';
   try{['https://bxnthcgjqmfsbclgnohc.supabase.co','https://fonts.googleapis.com','https://fonts.gstatic.com'].forEach(function(h){var l=document.createElement('link');l.rel='preconnect';l.href=h;l.crossOrigin='anonymous';document.head.appendChild(l);});}catch(e){}
+  /* v237: preload the supabase-sync.js layer from <head> so it
+     downloads in parallel with the large catalog page instead
+     of only starting at its async tag at the end of <body>.
+     Sequential loading left the old template shape visible
+     for seconds before the current layer landed (owner
+     2026-12-20: «عم تظهر ثواني قبل الجديد»). On repeat opens
+     the service worker serves it cache-first, so this costs
+     no network; on a first/update open it overlaps the page
+     download instead of adding to it. */
+  try {
+    var _pl = document.createElement('link');
+    _pl.rel = 'preload';
+    _pl.as = 'script';
+    _pl.href = './supabase-sync.js';
+    document.head.appendChild(_pl);
+  } catch (e) {}
   /* v184: Cairo is embedded in supabase-sync.js and the page
      re-adds Google Fonts deferred on load; the static head
      stylesheet only blocks first paint on weak nets. */
@@ -93,7 +109,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v236';
+  var BUILD = 'synergy-sw-v237';
   window.__synergyBuild = BUILD;
 
   /* v71: never hang silently. Capture any JS error and show it
