@@ -7031,7 +7031,7 @@
         style.textContent = `
           #synergyQrBtn{white-space:nowrap;padding:6px 10px !important;font-size:0.82rem !important;font-weight:900;border-color:rgba(255,120,40,0.55) !important}
           #synergyQrOverlay{z-index:10002;display:none;align-items:center;justify-content:center}
-          #synergyQrPanel{width:min(360px,calc(100vw - 24px));background:linear-gradient(160deg,#0f172a,#1e293b);color:#f8fafc;border:1px solid rgba(255,120,40,0.45);border-radius:18px;padding:20px 18px;direction:rtl;font-family:inherit;box-shadow:0 18px 50px rgba(0,0,0,0.5);text-align:center}
+          #synergyQrPanel{width:min(360px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;background:linear-gradient(160deg,#0f172a,#1e293b);color:#f8fafc;border:1px solid rgba(255,120,40,0.45);border-radius:18px;padding:20px 18px;direction:rtl;font-family:inherit;box-shadow:0 18px 50px rgba(0,0,0,0.5);text-align:center}
           #synergyQrPanel h2{font-size:1.05rem;font-weight:900;margin:0 0 12px}
           #synergyQrCanvas{width:min(280px,72vw);height:auto;background:#fff;border-radius:14px;padding:8px;box-sizing:border-box}
           #synergyQrName{font-size:1rem;font-weight:900;margin-top:12px}
@@ -10846,7 +10846,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v214';
+      window.__synergyBuild = 'synergy-sw-v215';
     }
   } catch (_) { /* never break the storefront */ }
 })();
