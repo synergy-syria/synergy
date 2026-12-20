@@ -632,18 +632,7 @@
        is swapped for a loading note only during the first seconds,
        only before any user interaction, and only while no products
        are loaded yet — genuine no-results are never hidden. */
-  /* Rep-adjustable product-name size (essa 2026-12-15): slider in
-     rep panel, saved per device; price size untouched. */
-  window.__synergyNameSize = (function () {
-    const KEY = 'synergy_name_size_v1';
-    const clamp = v => Math.min(1.10, Math.max(0.60, Math.round(v * 100) / 100));
-    let val = 0.86;
-    try { const raw = parseFloat(localStorage.getItem(KEY)); if (isFinite(raw)) val = clamp(raw); } catch (_) {}
-    const apply = v => { val = clamp(v); document.documentElement.style.setProperty('--synergy-name-size', val + 'rem'); return val; };
-    apply(val);
-    return { get: () => val, set: v => { const r = apply(v); try { localStorage.setItem(KEY, String(r)); } catch (_) {} return r; } };
-  })();
-
+  /* v235: dead name-size slider removed; card panel (--syn-card-title) is sole owner. */
   (function customerUxFixes() {
     try {
       if (!document.getElementById('synergyCustomerUxStyles')) {
@@ -746,6 +735,12 @@
           /* --- smaller text, price stays biggest (2026-12-14.24) --- */
           .stepper-input-wrap{display:flex !important;align-items:center;gap:4px;min-width:0}
           .stepper-input-wrap .input-qty-box{flex:1 1 auto;min-width:0;padding-left:4px !important;padding-right:4px !important}
+          /* v235: template <=640px rule (higher specificity, !important)
+             reserved 38px left for the unit tag overlay, but the tag is
+             static beside the input now: double reserve clipped the
+             quantity number on narrow screens. This layer owns the
+             stepper geometry, so out-specify the template rule. */
+          body .catalog-grid:not(.xl-feed-view):not(.list-view) .stepper-input-wrap .input-qty-box,body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card.has-order .input-qty-box{padding-left:4px !important;padding-right:4px !important}
           .stepper-unit-tag{position:static !important;transform:none !important;flex-shrink:0}
           .card-title{font-size:var(--syn-card-title,12px)!important;line-height:1.35 !important}
           .card-pack,.card-pack-badge{font-size:0.7rem !important;line-height:1.35 !important}
@@ -5479,13 +5474,6 @@
         #synergyRepWho{font-size:0.85rem;font-weight:800;color:#a7f3d0;word-break:break-all}
         #synergyRepPanel .synergy-rep-remember{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:0.85rem;font-weight:800;color:#e2e8f0;cursor:pointer}
         #synergyRepPanel .synergy-rep-remember input{width:20px;min-height:20px;accent-color:#ff7828}
-        .synergy-name-size{margin-top:14px;border:1.5px solid #334155;border-radius:12px;padding:10px 12px}
-        .synergy-name-size-head{display:flex;justify-content:space-between;align-items:center;font-size:0.85rem;font-weight:900}
-        .synergy-name-size-head span{color:#fdba74}
-        .synergy-name-size-row{display:flex;align-items:center;gap:8px;margin-top:8px;direction:ltr}
-        .synergy-name-size-row button{width:44px;height:44px;flex:0 0 44px;border:0;border-radius:10px;background:#334155;color:#fff;font:inherit;font-size:1.2rem;font-weight:900;cursor:pointer}
-        .synergy-name-size-row input{flex:1;min-height:44px;accent-color:#ff7828;padding:0;border:0;background:transparent}
-        .synergy-name-size-preview{margin-top:6px;font-weight:800;line-height:1.35}
       `;
       document.head.appendChild(style);
 
@@ -5563,16 +5551,6 @@
         '<div id="synergyRepWho"></div>' +
         '<button type="button" class="synergy-rep-primary" ' +
         'id="synergyRepToggle">🧑‍💼 تفعيل وضع المندوب</button>' +
-        '<div class="synergy-name-size">' +
-        '<div class="synergy-name-size-head">🔤 حجم اسم المادة' +
-        '<span id="synergyNameSizeVal"></span></div>' +
-        '<div class="synergy-name-size-row">' +
-        '<button type="button" id="synergyNameMinus" aria-label="تصغير">−</button>' +
-        '<input type="range" id="synergyNameRange" min="0.60" max="1.10" step="0.01" aria-label="حجم اسم المادة">' +
-        '<button type="button" id="synergyNamePlus" aria-label="تكبير">+</button></div>' +
-        '<div class="synergy-name-size-preview card-title">مثال: اسم المادة هيك بيطلع</div>' +
-        '<button type="button" class="synergy-rep-ghost" id="synergyNameReset">↩️ الحجم الافتراضي</button>' +
-        '</div>' +
         '<button type="button" class="synergy-rep-ghost" ' +
         'id="synergyRepPublish">⬆️ نشر التعديلات على الموقع</button>' +
         '<button type="button" class="synergy-rep-ghost" ' +
@@ -5620,16 +5598,6 @@
             : '👁️ عم تعرض وضع الزبون. جلستك لسا مسجلة.');
           if (repModeActive) closeRepPanel();
         });
-      (function wireNameSize() {
-        const range = document.getElementById('synergyNameRange');
-        const valEl = document.getElementById('synergyNameSizeVal');
-        const show = v => { range.value = v; valEl.textContent = Math.round(v / 0.86 * 100) + '%'; };
-        show(window.__synergyNameSize.get());
-        range.addEventListener('input', () => show(window.__synergyNameSize.set(parseFloat(range.value))));
-        document.getElementById('synergyNameMinus').addEventListener('click', () => show(window.__synergyNameSize.set(window.__synergyNameSize.get() - 0.02)));
-        document.getElementById('synergyNamePlus').addEventListener('click', () => show(window.__synergyNameSize.set(window.__synergyNameSize.get() + 0.02)));
-        document.getElementById('synergyNameReset').addEventListener('click', () => show(window.__synergyNameSize.set(0.86)));
-      })();
       document.getElementById('synergyRepPublish')
         .addEventListener('click', async () => {
           if (!repVerified) {
@@ -10835,7 +10803,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v234';
+      window.__synergyBuild = 'synergy-sw-v235';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14005,6 +13973,7 @@
       '#invoiceStudioModal .inv-table td:nth-child(5){grid-area:total;justify-self:end;white-space:nowrap !important}';
     document.head.appendChild(st);
     try { localStorage.removeItem('synergy_custom_company_order_v1'); } catch (_) {}
+    try { localStorage.removeItem('synergy_name_size_v1'); } catch (_) {}
     window.applyCustomCompanyOrder = function () {};
     var KEY = 'synergy_card_settings_v1';
     var def = { title: 12, image: 258, pack: 10, price: 17, add: 12 };
@@ -14961,5 +14930,76 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
       }).observe(document.body, { childList: true, subtree: true,
         attributes: true, attributeFilter: ['class'] });
     } catch (_) {}
+  } catch (_) {}
+})();
+
+/* v235: mobile back button closes the open drawer/modal instead
+   of exiting the site. Single coordinator: one history entry
+   while any overlay is open; popstate closes the topmost only;
+   closing via UI consumes the entry so the next back exits
+   normally. Narrow observer (overlay class changes only). */
+(function () {
+  'use strict';
+  try {
+    var pushed = false, consuming = false, timer = null;
+    function openOverlays() {
+      return Array.prototype.slice.call(document.querySelectorAll(
+        '.modal-overlay.active,.bottom-sheet-overlay.active'));
+    }
+    function sync() {
+      var open = openOverlays().length > 0;
+      if (open && !pushed) {
+        try { history.pushState({ synergyOverlay: 1 }, ''); pushed = true; } catch (_) {}
+      } else if (!open && pushed && !consuming) {
+        pushed = false; consuming = true;
+        try { history.back(); } catch (_) { consuming = false; }
+      }
+    }
+    function schedule() {
+      if (timer) return;
+      timer = setTimeout(function () { timer = null; sync(); }, 120);
+    }
+    function closeTop(el) {
+      try {
+        if (el.id === 'quickCartDrawer' &&
+            typeof window.closeQuickCartDrawer === 'function') {
+          window.closeQuickCartDrawer(); return;
+        }
+        var btn = el.querySelector(
+          '.modal-close,.bottom-sheet-close,[data-close],' +
+          'button[onclick*="close" i],button[aria-label*="إغلاق"]');
+        if (btn) { btn.click(); if (!el.classList.contains('active')) return; }
+      } catch (_) {}
+      el.classList.remove('active');
+      document.body.classList.remove('synergy-overlay-open');
+    }
+    window.addEventListener('popstate', function () {
+      if (consuming) { consuming = false; return; }
+      var open = openOverlays();
+      if (!open.length) { pushed = false; return; }
+      pushed = false;
+      closeTop(open[open.length - 1]);
+      schedule();
+    });
+    if ('MutationObserver' in window && document.body) {
+      var obs = new MutationObserver(schedule);
+      var watch = function (el) {
+        try { obs.observe(el, { attributes: true, attributeFilter: ['class'] }); } catch (_) {}
+      };
+      document.querySelectorAll('.modal-overlay,.bottom-sheet-overlay').forEach(watch);
+      new MutationObserver(function (ms) {
+        ms.forEach(function (m) {
+          m.addedNodes.forEach(function (n) {
+            if (n.nodeType !== 1) return;
+            if (n.classList && (n.classList.contains('modal-overlay') ||
+                n.classList.contains('bottom-sheet-overlay'))) watch(n);
+            if (n.querySelectorAll) n.querySelectorAll(
+              '.modal-overlay,.bottom-sheet-overlay').forEach(watch);
+          });
+        });
+        schedule();
+      }).observe(document.body, { childList: true });
+    }
+    schedule();
   } catch (_) {}
 })();
