@@ -15,7 +15,7 @@
   } catch (_) {}
 
   const style = document.createElement('style');
-  style.textContent = '#sbSyncDock{position:fixed;left:12px;bottom:105px;z-index:9999;direction:rtl;font-family:inherit}#sbSyncPanel{display:none;width:min(340px,calc(100vw - 24px));max-height:calc(100dvh - 160px);overflow-y:auto;overscroll-behavior:contain;margin-bottom:8px;padding:14px;background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:15px;box-shadow:0 8px 32px #0003}#sbSyncPanel input{box-sizing:border-box;width:100%;margin:5px 0 9px;padding:10px;border:1px solid #cbd5e1;border-radius:9px;font:inherit}#sbSyncPanel button,#sbSyncMain{border:0;border-radius:9px;padding:9px 11px;margin:3px 2px;font:inherit;font-weight:800;cursor:pointer;background:#e2e8f0;color:#0f172a}#sbSyncPanel button.primary,#sbSyncMain{background:#0369a1;color:#fff}#sbSyncStatus{font-size:12px;line-height:1.6;margin:8px 0;color:#475569}#sbSyncMain{box-shadow:0 4px 16px #0003}';
+  /* v218: single safe-area source for bottom zone */ style.textContent = ':root{--synergy-safe-bottom:env(safe-area-inset-bottom,0px)}#sbSyncDock{position:fixed;left:12px;bottom:calc(105px + var(--synergy-safe-bottom));z-index:9999;direction:rtl;font-family:inherit}#sbSyncPanel{display:none;width:min(340px,calc(100vw - 24px));max-height:calc(100dvh - 160px);overflow-y:auto;overscroll-behavior:contain;margin-bottom:8px;padding:14px;background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:15px;box-shadow:0 8px 32px #0003}#sbSyncPanel input{box-sizing:border-box;width:100%;margin:5px 0 9px;padding:10px;border:1px solid #cbd5e1;border-radius:9px;font:inherit}#sbSyncPanel button,#sbSyncMain{border:0;border-radius:9px;padding:9px 11px;margin:3px 2px;font:inherit;font-weight:800;cursor:pointer;background:#e2e8f0;color:#0f172a}#sbSyncPanel button.primary,#sbSyncMain{background:#0369a1;color:#fff}#sbSyncStatus{font-size:12px;line-height:1.6;margin:8px 0;color:#475569}#sbSyncMain{box-shadow:0 4px 16px #0003}';
   document.head.appendChild(style);
 
   const dock = document.createElement('div');
@@ -10846,7 +10846,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v217';
+      window.__synergyBuild = 'synergy-sw-v218';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14064,7 +14064,7 @@
         b = document.createElement('button');
         b.id = 'synergyCardSettingsBtn';
         b.textContent = 'تعديل البطاقة';
-        b.style.cssText = 'position:fixed;left:12px;bottom:76px;z-index:99998;padding:10px 14px;border-radius:999px;border:1px solid #ff7828;background:#1e293b;color:#fff;font:inherit;font-weight:800;cursor:pointer';
+        b.style.cssText = 'position:fixed;left:12px;bottom:calc(76px + var(--synergy-safe-bottom,0px));z-index:99998;padding:10px 14px;border-radius:999px;border:1px solid #ff7828;background:#1e293b;color:#fff;font:inherit;font-weight:800;cursor:pointer';
         b.addEventListener('click', function () {
           var panel = document.getElementById('synergyCardSettingsPanel');
           if (panel) panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
@@ -14082,8 +14082,8 @@
         var dock = document.getElementById('sbSyncDock');
         var dockH = (dock && dock.style.display !== 'none' &&
           dock.offsetHeight) ? dock.offsetHeight + 37 : 0;
-        if (b) b.style.bottom = (76 + dockH) + 'px';
-        if (p) p.style.bottom = (128 + dockH) + 'px';
+        if (b) b.style.bottom = 'calc(' + (76 + dockH) + 'px + var(--synergy-safe-bottom,0px))';
+        if (p) p.style.bottom = 'calc(' + (128 + dockH) + 'px + var(--synergy-safe-bottom,0px))';
       } catch (_) {}
       if (p && !rep) p.style.setProperty('display', 'none', 'important');
       apply(cfg(), true); /* panel values reflect customer too */
@@ -14676,7 +14676,7 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
     if(safeCache!==null)return safeCache;
     try{
       var p=document.createElement('div');
-      p.style.cssText='position:fixed;bottom:0;left:0;width:0;height:0;padding-bottom:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none';
+      p.style.cssText='position:fixed;bottom:0;left:0;width:0;height:0;padding-bottom:var(--synergy-safe-bottom,0px);visibility:hidden;pointer-events:none';
       document.body.appendChild(p);
       safeCache=parseFloat(getComputedStyle(p).paddingBottom)||0;
       p.remove();
