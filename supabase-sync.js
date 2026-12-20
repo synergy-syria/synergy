@@ -1102,26 +1102,10 @@
         }, { capture: true, passive: true });
       } catch (_) {}
 
-      /* --- floating send label text (owner 2026-12-17) --- */
-      try {
-        const fixFloatingLabel = () => {
-          try {
-            document.querySelectorAll(
-              '#mainCartFloatingBar .wa-btn-label').forEach(el => {
-              if (el.textContent.trim() !== 'إرسال الطلب') {
-                el.textContent = 'إرسال الطلب';
-              }
-            });
-          } catch (_) {}
-        };
-        fixFloatingLabel();
-        const bar = document.getElementById('mainCartFloatingBar');
-        if (bar && 'MutationObserver' in window) {
-          new MutationObserver(fixFloatingLabel)
-            .observe(bar, { childList: true, subtree: true,
-                            characterData: true });
-        }
-      } catch (_) {}
+      /* v226: floating send label has ONE writer (v202 block:
+         customer إرسال الطلبية واتساب / rep فاتورة صورة).
+         The old fixFloatingLabel observer here forced إرسال الطلب
+         and fought v202, waking the phone every ~300ms. Deleted. */
 
       /* --- theme toggle icon reflects current mode --- */
       const syncThemeIcon = () => {
@@ -10851,7 +10835,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v225';
+      window.__synergyBuild = 'synergy-sw-v226';
     }
   } catch (_) { /* never break the storefront */ }
 })();
