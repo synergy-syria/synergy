@@ -73,7 +73,8 @@
       _g + '.product-card .card-pack-badge,' + _g + '.product-card .min-sale-badge{font-size:var(--syn-card-pack,10px) !important}' +
       _g + '.product-card .price-usd-val,' + _g + '.product-card .box-usd-val{font-size:var(--syn-card-price,17px) !important}' +
       '.synergy-syp-badge{position:absolute;top:8px;inset-inline-end:8px;z-index:5;background:rgba(15,23,42,.88);color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border:1px solid rgba(255,255,255,.85);border-radius:999px;box-shadow:0 0 8px rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.3);pointer-events:none}@media (min-width:600px){.synergy-syp-badge{top:10px;inset-inline-end:10px;font-size:15px;line-height:1.25;padding:5px 12px;white-space:nowrap;max-width:calc(100% - 20px)}}' +
-      'html.synergy-hide-usd body .catalog-grid .product-card .price-badge-block,html.synergy-hide-usd body .product-card .price-usd-val,html.synergy-hide-usd body .product-card .box-usd-val{display:none !important}' +
+      'html.synergy-hide-usd body .catalog-grid .product-card .price-usd-val,html.synergy-hide-usd body .catalog-grid .product-card .box-usd-val{display:none !important}' +
+      'html.synergy-hide-usd body .catalog-grid .product-card .price-col-unit .price-syp-val,html.synergy-hide-usd body .catalog-grid .product-card .price-col-box .box-syp-val{display:block !important}' +
       'html.synergy-hide-usd .lightbox-price-banner .price-usd-val,html.synergy-hide-usd .lightbox-price-banner .box-usd-val{display:none !important}';
     (document.head || document.documentElement).appendChild(_st);
   } catch (e) {}
@@ -83,7 +84,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v229';
+  var BUILD = 'synergy-sw-v230';
   window.__synergyBuild = BUILD;
 
   /* v71: never hang silently. Capture any JS error and show it
