@@ -7370,7 +7370,8 @@
           'display:none;align-items:center;justify-content:center;' +
           'z-index:5;padding:0}' +
           '#synergySearchClear.synergy-clear-show{display:flex}' +
-          '#searchInput.synergy-has-text{padding-left:46px !important}';
+          '#searchInput.synergy-has-text{padding-left:46px !important}' +
+          '#searchInput::-webkit-search-cancel-button{display:none}';
         document.head.appendChild(style);
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -10850,7 +10851,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v223';
+      window.__synergyBuild = 'synergy-sw-v224';
     }
   } catch (_) { /* never break the storefront */ }
 })();
