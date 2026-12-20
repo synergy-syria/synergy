@@ -65,10 +65,16 @@
       _g + '.price-col-unit,' + _g + '.price-col-box{display:flex !important;flex-direction:column !important;justify-content:center !important;align-items:center !important;text-align:center !important}' +
       _g + '.product-card .card-pack-badge,' + _g + '.product-card .min-sale-badge{font-size:var(--syn-card-pack,10px) !important}' +
       _g + '.product-card .price-usd-val,' + _g + '.product-card .box-usd-val{font-size:var(--syn-card-price,17px) !important}' +
-      '.synergy-syp-badge{position:absolute;top:8px;inset-inline-start:8px;z-index:5;background:rgba(15,23,42,.88);color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border:1px solid rgba(255,255,255,.85);border-radius:999px;box-shadow:0 0 8px rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.3);pointer-events:none}';
+      '.synergy-syp-badge{position:absolute;top:8px;inset-inline-end:8px;z-index:5;background:rgba(15,23,42,.88);color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border:1px solid rgba(255,255,255,.85);border-radius:999px;box-shadow:0 0 8px rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.3);pointer-events:none}';
     (document.head || document.documentElement).appendChild(_st);
   } catch (e) {}
-  var BUILD = 'synergy-sw-v213';
+  try {
+    var _vp = document.querySelector('meta[name="viewport"]');
+    if (_vp && _vp.content.indexOf('interactive-widget') === -1) {
+      _vp.content += ', interactive-widget=resizes-content';
+    }
+  } catch (e) {}
+  var BUILD = 'synergy-sw-v214';
   window.__synergyBuild = BUILD;
 
   /* v71: never hang silently. Capture any JS error and show it

@@ -15,7 +15,7 @@
   } catch (_) {}
 
   const style = document.createElement('style');
-  style.textContent = '#sbSyncDock{position:fixed;left:12px;bottom:105px;z-index:9999;direction:rtl;font-family:inherit}#sbSyncPanel{display:none;width:min(340px,calc(100vw - 24px));margin-bottom:8px;padding:14px;background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:15px;box-shadow:0 8px 32px #0003}#sbSyncPanel input{box-sizing:border-box;width:100%;margin:5px 0 9px;padding:10px;border:1px solid #cbd5e1;border-radius:9px;font:inherit}#sbSyncPanel button,#sbSyncMain{border:0;border-radius:9px;padding:9px 11px;margin:3px 2px;font:inherit;font-weight:800;cursor:pointer;background:#e2e8f0;color:#0f172a}#sbSyncPanel button.primary,#sbSyncMain{background:#0369a1;color:#fff}#sbSyncStatus{font-size:12px;line-height:1.6;margin:8px 0;color:#475569}#sbSyncMain{box-shadow:0 4px 16px #0003}';
+  style.textContent = '#sbSyncDock{position:fixed;left:12px;bottom:105px;z-index:9999;direction:rtl;font-family:inherit}#sbSyncPanel{display:none;width:min(340px,calc(100vw - 24px));max-height:calc(100dvh - 160px);overflow-y:auto;overscroll-behavior:contain;margin-bottom:8px;padding:14px;background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:15px;box-shadow:0 8px 32px #0003}#sbSyncPanel input{box-sizing:border-box;width:100%;margin:5px 0 9px;padding:10px;border:1px solid #cbd5e1;border-radius:9px;font:inherit}#sbSyncPanel button,#sbSyncMain{border:0;border-radius:9px;padding:9px 11px;margin:3px 2px;font:inherit;font-weight:800;cursor:pointer;background:#e2e8f0;color:#0f172a}#sbSyncPanel button.primary,#sbSyncMain{background:#0369a1;color:#fff}#sbSyncStatus{font-size:12px;line-height:1.6;margin:8px 0;color:#475569}#sbSyncMain{box-shadow:0 4px 16px #0003}';
   document.head.appendChild(style);
 
   const dock = document.createElement('div');
@@ -648,6 +648,11 @@
           .product-card{scroll-margin-top:76px;scroll-margin-bottom:124px}
           .floating-quick-top-pill{top:calc(env(safe-area-inset-top,0px) + 8px) !important;left:calc(env(safe-area-inset-left,0px) + 8px) !important;padding:5px 10px !important;font-size:0.72rem !important;max-width:calc(100vw - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
           #mainCartFloatingBar.cart-floating-bar{bottom:calc(env(safe-area-inset-bottom,0px) + 10px) !important;left:calc(env(safe-area-inset-left,0px) + 10px) !important;max-width:calc(100vw - 20px) !important}
+          .floating-toast{top:calc(20px + env(safe-area-inset-top,0px)) !important;width:max-content !important;max-width:calc(100vw - 24px) !important}
+          .lightbox-box{max-height:calc(100dvh - 24px) !important;overflow-y:auto !important;overscroll-behavior:contain}
+          .bottom-sheet-box{max-height:82dvh !important;min-height:0 !important}
+          .bottom-sheet-content{min-height:0 !important}
+          .bottom-sheet-footer{flex:0 0 auto !important}
           body.dark-theme .card-title{color:#ffffff !important;font-weight:900 !important}
           body.dark-theme .card-pack{color:#e2e8f0 !important}
           body.dark-theme .card-pack-badge{color:#e2e8f0 !important;background:rgba(148,163,184,0.14) !important;border-color:rgba(148,163,184,0.30) !important}
@@ -5819,7 +5824,6 @@
     let prefetchDoneHash = '';
     let statusEl = null;
     let barEl = null;
-    let chipEl = null;
 
     try {
       if (!document.querySelector('link[rel="manifest"]')) {
@@ -5978,7 +5982,7 @@
       } catch (_) { return false; }
     }
 
-    /* --- UI: rep-panel status + offline chip --- */
+    /* --- UI: rep-panel offline status (single source; dead floating chip deleted v214) --- */
     function ensureUi() {
       try {
         if (!document.getElementById('synergyOfflineStyles')) {
@@ -5992,12 +5996,7 @@
             '#synergyOfflineBar{height:100%;width:0%;' +
             'border-radius:99px;background:linear-gradient(90deg,' +
             '#ff7828,#22c55e);transition:width 0.4s}' +
-            '#synergyOfflineChip{position:fixed;left:12px;' +
-            'bottom:calc(84px + env(safe-area-inset-bottom,0px));' +
-            'z-index:9000;background:rgba(15,23,42,0.92);' +
-            'color:#fdba74;border:1px solid rgba(255,120,40,0.55);' +
-            'border-radius:99px;padding:6px 12px;font-size:0.78rem;' +
-            'font-weight:900;pointer-events:none;display:none!important}';
+            '';
           document.head.appendChild(style);
         }
         const panel = document.getElementById('synergyRepPanel');
@@ -6022,42 +6021,11 @@
             panel.appendChild(statusEl);
           }
         }
-        if (!chipEl && document.body) {
-          chipEl = document.createElement('div');
-          chipEl.id = 'synergyOfflineChip';
-          chipEl.textContent = '📴 وضع أوفلاين';
-          document.body.appendChild(chipEl);
-        }
       } catch (_) {}
     }
     function render(state, progress) {
       ensureUi();
       try {
-        if (chipEl) {
-          const installed = window.matchMedia &&
-            window.matchMedia('(display-mode: standalone)').matches;
-          const rep = window.__synergyRepLogin &&
-            window.__synergyRepLogin.isLoggedIn();
-          if (!navigator.onLine) {
-            chipEl.textContent = state && state.ready
-              ? '📴 أوفلاين — جاهز ✅' : '📴 وضع أوفلاين';
-            chipEl.style.display = 'block';
-          } else if ((installed || rep) && progress && progress.total) {
-            chipEl.textContent = '⏳ عم ينزّل للأوفلاين… الصور ' +
-              progress.done + '/' + progress.total;
-            chipEl.style.display = 'block';
-          } else if ((installed || rep) && state && state.ready) {
-            chipEl.textContent = '📴 الأوفلاين: جاهز ✅ (الصور ' +
-              state.imagesCached + '/' + state.imagesTotal + ')';
-            chipEl.style.display = 'block';
-          } else if ((installed || rep) && state && state.imagesTotal) {
-            chipEl.textContent = '⏳ عم ينزّل للأوفلاين… الصور ' +
-              state.imagesCached + '/' + state.imagesTotal;
-            chipEl.style.display = 'block';
-          } else {
-            chipEl.style.display = 'none';
-          }
-        }
         if (!statusEl) return;
         const text = document.getElementById(
           'synergyOfflineStatusText');
@@ -10878,7 +10846,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v213';
+      window.__synergyBuild = 'synergy-sw-v214';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13985,7 +13953,7 @@
       '.card-hero-image-stage{position:relative !important}' +
       /* v199 owner preferred previous badge: calm pill on image,
          soft background, light border, static soft glow. */
-      '.synergy-syp-badge{position:absolute;top:8px;inset-inline-start:8px;z-index:5;background:rgba(15,23,42,.88);color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border:1px solid rgba(255,255,255,.85);border-radius:999px;box-shadow:0 0 8px rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.3);pointer-events:none}' +
+      '.synergy-syp-badge{position:absolute;top:8px;inset-inline-end:8px;z-index:5;background:rgba(15,23,42,.88);color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border:1px solid rgba(255,255,255,.85);border-radius:999px;box-shadow:0 0 8px rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.3);pointer-events:none}' +
       '.card-hero-image-stage{transition:none !important;overflow:hidden;height:258px !important;max-height:258px !important;min-height:258px !important;aspect-ratio:auto !important}' +
       '.product-hero-img{transition:none !important;animation:none !important;width:100% !important;height:100% !important;object-fit:contain !important}' +
       '.price-badge-block{display:grid !important;grid-template-columns:1fr 1fr !important;gap:8px !important;padding:8px 10px !important;border-radius:12px !important;background:rgba(5,150,105,.08) !important;border:1.5px solid rgba(5,150,105,.28) !important;align-items:stretch !important}' +
@@ -14022,7 +13990,7 @@
       var c = cfg();
       var panel = document.createElement('div');
       panel.id = 'synergyCardSettingsPanel';
-      panel.style.cssText = 'position:fixed;left:12px;bottom:128px;z-index:99999;width:min(300px,calc(100vw - 24px));padding:16px;border-radius:18px;background:#0f172a;color:#f8fafc;border:1px solid #334155;box-shadow:0 18px 50px rgba(0,0,0,.5);display:none;direction:rtl';
+      panel.style.cssText = 'position:fixed;left:12px;bottom:128px;z-index:99999;width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 148px);overflow-y:auto;overscroll-behavior:contain;padding:16px;border-radius:18px;background:#0f172a;color:#f8fafc;border:1px solid #334155;box-shadow:0 18px 50px rgba(0,0,0,.5);display:none;direction:rtl';
       panel.innerHTML = '<div style="font-weight:900;margin-bottom:10px">تعديل بطاقات المواد</div>';
       [['title','حجم خط العنوان',10,22],['image','حجم الصورة',140,420],
        ['pack','حجم شرح التعبئة',10,18],['price','حجم السعر',11,24],
@@ -14086,7 +14054,7 @@
     var _panelSig='';
     setInterval(function () {
       if (!document.body) return;
-      apply(cfg()); /* vars only when changed; survives reset */
+      apply(cfg(), true); /* badge every tick: signature gate made it vanish after same-count re-render */
       var _sig=(document.body.classList.contains('customer-mode')?'c':'r')+document.querySelectorAll('.product-card').length+JSON.stringify(cfg())+((document.getElementById('exchangeRateInput')||{}).value||'');
       if(_sig===_panelSig)return; _panelSig=_sig;
       var rep = !document.body.classList.contains('customer-mode');
