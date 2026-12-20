@@ -52,6 +52,15 @@
     /* v227 owner: hide-USD toggle persists per device; apply
        before first paint so USD prices never flash. SYP badge
        on the image stays. */
+    try { localStorage.removeItem('synergy_view_mode_v3_large'); } catch (e) {}
+    try {
+      var _oldMode = localStorage.getItem('synergy_catalog_price_mode_v2');
+      if (_oldMode !== null) {
+        if (_oldMode === 'syp' && localStorage.getItem('synergy_hide_usd_v1') === null)
+          localStorage.setItem('synergy_hide_usd_v1', '1');
+        localStorage.removeItem('synergy_catalog_price_mode_v2');
+      }
+    } catch (e) {}
     try {
       if (localStorage.getItem('synergy_hide_usd_v1') === '1')
         document.documentElement.classList.add('synergy-hide-usd');
@@ -75,7 +84,7 @@
       '.synergy-syp-badge{position:absolute;top:8px;inset-inline-end:8px;z-index:5;background:rgba(15,23,42,.88);color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border:1px solid rgba(255,255,255,.85);border-radius:999px;box-shadow:0 0 8px rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.3);pointer-events:none}@media (min-width:600px){.synergy-syp-badge{top:10px;inset-inline-end:10px;font-size:15px;line-height:1.25;padding:5px 12px;white-space:nowrap;max-width:calc(100% - 20px)}}' +
       'html.synergy-hide-usd body .catalog-grid .product-card .price-usd-val,html.synergy-hide-usd body .catalog-grid .product-card .box-usd-val{display:none !important}' +
       'html.synergy-hide-usd body .catalog-grid .product-card .price-col-unit .price-syp-val,html.synergy-hide-usd body .catalog-grid .product-card .price-col-box .box-syp-val{display:block !important}' +
-      'html.synergy-hide-usd .lightbox-price-banner .price-usd-val,html.synergy-hide-usd .lightbox-price-banner .box-usd-val{display:none !important}';
+      'html.synergy-hide-usd .lightbox-price-banner .price-usd-val,html.synergy-hide-usd .lightbox-price-banner .box-usd-val,html.synergy-hide-usd body .product-card .usd-inline,html.synergy-hide-usd body .lightbox-price-banner .usd-inline,html.synergy-hide-usd body [id^="card-order-summary-"] .usd-inline{display:none !important}';
     (document.head || document.documentElement).appendChild(_st);
   } catch (e) {}
   try {
@@ -84,7 +93,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v230';
+  var BUILD = 'synergy-sw-v232';
   window.__synergyBuild = BUILD;
 
   /* v71: never hang silently. Capture any JS error and show it
