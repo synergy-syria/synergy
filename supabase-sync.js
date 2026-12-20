@@ -362,7 +362,7 @@
   function sheetPayload(row) {
     return {
       id: row.id,
-      customer: row.customer_name || 'زبون الموقع',
+      customer: row.customer_name || '',
       items: (row.lines || []).map(l => ({ name: l.name, qty: l.qty })),
       totalUsd: row.total_usd,
       totalSyp: row.total_syp,
@@ -518,7 +518,7 @@
     }
     return String(globalValue || '').trim();
   }
-  function buildStorefrontOrder() {
+  function buildStorefrontOrder(explicitName, requireName) {
     try {
       if (typeof currentProducts === 'undefined' || !Array.isArray(currentProducts)) return null;
       const items = currentProducts.filter(p => p && Number(p.orderedQty) > 0 && !p.isHidden);
@@ -554,8 +554,15 @@
         }
         return line;
       });
-      const name = fieldValue(['currentOrderNameInput', 'invCustomerNameInput'],
-        typeof currentOrderName !== 'undefined' ? currentOrderName : '');
+      const name = String(explicitName || '').trim().slice(0, 120) ||
+        fieldValue(['currentOrderNameInput', 'invCustomerNameInput'],
+          typeof currentOrderName !== 'undefined' ? currentOrderName : '');
+      /* v243 owner 2026-12-21: a customer order is only saved
+         under a name he was asked for («منشان بس تنحفظ تكون
+         باسم»). No name, no record — the old click-time capture
+         saved «زبون الموقع» even when sending was then blocked
+         for a missing name. Rep capture keeps its old behaviour. */
+      if (requireName && !name) return null;
       const phone = fieldValue(['invCustomerPhoneInput'],
         typeof activeInvoiceCustomerPhone !== 'undefined' ? activeInvoiceCustomerPhone : '');
       const notes = fieldValue(['invNotesInput'],
@@ -577,8 +584,8 @@
       };
     } catch (_) { return null; }
   }
-  function captureStorefrontOrder() {
-    const row = buildStorefrontOrder();
+  function captureStorefrontOrder(explicitName, requireName) {
+    const row = buildStorefrontOrder(explicitName, requireName);
     if (!row) return false;
     const hash = JSON.stringify([row.customer_name, row.lines, row.total_usd]);
     const now = Date.now();
@@ -604,7 +611,10 @@
     captureSheetOrder(row);
     return true;
   }
-  window.__synergyCaptureOrder = captureStorefrontOrder;
+  /* Customer send path calls this with the confirmed name. */
+  window.__synergyCaptureOrder = function (name) {
+    return captureStorefrontOrder(name, true);
+  };
   document.addEventListener('click', event => {
     try {
       const btn = event.target && event.target.closest
@@ -614,6 +624,13 @@
       const isSend = btn.id === 'btnCartSendAlways' ||
         /(sendOrderDirectlyToWhatsApp|shareCurrentOrderInvoiceImageWhatsApp|shareInvoiceViaWhatsApp|sendInvoiceTextToWhatsApp)\s*\(/.test(onclick);
       if (!isSend) return;
+      /* v243: customer capture no longer happens on the raw
+         click (that saved nameless orders before the name
+         check). It happens inside the confirmed-name send.
+         Rep invoice paths keep click capture as before. */
+      try {
+        if (typeof isCustomerMode === 'undefined' || isCustomerMode) return;
+      } catch (_) { return; }
       /* Re-sending an old history invoice is not a new customer order. */
       if (typeof activeInvoiceOrderRecord !== 'undefined' &&
           activeInvoiceOrderRecord && activeInvoiceOrderRecord._fromHistory &&
@@ -10833,7 +10850,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v242';
+      window.__synergyBuild = 'synergy-sw-v243';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13661,6 +13678,135 @@
         } catch (_) {}
         return qtyPieces + ' قطعة';
       }
+      /* v243 owner 2026-12-21: «بدي تسالو على اسم» +
+         «منشان بس تنحفظ تكون باسم». Every customer send tap
+         asks «شو اسمك؟» first (saved name prefilled to confirm
+         or change); empty/cancel sends and saves nothing and
+         the cart stays. One name source: the confirmed name is
+         written to the drawer field + synergy_current_order_meta_v1
+         (the v192 single source), used in the WhatsApp text and
+         passed to the order record, so all three match exactly. */
+      var NAME_META_KEY = 'synergy_current_order_meta_v1';
+      function cleanName(v) {
+        return String(v || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+      }
+      function savedName() {
+        var inp = document.getElementById('currentOrderNameInput');
+        var v = cleanName(inp ? inp.value : '');
+        if (v) return v;
+        try {
+          var meta = JSON.parse(localStorage.getItem(NAME_META_KEY) || 'null');
+          if (meta && typeof meta.name === 'string') return cleanName(meta.name);
+        } catch (_) {}
+        try {
+          if (typeof currentOrderName !== 'undefined') {
+            return cleanName(currentOrderName);
+          }
+        } catch (_) {}
+        return '';
+      }
+      function rememberName(name) {
+        var inp = document.getElementById('currentOrderNameInput');
+        if (inp && inp.value !== name) {
+          inp.value = name;
+          try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch (_) {}
+        }
+        try { window.currentOrderName = name; } catch (_) {}
+        try {
+          var meta = {};
+          try { meta = JSON.parse(localStorage.getItem(NAME_META_KEY) || '{}') || {}; } catch (_) {}
+          meta.name = name;
+          if (!('editingId' in meta)) meta.editingId = null;
+          localStorage.setItem(NAME_META_KEY, JSON.stringify(meta));
+          localStorage.removeItem('synergy_order_name_v1');
+        } catch (_) {}
+      }
+      var nameModal = null, nameInput = null, nameError = null;
+      var nameConfirmBtn = null, pendingNameCb = null;
+      var sendGuardUntil = 0;
+      function ensureNameModal() {
+        if (nameModal) return nameModal;
+        var st = document.createElement('style');
+        st.id = 'synergyCustomerNameStyles';
+        st.textContent =
+          '#synergyCustomerNameModal{position:fixed;inset:0;z-index:1300;display:none;align-items:center;justify-content:center;overflow-y:auto;overscroll-behavior:contain;background:rgba(2,6,23,.62);padding:calc(12px + env(safe-area-inset-top,0px)) calc(12px + var(--synergy-safe-right,env(safe-area-inset-right,0px))) calc(12px + env(safe-area-inset-bottom,0px)) calc(12px + var(--synergy-safe-left,env(safe-area-inset-left,0px)));box-sizing:border-box}' +
+          '#synergyCustomerNameModal.active{display:flex}' +
+          '#synergyCustomerNameBox{width:min(400px,100%);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;background:var(--bg-card,#fff);color:var(--text-primary,#0f172a);border:1px solid var(--border-color,#e2e8f0);border-radius:18px;padding:20px;direction:rtl;box-shadow:0 18px 50px rgba(0,0,0,.45)}' +
+          '#synergyCustomerNameTitle{font-size:1.15rem;font-weight:900;margin:0 0 6px}' +
+          '#synergyCustomerNameHint{font-size:.9rem;font-weight:700;line-height:1.6;color:var(--text-secondary,#475569);margin:0 0 14px}' +
+          '#synergyCustomerNameInput{width:100%;min-height:52px;box-sizing:border-box;border-radius:12px;border:1.5px solid var(--border-color,#cbd5e1);background:var(--bg-body,#f8fafc);color:var(--text-primary,#0f172a);padding:10px 12px;font:inherit;font-size:16px;font-weight:800}' +
+          '#synergyCustomerNameError{display:none;margin-top:8px;font-size:.85rem;font-weight:900;color:#dc2626}' +
+          'body.dark-theme #synergyCustomerNameError{color:#fca5a5}' +
+          '#synergyCustomerNameBtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}' +
+          '#synergyCustomerNameBtns button{flex:1 1 130px;min-height:48px;border-radius:12px;font:inherit;font-weight:900;cursor:pointer;padding:10px 12px}' +
+          '#synergyCustomerNameCancel{border:1.5px solid var(--border-color,#cbd5e1);background:transparent;color:var(--text-primary,#0f172a)}' +
+          '#synergyCustomerNameConfirm{border:1.5px solid #16a34a;background:#16a34a;color:#fff}';
+        document.head.appendChild(st);
+        nameModal = document.createElement('div');
+        nameModal.id = 'synergyCustomerNameModal';
+        nameModal.className = 'modal-overlay';
+        nameModal.setAttribute('role', 'dialog');
+        nameModal.setAttribute('aria-modal', 'true');
+        nameModal.setAttribute('aria-labelledby', 'synergyCustomerNameTitle');
+        nameModal.innerHTML =
+          '<div id="synergyCustomerNameBox">' +
+          '<h2 id="synergyCustomerNameTitle">شو اسمك؟</h2>' +
+          '<p id="synergyCustomerNameHint">اكتب اسمك أو اسم المحل، منشان تنحفظ الطلبية باسمك.</p>' +
+          '<input id="synergyCustomerNameInput" type="text" autocomplete="name" enterkeyhint="send" maxlength="120" placeholder="اسمك أو اسم المحل">' +
+          '<div id="synergyCustomerNameError" role="alert">✍️ اكتب الاسم قبل الإرسال</div>' +
+          '<div id="synergyCustomerNameBtns">' +
+          '<button type="button" id="synergyCustomerNameCancel" aria-label="إغلاق">إلغاء</button>' +
+          '<button type="button" id="synergyCustomerNameConfirm">إرسال الطلبية واتساب</button>' +
+          '</div></div>';
+        document.body.appendChild(nameModal);
+        nameInput = nameModal.querySelector('#synergyCustomerNameInput');
+        nameError = nameModal.querySelector('#synergyCustomerNameError');
+        nameConfirmBtn = nameModal.querySelector('#synergyCustomerNameConfirm');
+        function closeNameModal() {
+          nameModal.classList.remove('active');
+          pendingNameCb = null;
+        }
+        nameModal.querySelector('#synergyCustomerNameCancel')
+          .addEventListener('click', closeNameModal);
+        nameModal.addEventListener('click', function (ev) {
+          if (ev.target === nameModal) closeNameModal();
+        });
+        nameModal.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Escape') closeNameModal();
+          if (ev.key === 'Enter' && ev.target === nameInput) {
+            ev.preventDefault();
+            nameConfirmBtn.click();
+          }
+        });
+        nameInput.addEventListener('input', function () {
+          nameError.style.display = 'none';
+        });
+        nameConfirmBtn.addEventListener('click', function () {
+          var name = cleanName(nameInput.value);
+          if (!name) {
+            nameError.style.display = 'block';
+            try { nameInput.focus(); } catch (_) {}
+            return;
+          }
+          var cb = pendingNameCb;
+          closeNameModal();
+          rememberName(name);
+          if (cb) cb(name);
+        });
+        return nameModal;
+      }
+      function askCustomerName(cb) {
+        if (Date.now() < sendGuardUntil) return;
+        ensureNameModal();
+        if (nameModal.classList.contains('active')) return;
+        pendingNameCb = cb;
+        nameInput.value = savedName();
+        nameError.style.display = 'none';
+        nameModal.classList.add('active');
+        setTimeout(function () {
+          try { nameInput.focus(); nameInput.select(); } catch (_) {}
+        }, 80);
+      }
       /* v87: tidy order text, one item per two lines so Arabic
          names and USD prices do not scramble in WhatsApp bidi. */
       function sendTidyText() {
@@ -13673,25 +13819,15 @@
           }
           return;
         }
-        var nameInp = document.getElementById('currentOrderNameInput');
-        var orderTitle = ((nameInp ? nameInp.value : '') || '').trim();
-        if (!orderTitle) {
-          try {
-            if (typeof openQuickCartDrawer === 'function') openQuickCartDrawer();
-          } catch (_) {}
-          if (typeof showToast === 'function') {
-            showToast('✍️ اكتب اسم المحل أو الزبون قبل الإرسال');
-          }
-          if (nameInp) {
-            setTimeout(function () {
-              try {
-                nameInp.focus();
-                nameInp.scrollIntoView({ block: 'center' });
-              } catch (_) {}
-            }, 350);
-          }
-          return;
-        }
+        askCustomerName(function (orderTitle) {
+          doSendTidyText(orderTitle);
+        });
+      }
+      function doSendTidyText(orderTitle) {
+        var items = currentProducts.filter(function (p) {
+          return p.orderedQty > 0 && !p.isHidden;
+        });
+        if (!items.length) return;
         /* v187: warn (not block) on below-minimum items. */
         var belowMin = items.filter(function (p) {
           return (Number(p.minSaleQty) || 1) > 1 &&
@@ -13745,6 +13881,15 @@
           ' | ' + countText + '*');
         var url = 'https://wa.me/963937281077?text=' +
           encodeURIComponent(lines.join('\n'));
+        /* Record first (write-ahead queue), under the same
+           confirmed name, then open WhatsApp. Guard repeats so
+           double taps cannot send/save the same order twice. */
+        sendGuardUntil = Date.now() + 3000;
+        try {
+          if (typeof window.__synergyCaptureOrder === 'function') {
+            window.__synergyCaptureOrder(orderTitle);
+          }
+        } catch (_) {}
         window.open(url, '_blank', 'noopener,noreferrer');
         if (typeof showToast === 'function') {
           showToast('💬 جاري فتح واتساب لإرسال الطلبية إلى 0937281077');
@@ -13760,7 +13905,16 @@
             }
           } catch (_) {}
           if (typeof window.sendOrderDirectlyToWhatsApp === 'function') {
-            return window.sendOrderDirectlyToWhatsApp();
+            askCustomerName(function (name) {
+              sendGuardUntil = Date.now() + 3000;
+              try {
+                if (typeof window.__synergyCaptureOrder === 'function') {
+                  window.__synergyCaptureOrder(name);
+                }
+              } catch (_) {}
+              window.sendOrderDirectlyToWhatsApp();
+            });
+            return;
           }
         }
         return orig.apply(this, arguments);
@@ -13782,8 +13936,8 @@
       return true;
     }
     /* v88 owner: tapping the cart sends WhatsApp directly,
-       no drawer, when items exist and shop name is saved.
-       Empty name still opens drawer once to write it. */
+       no drawer, when items exist. v243: it asks the name
+       in the send modal instead of opening the drawer. */
     document.addEventListener('click', function (ev) {
       try {
         if (!customerMode()) return;
@@ -13796,15 +13950,8 @@
               return p.orderedQty > 0 && !p.isHidden;
             }) : [];
         if (!items.length) return;
-        var nameInp = document.getElementById('currentOrderNameInput');
-        var saved = '';
-        try {
-          var meta = JSON.parse(localStorage.getItem('synergy_current_order_meta_v1') || 'null');
-          saved = (meta && typeof meta.name === 'string') ? meta.name : '';
-        } catch (_) {}
-        var orderTitle = ((nameInp ? nameInp.value : '') || saved).trim();
-        if (!orderTitle) return; /* drawer opens to write name */
-        if (nameInp && !nameInp.value) nameInp.value = saved;
+        /* v243: the send tap asks the name in its modal
+           (saved name prefilled); no drawer detour. */
         ev.preventDefault();
         ev.stopPropagation();
         ev.stopImmediatePropagation();
