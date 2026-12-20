@@ -4,11 +4,11 @@
   const SB_KEY = 'sb_publishable_Uz4sLkMCZQACedWAHDoTmg_rSTxwt1e';
   const SESSION_KEY = 'synergy_supabase_admin_session_v1';
   const BUCKET = 'synergy-catalog';
-  /* v223 owner rate 14800, single source + version so old
-     published/local rates cannot override; future rep manual
-     rates publish with this version and win. */
+  /* v238 owner 2026-12-20 20:08: dollar is 14800. Version 4
+     retires the cloud-published 15000 (rateVersion 3); future
+     rep edits from the «تعديل الدولار» button publish as v4. */
   const RATE_DEFAULT = 14800;
-  const RATE_VERSION = 3;
+  const RATE_VERSION = 4;
   window.__synergyRateDefault = RATE_DEFAULT;
   window.__synergyRateVersion = RATE_VERSION;
   let session = null;
@@ -831,8 +831,8 @@
          manual choice and left alone. */
       try {
         const RATE_VAL_KEY = 'synergy_exchange_rate_val';
-        const RATE_MANUAL_KEY = 'synergy_rate_manual_v4';
-        const RATE_OLD_DEFAULTS = [15900, 14900, 15600, 13900];
+        const RATE_MANUAL_KEY = 'synergy_rate_manual_v5';
+        const RATE_OLD_DEFAULTS = [15000, 15900, 14900, 15600, 13900];
         let rateGuardApplying = false;
         const rateStored = () => {
           const v = Number(localStorage.getItem(RATE_VAL_KEY));
@@ -842,12 +842,16 @@
           const v = Number(localStorage.getItem(RATE_MANUAL_KEY));
           return isFinite(v) && v > 0 ? v : 0;
         };
-        const rateDesired = () => { const m = rateManual(); return (m && !RATE_OLD_DEFAULTS.includes(m)) ? m : RATE_DEFAULT; };
+        /* v5 manual key only records edits made after the v238
+           14800 decision, so any value in it wins (even 15000
+           if the owner later chooses it deliberately). */
+        const rateDesired = () => rateManual() || RATE_DEFAULT;
         const applyRate = value => {
           rateGuardApplying = true;
           try {
             localStorage.setItem(RATE_VAL_KEY, String(value));
-            localStorage.setItem('synergy_rate_default_14800_v3', '1');
+            localStorage.setItem('synergy_rate_default_14800_v4', '1');
+            localStorage.removeItem('synergy_rate_manual_v4');
             const rateInput = document.getElementById('exchangeRateInput');
             if (rateInput) rateInput.value = String(value);
             if (typeof onRateInputChanged === 'function') {
@@ -866,13 +870,22 @@
               ? Number(String(rateInput.value).replace(/[^\d.]/g, ''))
               : 0;
             const stale = v => !v || RATE_OLD_DEFAULTS.includes(v);
-            /* Respect a pre-existing non-default stored rate as manual. */
-            if (!rateManual() && stored && !stale(stored) &&
-                stored !== RATE_DEFAULT) {
-              localStorage.setItem(RATE_MANUAL_KEY, String(stored));
+            /* v238: a stored rate only survives the 14800 reset if
+               it arrived as a published rateVersion>=4 payload (a
+               future rep edit) or as a v5 manual edit. Anything
+               stored before that — including cloud 15000 — resets
+               to the owner's 14800. */
+            const appliedVersion = Number(
+              localStorage.getItem('synergy_rate_version_applied')) || 0;
+            if (!rateManual() && stored &&
+                stored !== RATE_DEFAULT && appliedVersion >= 4) {
               return;
             }
-            if (stale(stored) || RATE_OLD_DEFAULTS.includes(shown)) {
+            if (!rateManual() && appliedVersion < 4 &&
+                (stored !== desired || shown !== desired)) {
+              applyRate(desired);
+            } else if (stale(stored) ||
+                RATE_OLD_DEFAULTS.includes(shown)) {
               if (stored !== desired || shown !== desired) {
                 applyRate(desired);
               }
@@ -2191,9 +2204,18 @@
         if (typeof currentProducts === 'undefined' ||
             !Array.isArray(currentProducts) ||
             !currentProducts.length) return null;
-        const text = JSON.stringify(currentProducts, (key, value) =>
-          (key === 'orderedQty' || key === 'flavorQuantities' ||
-           key === 'selectedFlavor') ? undefined : value);
+        /* v238: the publish payload carries exchangeRate too, so
+           the snapshot must include it — otherwise a rate-only
+           edit from the «تعديل الدولار» button looked like "no
+           change" and never reached customers. */
+        const rateNow = (typeof exchangeRate !== 'undefined' &&
+          Number(exchangeRate) > 0) ? Number(exchangeRate) :
+          (Number((document.getElementById('exchangeRateInput') || {}).value) || 0);
+        const text = JSON.stringify(
+          { products: currentProducts, exchangeRate: rateNow },
+          (key, value) =>
+            (key === 'orderedQty' || key === 'flavorQuantities' ||
+             key === 'selectedFlavor') ? undefined : value);
         let hash = 5381;
         for (let i = 0; i < text.length; i++) {
           hash = ((hash << 5) + hash + text.charCodeAt(i)) >>> 0;
@@ -10824,7 +10846,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v237';
+      window.__synergyBuild = 'synergy-sw-v238';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14685,10 +14707,12 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
     try{
       /* Pre-v223 payloads carry old rates: ignore them, the
          14800 default stands until rep publishes anew. */
-      if(Number(version||0)<3)return;
+      if(Number(version||0)<4)return;
       rate=Number(rate); if(!isFinite(rate)||rate<=0)return;
       var cur=Number(localStorage.getItem('synergy_exchange_rate_val'));
       localStorage.setItem('synergy_exchange_rate_val',String(rate));
+      localStorage.setItem('synergy_rate_version_applied',String(Number(version)));
+      localStorage.removeItem('synergy_rate_manual_v5');
       localStorage.removeItem('synergy_rate_manual_v4');
       var inp=document.getElementById('exchangeRateInput');
       if(inp&&Number(inp.value)!==rate)inp.value=String(rate);
@@ -15022,5 +15046,162 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
       }).observe(document.body, { childList: true });
     }
     schedule();
+  } catch (_) {}
+})();
+
+/* v238 owner 2026-12-20: «بدي بس الي اذا تغير صرف» +
+   «الغي تعديل بوضع الزبون» + «دولار صار 14800».
+   One clear «تعديل الدولار» button for rep mode only, beside the
+   rate in #mainRateBar. It replaces the template's editable input
+   + +/- steppers (removed from the DOM, not just hidden), so there
+   is a single edit path. Customer mode: no button, no editor, no
+   steppers, rate input read-only — display only, unchanged look.
+   Saving writes the same rate source the page already uses
+   (exchangeRate + synergy_exchange_rate_val + onRateInputChanged,
+   so SYP prices/balloon/cart update instantly) and schedules the
+   existing rep auto-publish; the snapshot now includes the rate,
+   so a rate-only edit publishes to customers and is cached for
+   offline. Invalid/empty values change and publish nothing. */
+(function () {
+  'use strict';
+  try {
+    if (window.__synergyV238RateBtn) return;
+    window.__synergyV238RateBtn = true;
+    var st = document.createElement('style');
+    st.textContent =
+      '#synergyEditRateBtn{flex:0 0 auto;min-height:38px;padding:8px 14px;border-radius:999px;border:1.5px solid #fdba74;background:#ea580c;color:#fff;font:inherit;font-size:13px;font-weight:900;cursor:pointer;white-space:nowrap}' +
+      '#synergyEditRateBtn:active{transform:scale(0.97)}' +
+      'body.customer-mode #synergyEditRateBtn,body.customer-mode #synergyRateEditor{display:none !important}' +
+      '#mainRateBar .rate-input{pointer-events:none}' +
+      '#synergyRateEditor{flex:1 1 100%;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 0 2px}' +
+      '#synergyRateEditor label{font-size:13px;font-weight:900}' +
+      '#synergyRateEditorInput{width:130px;min-height:42px;padding:8px 10px;border-radius:10px;border:1.5px solid #fdba74;background:#fff;color:#0f172a;font:inherit;font-size:16px;font-weight:900;text-align:center}' +
+      '#synergyRateEditor button{min-height:42px;padding:8px 16px;border-radius:999px;border:1.5px solid #cbd5e1;background:#fff;color:#0f172a;font:inherit;font-size:13px;font-weight:900;cursor:pointer}' +
+      '#synergyRateEditorSave{background:#16a34a !important;border-color:#16a34a !important;color:#fff !important}' +
+      '#synergyRateEditorMsg{font-size:12px;font-weight:800;color:#fca5a5}' +
+      'body:not(.dark-theme) #synergyRateEditorMsg{color:#b91c1c}';
+    (document.head || document.documentElement).appendChild(st);
+
+    function isCustomer() {
+      return document.body.classList.contains('customer-mode');
+    }
+    function currentRate() {
+      var inp = document.getElementById('exchangeRateInput');
+      var v = inp ? Number(String(inp.value).replace(/[^\d.]/g, '')) : 0;
+      if (isFinite(v) && v > 0) return v;
+      try {
+        v = Number(localStorage.getItem('synergy_exchange_rate_val'));
+      } catch (_) { v = 0; }
+      return (isFinite(v) && v > 0) ? v : 14800;
+    }
+    function closeEditor() {
+      var ed = document.getElementById('synergyRateEditor');
+      if (ed) ed.remove();
+    }
+    function saveRate() {
+      var field = document.getElementById('synergyRateEditorInput');
+      var msg = document.getElementById('synergyRateEditorMsg');
+      var v = field ? Number(String(field.value).replace(/[^\d.]/g, '')) : 0;
+      if (!isFinite(v) || v < 100 || v > 1000000) {
+        if (msg) msg.textContent = 'اكتب سعر صرف صحيح، متل 14800';
+        if (field) field.focus();
+        return;
+      }
+      v = Math.round(v);
+      try {
+        localStorage.setItem('synergy_rate_manual_v5', String(v));
+        localStorage.setItem('synergy_exchange_rate_val', String(v));
+        localStorage.setItem('synergy_rate_version_applied', '4');
+        localStorage.removeItem('synergy_rate_manual_v4');
+      } catch (_) {}
+      try { exchangeRate = v; } catch (_) {}
+      var inp = document.getElementById('exchangeRateInput');
+      if (inp) inp.value = String(v);
+      try {
+        if (typeof onRateInputChanged === 'function')
+          onRateInputChanged(String(v));
+      } catch (_) {}
+      closeEditor();
+      try {
+        if (window.__synergyRepLogin &&
+            typeof window.__synergyRepLogin.scheduleAutoPublish === 'function')
+          window.__synergyRepLogin.scheduleAutoPublish();
+      } catch (_) {}
+      try {
+        if (typeof showToast === 'function')
+          showToast('💵 صار الدولار ' + v.toLocaleString('en-US') +
+            ' ل.س — عم يننشر للزبائن');
+      } catch (_) {}
+    }
+    function openEditor() {
+      if (isCustomer()) return;
+      var bar = document.getElementById('mainRateBar');
+      if (!bar) return;
+      if (document.getElementById('synergyRateEditor')) {
+        closeEditor();
+        return;
+      }
+      var ed = document.createElement('form');
+      ed.id = 'synergyRateEditor';
+      ed.innerHTML =
+        '<label for="synergyRateEditorInput">سعر الدولار الجديد:</label>' +
+        '<input id="synergyRateEditorInput" type="number" ' +
+        'inputmode="numeric" min="100" step="25" value="' +
+        currentRate() + '">' +
+        '<span style="font-size:13px;font-weight:800">ل.س / $</span>' +
+        '<button type="submit" id="synergyRateEditorSave">حفظ ونشر</button>' +
+        '<button type="button" id="synergyRateEditorCancel">إلغاء</button>' +
+        '<span id="synergyRateEditorMsg" role="alert"></span>';
+      ed.addEventListener('submit', function (e) {
+        e.preventDefault();
+        saveRate();
+      });
+      ed.querySelector('#synergyRateEditorCancel')
+        .addEventListener('click', closeEditor);
+      ed.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') closeEditor();
+      });
+      bar.appendChild(ed);
+      var field = ed.querySelector('#synergyRateEditorInput');
+      if (field) { field.focus(); field.select(); }
+    }
+    function ensure() {
+      /* Single edit path: template steppers are gone for everyone;
+         the rate value itself is display-only outside the editor. */
+      document.querySelectorAll('#mainRateBar .rate-step-btn')
+        .forEach(function (b) { b.remove(); });
+      var inp = document.getElementById('exchangeRateInput');
+      if (inp) {
+        inp.readOnly = true;
+        inp.setAttribute('aria-label', 'سعر الصرف');
+        inp.tabIndex = -1;
+      }
+      if (isCustomer()) {
+        closeEditor();
+        var old = document.getElementById('synergyEditRateBtn');
+        if (old) old.remove();
+        return;
+      }
+      if (document.getElementById('synergyEditRateBtn')) return;
+      var bar = document.getElementById('mainRateBar');
+      var group = bar && bar.querySelector('.rate-group');
+      if (!group) return;
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.id = 'synergyEditRateBtn';
+      b.textContent = '💵 تعديل الدولار';
+      b.title = 'تعديل سعر الدولار ونشره للزبائن';
+      b.addEventListener('click', openEditor);
+      group.appendChild(b);
+    }
+    ensure();
+    var t = null;
+    try {
+      new MutationObserver(function () {
+        if (t) return;
+        t = setTimeout(function () { t = null; ensure(); }, 400);
+      }).observe(document.body, { childList: true, subtree: true,
+        attributes: true, attributeFilter: ['class'] });
+    } catch (_) {}
   } catch (_) {}
 })();
