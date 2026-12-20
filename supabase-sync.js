@@ -10851,7 +10851,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v224';
+      window.__synergyBuild = 'synergy-sw-v225';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -12432,7 +12432,6 @@
       st.textContent = [
         '#quickCartDrawer .bottom-sheet-footer{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px)) !important}',
         '#bulkReorderBar{top:auto !important;bottom:calc(84px + env(safe-area-inset-bottom,0px)) !important;left:calc(10px + var(--synergy-safe-left,env(safe-area-inset-left,0px))) !important;right:calc(10px + var(--synergy-safe-right,env(safe-area-inset-right,0px))) !important}',
-        '#quickCartDrawer .synergy-cart-primary-wrap{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px)) !important}',
         '#quickCartDrawer .synergy-cart-title{font-size:1.3rem !important;font-weight:900 !important;line-height:1.3 !important;white-space:nowrap}',
         '#quickCartDrawer .synergy-cart-counts{display:none !important}',
         '#quickCartDrawer .synergy-cart-close{width:38px !important;height:38px !important;min-width:38px !important;padding:0 !important;border-radius:12px !important;background:rgba(148,163,184,0.14) !important;border:1px solid rgba(148,163,184,0.25) !important;box-shadow:none !important;font-size:1rem !important}',
@@ -14102,7 +14101,7 @@
       if (!document.body) return;
       apply(cfg(), true); /* badge every tick: signature gate made it vanish after same-count re-render */
       var _sb=document.getElementById('bulkReorderBar');
-      var _sig=(document.body.classList.contains('customer-mode')?'c':'r')+document.querySelectorAll('.product-card').length+JSON.stringify(cfg())+((document.getElementById('exchangeRateInput')||{}).value||'')+((_sb&&_sb.offsetHeight)||0)+((document.getElementById('sbSyncDock')||{}).offsetHeight||0);
+      var _sig=(document.body.classList.contains('customer-mode')?'c':'r')+document.querySelectorAll('.product-card').length+JSON.stringify(cfg())+((document.getElementById('exchangeRateInput')||{}).value||'')+((_sb&&_sb.offsetHeight)||0)+((document.getElementById('sbSyncDock')||{}).offsetHeight||0)+((document.getElementById('synergyUndoBar')||{}).offsetHeight||0)+((document.getElementById('synergyStaleCartBar')||{}).offsetHeight||0);
       if(_sig===_panelSig)return; _panelSig=_sig;
       var rep = !document.body.classList.contains('customer-mode');
       var b = document.getElementById('synergyCardSettingsBtn');
@@ -14135,10 +14134,18 @@
         var sortH = (sortBar && sortBar.offsetHeight &&
             getComputedStyle(sortBar).display !== 'none')
           ? sortBar.offsetHeight + 16 : 0;
+        /* v225: undo/stale-cart bars (bottom:96, full width)
+           covered edit button + sync dock; lift both above. */
+        var barsH = 0;
+        ['synergyUndoBar','synergyStaleCartBar'].forEach(function(id){
+          var bar = document.getElementById(id);
+          if (bar && bar.style.display !== 'none' && bar.offsetHeight)
+            barsH += bar.offsetHeight + 10;
+        });
         /* v221: sync dock itself lifts above sort bar too. */
-        if (dock) dock.style.bottom = sortH
-          ? 'calc(' + (105 + sortH) + 'px + var(--synergy-safe-bottom,0px))' : '';
-        dockH += sortH;
+        if (dock) dock.style.bottom = (sortH || barsH)
+          ? 'calc(' + (105 + sortH + barsH) + 'px + var(--synergy-safe-bottom,0px))' : '';
+        dockH += sortH + (barsH ? barsH + 20 : 0);
         if (b) b.style.bottom = 'calc(' + (76 + dockH) + 'px + var(--synergy-safe-bottom,0px))';
         if (p) {
           p.style.bottom = 'calc(' + (128 + dockH) + 'px + var(--synergy-safe-bottom,0px))';
@@ -14460,7 +14467,9 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
     '.bottom-sheet-box{max-height:82vh !important;max-height:82dvh !important}'+
     '.modal-box{max-height:90vh !important;max-height:90dvh !important}'+
     '.invoice-modal-box{max-height:94vh !important;max-height:94dvh !important}'+
-    '#quickCartDrawer .synergy-drawer-qty{width:52px;min-height:38px;text-align:center;font-weight:900;border-radius:10px;border:1px solid rgba(148,163,184,.4);background:transparent;color:inherit;box-sizing:border-box}';
+    '#quickCartDrawer .synergy-drawer-qty{width:52px;min-height:38px;text-align:center;font-weight:900;border-radius:10px;border:1px solid rgba(148,163,184,.4);background:transparent;color:inherit;box-sizing:border-box}'+
+    '.synergy-drawer-qty,.input-qty-box{-moz-appearance:textfield;appearance:textfield}'+
+    '.synergy-drawer-qty::-webkit-outer-spin-button,.synergy-drawer-qty::-webkit-inner-spin-button,.input-qty-box::-webkit-outer-spin-button,.input-qty-box::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}';
   (document.head||document.documentElement).appendChild(st);
 
   /* search keyboard: بحث button, no autocorrect suggestions */
@@ -14782,6 +14791,12 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
       if(topBtn){
         var howtoUp=visible(howto)&&howto.offsetHeight>0;
         var wantPx=howtoUp?((barUp?top:92+safe)+howto.offsetHeight+gap):0;
+        /* v225: bars cover back-to-top when how-to pill absent;
+           reorder bar covers its للأول button (rep). Lift above both. */
+        if(barUp)wantPx=Math.max(wantPx,top);
+        var reorder=document.getElementById('bulkReorderBar');
+        if(visible(reorder)&&reorder.offsetHeight&&getComputedStyle(reorder).display!=='none')
+          wantPx=Math.max(wantPx,84+safe+reorder.offsetHeight+gap);
         /* v221: install card must not cover back-to-top. */
         if(visible(install)&&!install.dataset.synergyCoordHidden&&install.offsetHeight)
           wantPx=Math.max(wantPx,96+safe+install.offsetHeight+gap);
