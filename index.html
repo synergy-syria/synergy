@@ -3672,7 +3672,8 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
                 window._catalogFilterTimer = setTimeout(() => onFilterOrSortChanged(false), 130);
                 return;
             }
-            searchQuery = document.getElementById('searchInput').value.trim().toLowerCase();
+            const _si = document.getElementById('searchInput');
+            searchQuery = _si ? _si.value.trim().toLowerCase() : '';
             currentSort = document.getElementById('sortSelect').value;
             if (reorderMode && currentSort !== 'default') { reorderMode = false; refreshReorderToggle(); }
             renderCatalog();
