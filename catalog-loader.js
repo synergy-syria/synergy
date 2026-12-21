@@ -98,24 +98,20 @@
       _g + '.flavor-selector-box{order:1 !important;margin:8px 14px 0 !important}' +
       _g + '.product-card-body>div:last-child{order:2 !important;padding:8px 14px 14px !important}' +
       _g + '.product-card .box-syp-val,' + _g + '.product-card .price-col-unit .price-syp-val{display:none !important}' +
-      /* v254 owner chose preview shape 4 «بطاقتان براديو»
-         after rejecting segmented-strip colours twice: two
-         radio cards, selection read from the filled radio +
-         green frame, never colour alone. Segmented strip
-         rules deleted at root. Same rules in supabase-sync
-         v135 block (first paint here). */
-      _g + '.price-badge-block{display:grid !important;grid-template-columns:1fr 1fr !important;gap:8px !important;padding:0 !important;margin-bottom:8px !important;border-radius:0 !important;background:transparent !important;border:none !important;align-items:stretch !important}' +
-      _g + '.price-col-unit,' + _g + '.price-col-box{position:relative !important;display:flex !important;flex-direction:column !important;justify-content:center !important;align-items:center !important;text-align:center !important;min-height:56px !important;padding:6px 22px 6px 6px !important;border:1.5px solid #cbd5e1 !important;border-radius:12px !important;background:#ffffff !important;color:#475569 !important;cursor:pointer !important;min-width:0 !important;box-shadow:none !important}' +
-      _g + '.price-col-unit::before,' + _g + '.price-col-box::before{content:"" !important;position:absolute !important;top:7px !important;inset-inline-start:7px !important;width:15px !important;height:15px !important;border-radius:50% !important;border:2px solid #94a3b8 !important;background:transparent !important;box-sizing:border-box !important}' +
-      _g + '.price-col-unit.active-unit-col,' + _g + '.price-col-box.active-unit-col{background:#f0fdf4 !important;border-color:#059669 !important;color:#065f46 !important;font-weight:800 !important;box-shadow:inset 0 0 0 1.5px #059669 !important}' +
-      _g + '.price-col-unit.active-unit-col::before,' + _g + '.price-col-box.active-unit-col::before{border-color:#059669 !important;background:radial-gradient(circle,#059669 0 4px,transparent 5px) !important}' +
+      /* v249 owner chose preview 1 «شريط مقسّم واحد»: one
+         segmented piece/box strip, selected half filled green.
+         Single source here (first paint) + supabase-sync v135
+         block (same rules); old two-box rules deleted. */
+      _g + '.price-badge-block{display:grid !important;grid-template-columns:1fr 1fr !important;gap:3px !important;padding:3px !important;margin-bottom:8px !important;border-radius:999px !important;background:#eef2f7 !important;border:1px solid #e2e8f0 !important;align-items:stretch !important}' +
+      _g + '.price-col-unit,' + _g + '.price-col-box{display:flex !important;flex-direction:column !important;justify-content:center !important;align-items:center !important;text-align:center !important;min-height:50px !important;padding:5px 4px !important;border:none !important;border-radius:999px !important;background:transparent !important;color:#334155 !important;cursor:pointer !important;min-width:0 !important}' +
+      _g + '.price-col-unit.active-unit-col,' + _g + '.price-col-box.active-unit-col{background:linear-gradient(135deg,#10b981,#059669) !important;color:#fff !important;box-shadow:0 3px 10px rgba(5,150,105,.35) !important}' +
       _g + '.price-col-unit .price-usd-val,' + _g + '.price-col-box .box-usd-val{color:#0f172a !important;font-weight:900 !important;white-space:nowrap !important}' +
+      _g + '.price-col-unit.active-unit-col .price-usd-val,' + _g + '.price-col-box.active-unit-col .box-usd-val,' + _g + '.price-col-unit.active-unit-col .price-syp-val,' + _g + '.price-col-box.active-unit-col .box-syp-val{color:#fff !important}' +
+      'body.dark-theme ' + _g + '.price-badge-block{background:#1e293b !important;border-color:#334155 !important}' +
+      'body.dark-theme ' + _g + '.price-col-unit,body.dark-theme ' + _g + '.price-col-box{color:#cbd5e1 !important}' +
+      'body.dark-theme ' + _g + '.price-col-unit .price-usd-val,body.dark-theme ' + _g + '.price-col-box .box-usd-val{color:#fff !important}' +
       _g + '.price-col-unit .price-syp-val,' + _g + '.price-col-box .box-syp-val{color:#0f172a !important;font-weight:900 !important;font-size:.82rem !important;white-space:nowrap !important}' +
-      'body.dark-theme ' + _g + '.price-col-unit,body.dark-theme ' + _g + '.price-col-box{background:#1e293b !important;border-color:#475569 !important;color:#cbd5e1 !important}' +
-      'body.dark-theme ' + _g + '.price-col-unit::before,body.dark-theme ' + _g + '.price-col-box::before{border-color:#64748b !important}' +
-      'body.dark-theme ' + _g + '.price-col-unit.active-unit-col,body.dark-theme ' + _g + '.price-col-box.active-unit-col{background:#052e22 !important;border-color:#22c55e !important;color:#bbf7d0 !important;box-shadow:inset 0 0 0 1.5px #22c55e !important}' +
-      'body.dark-theme ' + _g + '.price-col-unit.active-unit-col::before,body.dark-theme ' + _g + '.price-col-box.active-unit-col::before{border-color:#22c55e !important;background:radial-gradient(circle,#22c55e 0 4px,transparent 5px) !important}' +
-      'body.dark-theme ' + _g + '.price-col-unit .price-usd-val,body.dark-theme ' + _g + '.price-col-box .box-usd-val,body.dark-theme ' + _g + '.price-col-unit .price-syp-val,body.dark-theme ' + _g + '.price-col-box .box-syp-val{color:#ffffff !important}' +
+      'body.dark-theme ' + _g + '.price-col-unit .price-syp-val,body.dark-theme ' + _g + '.price-col-box .box-syp-val{color:#fff !important}' +
       _g + '.product-card .card-pack-badge,' + _g + '.product-card .min-sale-badge{font-size:var(--syn-card-pack,10px) !important}' +
       _g + '.product-card .price-usd-val,' + _g + '.product-card .box-usd-val{font-size:var(--syn-card-price,17px) !important}' +
       '.synergy-syp-badge{position:absolute;top:8px;inset-inline-end:8px;z-index:5;background:rgba(15,23,42,.88);color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border:1px solid rgba(255,255,255,.85);border-radius:999px;box-shadow:0 0 8px rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.3);pointer-events:none}@media (min-width:600px){.synergy-syp-badge{top:10px;inset-inline-end:10px;font-size:15px;line-height:1.25;padding:5px 12px;white-space:nowrap;max-width:calc(100% - 20px)}}' +
