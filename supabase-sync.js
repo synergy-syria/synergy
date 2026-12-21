@@ -9991,7 +9991,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v263';
+      window.__synergyBuild = 'synergy-sw-v264';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13300,7 +13300,7 @@
       '.card-hero-image-stage{position:relative !important}' +
       /* v199 owner preferred previous badge: calm pill on image,
          soft background, light border, static soft glow. */
-      '.synergy-syp-badge{position:absolute;top:8px;inset-inline-end:8px;z-index:5;background:rgba(15,23,42,.88);color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border:1px solid rgba(255,255,255,.85);border-radius:999px;box-shadow:0 0 8px rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.3);pointer-events:none;transform-origin:center;animation:synergySypBadgePulse 3.6s ease-in-out infinite}@keyframes synergySypBadgePulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}@media (prefers-reduced-motion:reduce){.synergy-syp-badge{animation:none}}@media (min-width:600px){.synergy-syp-badge{top:10px;inset-inline-end:10px;font-size:15px;line-height:1.25;padding:5px 12px;white-space:nowrap;max-width:calc(100% - 20px)}}' +
+      '.synergy-syp-badge{position:absolute;top:8px;inset-inline-end:8px;z-index:5;background:rgba(15,23,42,.88);color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border:1px solid rgba(255,255,255,.85);border-radius:999px;box-shadow:0 0 8px rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.3);pointer-events:none;transform-origin:center;animation:synergySypBadgePulse 1.8s ease-in-out infinite}@keyframes synergySypBadgePulse{0%,100%{transform:scale(1);box-shadow:0 0 8px rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.3)}50%{transform:scale(1.12);box-shadow:0 0 16px rgba(255,255,255,.75),0 3px 10px rgba(0,0,0,.35)}}@media (prefers-reduced-motion:reduce){.synergy-syp-badge{animation:none}}@media (min-width:600px){.synergy-syp-badge{top:10px;inset-inline-end:10px;font-size:15px;line-height:1.25;padding:5px 12px;white-space:nowrap;max-width:calc(100% - 20px)}}' +
       '.card-hero-image-stage{transition:none !important;overflow:hidden;height:258px !important;max-height:258px !important;min-height:258px !important;aspect-ratio:auto !important}' +
       '.product-hero-img{transition:none !important;animation:none !important;width:100% !important;height:100% !important;object-fit:contain !important}' +
       /* v255 owner chose preview shape 4 «بطاقتان براديو»
