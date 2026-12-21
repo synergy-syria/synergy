@@ -128,7 +128,16 @@
          removes the nodes at the root; sort select takes the
          freed width so no empty strip remains. */
       '.search-wrapper,.btn-scan-barcode{display:none !important}' +
-      '.search-and-sort-row .sort-select{flex:1 1 auto !important;min-width:0 !important;min-height:44px !important}';
+      '.search-and-sort-row .sort-select{flex:1 1 auto !important;min-width:0 !important;min-height:44px !important}' +
+      /* v250 owner chose preview 2 «شبكة شركات قابلة للطي»:
+         companies are a visible grid, never a long swipe row.
+         Critical shape before supabase-sync restructures the
+         same buttons into general filters + company grid. */
+      '.sticky-controls{position:static !important;top:auto !important}' +
+      '#companyTabsBar{display:grid !important;grid-template-columns:repeat(4,minmax(0,1fr)) !important;gap:6px !important;overflow:visible !important;padding:4px 2px 8px !important}' +
+      '#companyTabsBar .company-tab{width:100% !important;min-width:0 !important;min-height:48px !important;white-space:normal !important;text-align:center !important;justify-content:center !important;border-radius:12px !important;padding:6px 4px !important}' +
+      '@media (max-width:380px){#companyTabsBar{grid-template-columns:repeat(3,minmax(0,1fr)) !important}}' +
+      '@media (min-width:641px){#companyTabsBar{grid-template-columns:repeat(6,minmax(0,1fr)) !important}}';
     (document.head || document.documentElement).appendChild(_st);
   } catch (e) {}
   try {
@@ -137,7 +146,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v249';
+  var BUILD = 'synergy-sw-v250';
   window.__synergyBuild = BUILD;
   /* v246: assert the owner's 14800 before the template reads the
      stored rate (its embedded default is the stale 15900 and a

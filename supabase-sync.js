@@ -725,9 +725,6 @@
           @keyframes synergyUxSpin{to{transform:rotate(360deg)}}
           @media (prefers-reduced-motion:reduce){#synergyUxLoading .synergy-ux-spinner{animation:none}img.product-hero-img{transition:none}}
           @media (max-width:640px){
-            .company-tabs-container{flex-wrap:nowrap !important;overflow-x:auto !important;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:4px 2px 8px !important}
-            .company-tabs-container::-webkit-scrollbar{display:none}
-            .company-tab{flex:0 0 auto}
             .floating-quick-top-pill{font-size:0.7rem !important;padding:5px 9px !important}
           }
 
@@ -7505,57 +7502,6 @@
   })();
   /* === quantity keypad end === */
 
-  /* ================= company tab reveal (تبويب الشركة) =================
-     On phones the company tabs are one swipeable row, so the tab
-     a customer taps is often half-cut at the edge — after the
-     list re-renders they cannot see which company they picked.
-     If the tapped tab is not fully inside the tabs row, scroll
-     the row (never the page) just enough to reveal it whole.
-     Fully visible tabs do nothing, so there is no jitter.
-     Only tabs that call selectCompanyTab; rep tools sharing
-     the class are untouched. Pure UI: no data, prices,
-     exchange rate or orders touched. */
-  /* === company tab reveal start === */
-  (function companyTabReveal() {
-    try {
-      document.addEventListener('click', (event) => {
-        try {
-          const btn = event.target.closest &&
-            event.target.closest('button.company-tab');
-          if (!btn) return;
-          const handler = btn.getAttribute('onclick') || '';
-          if (!handler.includes('selectCompanyTab')) return;
-          const row = btn.closest('.company-tabs-container');
-          if (!row || row.scrollWidth <= row.clientWidth) return;
-          /* Let the page's own handler mark it active first. */
-          setTimeout(() => {
-            try {
-              const btnRect = btn.getBoundingClientRect();
-              const rowRect = row.getBoundingClientRect();
-              const margin = 8;
-              let delta = 0;
-              if (btnRect.left < rowRect.left + margin) {
-                delta = btnRect.left - (rowRect.left + margin);
-              } else if (btnRect.right > rowRect.right - margin) {
-                delta = btnRect.right - (rowRect.right - margin);
-              }
-              if (!delta) return;
-              const reduceMotion = window.matchMedia &&
-                window.matchMedia(
-                  '(prefers-reduced-motion: reduce)').matches;
-              row.scrollBy({
-                left: delta,
-                behavior: reduceMotion ? 'auto' : 'smooth'
-              });
-            } catch (_) { /* never break the storefront */ }
-          }, 80);
-        } catch (_) { /* never break the storefront */ }
-      });
-      window.__synergyTabReveal = true;
-    } catch (_) { /* never break the storefront */ }
-  })();
-  /* === company tab reveal end === */
-
   /* ================= record items display (أصناف السجل) =================
      Owner: «بس افتح الاصناف بالسجل بيطلعو بطريقة بشعة». Opening
      an order's items in the record showed the full invoice sheet:
@@ -8874,42 +8820,9 @@
       '#mainCartFloatingBar .cart-actions-group button{min-height:44px !important}' +
       '.company-tab{min-height:42px}' +
       '.sort-select{min-height:44px}' +
-      '.company-tabs-container.synergy-fade-end{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 28px);mask-image:linear-gradient(to right,transparent 0,#000 28px)}' +
-      '.company-tabs-container.synergy-fade-start{-webkit-mask-image:linear-gradient(to left,transparent 0,#000 28px);mask-image:linear-gradient(to left,transparent 0,#000 28px)}' +
-      '.company-tabs-container.synergy-fade-both{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 28px,#000 calc(100% - 28px),transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 28px,#000 calc(100% - 28px),transparent 100%)}' +
       '#synergyContact .sc-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px}' +
       '#synergyContact .sc-actions button{min-height:44px;padding:8px 18px;border-radius:999px;border:1.5px solid rgba(34,197,94,0.55);background:transparent;color:inherit;font:inherit;font-weight:800;cursor:pointer;touch-action:manipulation}';
     (document.head || document.documentElement).appendChild(style);
-
-    /* 2) Tabs edge fade. RTL: scroll starts at the right edge;
-       |scrollLeft| grows as the customer swipes toward the left. */
-    var lastFadeState = null;
-    function updateTabsFade() {
-      try {
-        var row = document.querySelector('.company-tabs-container');
-        if (!row) return;
-        var max = row.scrollWidth - row.clientWidth;
-        var state = '';
-        if (max > 4) {
-          var pos = Math.abs(row.scrollLeft || 0);
-          if (pos <= 4) state = 'synergy-fade-end';
-          else if (pos >= max - 4) state = 'synergy-fade-start';
-          else state = 'synergy-fade-both';
-        }
-        if (state === lastFadeState) return;
-        lastFadeState = state;
-        row.classList.remove('synergy-fade-start',
-          'synergy-fade-end', 'synergy-fade-both');
-        if (state) row.classList.add(state);
-      } catch (_) {}
-    }
-    var fadeRaf = 0;
-    function scheduleTabsFade() {
-      if (fadeRaf) return;
-      fadeRaf = requestAnimationFrame(function () {
-        fadeRaf = 0; updateTabsFade();
-      });
-    }
 
     /* 3) Footer share + back-to-top (inside contact card). */
     function ensureFooterActions() {
@@ -8950,10 +8863,10 @@
       } catch (_) { return false; }
     }
 
-    function tick() { updateTabsFade(); ensureFooterActions(); }
+    function tick() { ensureFooterActions(); }
     /* 18:00: no whole-page observer. Footer
        actions watch the grid's parent childList only and stop
-       for good once placed; tabs fade stays on scroll/resize.
+       for good once placed; 
        The bounded startup interval also stops as soon as the
        footer is placed and the tabs row exists. */
     var polishAttached = false;
@@ -8972,7 +8885,6 @@
     var tries = 0;
     var timer = window.setInterval(function () {
       attachPolishObservers();
-      updateTabsFade();
       var footerDone = ensureFooterActions();
       var tabsReady = !!document.querySelector(
         '.company-tabs-container');
@@ -8980,13 +8892,6 @@
         window.clearInterval(timer);
       }
     }, 500);
-    document.addEventListener('scroll', function (e) {
-      if (e.target && e.target.classList &&
-          e.target.classList.contains('company-tabs-container')) {
-        scheduleTabsFade();
-      }
-    }, { capture: true, passive: true });
-    window.addEventListener('resize', scheduleTabsFade);
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', function () {
         tick();
@@ -9930,7 +9835,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v249';
+      window.__synergyBuild = 'synergy-sw-v250';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14568,4 +14473,129 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
         attributes: true, attributeFilter: ['class'] });
     } catch (_) {}
   } catch (_) {}
+})();
+
+/* === v250 companies grid, collapsible (owner chose preview 2
+   «2 عجبني اكتر», 2026-12-21: «عنا كتير بدي ساعة للاقي
+   شركة») ===
+   The long swipe row is replaced at the root by one visible
+   grid: general filters (كل المواد/المختارة/الأكثر مبيعًا) on
+   their own row, then «الشركات» + طيّ/إظهار toggle, then every
+   company in a 4-column grid (3 on very narrow phones, 6 on
+   tablet+) in the existing fixed order. Same buttons, same
+   selectCompanyTab handlers, same badges — restructured once,
+   never duplicated. Fold state is local to this device only.
+   The old row's reveal/edge-fade code was deleted in this
+   release; controls are no longer sticky so the open grid
+   never eats the screen while scrolling products. */
+(function () {
+  try {
+    if (window.__synergyCompaniesGrid) return;
+    window.__synergyCompaniesGrid = true;
+    var KEY = 'synergy_companies_collapsed_v1';
+    var style = document.createElement('style');
+    style.id = 'synergyCompaniesGridStyles';
+    style.textContent =
+      '.sticky-controls{position:static !important;top:auto !important}' +
+      '#companyTabsBar{display:block !important;overflow:visible !important;padding:4px 2px 8px !important}' +
+      '.synergy-general-filters{display:flex !important;flex-wrap:wrap !important;gap:6px !important;margin-bottom:8px !important}' +
+      '.synergy-general-filters .company-tab{flex:1 1 0 !important;min-width:0 !important;min-height:44px !important;justify-content:center !important;white-space:normal !important;text-align:center !important;border-radius:999px !important;padding:6px 8px !important}' +
+      '.synergy-companies-head{display:flex !important;align-items:center !important;justify-content:space-between !important;gap:8px !important;margin:2px 0 6px !important}' +
+      '.synergy-companies-title{font-weight:900 !important;font-size:0.95rem !important;color:var(--text-primary) !important}' +
+      '.synergy-companies-toggle{min-height:40px !important;padding:6px 18px !important;border-radius:999px !important;border:1.5px solid var(--border-color) !important;background:var(--bg-card) !important;color:var(--text-secondary) !important;font:inherit !important;font-weight:800 !important;cursor:pointer !important;touch-action:manipulation}' +
+      '.synergy-company-grid{display:grid !important;grid-template-columns:repeat(4,minmax(0,1fr)) !important;gap:6px !important}' +
+      '.synergy-company-grid.synergy-collapsed{display:none !important}' +
+      '.synergy-company-grid .company-tab{width:100% !important;min-width:0 !important;min-height:48px !important;display:flex !important;flex-direction:column !important;align-items:center !important;justify-content:center !important;gap:2px !important;white-space:normal !important;text-align:center !important;line-height:1.2 !important;border-radius:12px !important;padding:6px 4px !important;font-size:0.78rem !important}' +
+      '.synergy-company-grid .company-tab>span:first-child{min-width:0 !important;overflow-wrap:anywhere !important}' +
+      '.synergy-company-grid .tab-badge{font-size:0.65rem !important;line-height:1.2 !important;padding:0 6px !important}' +
+      '.synergy-company-grid .tab-badge:empty{display:none !important}' +
+      '.synergy-company-grid .company-tab.active{background:linear-gradient(135deg,#10b981,#059669) !important;border-color:#059669 !important;color:#ffffff !important;box-shadow:0 3px 10px rgba(5,150,105,0.35) !important}' +
+      'body.dark-theme .synergy-companies-toggle{background:#1e293b !important;border-color:#334155 !important;color:#e2e8f0 !important}' +
+      '@media (max-width:380px){.synergy-company-grid{grid-template-columns:repeat(3,minmax(0,1fr)) !important}}' +
+      '@media (min-width:641px){.synergy-company-grid{grid-template-columns:repeat(6,minmax(0,1fr)) !important}}' +
+      '@media (min-width:1024px){.synergy-company-grid{grid-template-columns:repeat(8,minmax(0,1fr)) !important}}';
+    (document.head || document.documentElement).appendChild(style);
+
+    function isGeneral(btn) {
+      var h = btn.getAttribute('onclick') || '';
+      return /selectCompanyTab\('(all|cart|bestSellers)'/.test(h);
+    }
+    function collapsed() {
+      try { return localStorage.getItem(KEY) === '1'; }
+      catch (_) { return false; }
+    }
+    function applyState(bar) {
+      var grid = bar.querySelector('.synergy-company-grid');
+      var toggle = bar.querySelector('.synergy-companies-toggle');
+      if (!grid || !toggle) return;
+      var off = collapsed();
+      if (grid.classList.contains('synergy-collapsed') !== off)
+        grid.classList.toggle('synergy-collapsed', off);
+      var label = off ? 'إظهار' : 'طيّ';
+      if (toggle.textContent !== label) toggle.textContent = label;
+      var expanded = off ? 'false' : 'true';
+      if (toggle.getAttribute('aria-expanded') !== expanded)
+        toggle.setAttribute('aria-expanded', expanded);
+    }
+    function ensure() {
+      var bar = document.getElementById('companyTabsBar');
+      if (!bar) return false;
+      bar.classList.remove('ui-off');
+      var general = bar.querySelector('.synergy-general-filters');
+      var grid = bar.querySelector('.synergy-company-grid');
+      if (!general || !grid) {
+        general = document.createElement('div');
+        general.className = 'synergy-general-filters';
+        var head = document.createElement('div');
+        head.className = 'synergy-companies-head';
+        var title = document.createElement('span');
+        title.className = 'synergy-companies-title';
+        title.textContent = 'الشركات';
+        var toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'synergy-companies-toggle';
+        toggle.addEventListener('click', function () {
+          try {
+            localStorage.setItem(KEY, collapsed() ? '0' : '1');
+          } catch (_) {}
+          applyState(bar);
+        });
+        head.appendChild(title);
+        head.appendChild(toggle);
+        grid = document.createElement('div');
+        grid.className = 'synergy-company-grid';
+        bar.insertBefore(general, bar.firstChild);
+        bar.insertBefore(head, general.nextSibling);
+        bar.insertBefore(grid, head.nextSibling);
+      }
+      /* Move any tab that (re)appears as a direct child into
+         its one home, preserving DOM order = fixed order. */
+      var moved = false;
+      Array.prototype.slice.call(bar.children).forEach(function (el) {
+        if (el === general || el === grid ||
+            el.classList.contains('synergy-companies-head')) return;
+        if (el.classList && el.classList.contains('company-tab')) {
+          (isGeneral(el) ? general : grid).appendChild(el);
+          moved = true;
+        } else if (el.classList &&
+            el.classList.contains('company-tab-reorder-trigger')) {
+          /* Rep reorder tool stays reachable in the head row. */
+          bar.querySelector('.synergy-companies-head')
+            .insertBefore(el,
+              bar.querySelector('.synergy-companies-toggle'));
+          moved = true;
+        }
+      });
+      applyState(bar);
+      return true;
+    }
+    ensure();
+    var t = null;
+    try {
+      new MutationObserver(function () {
+        if (t) return;
+        t = setTimeout(function () { t = null; ensure(); }, 400);
+      }).observe(document.body, { childList: true, subtree: true });
+    } catch (_) {}
+  } catch (_) { /* never break the storefront */ }
 })();
