@@ -4547,6 +4547,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
             const activeQty = getActiveFlavorQty(p);
             const hasActiveOrder = activeQty > 0;
             const displayImage = getProductDisplayImage(p);
+            const cardSubtitle = [p.brand || p.category || '', hasFlavors ? (p.selectedFlavor || p.flavors[0] || '') : ''].map(v => String(v).trim()).filter(Boolean).join(' • ');
             const isBoxMode = getProductOrderUnit(p) === 'box';
             const currentQtyForInput = getInputDisplayQty(p);
 
@@ -4583,7 +4584,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
 
                     <div class="product-card-body">
                         <div>
-                            <div class="card-title">${escapeHtml(p.name)}</div>
+                            <div class="card-name-block"><div class="card-title">${escapeHtml(p.name)}</div>${cardSubtitle ? `<div class="card-subtitle">${escapeHtml(cardSubtitle)}</div>` : ''}</div>
                             ${(state.isViewingBestSellers || currentSort === 'bestSellers') && state.bestSellingStatsMap && state.bestSellingStatsMap.getForProduct(p) ? (() => {
                                 const st = state.bestSellingStatsMap.getForProduct(p);
                                 const soldQtyTxt = formatCompanyQtyText(st);

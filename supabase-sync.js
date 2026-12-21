@@ -709,7 +709,6 @@
           .bottom-sheet-box{max-height:82dvh !important;min-height:0 !important}
           .bottom-sheet-content{min-height:0 !important}
           .bottom-sheet-footer{flex:0 1 auto !important;min-height:0 !important;overflow-y:auto !important} /* v241 short screens/keyboard: footer scrolls instead of clipping */
-          body.dark-theme .card-title{color:#ffffff !important;font-weight:900 !important}
           body.dark-theme .card-pack{color:#e2e8f0 !important}
           body.dark-theme .card-pack-badge{color:#e2e8f0 !important;background:rgba(148,163,184,0.14) !important;border-color:rgba(148,163,184,0.30) !important}
           body.dark-theme .company-tab{color:#e2e8f0;background:#1e293b;border-color:#334155}
@@ -817,7 +816,6 @@
              stepper geometry, so out-specify the template rule. */
           body .catalog-grid:not(.xl-feed-view):not(.list-view) .stepper-input-wrap .input-qty-box,body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card.has-order .input-qty-box{padding-left:4px !important;padding-right:4px !important}
           .stepper-unit-tag{position:static !important;transform:none !important;flex-shrink:0}
-          .card-title{font-size:var(--syn-card-title,12px)!important;line-height:1.35 !important}
           .card-pack,.card-pack-badge{font-size:0.7rem !important;line-height:1.35 !important}
           .brand-title{font-size:1.02rem !important}
           .brand-subtitle{font-size:0.7rem !important}
@@ -827,9 +825,6 @@
           #mainRateBar{font-size:0.78rem !important}
           .price-col-unit,.price-col-box{font-size:0.7rem !important}
           .min-sale-badge{font-size:0.58rem !important}
-          @media (max-width:640px){
-            .card-title{font-size:var(--syn-card-title,12px)!important}
-          }
           /* --- price column colours (owner 2026-12-17, dark
              preview approved; light twin for saved-light users).
              Presentation only: prices untouched. --- */
@@ -9996,7 +9991,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v260';
+      window.__synergyBuild = 'synergy-sw-v261';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -12076,9 +12071,7 @@
         'html body.card-size-custom.customer-mode .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage' +
         '{width:100% !important;padding:0 !important}' +
         'html body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage .product-hero-img{height:100% !important;width:100% !important;object-fit:contain !important}' +
-        'html body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-title,' +
-        'html body.card-size-custom .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-title' +
-        '{font-size:var(--syn-card-title,12px)!important;line-height:1.35 !important}}',
+        '}',
         /* v55 owner «قلنالك 2 وكبار»: photo device is tablet-width and still
            showed 3/row because v52-v54 guard was phone-only (<=640) while the
            older tablet guard forces 3 cols 641-899 / 4 cols 900-1400.
@@ -12090,9 +12083,7 @@
         'html body.card-size-custom.customer-mode .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage' +
         '{width:100% !important;padding:0 !important}' +
         'html body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-hero-image-stage .product-hero-img{height:100% !important;width:100% !important;object-fit:contain !important}' +
-        'html body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-title,' +
-        'html body.card-size-custom .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card .card-title' +
-        '{font-size:var(--syn-card-title,12px)!important;line-height:1.35 !important}}'
+        '}'
       ].join('\n');
       (document.head || document.documentElement).appendChild(st);
     }
@@ -13305,8 +13296,6 @@
     var st = document.createElement('style');
     st.textContent =
       '#synergyRepeatOrder{display:none !important}' +
-      '.product-card .card-title{position:static !important;display:block !important;margin:0 0 6px !important;padding:2px 6px 0 !important;text-align:center !important;font-weight:600 !important;line-height:1.45 !important;letter-spacing:0 !important;color:#334155 !important;z-index:auto !important}' +
-      'body.dark-theme .product-card .card-title{color:#e2e8f0 !important}' +
       '.catalog-grid .product-card .price-col-unit .price-syp-val,.catalog-grid .product-card .price-col-box .box-syp-val{display:none !important}' +
       '.card-hero-image-stage{position:relative !important}' +
       /* v199 owner preferred previous badge: calm pill on image,
@@ -13339,7 +13328,6 @@
          with no inline styles, and the signature-gated apply()
          never re-ran (same card count/cfg), so sizes fell back
          to defaults. Variables inherit into every new card. */
-      '.product-card .card-title{font-size:var(--syn-card-title,12px)!important}' +
       /* v201: balanced-title sizing lives in the v196 title rule
          below (single source). v200 put a fixed height+overflow
          here that ignored that rule's 8px+6px padding, so the
@@ -13645,11 +13633,6 @@ setTimeout(run,4000);setInterval(run,60000);}catch(_){}})();
 (function(){try{var st=document.createElement('style');
 st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display:flex !important}';
 (document.head||document.documentElement).appendChild(st);}catch(_){}})();
-/* v164 title no overlap */
-(function(){try{var st=document.createElement('style');
-st.textContent='.product-card .card-title{position:static !important;display:block !important;margin:0 0 6px !important;z-index:auto !important}';
-(document.head||document.documentElement).appendChild(st);}catch(_){}})();
-
 /* === v189: selected counter + barcode camera leak guard === */
 (function () {
   try {
@@ -13771,27 +13754,30 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
   });
 }catch(_){}})();
 
-/* v196 title own row above image, always (reset/re-render too),
-   copyable text, WhatsApp popup-block fallback.
-   Root cause of v195 miss: template nests title inside
-   .product-card-body>div, so ':scope>.card-title' matched nothing;
-   the panel apply() that used to lift it is signature-gated and
-   reset re-renders with the same card count, so it never re-ran.
-   Fix: lift title from any depth on insert (observer runs before
-   paint, no flicker) + title is a static flex row that cannot
-   shrink/overlap the stage; card no longer space-between. */
+/* v261 owner chose name layout 2 (اسم كبير وشركة/نكهة صغيرة
+   تحته): one .card-name-block (big .card-title + small
+   .card-subtitle from brand/category + selected flavour) is
+   the single name-layout source, lifted above the image on
+   insert (observer runs before paint, so reset/re-render
+   keeps it there). Old title-only rules deleted at root;
+   same rules in catalog-loader critical CSS (first paint).
+   Panel title value scales both lines proportionally. */
 (function(){try{
   if(window.__synergyV196)return;window.__synergyV196=true;
   var st=document.createElement('style');
   st.textContent=
     '.catalog-grid .product-card{display:flex !important;flex-direction:column !important;justify-content:flex-start !important;gap:0 !important}'+
-    '.catalog-grid .product-card>.card-title{order:-1 !important;position:static !important;display:block !important;flex:0 0 auto !important;width:100% !important;box-sizing:border-box !important;margin:0 !important;padding:8px 6px 6px !important;text-align:center !important;z-index:auto !important;transform:none !important;text-wrap:balance;line-height:1.45 !important;height:auto !important;overflow:visible !important;min-height:calc(var(--syn-card-title,12px)*2.9 + 14px) !important}'+
+    '.catalog-grid .product-card>.card-name-block{order:-1 !important;position:static !important;display:block !important;flex:0 0 auto !important;width:100% !important;box-sizing:border-box !important;margin:0 !important;padding:8px 8px 6px !important;text-align:center !important;z-index:auto !important;transform:none !important}'+
+    '.catalog-grid .product-card .card-name-block .card-title{display:block !important;margin:0 !important;padding:0 !important;text-align:center !important;text-wrap:balance;font-size:calc(var(--syn-card-title,12px)*1.35) !important;font-weight:900 !important;line-height:1.35 !important;letter-spacing:0 !important;color:#0f172a !important;overflow:visible !important}'+
+    '.catalog-grid .product-card .card-name-block .card-subtitle{display:block !important;margin:2px 0 0 !important;padding:0 !important;text-align:center !important;font-size:calc(var(--syn-card-title,12px)*0.92) !important;font-weight:600 !important;line-height:1.35 !important;color:#64748b !important}'+
+    'body.dark-theme .catalog-grid .product-card .card-name-block .card-title{color:#ffffff !important}'+
+    'body.dark-theme .catalog-grid .product-card .card-name-block .card-subtitle{color:#94a3b8 !important}'+
     '.catalog-grid .product-card>.card-hero-image-stage{flex:0 0 auto !important;margin-top:0 !important}'+
     '.card-title,.synergy-contact-card,#quickCartDrawer .drawer-item-name,.inv-table td,.inv-totals-box{user-select:text !important;-webkit-user-select:text !important;-webkit-touch-callout:default !important}';
   (document.head||document.documentElement).appendChild(st);
   function fixTitle(card){
     try{
-      var t=card.querySelector('.card-title');
+      var t=card.querySelector('.card-name-block');
       if(t&&t.parentNode!==card)card.insertBefore(t,card.firstElementChild);
       else if(t&&card.firstElementChild!==t&&
         !(card.firstElementChild&&card.firstElementChild.classList&&
