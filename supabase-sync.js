@@ -9991,7 +9991,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v265';
+      window.__synergyBuild = 'synergy-sw-v266';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13407,8 +13407,9 @@
         if (typeof currentProducts !== 'undefined' &&
             Array.isArray(currentProducts))
           currentProducts.forEach(function (p) {
-            if (p && p.offerBadge && String(p.offerBadge).trim())
-              offerById[String(p.id)] = p;
+            if (p && p.offerBadge && String(p.offerBadge).trim() &&
+                !/وصل\s+حديث/.test(String(p.offerBadge)))
+              offerById[String(p.id)] = p; /* v266 */
           });
       } catch (_) {}
       document.querySelectorAll('.product-card').forEach(function (card) {

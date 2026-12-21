@@ -2836,7 +2836,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
         // =================== إدارة شارات العروض الترويجية (Offer Badges) ===================
         function buildProductOfferBadgeHtml(p) {
             const text = (p && p.offerBadge) ? String(p.offerBadge).trim() : '';
-            if (!text) return '';
+            if (!text || /وصل\s+حديث/.test(text)) return ''; /* v266 owner: وصل حديثا مالغيتا */
             const styleKey = (p && p.offerStyle) ? p.offerStyle : 'fire';
             return `<span class="offer-ribbon-badge offer-style-${escapeHtml(styleKey)}">${escapeHtml(text)}</span>`;
         }
