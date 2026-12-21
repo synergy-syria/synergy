@@ -9849,7 +9849,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v254';
+      window.__synergyBuild = 'synergy-sw-v255';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13167,20 +13167,24 @@
       '.synergy-syp-badge{position:absolute;top:8px;inset-inline-end:8px;z-index:5;background:rgba(15,23,42,.88);color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border:1px solid rgba(255,255,255,.85);border-radius:999px;box-shadow:0 0 8px rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.3);pointer-events:none}@media (min-width:600px){.synergy-syp-badge{top:10px;inset-inline-end:10px;font-size:15px;line-height:1.25;padding:5px 12px;white-space:nowrap;max-width:calc(100% - 20px)}}' +
       '.card-hero-image-stage{transition:none !important;overflow:hidden;height:258px !important;max-height:258px !important;min-height:258px !important;aspect-ratio:auto !important}' +
       '.product-hero-img{transition:none !important;animation:none !important;width:100% !important;height:100% !important;object-fit:contain !important}' +
-      /* v249 owner chose preview 1 «شريط مقسّم واحد» («نفذ 1
-         لنشوف»): one segmented piece/box strip, selected half
-         filled green, lower than the old two boxes. Same rules
-         in catalog-loader critical CSS (first paint); old
-         two-box + «✓ مختار» rules deleted at root. */
-      '.price-badge-block{display:grid !important;grid-template-columns:1fr 1fr !important;gap:3px !important;padding:3px !important;margin-bottom:8px !important;border-radius:999px !important;background:#eef2f7 !important;border:1px solid #e2e8f0 !important;align-items:stretch !important}' +
-      '.price-col-unit,.price-col-box{display:flex !important;flex-direction:column !important;justify-content:center !important;align-items:center !important;text-align:center !important;min-height:50px !important;padding:5px 4px !important;border:none !important;border-radius:999px !important;background:transparent !important;color:#334155 !important;cursor:pointer !important;min-width:0 !important;box-shadow:none !important}' +
-      '.price-col-unit.active-unit-col,.price-col-box.active-unit-col{background:linear-gradient(135deg,#10b981,#059669) !important;color:#fff !important;box-shadow:0 3px 10px rgba(5,150,105,.35) !important}' +
+      /* v254 owner chose preview shape 4 «بطاقتان براديو»
+         after rejecting segmented-strip colours twice: two
+         radio cards, selection read from the filled radio +
+         green frame, never colour alone. Segmented strip
+         rules deleted at root; same rules in catalog-loader
+         critical CSS (first paint). */
+      '.price-badge-block{display:grid !important;grid-template-columns:1fr 1fr !important;gap:8px !important;padding:0 !important;margin-bottom:8px !important;border-radius:0 !important;background:transparent !important;border:none !important;align-items:stretch !important}' +
+      '.price-col-unit,.price-col-box{position:relative !important;display:flex !important;flex-direction:column !important;justify-content:center !important;align-items:center !important;text-align:center !important;min-height:56px !important;padding:6px 22px 6px 6px !important;border:1.5px solid #cbd5e1 !important;border-radius:12px !important;background:#ffffff !important;color:#475569 !important;cursor:pointer !important;min-width:0 !important;box-shadow:none !important}' +
+      '.price-col-unit::before,.price-col-box::before{content:"" !important;position:absolute !important;top:7px !important;inset-inline-start:7px !important;width:15px !important;height:15px !important;border-radius:50% !important;border:2px solid #94a3b8 !important;background:transparent !important;box-sizing:border-box !important}' +
+      '.price-col-unit.active-unit-col,.price-col-box.active-unit-col{background:#f0fdf4 !important;border-color:#059669 !important;color:#065f46 !important;font-weight:800 !important;box-shadow:inset 0 0 0 1.5px #059669 !important}' +
+      '.price-col-unit.active-unit-col::before,.price-col-box.active-unit-col::before{border-color:#059669 !important;background:radial-gradient(circle,#059669 0 4px,transparent 5px) !important}' +
       '.price-col-unit .price-usd-val,.price-col-box .box-usd-val{color:#0f172a !important;font-weight:900 !important;white-space:nowrap !important}' +
-      '.price-col-unit.active-unit-col .price-usd-val,.price-col-box.active-unit-col .box-usd-val,.price-col-unit.active-unit-col .price-syp-val,.price-col-box.active-unit-col .box-syp-val{color:#fff !important}' +
       '.price-col-unit .price-syp-val,.price-col-box .box-syp-val{color:#0f172a !important;font-weight:900 !important;font-size:.82rem !important;white-space:nowrap !important}' +
-      'body.dark-theme .price-badge-block{background:#1e293b !important;border-color:#334155 !important}' +
-      'body.dark-theme .price-col-unit,body.dark-theme .price-col-box{color:#cbd5e1 !important}' +
-      'body.dark-theme .price-col-unit .price-usd-val,body.dark-theme .price-col-box .box-usd-val,body.dark-theme .price-col-unit .price-syp-val,body.dark-theme .price-col-box .box-syp-val{color:#fff !important}' +
+      'body.dark-theme .price-col-unit,body.dark-theme .price-col-box{background:#1e293b !important;border-color:#475569 !important;color:#cbd5e1 !important}' +
+      'body.dark-theme .price-col-unit::before,body.dark-theme .price-col-box::before{border-color:#64748b !important}' +
+      'body.dark-theme .price-col-unit.active-unit-col,body.dark-theme .price-col-box.active-unit-col{background:#052e22 !important;border-color:#22c55e !important;color:#bbf7d0 !important;box-shadow:inset 0 0 0 1.5px #22c55e !important}' +
+      'body.dark-theme .price-col-unit.active-unit-col::before,body.dark-theme .price-col-box.active-unit-col::before{border-color:#22c55e !important;background:radial-gradient(circle,#22c55e 0 4px,transparent 5px) !important}' +
+      'body.dark-theme .price-col-unit .price-usd-val,body.dark-theme .price-col-box .box-usd-val,body.dark-theme .price-col-unit .price-syp-val,body.dark-theme .price-col-box .box-syp-val{color:#ffffff !important}' +
       /* v197 root fix: panel values as CSS variables, not inline
          styles on each card. Reset/re-render creates fresh cards
          with no inline styles, and the signature-gated apply()
