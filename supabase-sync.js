@@ -555,7 +555,7 @@
         return line;
       });
       const name = String(explicitName || '').trim().slice(0, 120) ||
-        fieldValue(['invCustomerNameInput'],
+        fieldValue(['currentOrderNameInput', 'invCustomerNameInput'],
           typeof currentOrderName !== 'undefined' ? currentOrderName : '');
       /* v243 owner 2026-12-21: a customer order is only saved
          under a name he was asked for («منشان بس تنحفظ تكون
@@ -9870,19 +9870,36 @@
       } catch (_) {}
     }
 
-    function removeStaleArea() {
+    function inject() {
+      var box = document.querySelector('#quickCartDrawer .order-name-box');
+      if (!box) return false;
       /* Owner 2026-12-17 «مابدي ياه»: the area picker is gone
          entirely — never injected, and any leftover node from a
-         previous version is removed, in every mode.
-         v244 owner 2026-12-21: no name field inside the cart
-         either («ينزل يسال عن اسمو بنافذة لحال متل زر الحفظ»);
-         the separate name modal on the send tap is the only
-         name gate, so nothing here reads a drawer field. */
+         previous version is removed, in every mode. */
       var stale = document.getElementById('synergyOrderArea');
       if (stale) {
         var wrap = stale.closest ? stale.closest('.synergy-order-area-wrap') : null;
         (wrap || stale).remove();
       }
+      var nameInp = document.getElementById('currentOrderNameInput');
+      if (nameInp && customerMode() && !nameInp.dataset.synergyNameWired) {
+        nameInp.dataset.synergyNameWired = '1';
+        if (!nameInp.value && recallName()) {
+          nameInp.value = recallName();
+          try { nameInp.dispatchEvent(new Event('input', { bubbles: true })); } catch (_) {}
+        }
+        nameInp.addEventListener('input', function () { storeName(nameInp.value.trim()); });
+      }
+      return true;
+    }
+
+    function missingField() {
+      /* Owner 2026-12-17: only the name is required; area
+         selection is cancelled entirely and must never
+         block sending. */
+      var nameInp = document.getElementById('currentOrderNameInput');
+      if (nameInp && !nameInp.value.trim()) return { el: nameInp, msg: '✍️ اكتب اسم المحل أو الزبون قبل الإرسال' };
+      return null;
     }
 
     function rewriteUrl(url) {
@@ -9921,7 +9938,23 @@
           window.sendOrderDirectlyToWhatsApp.__synergyAreaWrapped) return;
       var orig = window.sendOrderDirectlyToWhatsApp;
       var wrapped = function () {
-        removeStaleArea();
+        inject();
+        if (customerMode()) {
+          var hasItems = false;
+          try {
+            hasItems = typeof currentProducts !== 'undefined' &&
+              currentProducts.some(function (p) { return p.orderedQty > 0 && !p.isHidden; });
+          } catch (_) {}
+          var miss = hasItems ? missingField() : null;
+          if (miss) {
+            try { if (typeof openQuickCartDrawer === 'function') openQuickCartDrawer(); } catch (_) {}
+            if (typeof showToast === 'function') showToast(miss.msg);
+            setTimeout(function () {
+              try { miss.el.focus(); miss.el.scrollIntoView({ block: 'center' }); } catch (_) {}
+            }, 350);
+            return;
+          }
+        }
         var realOpen = window.open;
         window.open = function (url) {
           var args = Array.prototype.slice.call(arguments);
@@ -9936,10 +9969,10 @@
     }
 
     function start() {
-      removeStaleArea(); wrapSend();
+      inject(); wrapSend();
       var tries = 0;
       var t = setInterval(function () {
-        removeStaleArea(); wrapSend();
+        inject(); wrapSend();
         if (++tries > 20) clearInterval(t);
       }, 1000);
     }
@@ -10226,6 +10259,8 @@
 
     /* ---------- 2) invoice preview mirrors cart ---------- */
     function cartName() {
+      var inp = document.getElementById('currentOrderNameInput');
+      if (inp && inp.value.trim()) return inp.value.trim();
       try {
         if (typeof currentOrderName !== 'undefined' &&
             String(currentOrderName || '').trim()) {
@@ -10301,7 +10336,7 @@
       }, true);
       document.addEventListener('input', function (event) {
         if (event.target &&
-            event.target.id === 'synergyCustomerNameInput') {
+            event.target.id === 'currentOrderNameInput') {
           scheduleSync();
         }
       });
@@ -10815,7 +10850,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v244';
+      window.__synergyBuild = 'synergy-sw-v243';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -12369,23 +12404,18 @@
 
 
 
-/* === cart drawer (v244, owner approved preview 2026-12-21) ===
-   Owner: «ال يو اي تبع سلة كتير بشع» then approved the new
-   preview («يعني هي احلا») with two decisions: cart total
-   stays in USD («بالون سلة ضل بالدولار») and the name is
-   asked in its own window on the send tap («ينزل يسال عن
-   اسمو بنافذة لحال متل زر الحفظ») — so there is NO name
-   field inside the cart; the template name box node is
-   removed at root below (rep save/phone/edit-indicator are
-   moved out first, save prompts for a name separately).
-   White bottom sheet, «سلة الطلب» + items badge + subtitle,
-   one card per item (real thumb, name, pack/unit price,
-   USD line total, −/qty/+ pill with the number visible),
-   green USD total box, big green «إرسال الطلبية واتساب»,
-   outlined «متابعة التسوق», quiet red «تصفير السلة».
-   «إرسال نص» stays removed (2026-12-17); «معاينة الفاتورة»
-   and «حفظ بالسجل» rep-only. Names/prices/hidden items
-   untouched. */
+/* === cart drawer tidy (2026-12-17, owner approved preview) ===
+   Presentation only: «سلة الطلب» header (items/pieces counts
+   line cancelled per owner 2026-12-17), small close
+   button, full-width name field, clear total bar, one green
+   primary «إرسال الطلب واتساب» big green sticky button with
+   WhatsApp icon (same HD invoice action, owner 2026-12-17),
+   quiet «متابعة التسوق»/«تصفير السلة», and the «إرسال نص» and
+   «معاينة الفاتورة» buttons removed per owner (2026-12-17).
+   Area selection is cancelled entirely (no picker in any
+   mode); «حفظ بالسجل» stays rep-only (hidden
+   in customer mode), small and inside the frame. Names/prices/
+   hidden items untouched. Reversible: delete this block. */
 (function () {
   'use strict';
   try {
@@ -12397,44 +12427,29 @@
       var st = document.createElement('style');
       st.id = 'synergyCartTidyStyles';
       st.textContent = [
-        '#quickCartDrawer .bottom-sheet-box{max-height:92dvh !important;border-radius:28px 28px 0 0 !important;background:var(--bg-body) !important}',
-        '#quickCartDrawer .bottom-sheet-drag-handle{width:44px !important;height:5px !important;border-radius:99px !important;background:var(--border-color) !important;margin:10px auto 2px !important;flex:0 0 auto !important}',
-        '#quickCartDrawer .bottom-sheet-header{padding:10px 18px 8px !important;border-bottom:none !important;align-items:flex-start !important;gap:10px !important}',
-        '#quickCartDrawer .synergy-cart-title{font-size:1.45rem !important;font-weight:900 !important;line-height:1.25 !important;white-space:nowrap;display:inline-block !important;vertical-align:middle}',
-        '#quickCartDrawer .synergy-cart-badge{display:inline-block !important;vertical-align:middle;margin-inline-start:8px;padding:3px 11px;border-radius:99px;background:var(--success-light,rgba(22,185,129,.14)) !important;color:var(--success) !important;font-size:.8rem !important;font-weight:900 !important;white-space:nowrap}',
-        '#quickCartDrawer .synergy-cart-subtitle{font-size:.86rem !important;font-weight:700 !important;color:var(--text-secondary) !important;margin-top:3px;line-height:1.5}',
+        '#quickCartDrawer .bottom-sheet-footer{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px)) !important}',
+        '#bulkReorderBar{top:auto !important;bottom:calc(84px + env(safe-area-inset-bottom,0px)) !important;left:calc(10px + var(--synergy-safe-left,env(safe-area-inset-left,0px))) !important;right:calc(10px + var(--synergy-safe-right,env(safe-area-inset-right,0px))) !important}',
+        '#quickCartDrawer .synergy-cart-title{font-size:1.3rem !important;font-weight:900 !important;line-height:1.3 !important;white-space:nowrap}',
         '#quickCartDrawer .synergy-cart-counts{display:none !important}',
-        '#quickCartDrawer .synergy-cart-close{width:40px !important;height:40px !important;min-width:40px !important;padding:0 !important;border-radius:50% !important;background:var(--bg-card) !important;border:1px solid var(--border-color) !important;box-shadow:none !important;font-size:1rem !important;color:var(--text-primary) !important}',
-        '#quickCartDrawer .bottom-sheet-content{padding:8px 16px 12px !important;gap:10px !important;min-height:0 !important}',
-        '#quickCartDrawer .drawer-item-row{background:var(--bg-card) !important;border:1px solid var(--border-color) !important;border-radius:18px !important;padding:12px !important;box-shadow:none !important;align-items:stretch !important;gap:10px !important}',
-        '#quickCartDrawer .drawer-item-info{display:flex !important;gap:10px !important;flex:1 1 auto !important;min-width:0 !important;align-items:flex-start !important}',
-        '#quickCartDrawer .drawer-item-thumb{width:58px !important;height:58px !important;flex:0 0 58px !important;border-radius:14px !important;border:1px solid var(--border-color) !important;object-fit:cover !important;background:#fff !important;padding:2px !important}',
-        '#quickCartDrawer .drawer-item-details{min-width:0 !important;flex:1 1 auto !important}',
-        '#quickCartDrawer .drawer-item-title{font-size:.98rem !important;font-weight:900 !important;line-height:1.4 !important;white-space:normal !important;overflow:visible !important;text-overflow:clip !important}',
-        '#quickCartDrawer .drawer-item-sub{font-size:.8rem !important;line-height:1.6 !important;color:var(--text-secondary) !important}',
-        '#quickCartDrawer .drawer-item-sub .usd-inline{font-size:.95rem !important;color:var(--success) !important;font-weight:900 !important;direction:ltr;unicode-bidi:embed}',
-        '#quickCartDrawer .drawer-item-controls{display:flex !important;flex-direction:column !important;justify-content:space-between !important;align-items:flex-end !important;gap:8px !important;flex:0 0 auto !important}',
-        '#quickCartDrawer .btn-unit-mode{padding:4px 9px !important;border-radius:99px !important;font-size:.72rem !important}',
-        '#quickCartDrawer .drawer-item-controls .btn-stepper{width:36px !important;height:36px !important;min-width:36px !important;border-radius:50% !important;background:var(--bg-card) !important;border:1.5px solid var(--border-color) !important;color:var(--success) !important;font-size:1.15rem !important;box-shadow:none !important}',
-        '#quickCartDrawer .drawer-item-controls span{min-width:38px !important;text-align:center !important;font-size:1rem !important;font-weight:900 !important}',
-        '#quickCartDrawer .bottom-sheet-footer{display:flex !important;flex-direction:column !important;gap:10px !important;padding:10px 16px calc(14px + env(safe-area-inset-bottom,0px)) !important;border-top:none !important;background:transparent !important}',
-        '#quickCartDrawer .synergy-cart-total{display:flex !important;justify-content:space-between !important;align-items:center !important;gap:10px !important;border:1px solid rgba(22,185,129,.4) !important;background:rgba(22,185,129,.12) !important;border-radius:18px !important;padding:15px 16px !important;margin:0 !important;box-shadow:none !important;font-size:1rem !important;font-weight:900 !important}',
-        '#quickCartDrawer #drawerTotalUSD{font-size:1.5rem !important;font-weight:900 !important;color:var(--success) !important;direction:ltr;unicode-bidi:embed}',
-        '#quickCartDrawer #drawerTotalSYP{display:none !important}',
-        '#quickCartDrawer .synergy-cart-save{width:100% !important;min-height:44px !important;padding:8px 12px !important;border-radius:14px !important;background:var(--bg-card) !important;border:1px solid var(--border-color) !important;box-shadow:none !important;font-size:.88rem !important;font-weight:800 !important;color:var(--text-primary) !important;order:4}',
+        '#quickCartDrawer .synergy-cart-close{width:38px !important;height:38px !important;min-width:38px !important;padding:0 !important;border-radius:12px !important;background:rgba(148,163,184,0.14) !important;border:1px solid rgba(148,163,184,0.25) !important;box-shadow:none !important;font-size:1rem !important}',
+        '#quickCartDrawer [class*="drawer-item"]{border-bottom:1px solid rgba(148,163,184,0.16) !important;box-shadow:none !important}',
+        '#quickCartDrawer .order-name-box{border:1px solid rgba(148,163,184,0.25) !important;background:rgba(148,163,184,0.06) !important;border-radius:16px !important;padding:14px !important;box-shadow:none !important}',
+        '#quickCartDrawer .synergy-cart-name-row{display:flex !important;flex-wrap:wrap !important;gap:8px !important}',
+        '#quickCartDrawer #currentOrderNameInput{flex:1 1 100% !important;width:100% !important;min-height:48px !important;border-radius:12px !important;box-sizing:border-box !important}',
+        '#quickCartDrawer .synergy-cart-save{width:100% !important;min-height:40px !important;padding:8px 12px !important;border-radius:12px !important;background:rgba(148,163,184,0.14) !important;border:1px solid rgba(148,163,184,0.30) !important;box-shadow:none !important;font-size:0.85rem !important;font-weight:800 !important}',
         'body.customer-mode #quickCartDrawer .synergy-cart-save{display:none !important}',
         '#quickCartDrawer .synergy-order-area-wrap{display:none !important}',
-        '#quickCartDrawer .synergy-cart-primary{display:flex !important;align-items:center !important;justify-content:center !important;gap:10px !important;width:100% !important;min-height:58px !important;padding:14px 18px !important;border-radius:16px !important;background:#16a34a !important;background-image:none !important;color:#fff !important;border:none !important;box-shadow:0 8px 24px rgba(22,163,74,.35) !important;font-size:1.12rem !important;font-weight:900 !important;cursor:pointer !important}',
+        '#quickCartDrawer .synergy-cart-total{border:1px solid rgba(22,185,129,0.45) !important;background:rgba(22,185,129,0.10) !important;border-radius:16px !important;padding:14px !important;box-shadow:none !important}',
+        '#quickCartDrawer .synergy-cart-primary{display:flex !important;align-items:center !important;justify-content:center !important;gap:10px !important;width:100% !important;min-height:56px !important;padding:14px 18px !important;border-radius:16px !important;background:#16b981 !important;background-image:none !important;color:#04150e !important;border:none !important;box-shadow:0 8px 24px rgba(22,185,129,0.40) !important;font-size:1.15rem !important;font-weight:900 !important;position:sticky !important;bottom:12px !important;z-index:6 !important;cursor:pointer !important}',
         '#quickCartDrawer .synergy-cart-primary svg{width:26px !important;height:26px !important;flex:0 0 auto !important}',
-        '#quickCartDrawer .synergy-cart-secondary{display:block !important;flex:1 1 auto !important;order:1;min-height:50px !important;border-radius:14px !important;background:var(--bg-card) !important;background-image:none !important;border:1.5px solid var(--border-color) !important;box-shadow:none !important;font-weight:900 !important;color:var(--text-primary) !important}',
-        '#quickCartDrawer .synergy-cart-quiet{background:transparent !important;background-image:none !important;border:none !important;box-shadow:none !important;font-weight:900 !important;min-height:50px !important;padding:10px 8px !important}',
-        '#quickCartDrawer .synergy-cart-clear{color:#dc2626 !important;flex:0 1 auto !important;order:2}',
-        'body.dark-theme #quickCartDrawer .synergy-cart-clear{color:#fca5a5 !important}',
+        '#quickCartDrawer .synergy-cart-primary-wrap{position:sticky !important;bottom:0 !important;z-index:6 !important;padding-bottom:12px !important}',
+        '#quickCartDrawer .synergy-cart-secondary{display:block !important;width:100% !important;min-height:50px !important;border-radius:14px !important;background:rgba(148,163,184,0.14) !important;background-image:none !important;border:1px solid rgba(148,163,184,0.30) !important;box-shadow:none !important;font-weight:800 !important}',
+        '#quickCartDrawer .synergy-cart-quiet{background:transparent !important;background-image:none !important;border:none !important;box-shadow:none !important;font-weight:800 !important;min-height:44px !important;padding:10px 6px !important}',
+        '#quickCartDrawer .synergy-cart-clear{color:#ff8a8a !important}',
         '#quickCartDrawer .synergy-cart-removed{display:none !important}',
-        '#bulkReorderBar{top:auto !important;bottom:calc(84px + env(safe-area-inset-bottom,0px)) !important;left:calc(10px + var(--synergy-safe-left,env(safe-area-inset-left,0px))) !important;right:calc(10px + var(--synergy-safe-right,env(safe-area-inset-right,0px))) !important}',
-        /* Owner 2026-12-17 + v244 2026-12-21: cart total and
-           lines stay USD («بالون سلة ضل بالدولار»); catalog
-           cards stay SYP. Scoped to drawer, cart bar, invoice. */
+        /* Owner 2026-12-17: cart + invoice USD only; catalog
+           cards stay SYP. Scoped to drawer, cart bar and
+           invoice DOM only — never catalog cards. */
         '#quickCartDrawer .cart-syp-total,#quickCartDrawer .price-syp-val,#quickCartDrawer .box-syp-val{display:none !important}',
         '#mainCartFloatingBar .cart-syp-total{display:none !important}',
         '.inv-table .price-syp-val,.inv-table .box-syp-val,.inv-totals-box .price-syp-val,.inv-totals-box .box-syp-val{display:none !important}'
@@ -12536,47 +12551,6 @@
         if (title) {
           title.classList.add('synergy-cart-title');
           setText(title, 'سلة الطلب');
-          /* v244 approved preview: items badge beside the
-             title + review subtitle; template ✅ icon removed. */
-          var header = drawer.querySelector('.bottom-sheet-header');
-          if (header) {
-            var icon = header.querySelector('span');
-            if (icon && cleanText(icon) === '' &&
-                icon.textContent.indexOf('✅') !== -1) icon.remove();
-          }
-          var badge = drawer.querySelector('.synergy-cart-badge');
-          if (!badge) {
-            badge = document.createElement('span');
-            badge.className = 'synergy-cart-badge';
-            title.parentNode.insertBefore(badge, title.nextSibling);
-          }
-          var nItems = drawer.querySelectorAll('.drawer-item-row').length;
-          setText(badge, nItems === 0 ? 'فارغة'
-            : nItems + ' ' + (nItems === 1 ? 'مادة' : 'مواد'));
-          if (!drawer.querySelector('.synergy-cart-subtitle')) {
-            var sub = document.createElement('div');
-            sub.className = 'synergy-cart-subtitle';
-            sub.textContent = 'راجع طلبك، واكتب الاسم قبل الإرسال';
-            title.parentNode.appendChild(sub);
-          }
-        }
-        /* v244 owner: no name field inside the cart — remove
-           the template name box node at root (not hidden).
-           Rep save button, phone fields and the edit indicator
-           move out first; rep save then prompts for the name
-           in its own window, customer send asks «شو اسمك؟». */
-        var nameBox = drawer.querySelector('.order-name-box');
-        if (nameBox) {
-          var footer0 = drawer.querySelector('.bottom-sheet-footer');
-          var saveBtn0 = nameBox.querySelector('#btnSaveOrderLog');
-          if (saveBtn0 && footer0) footer0.appendChild(saveBtn0);
-          var phoneWrap0 = nameBox.querySelector('.synergy-rep-save-fields');
-          if (phoneWrap0 && footer0) footer0.appendChild(phoneWrap0);
-          var indicator0 = nameBox.querySelector('#activeOrderEditIndicator');
-          if (indicator0 && title && title.parentNode) {
-            title.parentNode.appendChild(indicator0);
-          }
-          nameBox.remove();
         }
         /* Owner 2026-12-17: items/pieces counter cancelled.
            Remove the counts line under the title (and the same
@@ -12588,6 +12562,19 @@
         removeCounts(drawer);
         removeCounts(document.getElementById('mainCartFloatingBar'));
 
+        var nameLabel = smallestWith(drawer, 'اسم الطلب') ||
+          smallestWith(drawer, 'اسم الزبون أو المحل');
+        if (nameLabel) setText(nameLabel, 'اسم الزبون أو المحل');
+
+        var nameInp = document.getElementById('currentOrderNameInput');
+        if (nameInp) {
+          if (nameInp.placeholder !== 'اكتب الاسم…') {
+            nameInp.placeholder = 'اكتب الاسم…';
+          }
+          if (nameInp.parentElement) {
+            nameInp.parentElement.classList.add('synergy-cart-name-row');
+          }
+        }
 
         var total = smallestWith(drawer, 'مجموع الكمية المختارة') ||
           drawer.querySelector('.synergy-cart-total');
@@ -12649,8 +12636,8 @@
                  big green sticky full-width button, bold label
                  «إرسال الطلب واتساب» + WhatsApp icon. */
               btn.classList.add('synergy-cart-primary');
-              btn.setAttribute('aria-label', 'إرسال الطلبية واتساب');
-              if (t.indexOf('إرسال الطلبية') === -1 ||
+              btn.setAttribute('aria-label', 'إرسال الطلب واتساب');
+              if (t.indexOf('إرسال الطلب') === -1 ||
                   !btn.querySelector('svg')) {
                 btn.innerHTML =
                   '<svg viewBox="0 0 24 24" aria-hidden="true" ' +
@@ -12673,17 +12660,21 @@
                   '26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 ' +
                   '1.47-.6 1.68-1.18.21-.58.21-1.07.14-1.18-.06-.1-' +
                   '.22-.16-.47-.28z"/></svg>' +
-                  '<span>إرسال الطلبية واتساب</span>';
+                  '<span>إرسال الطلب واتساب</span>';
               }
               if (btn.parentElement) {
-                btn.parentElement.style.margin = '0';
+                btn.parentElement.style.gridColumn = '1 / -1';
+                btn.parentElement.classList.add(
+                  'synergy-cart-primary-wrap');
               }
             } else if (t.indexOf('حفظ بالسجل') !== -1) {
               btn.classList.add('synergy-cart-save');
               setText(btn, 'حفظ بالسجل');
+              if (btn.parentElement) {
+                btn.parentElement.classList.add('synergy-cart-name-row');
+              }
             } else if (t === 'متابعة' || t.indexOf('متابعة التسوق') !== -1) {
-              btn.classList.add('synergy-cart-secondary');
-              btn.classList.remove('synergy-cart-quiet');
+              btn.classList.add('synergy-cart-quiet');
               setText(btn, 'متابعة التسوق');
             } else if (t.indexOf('تصفير') !== -1) {
               btn.classList.add('synergy-cart-quiet', 'synergy-cart-clear');
@@ -13250,16 +13241,19 @@
         return stale.length;
       }
       if(!drawer)return 0;var writes=0;
-      /* v244: cart has no name field in any mode; rep phone
-         lives in the footer, rep save prompts for the name. */
-      var host=drawer.querySelector('.bottom-sheet-footer')||drawer;
-      var wrap=drawer.querySelector('.synergy-rep-save-fields');
+      var name=drawer.querySelector('#currentOrderNameInput');
+      var host=drawer.querySelector('.order-name-box')||
+        (name&&name.parentNode)||drawer;
+      var wrap=drawer.querySelector(':scope .synergy-rep-save-fields')||
+        host.querySelector('.synergy-rep-save-fields');
       if(!wrap){
         wrap=document.createElement('div');
         wrap.className='synergy-rep-save-fields';
-        wrap.style.cssText='direction:rtl;margin:0;order:5';
+        wrap.style.cssText='direction:rtl;margin:8px 0';
         wrap.innerHTML=
-          '<label style="display:block;font-weight:800;margin:0 0 4px">رقم الهاتف (اختياري)</label>'+
+          (name?'':'<label style="display:block;font-weight:800;margin:8px 0 4px">اسم الزبون أو المحل</label>'+
+            '<input id="synergyRepNameInput" type="text" autocomplete="name" placeholder="اكتب الاسم…" style="width:100%;min-height:48px;border-radius:12px;box-sizing:border-box;padding:8px 12px;font:inherit">')+
+          '<label style="display:block;font-weight:800;margin:8px 0 4px">رقم الهاتف (اختياري)</label>'+
           '<input id="synergyRepPhoneInput" type="tel" inputmode="tel" autocomplete="tel" placeholder="09xxxxxxxx" style="width:100%;min-height:48px;border-radius:12px;box-sizing:border-box;padding:8px 12px;font:inherit">';
         host.appendChild(wrap);writes++;
         var phone=wrap.querySelector('#synergyRepPhoneInput');
@@ -13270,8 +13264,17 @@
           if(shell&&shell!==phone&&shell.value!==v)shell.value=v;
           try{sessionStorage.setItem('synergyInvoicePhone',v);}catch(_){}};
         phone.addEventListener('input',syncPhone);syncPhone();
+        var repName=wrap.querySelector('#synergyRepNameInput');
+        if(repName){
+          var syncName=function(){var v=repName.value.trim();
+            try{window.currentOrderName=v;}catch(_){}
+            var inv=document.getElementById('invCustomerNameInput');
+            if(inv&&inv.value!==v)inv.value=v;};
+          repName.addEventListener('input',syncName);
+        }
       }
       writes+=show(wrap);
+      if(name)writes+=show(name);
       var p2=wrap.querySelector('#synergyRepPhoneInput');
       if(p2)writes+=show(p2);
       /* show phone in log cards, once per card */
@@ -13680,15 +13683,17 @@
          asks «شو اسمك؟» first (saved name prefilled to confirm
          or change); empty/cancel sends and saves nothing and
          the cart stays. One name source: the confirmed name is
-         written to synergy_current_order_meta_v1 (the v192 single
-         source; v244 removed the drawer name field), used in
-         the WhatsApp text and
+         written to the drawer field + synergy_current_order_meta_v1
+         (the v192 single source), used in the WhatsApp text and
          passed to the order record, so all three match exactly. */
       var NAME_META_KEY = 'synergy_current_order_meta_v1';
       function cleanName(v) {
         return String(v || '').replace(/\s+/g, ' ').trim().slice(0, 120);
       }
       function savedName() {
+        var inp = document.getElementById('currentOrderNameInput');
+        var v = cleanName(inp ? inp.value : '');
+        if (v) return v;
         try {
           var meta = JSON.parse(localStorage.getItem(NAME_META_KEY) || 'null');
           if (meta && typeof meta.name === 'string') return cleanName(meta.name);
@@ -13701,14 +13706,11 @@
         return '';
       }
       function rememberName(name) {
-        /* v244: no drawer name field; the template meta writer
-           is the single source (name + editingId). */
-        try {
-          if (typeof onCurrentOrderNameChanged === 'function') {
-            onCurrentOrderNameChanged(name);
-            return;
-          }
-        } catch (_) {}
+        var inp = document.getElementById('currentOrderNameInput');
+        if (inp && inp.value !== name) {
+          inp.value = name;
+          try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch (_) {}
+        }
         try { window.currentOrderName = name; } catch (_) {}
         try {
           var meta = {};
@@ -13727,12 +13729,10 @@
         var st = document.createElement('style');
         st.id = 'synergyCustomerNameStyles';
         st.textContent =
-          '#synergyCustomerNameModal{position:fixed;inset:0;z-index:1300;display:none;align-items:flex-end;justify-content:center;overflow-y:auto;overscroll-behavior:contain;background:rgba(2,6,23,.62);padding:calc(12px + env(safe-area-inset-top,0px)) calc(12px + var(--synergy-safe-right,env(safe-area-inset-right,0px))) calc(12px + env(safe-area-inset-bottom,0px)) calc(12px + var(--synergy-safe-left,env(safe-area-inset-left,0px)));box-sizing:border-box}' +
+          '#synergyCustomerNameModal{position:fixed;inset:0;z-index:1300;display:none;align-items:center;justify-content:center;overflow-y:auto;overscroll-behavior:contain;background:rgba(2,6,23,.62);padding:calc(12px + env(safe-area-inset-top,0px)) calc(12px + var(--synergy-safe-right,env(safe-area-inset-right,0px))) calc(12px + env(safe-area-inset-bottom,0px)) calc(12px + var(--synergy-safe-left,env(safe-area-inset-left,0px)));box-sizing:border-box}' +
           '#synergyCustomerNameModal.active{display:flex}' +
-          '#synergyCustomerNameBox{width:min(440px,100%);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;background:var(--bg-card,#fff);color:var(--text-primary,#0f172a);border:1px solid var(--border-color,#e2e8f0);border-radius:24px;padding:22px 20px calc(18px + env(safe-area-inset-bottom,0px));direction:rtl;box-shadow:0 18px 50px rgba(0,0,0,.45);animation:synergyNameUp .22s ease-out}' +
-          '@keyframes synergyNameUp{from{transform:translateY(26px);opacity:.4}to{transform:none;opacity:1}}' +
-          '@media (min-width:641px){#synergyCustomerNameModal{align-items:center}}' +
-          '#synergyCustomerNameTitle{font-size:1.35rem;font-weight:900;margin:0 0 6px}' +
+          '#synergyCustomerNameBox{width:min(400px,100%);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;background:var(--bg-card,#fff);color:var(--text-primary,#0f172a);border:1px solid var(--border-color,#e2e8f0);border-radius:18px;padding:20px;direction:rtl;box-shadow:0 18px 50px rgba(0,0,0,.45)}' +
+          '#synergyCustomerNameTitle{font-size:1.15rem;font-weight:900;margin:0 0 6px}' +
           '#synergyCustomerNameHint{font-size:.9rem;font-weight:700;line-height:1.6;color:var(--text-secondary,#475569);margin:0 0 14px}' +
           '#synergyCustomerNameInput{width:100%;min-height:52px;box-sizing:border-box;border-radius:12px;border:1.5px solid var(--border-color,#cbd5e1);background:var(--bg-body,#f8fafc);color:var(--text-primary,#0f172a);padding:10px 12px;font:inherit;font-size:16px;font-weight:800}' +
           '#synergyCustomerNameError{display:none;margin-top:8px;font-size:.85rem;font-weight:900;color:#dc2626}' +
@@ -13740,8 +13740,7 @@
           '#synergyCustomerNameBtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}' +
           '#synergyCustomerNameBtns button{flex:1 1 130px;min-height:48px;border-radius:12px;font:inherit;font-weight:900;cursor:pointer;padding:10px 12px}' +
           '#synergyCustomerNameCancel{border:1.5px solid var(--border-color,#cbd5e1);background:transparent;color:var(--text-primary,#0f172a)}' +
-          '#synergyCustomerNameConfirm{border:1.5px solid #16a34a;background:#16a34a;color:#fff}' +
-          '@media (prefers-reduced-motion:reduce){#synergyCustomerNameBox{animation:none}}';
+          '#synergyCustomerNameConfirm{border:1.5px solid #16a34a;background:#16a34a;color:#fff}';
         document.head.appendChild(st);
         nameModal = document.createElement('div');
         nameModal.id = 'synergyCustomerNameModal';
@@ -13891,13 +13890,6 @@
             window.__synergyCaptureOrder(orderTitle);
           }
         } catch (_) {}
-        /* v244 owner: send goes straight out, cart is not
-           opened/reopened; if it was already open, close it. */
-        try {
-          if (typeof closeQuickCartDrawer === 'function') {
-            closeQuickCartDrawer();
-          }
-        } catch (_) {}
         window.open(url, '_blank', 'noopener,noreferrer');
         if (typeof showToast === 'function') {
           showToast('💬 جاري فتح واتساب لإرسال الطلبية إلى 0937281077');
@@ -13918,11 +13910,6 @@
               try {
                 if (typeof window.__synergyCaptureOrder === 'function') {
                   window.__synergyCaptureOrder(name);
-                }
-              } catch (_) {}
-              try {
-                if (typeof closeQuickCartDrawer === 'function') {
-                  closeQuickCartDrawer();
                 }
               } catch (_) {}
               window.sendOrderDirectlyToWhatsApp();
@@ -13948,12 +13935,29 @@
       }
       return true;
     }
-    /* v244 owner 2026-12-21: «وبعدا بتنبعت بدون ماتفتح
-       السلة». The send button opens the name window directly
-       and the order then goes out without opening/reopening
-       the cart; tapping the cart bar itself still opens the
-       cart for review (template onclick, untouched). The
-       v243 capsule-tap intercept is deleted at root. */
+    /* v88 owner: tapping the cart sends WhatsApp directly,
+       no drawer, when items exist. v243: it asks the name
+       in the send modal instead of opening the drawer. */
+    document.addEventListener('click', function (ev) {
+      try {
+        if (!customerMode()) return;
+        var t = ev.target;
+        var col = t && t.closest ? t.closest(
+          '#mainCartFloatingBar .cart-summary-col') : null;
+        if (!col) return;
+        var items = (typeof currentProducts !== 'undefined')
+          ? currentProducts.filter(function (p) {
+              return p.orderedQty > 0 && !p.isHidden;
+            }) : [];
+        if (!items.length) return;
+        /* v243: the send tap asks the name in its modal
+           (saved name prefilled); no drawer detour. */
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
+        if (window.__synergySendTidyText) window.__synergySendTidyText();
+      } catch (_) {}
+    }, true);
     var tries = 0;
     var boot = function () {
       if (!install() && ++tries < 40) setTimeout(boot, 500);

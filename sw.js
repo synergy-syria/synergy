@@ -1,4 +1,4 @@
-/* Synergy catalog service worker: the site itself opens offline
+/* Synergy catalog service worker (v243 republish after Pages deploy failure): the site itself opens offline
    after one online visit, and syncs when the net returns (catalog
    freshness + order/rep-edit queues live in supabase-sync.js).
    Deployed to the site root via admin-panel-package.zip, which the
@@ -29,7 +29,7 @@
    The image cache name is FIXED (not derived from VERSION) so
    downloaded product images survive every shell update and are
    never re-downloaded (owner: «مابدي اضل تحمل الصور من جديد»). */
-const VERSION = 'synergy-sw-v244';
+const VERSION = 'synergy-sw-v243';
 const SHELL_CACHE = VERSION + '-shell';
 const IMAGE_CACHE = 'synergy-sw-v1-images';
 const SHELL_URLS = [
