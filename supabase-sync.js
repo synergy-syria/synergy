@@ -13167,7 +13167,7 @@
       '.synergy-syp-badge{position:absolute;top:8px;inset-inline-end:8px;z-index:5;background:rgba(15,23,42,.88);color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border:1px solid rgba(255,255,255,.85);border-radius:999px;box-shadow:0 0 8px rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.3);pointer-events:none}@media (min-width:600px){.synergy-syp-badge{top:10px;inset-inline-end:10px;font-size:15px;line-height:1.25;padding:5px 12px;white-space:nowrap;max-width:calc(100% - 20px)}}' +
       '.card-hero-image-stage{transition:none !important;overflow:hidden;height:258px !important;max-height:258px !important;min-height:258px !important;aspect-ratio:auto !important}' +
       '.product-hero-img{transition:none !important;animation:none !important;width:100% !important;height:100% !important;object-fit:contain !important}' +
-      /* v254 owner chose preview shape 4 «بطاقتان براديو»
+      /* v255 owner chose preview shape 4 «بطاقتان براديو»
          after rejecting segmented-strip colours twice: two
          radio cards, selection read from the filled radio +
          green frame, never colour alone. Segmented strip

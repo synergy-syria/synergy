@@ -98,7 +98,7 @@
       _g + '.flavor-selector-box{order:1 !important;margin:8px 14px 0 !important}' +
       _g + '.product-card-body>div:last-child{order:2 !important;padding:8px 14px 14px !important}' +
       _g + '.product-card .box-syp-val,' + _g + '.product-card .price-col-unit .price-syp-val{display:none !important}' +
-      /* v254 owner chose preview shape 4 «بطاقتان براديو»
+      /* v255 owner chose preview shape 4 «بطاقتان براديو»
          after rejecting segmented-strip colours twice: two
          radio cards, selection read from the filled radio +
          green frame, never colour alone. Segmented strip
