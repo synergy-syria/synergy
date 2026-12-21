@@ -9993,7 +9993,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v275';
+      window.__synergyBuild = 'synergy-sw-v276';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -11582,7 +11582,11 @@
         '#quickCartDrawer .synergy-cart-badge{display:inline-block !important;vertical-align:middle;margin-inline-start:8px;padding:3px 11px;border-radius:99px;background:var(--success-light,rgba(22,185,129,.14)) !important;color:var(--success) !important;font-size:.8rem !important;font-weight:900 !important;white-space:nowrap}',
         '#quickCartDrawer .synergy-cart-subtitle{font-size:.86rem !important;font-weight:700 !important;color:var(--text-secondary) !important;margin-top:3px;line-height:1.5}',
         '#quickCartDrawer .synergy-cart-counts{display:none !important}',
-        '#quickCartDrawer .synergy-cart-close{width:40px !important;height:40px !important;min-width:40px !important;padding:0 !important;border-radius:50% !important;background:var(--bg-card) !important;border:1px solid var(--border-color) !important;box-shadow:none !important;font-size:1rem !important;color:var(--text-primary) !important}',
+        '#quickCartDrawer .synergy-cart-close{display:inline-flex !important;align-items:center !important;justify-content:center !important;line-height:1 !important;width:40px !important;height:40px !important;min-width:40px !important;padding:0 !important;border-radius:50% !important;background:var(--bg-card) !important;border:1px solid var(--border-color) !important;box-shadow:none !important;font-size:1rem !important;color:var(--text-primary) !important}',
+        /* v276: modal ✕ buttons share .btn-action-base (inline-flex,
+           no centering), so in RTL the glyph sat on the start edge
+           and clipped; center it at the one shared layer. */
+        '.modal-top .btn-action-base{justify-content:center !important;line-height:1 !important}',
         '#quickCartDrawer .bottom-sheet-content{padding:8px 16px 12px !important;gap:10px !important;min-height:0 !important}',
         '#quickCartDrawer .drawer-item-row{background:var(--bg-card) !important;border:1px solid var(--border-color) !important;border-radius:18px !important;padding:12px !important;box-shadow:none !important;align-items:stretch !important;gap:10px !important}',
         '#quickCartDrawer .drawer-item-info{display:flex !important;gap:10px !important;flex:1 1 auto !important;min-width:0 !important;align-items:flex-start !important}',
