@@ -9991,7 +9991,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v261';
+      window.__synergyBuild = 'synergy-sw-v262';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -11584,7 +11584,7 @@
         '#quickCartDrawer .bottom-sheet-content{padding:8px 16px 12px !important;gap:10px !important;min-height:0 !important}',
         '#quickCartDrawer .drawer-item-row{background:var(--bg-card) !important;border:1px solid var(--border-color) !important;border-radius:18px !important;padding:12px !important;box-shadow:none !important;align-items:stretch !important;gap:10px !important}',
         '#quickCartDrawer .drawer-item-info{display:flex !important;gap:10px !important;flex:1 1 auto !important;min-width:0 !important;align-items:flex-start !important}',
-        '#quickCartDrawer .drawer-item-thumb{width:58px !important;height:58px !important;flex:0 0 58px !important;border-radius:14px !important;border:1px solid var(--border-color) !important;object-fit:cover !important;background:#fff !important;padding:2px !important}',
+        '#quickCartDrawer .drawer-item-thumb{width:58px !important;height:58px !important;flex:0 0 58px !important;border-radius:14px !important;border:1px solid var(--border-color) !important;object-fit:contain !important;background:#fff !important;padding:2px !important}',
         '#quickCartDrawer .drawer-item-details{min-width:0 !important;flex:1 1 auto !important}',
         '#quickCartDrawer .drawer-item-title{font-size:.98rem !important;font-weight:900 !important;line-height:1.4 !important;white-space:normal !important;overflow:visible !important;text-overflow:clip !important}',
         '#quickCartDrawer .drawer-item-sub{font-size:.8rem !important;line-height:1.6 !important;color:var(--text-secondary) !important}',
