@@ -4547,7 +4547,41 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
             const activeQty = getActiveFlavorQty(p);
             const hasActiveOrder = activeQty > 0;
             const displayImage = getProductDisplayImage(p);
-            const cardSubtitle = [p.brand || p.category || currentBrand || '', hasFlavors ? (p.selectedFlavor || p.flavors[0] || '') : ''].map(v => String(v).trim()).filter(Boolean).join(' • ');
+            /* v269 owner 2026-12-21: «الغي اسم الشركات من اسماء
+               المواد». Display only: strip the company from the card
+               title (Arabic alias prefix and/or «شركة /» prefix) and
+               from the small line (flavour only now). Product data,
+               cart and WhatsApp order names keep the full name so
+               similar items stay distinguishable. */
+            const BRAND_ALIASES = {
+                'ETI': ['ايتي', 'إيتي'], 'Mentos': ['مينتوس'],
+                'Chupa Chups': ['تشوبا تشوبس'],
+                'Kidsmania': ['كيدز مينيا', 'كيدز'],
+                'Erko': ['اركو', 'أركو'], 'Castania': ['كاستانيا'],
+                'London Tea': ['لندن تي'], 'Maretti': ['ماريتي'],
+                'Damel Pectol': ['دامل'], 'سكاكر كوبيكو': ['كوبيكو'],
+                'أغذية حيوانات': ['وانبي', 'طعام حيوانات']
+            };
+            const stripCompanyFromName = (rawName, brand) => {
+                let out = String(rawName || '').trim();
+                const aliases = [brand, p.category].concat(BRAND_ALIASES[brand] || [])
+                    .map(v => String(v || '').trim()).filter(Boolean)
+                    .sort((a, b) => b.length - a.length);
+                for (const alias of aliases) {
+                    if (out.startsWith(alias)) {
+                        const rest = out.slice(alias.length).replace(/^[\s.\/|\-–—:]+/, '').trim();
+                        if (rest) { out = rest; break; }
+                    }
+                }
+                const slash = out.indexOf(' / ');
+                if (slash > 0 && slash <= 28) {
+                    const rest = out.slice(slash + 3).trim();
+                    if (rest) out = rest;
+                }
+                return out || String(rawName || '').trim();
+            };
+            const cardDisplayName = stripCompanyFromName(p.name, currentBrand);
+            const cardSubtitle = hasFlavors ? String(p.selectedFlavor || p.flavors[0] || '').trim() : '';
             const isBoxMode = getProductOrderUnit(p) === 'box';
             const currentQtyForInput = getInputDisplayQty(p);
 
@@ -4557,7 +4591,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
                     <!-- v263: name layout 2 lives in the template DOM itself:
                          big name + small company/flavour line ABOVE the image
                          at every width, no JS/CSS lift needed. -->
-                    <div class="card-name-block"><div class="card-title">${escapeHtml(p.name)}</div>${cardSubtitle ? `<div class="card-subtitle">${escapeHtml(cardSubtitle)}</div>` : ''}</div>
+                    <div class="card-name-block"><div class="card-title">${escapeHtml(cardDisplayName)}</div>${cardSubtitle ? `<div class="card-subtitle">${escapeHtml(cardSubtitle)}</div>` : ''}</div>
                     <!-- مساحة الصورة الكبيرة والواضحة (مكبرة دائماً) -->
                     <div class="card-hero-image-stage">
                         ${p.isHidden ? `<div class="hidden-status-pill">🙈 مخفية عن الزبون</div>` : ''}

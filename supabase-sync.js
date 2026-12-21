@@ -9991,7 +9991,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v268';
+      window.__synergyBuild = 'synergy-sw-v269';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13782,21 +13782,14 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       var t=card.querySelector('.card-name-block');
       if(!t){
         /* Old cached template: plain .card-title under the image,
-           no block/subtitle. Wrap it into the one name block and
-           take the company line from the section divider above. */
+           no block/subtitle. Wrap it into the one name block.
+           v269 owner: company name removed from product names,
+           so no company subtitle is ever created here. */
         var title=card.querySelector('.card-title');
         if(!title)return;
         t=document.createElement('div');t.className='card-name-block';
         card.insertBefore(t,card.firstElementChild);
         t.appendChild(title);
-        var sib=card.previousElementSibling,brand='';
-        while(sib&&!sib.classList.contains('company-section-divider'))
-          sib=sib.previousElementSibling;
-        if(sib){var bn=sib.querySelector('.company-divider-name');
-          if(bn)brand=bn.textContent.trim();}
-        if(brand){var sub=document.createElement('div');
-          sub.className='card-subtitle';sub.textContent=brand;
-          t.appendChild(sub);}
         return;
       }
       if(t.parentNode!==card)card.insertBefore(t,card.firstElementChild);
