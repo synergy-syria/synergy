@@ -62,6 +62,7 @@
   /* Catalog-cache keys only — same list as catalog-loader.js. */
   [
     'synergy_cloud_catalog_cache_v1',
+    'synergy_cloud_catalog_stamp_v1',
     'synergy_custom_products_v10',
     'synergy_custom_products_backup_v1',
     'synergy_products_saved_at_v1',
@@ -82,9 +83,17 @@
   if (window.caches && caches.keys) {
     steps.push(bounded(
       caches.keys().then(function (names) {
-        return Promise.all((names || []).map(function (name) {
-          return bounded(caches.delete(name), 3000);
-        }));
+        return Promise.all((names || [])
+          /* v279: keep downloaded product images, same as
+             the repair button — rescue must not force a
+             full image re-download on a weak connection. */
+          .filter(function (name) {
+            return name !== 'synergy-sw-v1-images' &&
+              !/-images$/.test(name);
+          })
+          .map(function (name) {
+            return bounded(caches.delete(name), 3000);
+          }));
       }), 4000));
   }
   /* Refresh HTTP-cache copies of the shell so a stale

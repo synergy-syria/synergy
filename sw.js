@@ -31,7 +31,7 @@
    The image cache name is FIXED (not derived from VERSION) so
    downloaded product images survive every shell update and are
    never re-downloaded (owner: «مابدي اضل تحمل الصور من جديد»). */
-const VERSION = 'synergy-sw-v278';
+const VERSION = 'synergy-sw-v279';
 const SHELL_CACHE = VERSION + '-shell';
 const IMAGE_CACHE = 'synergy-sw-v1-images';
 const SHELL_URLS = [
@@ -61,14 +61,27 @@ self.addEventListener('install', event => {
     caches.open(SHELL_CACHE)
       .then(cache => Promise.all(SHELL_URLS
         .filter(url => url !== './index.html')
-        .map(url =>
-        fetchWithTimeout(url + (url.includes('?') ? '&' : '?') +
-          /* v237: 45s, not 6s. Install runs in the background
-             while the old worker keeps serving, and the shell
-             is ~440KB gzipped: on a weak connection 6s made
-             install fail repeatedly and stuck the phone on the
-             old version. */
-          'v=' + VERSION, { cache: 'reload' }, 45000)
+        .map(url => {
+          /* v279 root fix (phone stuck pre-v278, companies
+             only + repair box): the index alone is 18MB
+             (12.4MB gzipped, embedded product images), and
+             install was all-or-nothing on it within 45s.
+             On a weak connection install failed silently
+             every open and the broken old shell served
+             forever. The small subresources stay essential
+             (install still fails without them), but the
+             index is now best-effort: activation races it
+             for 15s, the download keeps running in the
+             background and caches when complete, and if it
+             never lands the old shell cache is kept as the
+             offline fallback (activate + fetch fall back
+             across caches) while network-first HTML brings
+             the new index on the next online open. No
+             auto-reload. */
+          const precache = fetchWithTimeout(
+            url + (url.includes('?') ? '&' : '?') +
+            'v=' + VERSION, { cache: 'reload' },
+            url === './' ? 180000 : 45000)
           .then(response => {
             if (!response || !response.ok) {
               throw new Error('precache ' + url);
@@ -86,9 +99,19 @@ self.addEventListener('install', event => {
             return cache.put(url, response);
           })
           .catch(err => {
-            if (ESSENTIAL_SHELL.includes(url)) throw err;
-          })
-      )))
+            if (url !== './' && ESSENTIAL_SHELL.includes(url)) {
+              throw err;
+            }
+          });
+          if (url === './') {
+            return Promise.race([
+              precache,
+              new Promise(resolve => setTimeout(resolve, 15000))
+            ]);
+          }
+          return precache;
+        })
+      ))
       .then(() => self.skipWaiting())
   );
 });
@@ -189,7 +212,11 @@ async function asyncSyncShell(response) {
 
 async function networkFirst(request, event) {
   const cache = await caches.open(SHELL_CACHE);
-  const cachedFirst = await cache.match(request, { ignoreSearch: true });
+  /* v279: if this version activated before its 18MB index
+     finished precaching, the previous shell cache is the
+     offline fallback — look across caches, not only ours. */
+  const cachedFirst = await cache.match(request, { ignoreSearch: true }) ||
+    await caches.match(request, { ignoreSearch: true });
   try {
     /* 'no-cache' revalidates with the server (ETag) on every
        open instead of serving the HTTP cache blindly: an
@@ -206,7 +233,19 @@ async function networkFirst(request, event) {
       .then(async response => {
         if (response && response.ok) {
           const fixed = await asyncSyncShell(response);
-          cache.put(request, fixed.clone()).catch(() => {});
+          cache.put(request, fixed.clone()).then(() => {
+            /* v279: new index landed in our cache, so the
+               previous shell cache kept as fallback can go —
+               versions never accumulate. */
+            if (request.mode === 'navigate' ||
+                new URL(request.url).pathname.endsWith('/index.html') ||
+                new URL(request.url).pathname.endsWith('/')) {
+              return caches.keys().then(names => Promise.all(names
+                .filter(name => name !== SHELL_CACHE &&
+                  /-shell$/.test(name))
+                .map(name => caches.delete(name))));
+            }
+          }).catch(() => {});
           return fixed;
         }
         return response;
@@ -236,10 +275,10 @@ async function networkFirst(request, event) {
     ]);
   } catch (_) {
     const cached = cachedFirst ||
-      await cache.match(request, { ignoreSearch: true });
+      await caches.match(request, { ignoreSearch: true });
     if (cached) return cached;
     if (request.mode === 'navigate') {
-      const shell = await cache.match('./index.html',
+      const shell = await caches.match('./index.html',
         { ignoreSearch: true });
       if (shell) return shell;
     }
@@ -271,7 +310,8 @@ function isShellSubresource(url) {
 }
 async function shellCacheFirst(request, event) {
   const cache = await caches.open(SHELL_CACHE);
-  const cached = await cache.match(request, { ignoreSearch: true });
+  const cached = await cache.match(request, { ignoreSearch: true }) ||
+    await caches.match(request, { ignoreSearch: true });
   if (cached) return cached;
   return networkFirst(request, event);
 }
