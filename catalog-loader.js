@@ -88,7 +88,14 @@
     } catch (e) {}
     var _st = document.createElement('style');
     _st.id = 'synergyCriticalCardCss';
+    /* v273: embed Noto Naskh Arabic (subset, 47KB) — v272
+       named a system Naskh stack only, so devices/browsers
+       without it rendered Arabic title letters invisible.
+       Single @font-face source here; supabase-sync guard
+       only references the family. font-display:swap keeps
+       first paint unblocked; sw.js precaches it offline. */
     _st.textContent =
+      '@font-face{font-family:"Noto Naskh Arabic";src:url("fonts/noto-naskh-arabic-semibold.woff2") format("woff2");font-weight:600;font-style:normal;font-display:swap}' +
       _g + '.product-card{display:flex !important;flex-direction:column !important;justify-content:flex-start !important;gap:0 !important}' +
       _g + '.product-card-body,' + _g + '.product-card-body>div:first-child{display:contents !important}' +
       '.catalog-grid .product-card>.card-name-block{order:-1 !important;position:static !important;display:block !important;flex:0 0 auto !important;width:100% !important;box-sizing:border-box !important;margin:0 !important;padding:8px 8px 6px !important;text-align:center !important;z-index:auto !important;transform:none !important}' +
@@ -166,7 +173,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v272';
+  var BUILD = 'synergy-sw-v273';
   window.__synergyBuild = BUILD;
   /* v246: assert the owner's 14800 before the template reads the
      stored rate (its embedded default is the stale 15900 and a
