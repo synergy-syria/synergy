@@ -4547,17 +4547,12 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
             const activeQty = getActiveFlavorQty(p);
             const hasActiveOrder = activeQty > 0;
             const displayImage = getProductDisplayImage(p);
-            const cardSubtitle = [p.brand || p.category || currentBrand || '', hasFlavors ? (p.selectedFlavor || p.flavors[0] || '') : ''].map(v => String(v).trim()).filter(Boolean).join(' • ');
             const isBoxMode = getProductOrderUnit(p) === 'box';
             const currentQtyForInput = getInputDisplayQty(p);
 
             chunk += `
                 <div class="product-card ${hasActiveOrder ? 'has-order' : ''} ${p.isHidden ? 'is-hidden-card' : ''} ${p._isNew ? 'highlight-new' : ''} ${(reorderMode && selectedReorderIds.includes(String(p.id))) ? 'reorder-selected' : ''}" id="card-p-${p.id}">
                     ${reorderMode ? buildReorderBarHtml(p) : ''}
-                    <!-- v263: name layout 2 lives in the template DOM itself:
-                         big name + small company/flavour line ABOVE the image
-                         at every width, no JS/CSS lift needed. -->
-                    <div class="card-name-block"><div class="card-title">${escapeHtml(p.name)}</div>${cardSubtitle ? `<div class="card-subtitle">${escapeHtml(cardSubtitle)}</div>` : ''}</div>
                     <!-- مساحة الصورة الكبيرة والواضحة (مكبرة دائماً) -->
                     <div class="card-hero-image-stage">
                         ${p.isHidden ? `<div class="hidden-status-pill">🙈 مخفية عن الزبون</div>` : ''}
@@ -4584,6 +4579,11 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
                                 <span class="ph-label" style="font-size:0.8rem; margin-top:4px;">${isCustomerMode ? 'لا توجد صورة مرفقة' : '+ انقر لإضافة صورة للقطعة'}</span>
                             </div>
                         `}
+                        <!-- v265: owner tried merged name shapes 2+4 after
+                             preview: white centred name in a green frame
+                             over a dark gradient at the image bottom. The
+                             template DOM owns it inside the hero stage. -->
+                        <div class="card-name-block"><div class="card-title">${escapeHtml(p.name)}</div></div>
                     </div>
 
                     <div class="product-card-body">
