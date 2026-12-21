@@ -9991,7 +9991,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v266';
+      window.__synergyBuild = 'synergy-sw-v267';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13755,45 +13755,55 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   });
 }catch(_){}})();
 
-/* v265 owner said «جرب» on the merged 2+4 name preview:
-   white centred name in a green frame over a dark gradient
-   at the image bottom. The template DOM emits the one
-   .card-name-block inside the hero stage (single source,
-   every width); this block styles it identically to the
-   catalog-loader critical CSS and guards old cached
-   templates by moving their name block into the stage and
-   deleting the old small line. Panel title value scales it. */
+/* v261 owner chose name layout 2 (اسم كبير وشركة/نكهة صغيرة
+   تحته); v263 root fix: the block was born UNDER the image
+   in the template body and only lifted by this observer +
+   CSS order, so a desktop/shell mismatch showed the plain
+   name under the image with no small line. The template DOM
+   now emits .card-name-block above the hero stage itself
+   (single source, every width); this block only styles it
+   and guards old cached templates. Panel title value scales
+   both lines proportionally. */
 (function(){try{
   if(window.__synergyV196)return;window.__synergyV196=true;
   var st=document.createElement('style');
   st.textContent=
     '.catalog-grid .product-card{display:flex !important;flex-direction:column !important;justify-content:flex-start !important;gap:0 !important}'+
-    '.catalog-grid .product-card .card-hero-image-stage>.card-name-block{position:absolute !important;left:8px !important;right:8px !important;bottom:8px !important;z-index:4 !important;display:block !important;width:auto !important;box-sizing:border-box !important;margin:0 !important;padding:7px 10px !important;text-align:center !important;background:linear-gradient(180deg,rgba(15,23,42,.58),rgba(2,6,23,.9)) !important;border:2px solid #22c55e !important;border-radius:999px !important;box-shadow:0 6px 18px rgba(2,6,23,.35),inset 0 0 0 1px rgba(255,255,255,.18) !important;pointer-events:none !important;transform:none !important}'+
-    '.catalog-grid .product-card .card-hero-image-stage>.card-name-block::before{content:"" !important;position:absolute !important;left:-8px !important;right:-8px !important;bottom:-8px !important;height:calc(100% + 76px) !important;background:linear-gradient(180deg,rgba(2,6,23,0) 0%,rgba(2,6,23,.18) 42%,rgba(2,6,23,.72) 100%) !important;z-index:-1 !important;pointer-events:none !important}'+
-    '.catalog-grid .product-card .card-name-block .card-title{display:block !important;margin:0 !important;padding:0 !important;text-align:center !important;text-wrap:balance;font-size:calc(var(--syn-card-title,12px)*1.28) !important;font-weight:900 !important;line-height:1.3 !important;letter-spacing:0 !important;color:#ffffff !important;text-shadow:0 1px 3px rgba(0,0,0,.55) !important;overflow:visible !important}'+
-    '.catalog-grid .product-card .card-order-badge{top:8px !important;right:8px !important;bottom:auto !important;left:auto !important;z-index:8 !important}'+
-    '.catalog-grid .product-card .btn-thumb-camera{top:40px !important;right:8px !important;bottom:auto !important;left:auto !important;z-index:8 !important}'+
-    '.catalog-grid .product-card .hidden-status-pill{top:72px !important;right:8px !important;z-index:8 !important}'+
-    '.catalog-grid .product-card .thumb-placeholder{box-sizing:border-box !important;padding-bottom:76px !important}'+
+    '.catalog-grid .product-card>.card-name-block{order:-1 !important;position:static !important;display:block !important;flex:0 0 auto !important;width:100% !important;box-sizing:border-box !important;margin:0 !important;padding:8px 8px 6px !important;text-align:center !important;z-index:auto !important;transform:none !important}'+
+    '.catalog-grid .product-card .card-name-block .card-title{display:block !important;margin:0 !important;padding:0 !important;text-align:center !important;text-wrap:balance;font-size:calc(var(--syn-card-title,12px)*1.35) !important;font-weight:900 !important;line-height:1.35 !important;letter-spacing:0 !important;color:#0f172a !important;overflow:visible !important}'+
+    '.catalog-grid .product-card .card-name-block .card-subtitle{display:block !important;margin:2px 0 0 !important;padding:0 !important;text-align:center !important;font-size:calc(var(--syn-card-title,12px)*0.92) !important;font-weight:600 !important;line-height:1.35 !important;color:#64748b !important}'+
+    'body.dark-theme .catalog-grid .product-card .card-name-block .card-title{color:#ffffff !important}'+
+    'body.dark-theme .catalog-grid .product-card .card-name-block .card-subtitle{color:#94a3b8 !important}'+
     '.catalog-grid .product-card>.card-hero-image-stage{flex:0 0 auto !important;margin-top:0 !important}'+
     '.card-title,.synergy-contact-card,#quickCartDrawer .drawer-item-name,.inv-table td,.inv-totals-box{user-select:text !important;-webkit-user-select:text !important;-webkit-touch-callout:default !important}';
   (document.head||document.documentElement).appendChild(st);
   function fixTitle(card){
     try{
-      var stage=card.querySelector('.card-hero-image-stage');
-      if(!stage)return;
       var t=card.querySelector('.card-name-block');
       if(!t){
-        /* Old cached template: plain .card-title outside the
-           stage. Wrap it into the one name block in the stage. */
+        /* Old cached template: plain .card-title under the image,
+           no block/subtitle. Wrap it into the one name block and
+           take the company line from the section divider above. */
         var title=card.querySelector('.card-title');
         if(!title)return;
         t=document.createElement('div');t.className='card-name-block';
+        card.insertBefore(t,card.firstElementChild);
         t.appendChild(title);
+        var sib=card.previousElementSibling,brand='';
+        while(sib&&!sib.classList.contains('company-section-divider'))
+          sib=sib.previousElementSibling;
+        if(sib){var bn=sib.querySelector('.company-divider-name');
+          if(bn)brand=bn.textContent.trim();}
+        if(brand){var sub=document.createElement('div');
+          sub.className='card-subtitle';sub.textContent=brand;
+          t.appendChild(sub);}
+        return;
       }
-      var sub=t.querySelector('.card-subtitle');
-      if(sub)sub.remove();
-      if(t.parentNode!==stage)stage.appendChild(t);
+      if(t.parentNode!==card)card.insertBefore(t,card.firstElementChild);
+      else if(card.firstElementChild!==t&&
+        !(card.firstElementChild&&card.firstElementChild.classList&&
+          card.firstElementChild.classList.contains('synergy-admin-hidden-badge')))
+        card.insertBefore(t,card.firstElementChild);
     }catch(_){}
   }
   document.querySelectorAll('.product-card').forEach(fixTitle);

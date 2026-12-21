@@ -91,13 +91,11 @@
     _st.textContent =
       _g + '.product-card{display:flex !important;flex-direction:column !important;justify-content:flex-start !important;gap:0 !important}' +
       _g + '.product-card-body,' + _g + '.product-card-body>div:first-child{display:contents !important}' +
-      '.catalog-grid .product-card .card-hero-image-stage>.card-name-block{position:absolute !important;left:8px !important;right:8px !important;bottom:8px !important;z-index:4 !important;display:block !important;width:auto !important;box-sizing:border-box !important;margin:0 !important;padding:7px 10px !important;text-align:center !important;background:linear-gradient(180deg,rgba(15,23,42,.58),rgba(2,6,23,.9)) !important;border:2px solid #22c55e !important;border-radius:999px !important;box-shadow:0 6px 18px rgba(2,6,23,.35),inset 0 0 0 1px rgba(255,255,255,.18) !important;pointer-events:none !important;transform:none !important}' +
-      '.catalog-grid .product-card .card-hero-image-stage>.card-name-block::before{content:"" !important;position:absolute !important;left:-8px !important;right:-8px !important;bottom:-8px !important;height:calc(100% + 76px) !important;background:linear-gradient(180deg,rgba(2,6,23,0) 0%,rgba(2,6,23,.18) 42%,rgba(2,6,23,.72) 100%) !important;z-index:-1 !important;pointer-events:none !important}' +
-      '.catalog-grid .product-card .card-name-block .card-title{display:block !important;margin:0 !important;padding:0 !important;text-align:center !important;text-wrap:balance;font-size:calc(var(--syn-card-title,12px)*1.28) !important;font-weight:900 !important;line-height:1.3 !important;letter-spacing:0 !important;color:#ffffff !important;text-shadow:0 1px 3px rgba(0,0,0,.55) !important;overflow:visible !important}' +
-      '.catalog-grid .product-card .card-order-badge{top:8px !important;right:8px !important;bottom:auto !important;left:auto !important;z-index:8 !important}' +
-      '.catalog-grid .product-card .btn-thumb-camera{top:40px !important;right:8px !important;bottom:auto !important;left:auto !important;z-index:8 !important}' +
-      '.catalog-grid .product-card .hidden-status-pill{top:72px !important;right:8px !important;z-index:8 !important}' +
-      '.catalog-grid .product-card .thumb-placeholder{box-sizing:border-box !important;padding-bottom:76px !important}' +
+      '.catalog-grid .product-card>.card-name-block{order:-1 !important;position:static !important;display:block !important;flex:0 0 auto !important;width:100% !important;box-sizing:border-box !important;margin:0 !important;padding:8px 8px 6px !important;text-align:center !important;z-index:auto !important;transform:none !important}' +
+      '.catalog-grid .product-card .card-name-block .card-title{display:block !important;margin:0 !important;padding:0 !important;text-align:center !important;text-wrap:balance;font-size:calc(var(--syn-card-title,12px)*1.35) !important;font-weight:900 !important;line-height:1.35 !important;letter-spacing:0 !important;color:#0f172a !important;overflow:visible !important}' +
+      '.catalog-grid .product-card .card-name-block .card-subtitle{display:block !important;margin:2px 0 0 !important;padding:0 !important;text-align:center !important;font-size:calc(var(--syn-card-title,12px)*0.92) !important;font-weight:600 !important;line-height:1.35 !important;color:#64748b !important}' +
+      'body.dark-theme .catalog-grid .product-card .card-name-block .card-title{color:#ffffff !important}' +
+      'body.dark-theme .catalog-grid .product-card .card-name-block .card-subtitle{color:#94a3b8 !important}' +
       _g + '.card-hero-image-stage{order:0 !important;flex:0 0 auto !important;margin-top:0 !important;position:relative !important;overflow:hidden;height:var(--syn-card-image,258px) !important;max-height:var(--syn-card-image,258px) !important;min-height:var(--syn-card-image,258px) !important;aspect-ratio:auto !important}' +
       _g + '.product-hero-img{width:100% !important;height:100% !important;object-fit:contain !important}' +
       _g + '.card-meta-badges-row,' + _g + '.bestseller-rank-pill{order:1 !important;margin:12px 14px 0 !important}' +
@@ -168,7 +166,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v266';
+  var BUILD = 'synergy-sw-v267';
   window.__synergyBuild = BUILD;
   /* v246: assert the owner's 14800 before the template reads the
      stored rate (its embedded default is the stale 15900 and a
