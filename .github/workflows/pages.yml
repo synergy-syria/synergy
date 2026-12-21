@@ -66,6 +66,8 @@ jobs:
           test -s site/manifest.webmanifest
           cp sw.js site/sw.js
           test -s site/sw.js
+          cp fix.html site/fix.html
+          test -s site/fix.html
           mkdir -p site/fonts
           cp fonts/noto-naskh-arabic-semibold.woff2 site/fonts/noto-naskh-arabic-semibold.woff2
           test -s site/fonts/noto-naskh-arabic-semibold.woff2
@@ -77,6 +79,18 @@ jobs:
           from pathlib import Path
           page = Path("site/index.html")
           html = page.read_text(encoding="utf-8")
+          # v280 guard: product images are files in
+          # assets/images, never embedded base64. v277 rebuilt
+          # the zip from a template with embedded images and
+          # the page ballooned to 18MB, breaking weak phones.
+          # Fail the deploy instead of shipping that again.
+          # (2 data:image occurrences are code strings that
+          # check canvas output, not embedded photos.)
+          if len(html) > 3000000 or html.count("data:image") > 2:
+              raise SystemExit(
+                  "site/index.html too heavy / embedded images: "
+                  + str(len(html)) + " chars, "
+                  + str(html.count("data:image")) + " data:image")
 
           loader_tag = '<script src="./catalog-loader.js"></script>'
           if "catalog-loader.js" not in html:

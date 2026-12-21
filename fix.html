@@ -14,6 +14,7 @@
   p{font-size:16px;line-height:1.7;color:#cbd5e1;margin:0 0 22px}
   a.btn{display:block;background:#16a34a;color:#fff;text-decoration:none;font-size:18px;
     font-weight:700;padding:16px;border-radius:14px}
+  a.btn[hidden]{display:none}
   .spin{width:38px;height:38px;margin:0 auto 18px;border-radius:50%;
     border:4px solid #1e293b;border-top-color:#22c55e;animation:s 0.9s linear infinite}
   @keyframes s{to{transform:rotate(360deg)}}
@@ -21,44 +22,69 @@
 </head>
 <body>
 <div class="box">
-  <div class="spin" aria-hidden="true"></div>
+  <div class="spin" id="spin" aria-hidden="true"></div>
   <h1>عم نصلّح الموقع…</h1>
-  <p id="msg">لحظة وحدة، عم نمسح النسخة القديمة العالقة ونفتح الموقع من جديد. طلباتك وجلستك ما بينمسّوا.</p>
-  <a class="btn" id="openBtn" href="./?v=70">افتح الموقع</a>
+  <p id="msg">لحظة وحدة، عم نمسح النسخة القديمة العالقة ونفتح الموقع من جديد. طلباتك وجلستك ما بينمسّوا. لا تكبس شي، بيفتح لحاله.</p>
+  <a class="btn" id="openBtn" href="./" hidden>افتح الموقع</a>
 </div>
 <script>
-/* Synergy rescue page (v70). A phone stuck on the original
-   placeholder never receives new versions: its parser blocks
-   on the unused jsdelivr Supabase bundle in the shell. This
-   page clears ONLY service workers, Cache Storage, the
+/* Synergy rescue page (v70, hardened v280). The single rescue
+   source: the in-page watchdog button now navigates here
+   instead of wiping from inside the stuck shell, because a
+   stuck phone runs an old cached catalog-loader.js whose
+   repair logic cannot be trusted to be current. This page is
+   exempt from service-worker interception (sw.js v69), so it
+   is always fetched fresh from the network.
+   v280: the open button stays hidden until the wipe is done
+   (tapping it early navigated while the old worker was still
+   registered and it re-served the stuck shell); navigation
+   waits until getRegistrations() is verified empty, not just
+   bounded timeouts; the heavy index.html is no longer
+   refetched here (it was 18MB with a 5s bound — pure waste
+   on a weak connection; the fresh navigation fetches the
+   slim page itself). Clears ONLY service workers, shell
+   Cache Storage (downloaded product images kept), the
    regenerable catalog-cache localStorage keys below, and the
-   HTTP-cache copies of the shell files (cache:'reload'
-   refetch, so no stale loader returns), then redirects with
-   a unique timestamp query. Rep session, cart, order log,
-   hidden ids and settings are never touched; IndexedDB is
-   never touched. No external scripts, no catalog code. */
+   HTTP-cache copies of the small shell files. Rep session,
+   cart, order log, hidden ids and settings are never
+   touched; IndexedDB is never touched. No external scripts,
+   no catalog code. */
 (function () {
   'use strict';
   var TARGET = './?fix=' + Date.now();
   var done = false;
+  var btn = document.getElementById('openBtn');
+  var msg = document.getElementById('msg');
+  if (btn) btn.setAttribute('href', TARGET);
   function go() {
     if (done) return;
     done = true;
     try { window.location.replace(TARGET); }
     catch (_) { window.location.href = TARGET; }
   }
-  /* Hard ceiling: whatever hangs below, the owner is sent to
-     the fresh shell within ~6s; the manual button above is
-     the fallback if even this redirect is blocked. */
-  var ceiling = setTimeout(go, 7000);
+  function showFallback(text) {
+    if (done) return;
+    var spin = document.getElementById('spin');
+    if (spin) spin.style.display = 'none';
+    if (msg && text) msg.textContent = text;
+    if (btn) btn.hidden = false;
+  }
+  /* If anything below hangs beyond reason, reveal the manual
+     button — but never auto-navigate early: navigating while
+     the old worker is still registered is exactly how the
+     stuck shell used to come back. */
+  var ceiling = setTimeout(function () {
+    showFallback('طوّل الإصلاح شوي. اكبس الزر لفتح الموقع.');
+  }, 25000);
   function bounded(promise, ms) {
     return Promise.race([
       Promise.resolve(promise).catch(function () {}),
       new Promise(function (resolve) { setTimeout(resolve, ms); })
     ]);
   }
-  var btn = document.getElementById('openBtn');
-  if (btn) btn.setAttribute('href', TARGET);
+  function wait(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  }
   /* Catalog-cache keys only — same list as catalog-loader.js. */
   [
     'synergy_cloud_catalog_cache_v1',
@@ -70,56 +96,81 @@
   ].forEach(function (k) {
     try { window.localStorage.removeItem(k); } catch (_) {}
   });
-  var steps = [];
-  if ('serviceWorker' in navigator &&
-      navigator.serviceWorker.getRegistrations) {
-    steps.push(bounded(
-      navigator.serviceWorker.getRegistrations().then(function (regs) {
-        return Promise.all((regs || []).map(function (reg) {
-          return bounded(reg.unregister(), 3000);
+  function unregisterAllVerified() {
+    if (!('serviceWorker' in navigator) ||
+        !navigator.serviceWorker.getRegistrations) {
+      return Promise.resolve(true);
+    }
+    var attempt = function (left) {
+      return navigator.serviceWorker.getRegistrations()
+        .then(function (regs) {
+          regs = regs || [];
+          if (!regs.length) return true;
+          if (left <= 0) return false;
+          return Promise.all(regs.map(function (reg) {
+            return bounded(reg.unregister(), 3000);
+          })).then(function () { return wait(500); })
+            .then(function () { return attempt(left - 1); });
+        })
+        .catch(function () { return false; });
+    };
+    /* ~24 rounds: unregister, then re-check until the
+       registration list is actually empty. */
+    return attempt(24);
+  }
+  function wipeShellCaches() {
+    if (!window.caches || !caches.keys) return Promise.resolve();
+    return caches.keys().then(function (names) {
+      return Promise.all((names || [])
+        /* Keep downloaded product images: rescue must not
+           force a full image re-download on a weak net. */
+        .filter(function (name) {
+          return name !== 'synergy-sw-v1-images' &&
+            !/-images$/.test(name);
+        })
+        .map(function (name) {
+          return bounded(caches.delete(name), 5000);
         }));
-      }), 4000));
+    }).catch(function () {});
   }
-  if (window.caches && caches.keys) {
-    steps.push(bounded(
-      caches.keys().then(function (names) {
-        return Promise.all((names || [])
-          /* v279: keep downloaded product images, same as
-             the repair button — rescue must not force a
-             full image re-download on a weak connection. */
-          .filter(function (name) {
-            return name !== 'synergy-sw-v1-images' &&
-              !/-images$/.test(name);
-          })
-          .map(function (name) {
-            return bounded(caches.delete(name), 3000);
-          }));
-      }), 4000));
+  function refreshSmallShellFiles() {
+    if (!window.fetch) return Promise.resolve();
+    /* HTTP-cache copies of the small shell files only, so a
+       stale catalog-loader.js (Pages max-age=600) cannot come
+       back. index.html deliberately NOT fetched here. */
+    return Promise.all(
+      ['./catalog-loader.js', './sw.js', './supabase-sync.js',
+       './supabase-config.js'].map(function (u) {
+        return bounded(
+          fetch(u, { cache: 'reload' }).then(function (r) {
+            return r && r.text ? r.text() : null;
+          }), 5000);
+      }));
   }
-  /* Refresh HTTP-cache copies of the shell so a stale
-     catalog-loader.js (Pages max-age=600) cannot come back. */
-  if (window.fetch) {
-    ['./catalog-loader.js', './sw.js', './supabase-sync.js',
-     './supabase-config.js', './index.html'].forEach(function (u) {
-      steps.push(bounded(
-        fetch(u, { cache: 'reload' }).then(function (r) {
-          return r && r.text ? r.text() : null;
-        }), 5000));
+  unregisterAllVerified()
+    .then(function (verified) {
+      return wipeShellCaches().then(function () { return verified; });
+    })
+    .then(function (verified) {
+      return refreshSmallShellFiles()
+        .then(function () { return verified; });
+    })
+    .then(function (verified) {
+      clearTimeout(ceiling);
+      if (!verified) {
+        /* Registration never emptied: do not auto-navigate
+           into the old worker. Hand the tap to the owner. */
+        showFallback('خلص المسح. اكبس الزر لفتح الموقع.');
+        return;
+      }
+      if (msg) msg.textContent = 'تمام، عم نفتح الموقع…';
+      setTimeout(go, 350);
+    })
+    .catch(function () {
+      clearTimeout(ceiling);
+      showFallback('خلص المسح. اكبس الزر لفتح الموقع.');
     });
-  }
-  Promise.all(steps).then(function () {
-    clearTimeout(ceiling);
-    var msg = document.getElementById('msg');
-    if (msg) msg.textContent = 'تمام، عم نفتح الموقع…';
-    /* Small pause so the unregister/cache wipe settles before
-       the navigation re-registers the fresh worker. */
-    setTimeout(go, 350);
-  }).catch(function () {
-    clearTimeout(ceiling);
-    go();
-  });
 })();
 </script>
 </body>
 </html>
-<!--7777777777777777777777777777777777777777777777777777777777777777777777777777777777777777-->

@@ -179,7 +179,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v279';
+  var BUILD = 'synergy-sw-v280';
   window.__synergyBuild = BUILD;
   /* v275: assert the owner's 15500 (2026-12-21 12:41) before
      the template reads the stored rate. Only a deliberate button
@@ -353,56 +353,24 @@
           'إصلاح وعرض المواد</button>';
         var rb = document.getElementById('synergyRepairBtn');
         if (rb) rb.addEventListener('click', function () {
-          /* v279 root fix: unregister + cache wipe were
-             fire-and-forget and the reopen raced them at a
-             fixed 400ms, so the old worker often still
-             controlled the navigation and served the same
-             stuck shell again (ignoreSearch eats ?fix=).
-             Wait for both, bounded, keep downloaded images,
-             cart/session/log untouched, then reopen. */
+          /* v280 root fix: this button must NOT repair from
+             inside the stuck shell. A stuck phone runs an
+             old cached copy of this very file (cache-first),
+             so any in-page wipe logic — 400ms in the old
+             copy, bounded waits in v279 — may never be the
+             version that runs, and its reopen navigation is
+             intercepted by the still-registered old worker
+             (ignoreSearch eats ?fix=, the 1.2s race loses
+             against a heavy page, the stuck shell returns).
+             fix.html is exempt from SW interception since
+             v69, so it is always fetched fresh: hand over
+             to it as the single rescue source. It unregisters,
+             verifies no registration remains, wipes shell
+             caches (images kept, cart/session/log untouched)
+             and only then navigates back. */
           rb.disabled = true;
           rb.textContent = 'عم نصلّح…';
-          try { window.__synergyClearCatalogCache(); } catch (_) {}
-          var bounded = function (p, ms) {
-            return Promise.race([
-              Promise.resolve(p).catch(function () {}),
-              new Promise(function (resolve) {
-                setTimeout(resolve, ms);
-              })
-            ]);
-          };
-          var steps = [];
-          try {
-            if ('serviceWorker' in navigator &&
-                navigator.serviceWorker.getRegistrations) {
-              steps.push(bounded(
-                navigator.serviceWorker.getRegistrations()
-                  .then(function (regs) {
-                    return Promise.all((regs || []).map(function (r) {
-                      return bounded(r.unregister(), 3000);
-                    }));
-                  }), 4000));
-            }
-            if (window.caches && caches.keys) {
-              steps.push(bounded(
-                caches.keys().then(function (names) {
-                  return Promise.all((names || [])
-                    .filter(function (n) {
-                      /* v184: keep downloaded product images. */
-                      return n !== 'synergy-sw-v1-images' &&
-                        !/-images$/.test(n);
-                    })
-                    .map(function (n) {
-                      return bounded(caches.delete(n), 3000);
-                    }));
-                }), 4000));
-            }
-          } catch (_) {}
-          Promise.all(steps).then(function () {
-            setTimeout(function () {
-              window.location.replace('./?fix=' + Date.now());
-            }, 350);
-          });
+          window.location.replace('./fix.html?r=' + Date.now());
         });
       } catch (_) {}
     }, 8000);

@@ -31,12 +31,15 @@
    The image cache name is FIXED (not derived from VERSION) so
    downloaded product images survive every shell update and are
    never re-downloaded (owner: «مابدي اضل تحمل الصور من جديد»). */
-const VERSION = 'synergy-sw-v279';
+const VERSION = 'synergy-sw-v280';
 const SHELL_CACHE = VERSION + '-shell';
 const IMAGE_CACHE = 'synergy-sw-v1-images';
 const SHELL_URLS = [
+  /* v280: the page is stored ONCE, under './' only. It used
+     to be put under both './' and './index.html' (~36MB of
+     cache for one 18MB page); every page request now maps
+     to the single './' entry (see networkFirst). */
   './',
-  './index.html',
   './supabase-sync.js',
   './catalog-loader.js',
   './supabase-config.js',
@@ -47,7 +50,7 @@ const SHELL_URLS = [
   './icons/icon.svg',
 ];
 
-const ESSENTIAL_SHELL = ['./', './index.html',
+const ESSENTIAL_SHELL = ['./',
   './supabase-sync.js', './catalog-loader.js',
   './supabase-config.js'];
 self.addEventListener('install', event => {
@@ -60,24 +63,25 @@ self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(SHELL_CACHE)
       .then(cache => Promise.all(SHELL_URLS
-        .filter(url => url !== './index.html')
         .map(url => {
-          /* v279 root fix (phone stuck pre-v278, companies
-             only + repair box): the index alone is 18MB
-             (12.4MB gzipped, embedded product images), and
-             install was all-or-nothing on it within 45s.
-             On a weak connection install failed silently
-             every open and the broken old shell served
-             forever. The small subresources stay essential
-             (install still fails without them), but the
-             index is now best-effort: activation races it
-             for 15s, the download keeps running in the
-             background and caches when complete, and if it
-             never lands the old shell cache is kept as the
-             offline fallback (activate + fetch fall back
-             across caches) while network-first HTML brings
-             the new index on the next online open. No
-             auto-reload. */
+          /* v280 root fix: v277 rebuilt the catalog zip
+             from the root template, whose product images
+             were still embedded base64, undoing the v268
+             separation — the page went back to 18MB
+             (12.4MB gzipped) and was cached twice ('./' +
+             './index.html', ~36MB), so install/update/open
+             failed on weak phones and nets and the stuck
+             old shell served forever. Images are files in
+             assets/images again (single source: root
+             index.html == zip index.html, workflow guard
+             fails the deploy if embedded images return),
+             the page is ~1.8MB/228KB gzipped and cached
+             once. Install stays best-effort for the page
+             (v279): activation races it for 15s, download
+             continues in background, old shell kept as
+             offline fallback until the new page lands,
+             then deleted — no accumulation, no auto-reload.
+             Subresources stay essential. */
           const precache = fetchWithTimeout(
             url + (url.includes('?') ? '&' : '?') +
             'v=' + VERSION, { cache: 'reload' },
@@ -91,10 +95,7 @@ self.addEventListener('install', event => {
                  to re-read the whole 18MB shell text on every
                  open, holding the PWA splash on S. */
               return asyncSyncShell(response).then(fixed =>
-                Promise.all([
-                  cache.put('./', fixed.clone()),
-                  cache.put('./index.html', fixed)
-                ]));
+                cache.put('./', fixed));
             }
             return cache.put(url, response);
           })
@@ -212,11 +213,22 @@ async function asyncSyncShell(response) {
 
 async function networkFirst(request, event) {
   const cache = await caches.open(SHELL_CACHE);
-  /* v279: if this version activated before its 18MB index
+  /* v280: one stored copy of the page. Navigations and
+     /index.html both read/write the single './' entry;
+     a legacy './index.html' entry in an old shell cache is
+     only read as offline fallback, never written again.
+     v279: if this version activated before its index
      finished precaching, the previous shell cache is the
      offline fallback — look across caches, not only ours. */
-  const cachedFirst = await cache.match(request, { ignoreSearch: true }) ||
-    await caches.match(request, { ignoreSearch: true });
+  const reqPath = new URL(request.url).pathname;
+  const isShellPage = request.mode === 'navigate' ||
+    reqPath.endsWith('/index.html') || reqPath.endsWith('/');
+  const cacheKey = isShellPage ? './' : request;
+  const cachedFirst = await cache.match(cacheKey, { ignoreSearch: true }) ||
+    await caches.match(cacheKey, { ignoreSearch: true }) ||
+    (isShellPage
+      ? await caches.match('./index.html', { ignoreSearch: true })
+      : null);
   try {
     /* 'no-cache' revalidates with the server (ETag) on every
        open instead of serving the HTTP cache blindly: an
@@ -233,13 +245,11 @@ async function networkFirst(request, event) {
       .then(async response => {
         if (response && response.ok) {
           const fixed = await asyncSyncShell(response);
-          cache.put(request, fixed.clone()).then(() => {
+          cache.put(cacheKey, fixed.clone()).then(() => {
             /* v279: new index landed in our cache, so the
                previous shell cache kept as fallback can go —
                versions never accumulate. */
-            if (request.mode === 'navigate' ||
-                new URL(request.url).pathname.endsWith('/index.html') ||
-                new URL(request.url).pathname.endsWith('/')) {
+            if (isShellPage) {
               return caches.keys().then(names => Promise.all(names
                 .filter(name => name !== SHELL_CACHE &&
                   /-shell$/.test(name))
@@ -278,8 +288,10 @@ async function networkFirst(request, event) {
       await caches.match(request, { ignoreSearch: true });
     if (cached) return cached;
     if (request.mode === 'navigate') {
-      const shell = await caches.match('./index.html',
-        { ignoreSearch: true });
+      const shell = await caches.match('./',
+        { ignoreSearch: true }) ||
+        await caches.match('./index.html',
+          { ignoreSearch: true });
       if (shell) return shell;
     }
     throw _;
@@ -406,8 +418,13 @@ self.addEventListener('fetch', event => {
   /* v69 rescue page: never intercept fix.html. A phone stuck
      on an old shell must always fetch the rescue page fresh
      from the network; serving any cached shell for it would
-     defeat the rescue. */
-  if (url.pathname.endsWith('/fix.html') || url.pathname.endsWith('/diag.html')) return;
+     defeat the rescue. v280: same for ?fix= navigations
+     (the rescue page's target and any manual repair link):
+     ignoreSearch in networkFirst would otherwise eat the
+     query and serve the stuck cached shell. */
+  if (url.pathname.endsWith('/fix.html') ||
+      url.pathname.endsWith('/diag.html') ||
+      url.searchParams.has('fix')) return;
   const sameOrigin = url.origin === self.location.origin;
   if (isImageRequest(request, url) || isHdImageB64(url)) {
     event.respondWith(imageCacheFirst(request, event));
