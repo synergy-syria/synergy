@@ -714,7 +714,7 @@
           body.dark-theme .company-tab{color:#e2e8f0;background:#1e293b;border-color:#334155}
           body.dark-theme .company-tab.active{color:#ffffff}
           body.dark-theme .drawer-item-title{color:#ffffff}
-          body.customer-mode:not(.bars-collapsed) #mainRateBar{display:flex !important}
+          /* v274 owner: rate bar rep-only; template hides it in customer mode, no flex override here. */
           .card-hero-image-stage{background:radial-gradient(ellipse 90% 70% at 50% 45%,#ffffff 0%,#f1f5f9 72%,#e8eef5 100%) !important}
           img.product-hero-img{opacity:0;transition:opacity 0.25s ease}
           img.product-hero-img.synergy-ux-img-loaded{opacity:1}
@@ -9991,7 +9991,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v273';
+      window.__synergyBuild = 'synergy-sw-v274';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14329,9 +14329,13 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       'html.synergy-hide-usd body .catalog-grid .product-card .price-usd-val,html.synergy-hide-usd body .catalog-grid .product-card .box-usd-val{display:none !important}' +
       'html.synergy-hide-usd body .catalog-grid .product-card .price-col-unit .price-syp-val,html.synergy-hide-usd body .catalog-grid .product-card .price-col-box .box-syp-val{display:block !important}' +
       'html.synergy-hide-usd .lightbox-price-banner .price-usd-val,html.synergy-hide-usd .lightbox-price-banner .box-usd-val,html.synergy-hide-usd body .product-card .usd-inline,html.synergy-hide-usd body .lightbox-price-banner .usd-inline,html.synergy-hide-usd body [id^="card-order-summary-"] .usd-inline{display:none !important}' +
-      'html.synergy-hide-usd #hubTotalUSD,html.synergy-hide-usd #drawerTotalUSD{display:none !important}' +
-      'html.synergy-hide-usd #mainCartFloatingBar #hubTotalSYP{display:inline !important;font-size:.98rem !important;font-weight:900 !important;color:#34d399 !important}' +
-      'html.synergy-hide-usd #quickCartDrawer #drawerTotalSYP{display:inline !important;font-size:1.3rem !important;font-weight:900 !important;color:var(--success) !important}' +
+      /* v274: cart totals keyed off single html state (template
+         body.hide-usd rules are dead — killOld strips that class);
+         rate bar + this button rep-only, hidden from customers. */
+      'html.synergy-hide-usd body #mainCartFloatingBar #hubTotalUSD,html.synergy-hide-usd body #quickCartDrawer #drawerTotalUSD{display:none !important}' +
+      'html.synergy-hide-usd body #mainCartFloatingBar #hubTotalSYP{display:inline !important;font-size:.98rem !important;font-weight:900 !important;color:#34d399 !important}' +
+      'html.synergy-hide-usd body #quickCartDrawer #drawerTotalSYP{display:inline !important;font-size:1.3rem !important;font-weight:900 !important;color:var(--success) !important}' +
+      'body.customer-mode #mainRateBar{display:none !important}' +
       'html.synergy-hide-usd #quickCartDrawer .drawer-item-sub > span:not(.synergy-cart-line-syp){display:none !important}' +
       'html.synergy-hide-usd #quickCartDrawer .synergy-cart-line-syp{display:inline !important;font-size:.95rem !important;font-weight:900 !important;color:var(--success) !important}' +
       '#synergyHideUsdBtn{flex:0 0 auto;min-height:38px;padding:8px 12px;border-radius:999px;border:1.5px solid #cbd5e1;background:#fff;color:#0f172a;font:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap}' +
@@ -14397,6 +14401,14 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     }
     function ensure() {
       killOld();
+      /* v274 owner: hide-USD button hidden from customers
+         («وزر اخفاء دولار يكون مخفي»); rep toggles it, the
+         local state keeps applying in customer mode. */
+      if (document.body.classList.contains('customer-mode')) {
+        var cb = document.getElementById('synergyHideUsdBtn');
+        if (cb) cb.remove();
+        apply(); return;
+      }
       if (document.getElementById('synergyHideUsdBtn')) { apply(); return; }
       /* v248: search row deleted at owner request; the toggle
          lives in the rate bar, before the hint, wrapping under

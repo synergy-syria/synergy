@@ -134,9 +134,19 @@
       'html.synergy-hide-usd body .catalog-grid .product-card .price-usd-val,html.synergy-hide-usd body .catalog-grid .product-card .box-usd-val{display:none !important}' +
       'html.synergy-hide-usd body .catalog-grid .product-card .price-col-unit .price-syp-val,html.synergy-hide-usd body .catalog-grid .product-card .price-col-box .box-syp-val{display:block !important}' +
       'html.synergy-hide-usd .lightbox-price-banner .price-usd-val,html.synergy-hide-usd .lightbox-price-banner .box-usd-val,html.synergy-hide-usd body .product-card .usd-inline,html.synergy-hide-usd body .lightbox-price-banner .usd-inline,html.synergy-hide-usd body [id^="card-order-summary-"] .usd-inline{display:none !important}' +
-      'html.synergy-hide-usd #hubTotalUSD,html.synergy-hide-usd #drawerTotalUSD{display:none !important}' +
-      'html.synergy-hide-usd #mainCartFloatingBar #hubTotalSYP{display:inline !important}' +
-      'html.synergy-hide-usd #quickCartDrawer #drawerTotalSYP{display:inline !important}' +
+      /* v274 owner: cart bar/drawer totals follow hide-USD on
+         tablet too («السلة لسعتا دولار بس اعمل اخفاء»);
+         template CSS keyed off dead body.hide-usd (stripped by
+         sync killOld) while state lives on html — key every
+         cart rule off the single html state, out-specifying
+         the cart-tidy SYP suppression. Rate bar (exchange
+         rate + hide-USD button) is rep-only: hidden from
+         customers («وزر اخفاء دولار يكون مخفي» + «وسعر
+         الصرف كمان»), local hide state still applies. */
+      'html.synergy-hide-usd body #mainCartFloatingBar #hubTotalUSD,html.synergy-hide-usd body #quickCartDrawer #drawerTotalUSD{display:none !important}' +
+      'html.synergy-hide-usd body #mainCartFloatingBar #hubTotalSYP{display:inline !important;font-size:.98rem !important;font-weight:900 !important;color:#34d399 !important}' +
+      'html.synergy-hide-usd body #quickCartDrawer #drawerTotalSYP{display:inline !important}' +
+      'body.customer-mode #mainRateBar{display:none !important}' +
       'html.synergy-hide-usd #quickCartDrawer .drawer-item-sub > span:not(.synergy-cart-line-syp){display:none !important}' +
       /* v248 owner: search box deleted for everyone («مالو
          استخدام», chose عند الكل). Critical CSS stops the
@@ -173,7 +183,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v273';
+  var BUILD = 'synergy-sw-v274';
   window.__synergyBuild = BUILD;
   /* v246: assert the owner's 14800 before the template reads the
      stored rate (its embedded default is the stale 15900 and a
