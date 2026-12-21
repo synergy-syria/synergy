@@ -146,7 +146,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v250';
+  var BUILD = 'synergy-sw-v251';
   window.__synergyBuild = BUILD;
   /* v246: assert the owner's 14800 before the template reads the
      stored rate (its embedded default is the stale 15900 and a
@@ -520,11 +520,37 @@
       }
     } catch (_) {}
   }, 3000);
+  /* v251 owner 2026-12-21: «افصل الدافيدوف وتشيبو عن سكاكر
+     الكوبيكو». Davidoff (5), Tchibo (4) and Copico candies (4)
+     all sat under the single brand «قهوة ومشروبات» in the cloud
+     catalog, so the companies grid mixed coffee jars with candy.
+     Split at the single data-normalization source every catalog
+     path already runs (cloud fetch, cache, embedded template,
+     live-sync replacement): brand is re-derived from the product
+     name prefix only while it still says «قهوة ومشروبات», so a
+     future manual reclassification is never overridden. A rep
+     publish then stores the split brands in the cloud itself.
+     Names/prices/packs/visibility untouched; the two remaining
+     «قهوة ومشروبات» items (sugar-free coffee candy, Oatly) stay. */
+  var COFFEE_BRAND_SPLIT = [
+    [/^تشيبو\s*\//, 'تشيبو'],
+    [/^دافيدوف\s*\//, 'دافيدوف'],
+    [/^كوبيكو\s*\//, 'سكاكر كوبيكو']
+  ];
   window.__synergyMigrateBalloonImages = function (products) {
     var changed = false;
     if (!Array.isArray(products)) return false;
     products.forEach(function (prod) {
       if (!prod) return;
+      if (prod.brand === 'قهوة ومشروبات' && prod.name) {
+        for (var i = 0; i < COFFEE_BRAND_SPLIT.length; i++) {
+          if (COFFEE_BRAND_SPLIT[i][0].test(prod.name)) {
+            prod.brand = COFFEE_BRAND_SPLIT[i][1];
+            changed = true;
+            break;
+          }
+        }
+      }
       var img = BALLOON_IMAGES[String(prod.id)];
       if (!img) return;
       if (prod.image !== img) { prod.image = img; changed = true; }
