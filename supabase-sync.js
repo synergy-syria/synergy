@@ -753,10 +753,6 @@
             #mainCartFloatingBar .cart-fab-more-btn{width:28px !important;min-width:28px !important;margin:0 !important}
           }
           /* --- prices + ease of ordering (2026-12-12) --- */
-          .catalog-grid:not(.xl-feed-view):not(.list-view) .price-syp-val,
-          .catalog-grid:not(.xl-feed-view):not(.list-view) .box-syp-val{font-size:0.95rem !important;font-weight:900 !important;line-height:1.25 !important}
-          .catalog-grid:not(.xl-feed-view):not(.list-view) .price-usd-val,
-          .catalog-grid:not(.xl-feed-view):not(.list-view) .box-usd-val{font-size:1.05rem !important;font-weight:900 !important;line-height:1.2 !important}
           .min-sale-badge{font-size:0.62rem !important;padding:2px 6px !important;line-height:1.25 !important;border-radius:6px !important}
           body.dark-theme .price-syp-val,body.dark-theme .box-syp-val{color:#cbd5e1 !important}
           body:not(.dark-theme) .price-syp-val,body:not(.dark-theme) .box-syp-val{color:#334155 !important}
@@ -785,10 +781,6 @@
           body:not(.dark-theme) #mainRateBar .synergy-rate-value{color:#0f172a !important}
           body:not(.dark-theme) #mainRateBar .rate-hint{color:#475569 !important}
           @media (max-width:640px){
-            .catalog-grid:not(.xl-feed-view):not(.list-view) .price-usd-val,
-            .catalog-grid:not(.xl-feed-view):not(.list-view) .box-usd-val{font-size:1.08rem !important;font-weight:900 !important}
-            .catalog-grid:not(.xl-feed-view):not(.list-view) .price-syp-val,
-            .catalog-grid:not(.xl-feed-view):not(.list-view) .box-syp-val{font-size:0.94rem !important;font-weight:900 !important}
             .min-sale-badge{font-size:0.6rem !important;padding:1px 5px !important}
             /* v236 owner: quantity number under the image vanished,
                +/- buttons too big over it. Root: this layer forced
@@ -835,16 +827,8 @@
           #mainRateBar{font-size:0.78rem !important}
           .price-col-unit,.price-col-box{font-size:0.7rem !important}
           .min-sale-badge{font-size:0.58rem !important}
-          .catalog-grid:not(.xl-feed-view):not(.list-view) .price-usd-val,
-          .catalog-grid:not(.xl-feed-view):not(.list-view) .box-usd-val{font-size:1.14rem !important;font-weight:900 !important;line-height:1.15 !important}
-          .catalog-grid:not(.xl-feed-view):not(.list-view) .price-syp-val,
-          .catalog-grid:not(.xl-feed-view):not(.list-view) .box-syp-val{font-size:0.98rem !important;font-weight:900 !important;line-height:1.2 !important}
           @media (max-width:640px){
             .card-title{font-size:var(--syn-card-title,12px)!important}
-            .catalog-grid:not(.xl-feed-view):not(.list-view) .price-usd-val,
-            .catalog-grid:not(.xl-feed-view):not(.list-view) .box-usd-val{font-size:1.16rem !important}
-            .catalog-grid:not(.xl-feed-view):not(.list-view) .price-syp-val,
-            .catalog-grid:not(.xl-feed-view):not(.list-view) .box-syp-val{font-size:0.98rem !important}
           }
           /* --- price column colours (owner 2026-12-17, dark
              preview approved; light twin for saved-light users).
@@ -9849,7 +9833,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v256';
+      window.__synergyBuild = 'synergy-sw-v257';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13160,7 +13144,7 @@
       '#synergyRepeatOrder{display:none !important}' +
       '.product-card .card-title{position:static !important;display:block !important;margin:0 0 6px !important;padding:2px 6px 0 !important;text-align:center !important;font-weight:600 !important;line-height:1.45 !important;letter-spacing:0 !important;color:#334155 !important;z-index:auto !important}' +
       'body.dark-theme .product-card .card-title{color:#e2e8f0 !important}' +
-      '.product-card .box-syp-val,.product-card .price-col-unit .price-syp-val{display:none !important}' +
+      '.catalog-grid .product-card .price-col-unit .price-syp-val,.catalog-grid .product-card .price-col-box .box-syp-val{display:none !important}' +
       '.card-hero-image-stage{position:relative !important}' +
       /* v199 owner preferred previous badge: calm pill on image,
          soft background, light border, static soft glow. */
@@ -13174,12 +13158,14 @@
          rules deleted at root; same rules in catalog-loader
          critical CSS (first paint). */
       '.price-badge-block{display:grid !important;grid-template-columns:1fr 1fr !important;gap:8px !important;padding:0 !important;margin-bottom:8px !important;border-radius:0 !important;background:transparent !important;border:none !important;align-items:stretch !important}' +
-      '.price-col-unit,.price-col-box{position:relative !important;display:flex !important;flex-direction:column !important;justify-content:center !important;align-items:center !important;text-align:center !important;min-height:56px !important;padding:6px 22px 6px 6px !important;border:1.5px solid #cbd5e1 !important;border-radius:12px !important;background:#ffffff !important;color:#475569 !important;cursor:pointer !important;min-width:0 !important;box-shadow:none !important}' +
+      '.price-col-unit,.price-col-box{position:relative !important;display:flex !important;flex-direction:column !important;justify-content:center !important;align-items:center !important;text-align:center !important;min-height:56px !important;padding:6px 20px 6px 6px !important;border:1.5px solid #cbd5e1 !important;border-radius:12px !important;background:#ffffff !important;color:#475569 !important;cursor:pointer !important;min-width:0 !important;box-shadow:none !important}' +
       '.price-col-unit::before,.price-col-box::before{content:"" !important;position:absolute !important;top:7px !important;inset-inline-start:7px !important;width:15px !important;height:15px !important;border-radius:50% !important;border:2px solid #94a3b8 !important;background:transparent !important;box-sizing:border-box !important}' +
-      '.price-col-unit.active-unit-col,.price-col-box.active-unit-col{background:#f0fdf4 !important;border-color:#059669 !important;color:#065f46 !important;font-weight:800 !important;box-shadow:inset 0 0 0 1.5px #059669 !important}' +
+      '.price-col-unit.active-unit-col,.price-col-box.active-unit-col{background:#f0fdf4 !important;border-color:#059669 !important;color:#065f46 !important;box-shadow:inset 0 0 0 1.5px #059669 !important}' +
       '.price-col-unit.active-unit-col::before,.price-col-box.active-unit-col::before{border-color:#059669 !important;background:radial-gradient(circle,#059669 0 4px,transparent 5px) !important}' +
-      '.price-col-unit .price-usd-val,.price-col-box .box-usd-val{color:#0f172a !important;font-weight:900 !important;white-space:nowrap !important}' +
-      '.price-col-unit .price-syp-val,.price-col-box .box-syp-val{color:#0f172a !important;font-weight:900 !important;font-size:.82rem !important;white-space:nowrap !important}' +
+      '.price-col-unit .price-small-label,.price-col-box .box-small-label{font-size:.72rem !important;font-weight:800 !important;line-height:1.25 !important;color:inherit !important;text-align:center !important}' +
+      '.price-col-box .box-header-top{display:flex !important;align-items:center !important;justify-content:center !important;gap:4px !important;width:100% !important;margin:0 !important}' +
+      '.price-col-unit .price-usd-val,.price-col-box .box-usd-val{color:#0f172a !important;font-size:clamp(12px,4.2vw,var(--syn-card-price,17px)) !important;font-weight:900 !important;line-height:1.15 !important;letter-spacing:0 !important;white-space:nowrap !important;text-align:center !important}' +
+      '.price-col-unit .price-syp-val,.price-col-box .box-syp-val{color:#0f172a !important;font-weight:900 !important;font-size:clamp(11px,3.6vw,var(--syn-card-price,17px)) !important;line-height:1.15 !important;letter-spacing:0 !important;white-space:normal !important;text-align:center !important}' +
       'body.dark-theme .price-col-unit,body.dark-theme .price-col-box{background:#1e293b !important;border-color:#475569 !important;color:#cbd5e1 !important}' +
       'body.dark-theme .price-col-unit::before,body.dark-theme .price-col-box::before{border-color:#64748b !important}' +
       'body.dark-theme .price-col-unit.active-unit-col,body.dark-theme .price-col-box.active-unit-col{background:#052e22 !important;border-color:#22c55e !important;color:#bbf7d0 !important;box-shadow:inset 0 0 0 1.5px #22c55e !important}' +
@@ -13197,7 +13183,6 @@
          second line was clipped behind the image stage. */
       '.card-hero-image-stage{height:var(--syn-card-image,258px) !important;max-height:var(--syn-card-image,258px) !important;min-height:var(--syn-card-image,258px) !important}' +
       '.product-card .card-pack-badge,.product-card .min-sale-badge{font-size:var(--syn-card-pack,10px) !important}' +
-      '.product-card .price-usd-val,.product-card .box-usd-val{font-size:var(--syn-card-price,17px) !important}' +
       '.product-card .synergy-add-big{font-size:var(--syn-card-add,12px) !important}' +
       '[id^="card-offer-wrap-"],#quickOfferPreviewWrap{max-width:100%;min-width:0}' +
       '[id^="card-offer-wrap-"] .offer-ribbon-badge,#quickOfferPreviewWrap .offer-ribbon-badge{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
