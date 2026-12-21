@@ -66,6 +66,9 @@ jobs:
           test -s site/manifest.webmanifest
           cp sw.js site/sw.js
           test -s site/sw.js
+          mkdir -p site/fonts
+          cp fonts/noto-naskh-arabic-semibold.woff2 site/fonts/noto-naskh-arabic-semibold.woff2
+          test -s site/fonts/noto-naskh-arabic-semibold.woff2
       - name: Add Supabase catalog synchronization
         run: |
           cp supabase-sync.js site/supabase-sync.js
