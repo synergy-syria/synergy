@@ -18,7 +18,9 @@
      images): cache-first, served from cache with NO network
      re-download (owner: «مابدي اضل تحمل الصور من جديد»).
      A cached image is refreshed in the background only when
-     its stored copy is over a week old.
+     its stored copy is over a week old, or once when it
+     predates the v268 optimized image set (same URL, replaced
+     in place; see IMAGE_SET_VERSION below).
    - Supabase API/auth/orders/catalog_state: NEVER cached here.
      Catalog data offline comes from the existing localStorage
      cloud-catalog cache; writes go to the network or queue in
@@ -29,7 +31,7 @@
    The image cache name is FIXED (not derived from VERSION) so
    downloaded product images survive every shell update and are
    never re-downloaded (owner: «مابدي اضل تحمل الصور من جديد»). */
-const VERSION = 'synergy-sw-v267';
+const VERSION = 'synergy-sw-v268';
 const SHELL_CACHE = VERSION + '-shell';
 const IMAGE_CACHE = 'synergy-sw-v1-images';
 const SHELL_URLS = [
@@ -268,23 +270,58 @@ async function shellCacheFirst(request, event) {
 }
 
 const IMAGE_REFRESH_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+/* v268 owner approved image optimization («عمم»): all 172
+   assets/images files were replaced in place at the same URLs
+   (weak 42 upscaled/enhanced to max 800, all smart-compressed,
+   12.1MB -> 5.3MB). Hash-named files therefore changed once,
+   so the old cache-first rule would have served the heavy
+   copies forever. Mark refreshed entries in the single fixed
+   image cache: a pre-v268 entry is served immediately (offline
+   stays stable, first paint never waits), refreshed once in
+   the background at the same URL, and replaced in place — no
+   second copy accumulates. A failed refresh keeps the old
+   image and retries on a later view. */
+const IMAGE_SET_VERSION = 'v268';
+async function withImageSetVersion(response) {
+  try {
+    if (!response || !response.ok) return response;
+    const headers = new Headers(response.headers);
+    headers.set('x-synergy-images', IMAGE_SET_VERSION);
+    headers.delete('content-length');
+    headers.delete('content-encoding');
+    return new Response(await response.clone().arrayBuffer(), {
+      status: response.status,
+      statusText: response.statusText,
+      headers
+    });
+  } catch (_) {
+    return response;
+  }
+}
 async function imageCacheFirst(request, event) {
   const cache = await caches.open(IMAGE_CACHE);
   const cached = await cache.match(request, { ignoreSearch: true });
+  const pathname = new URL(request.url).pathname;
+  const optimizedAsset = pathname.includes('/assets/images/');
   if (cached) {
     /* Serve from cache, no re-download. Only refresh in the
        background when the stored copy is over a week old, so a
        replaced product photo eventually updates. */
     const storedAt = Date.parse(cached.headers.get('date') || '');
-    /* v185: content-hash filenames never change in place. */
     const hashNamed = /\/assets\/images\/[a-f0-9]{16,}\./i
-      .test(new URL(request.url).pathname);
-    if (!hashNamed && storedAt &&
-        Date.now() - storedAt > IMAGE_REFRESH_AGE_MS) {
-      const refresh = fetch(request)
-        .then(response => {
+      .test(pathname);
+    const staleOptimized = optimizedAsset &&
+      cached.headers.get('x-synergy-images') !== IMAGE_SET_VERSION;
+    if (staleOptimized ||
+        (!hashNamed && storedAt &&
+          Date.now() - storedAt > IMAGE_REFRESH_AGE_MS)) {
+      const refresh = fetch(request.url, { cache: 'reload' })
+        .then(async response => {
           if (response && (response.ok || response.type === 'opaque')) {
-            return cache.put(request, response.clone()).catch(() => {});
+            const stored = optimizedAsset && response.ok
+              ? await withImageSetVersion(response)
+              : response.clone();
+            return cache.put(request, stored).catch(() => {});
           }
         })
         .catch(() => {});
@@ -295,7 +332,10 @@ async function imageCacheFirst(request, event) {
   try {
     const response = await fetch(request);
     if (response && (response.ok || response.type === 'opaque')) {
-      cache.put(request, response.clone()).catch(() => {});
+      const stored = optimizedAsset && response.ok
+        ? await withImageSetVersion(response)
+        : response.clone();
+      cache.put(request, stored).catch(() => {});
     }
     return response;
   } catch (_) {
