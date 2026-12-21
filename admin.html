@@ -158,7 +158,6 @@ input[readonly]{background:#f8fafc;color:var(--muted)}
 .badge-offer-discount{background:#dcfce7;color:#15803d}
 .badge-offer-gift{background:#f3e8ff;color:#7e22ce}
 .badge-offer-star{background:#ffedd5;color:#c2410c}
-.badge-offer-new{background:#dbeafe;color:#1d4ed8}
 .dirty-dot{position:absolute;top:10px;left:10px;width:13px;height:13px;border-radius:50%;
   background:var(--orange);border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.3)}
 .empty{grid-column:1/-1;text-align:center;color:var(--muted);font-weight:700;
@@ -433,7 +432,6 @@ html[data-theme="dark"] .dirty-dot{border-color:#1e293b}
             <option value="discount">🟢 أخضر توفير</option>
             <option value="gift">🟣 بنفسجي هدية</option>
             <option value="star">🟠 ذهبي مميز</option>
-            <option value="new">🔵 أزرق جديد</option>
           </select>
         </div>
         <div class="presets" id="offerPresets">
@@ -441,7 +439,6 @@ html[data-theme="dark"] .dirty-dot{border-color:#1e293b}
           <button class="preset" type="button" data-badge="📉 سعر مخفض" data-style="discount">📉 سعر مخفض</button>
           <button class="preset" type="button" data-badge="🎁 عرض بونص مجاني" data-style="gift">🎁 عرض بونص</button>
           <button class="preset" type="button" data-badge="⭐ الأكثر مبيعاً" data-style="star">⭐ الأكثر مبيعاً</button>
-          <button class="preset" type="button" data-badge="🆕 وصل حديثاً" data-style="new">🆕 وصل حديثاً</button>
           <button class="preset" type="button" data-badge="" data-style="fire">✕ بدون شارة</button>
         </div>
       </div>
@@ -637,7 +634,6 @@ box-shadow:0 3px 10px rgba(220,38,38,.4);white-space:nowrap}
 .offer-badge.style-discount{background:linear-gradient(135deg,#10b981,#059669)}
 .offer-badge.style-gift{background:linear-gradient(135deg,#a855f7,#7c3aed)}
 .offer-badge.style-star{background:linear-gradient(135deg,#f59e0b,#d97706)}
-.offer-badge.style-new{background:linear-gradient(135deg,#3b82f6,#2563eb)}
 .card-order-badge{position:absolute;bottom:6px;right:6px;z-index:5;
 background:linear-gradient(135deg,#059669,#10b981);color:#fff;font-size:.68rem;
 font-weight:900;padding:3px 10px;border-radius:999px;
@@ -1688,6 +1684,18 @@ try {
 
 /* ================= small utils ================= */
 const clone = v => JSON.parse(JSON.stringify(v));
+/* v259 owner: «الغي بالونات .. وصل حديثا..» — delete that badge
+   from the working copy on every load path, so admin cards never
+   show it and publishing stores the deletion in the cloud. */
+function stripNewArrivalBadges(list) {
+  (list || []).forEach(p => {
+    if (p && p.offerBadge && /وصل\s+حديث/.test(String(p.offerBadge))) {
+      delete p.offerBadge;
+      delete p.offerStyle;
+    }
+  });
+  return list;
+}
 const esc = s => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;');
@@ -1874,7 +1882,7 @@ async function loadCatalog() {
     }
     baseProducts = [];
     baseUpdatedAt = '';
-    products = clone(original);
+    products = stripNewArrivalBadges(clone(original));
     message = 'لا توجد نسخة سحابية بعد — تم تحميل ' + products.length +
       ' مادة أصلية. راجعها ثم اضغط «حفظ ونشر التعديلات» لإنشاء النسخة السحابية.';
   } else {
@@ -1882,7 +1890,7 @@ async function loadCatalog() {
       ? rows[0].payload.products : [];
     baseProducts = clone(cloud);
     baseUpdatedAt = rows[0].updated_at || '';
-    products = clone(cloud);
+    products = stripNewArrivalBadges(clone(cloud));
     message = 'تم تحميل ' + products.length + ' مادة من النسخة المنشورة. كبس أي بطاقة لتعديلها.';
   }
   draftBaseUpdatedAt = '';
@@ -1905,7 +1913,7 @@ function offerDraftRestore() {
     ' ولسا ما اننشرت. بدك تستعيدها وتكمّل عليها؟';
   $('draftBanner').hidden = false;
   $('draftRestoreBtn').onclick = () => {
-    products = clone(draft.products);
+    products = stripNewArrivalBadges(clone(draft.products));
     draftBaseUpdatedAt = draft.baseUpdatedAt || '';
     $('draftBanner').hidden = true;
     render();
@@ -2426,7 +2434,7 @@ async function publish() {
       throw new Error('التحقق فشل: النسخة المقروءة لا تطابق البيانات التي أُرسلت. ' +
         'ما اعتبرت النشر ناجحاً؛ اضغط «تحديث» وافحص النسخة قبل أي تعديل جديد.');
     }
-    products = clone(rows[0].payload.products);
+    products = stripNewArrivalBadges(clone(rows[0].payload.products));
     baseProducts = clone(rows[0].payload.products);
     baseUpdatedAt = rows[0].updated_at || stamp;
     draftBaseUpdatedAt = '';

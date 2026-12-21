@@ -162,7 +162,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v258';
+  var BUILD = 'synergy-sw-v259';
   window.__synergyBuild = BUILD;
   /* v246: assert the owner's 14800 before the template reads the
      stored rate (its embedded default is the stale 15900 and a
@@ -564,6 +564,19 @@
     if (!Array.isArray(products)) return false;
     products.forEach(function (prod) {
       if (!prod) return;
+      /* v259 owner 2026-12-21: «الغي بالونات .. وصل حديثا..».
+         Delete the badge from the product data itself at the
+         single normalization source every catalog path runs
+         (cloud fetch, cache, embedded template, live-sync,
+         publish), so no card/lightbox element is ever built
+         for it and a rep publish stores the deletion in the
+         cloud. Other offer badges are untouched. */
+      if (prod.offerBadge &&
+          /وصل\s+حديث/.test(String(prod.offerBadge))) {
+        delete prod.offerBadge;
+        delete prod.offerStyle;
+        changed = true;
+      }
       if (prod.brand === 'قهوة ومشروبات' && prod.name) {
         for (var i = 0; i < COFFEE_BRAND_SPLIT.length; i++) {
           if (COFFEE_BRAND_SPLIT[i][0].test(prod.name)) {
