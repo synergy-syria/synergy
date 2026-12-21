@@ -9991,7 +9991,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v270';
+      window.__synergyBuild = 'synergy-sw-v271';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13777,49 +13777,53 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     '.catalog-grid .product-card>.card-hero-image-stage{flex:0 0 auto !important;margin-top:0 !important}'+
     '.card-title,.synergy-contact-card,#quickCartDrawer .drawer-item-name,.inv-table td,.inv-totals-box{user-select:text !important;-webkit-user-select:text !important;-webkit-touch-callout:default !important}';
   (document.head||document.documentElement).appendChild(st);
-  /* v270: Pages serves the zip template; v269 stripped the
-     company only in the repo-root index, so live cards kept
-     «سمينت…»/«مينتوس…». Zip template now strips at render;
-     this guard covers old cached templates/shells. Display
-     only, cart/WhatsApp full names untouched. */
+  /* v271 owner: «خلي اسم شركة بخط اصغر متل ما كان» — big
+     name without the company, company in the small line under
+     it. Zip template renders it; this guard covers old cached
+     templates/shells by moving the stripped company prefix
+     into .card-subtitle. Display only, cart/WhatsApp untouched. */
   var COMPANY_PREFIXES=['سمينت','Smint','مينتوس','Mentos','ايتي','إيتي','ETI','تشوبا تشوبس','Chupa Chups','كيدز مينيا','Kidsmania','اركو','أركو','Erko','كاستانيا','Castania','لندن تي','London Tea','ماريتي','Maretti','دامل','Damel Pectol','كوبيكو','سكاكر كوبيكو','سانتيفيري','دافيدوف','تشيبو','قهوة ومشروبات'];
   function stripCompanyTitle(el){
-    if(!el)return;
-    var out=(el.textContent||'').trim();
+    if(!el)return '';
+    var out=(el.textContent||'').trim(),company='';
     for(var i=0;i<COMPANY_PREFIXES.length;i++){
       var a=COMPANY_PREFIXES[i];
       if(out.indexOf(a)===0){
         var rest=out.slice(a.length).replace(/^[\s.\/|\-–—:]+/,'').trim();
-        if(rest){out=rest;break;}
+        if(rest){company=a;out=rest;break;}
       }
     }
     var slash=out.indexOf(' / ');
-    if(slash>0&&slash<=28){var r2=out.slice(slash+3).trim();if(r2)out=r2;}
+    if(slash>0&&slash<=28){var r2=out.slice(slash+3).trim();if(r2){if(!company)company=out.slice(0,slash).trim();out=r2;}}
     if(out&&out!==el.textContent)el.textContent=out;
+    return company;
   }
   function fixTitle(card){
     try{
-      stripCompanyTitle(card.querySelector('.card-title'));
-      var sub=card.querySelector('.card-subtitle');
-      if(sub&&COMPANY_PREFIXES.indexOf(sub.textContent.trim())!==-1)sub.remove();
+      var title=card.querySelector('.card-title');
+      if(!title)return;
+      var company=stripCompanyTitle(title);
       var t=card.querySelector('.card-name-block');
       if(!t){
-        /* Old cached template: plain .card-title under the image,
-           no block/subtitle. Wrap it into the one name block.
-           v269 owner: company name removed from product names,
-           so no company subtitle is ever created here. */
-        var title=card.querySelector('.card-title');
-        if(!title)return;
+        /* Old cached template: plain .card-title under the image.
+           Wrap it into the one name block above the image. */
         t=document.createElement('div');t.className='card-name-block';
         card.insertBefore(t,card.firstElementChild);
         t.appendChild(title);
-        return;
-      }
-      if(t.parentNode!==card)card.insertBefore(t,card.firstElementChild);
+      }else if(t.parentNode!==card)card.insertBefore(t,card.firstElementChild);
       else if(card.firstElementChild!==t&&
         !(card.firstElementChild&&card.firstElementChild.classList&&
           card.firstElementChild.classList.contains('synergy-admin-hidden-badge')))
         card.insertBefore(t,card.firstElementChild);
+      if(company){
+        var sub=card.querySelector('.card-subtitle');
+        if(!sub){
+          sub=document.createElement('div');sub.className='card-subtitle';
+          title.after(sub);sub.textContent=company;
+        }else if(sub.textContent.indexOf(company)===-1){
+          sub.textContent=company+(sub.textContent.trim()?' · '+sub.textContent.trim():'');
+        }
+      }
     }catch(_){}
   }
   document.querySelectorAll('.product-card').forEach(fixTitle);

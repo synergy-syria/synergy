@@ -4550,7 +4550,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
             /* v269 owner 2026-12-21: «الغي اسم الشركات من اسماء
                المواد». Display only: strip the company from the card
                title (Arabic alias prefix and/or «شركة /» prefix) and
-               from the small line (flavour only now). Product data,
+               from the big title only; v271 keeps it in the small line. Product data,
                cart and WhatsApp order names keep the full name so
                similar items stay distinguishable. */
             const BRAND_ALIASES = {
@@ -4583,7 +4583,13 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
                 return out || String(rawName || '').trim();
             };
             const cardDisplayName = stripCompanyFromName(p.name, currentBrand);
-            const cardSubtitle = hasFlavors ? String(p.selectedFlavor || p.flavors[0] || '').trim() : '';
+            /* v271 owner: «خلي اسم شركة بخط اصغر متل ما كان» —
+               big name without the company, company stays in the
+               small line under it (flavour appended, no repeats). */
+            const cardFlavor = hasFlavors ? String(p.selectedFlavor || p.flavors[0] || '').trim() : '';
+            const cardSubtitle = [currentBrand !== 'عام' ? currentBrand : '',
+                (cardFlavor && !cardDisplayName.includes(cardFlavor)) ? cardFlavor : '']
+                .filter(Boolean).join(' · ');
             const isBoxMode = getProductOrderUnit(p) === 'box';
             const currentQtyForInput = getInputDisplayQty(p);
 
