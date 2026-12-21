@@ -148,7 +148,11 @@
       '.app-header{padding:8px 12px !important;gap:10px}' +
       '.brand-box{gap:8px !important;min-width:0}' +
       '.brand-logo-icon{width:34px !important;height:34px !important;border-radius:10px !important;font-size:1.1rem !important;flex:0 0 34px}' +
-      '.brand-subtitle{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}';
+      '.brand-subtitle{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}' +
+      /* v256 UI option 3: smart cart bar hidden at zero from
+         first paint (same rule in index.html readable style;
+         updateHubTotals owns .cart-empty). */
+      '#mainCartFloatingBar.cart-empty{display:none !important}';
     (document.head || document.documentElement).appendChild(_st);
   } catch (e) {}
   try {
@@ -157,7 +161,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v255';
+  var BUILD = 'synergy-sw-v256';
   window.__synergyBuild = BUILD;
   /* v246: assert the owner's 14800 before the template reads the
      stored rate (its embedded default is the stale 15900 and a
