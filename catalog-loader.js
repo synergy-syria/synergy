@@ -137,14 +137,7 @@
       '#companyTabsBar{display:grid !important;grid-template-columns:repeat(4,minmax(0,1fr)) !important;gap:6px !important;overflow:visible !important;padding:4px 2px 8px !important}' +
       '#companyTabsBar .company-tab{width:100% !important;min-width:0 !important;min-height:48px !important;white-space:normal !important;text-align:center !important;justify-content:center !important;border-radius:12px !important;padding:6px 4px !important}' +
       '@media (max-width:380px){#companyTabsBar{grid-template-columns:repeat(3,minmax(0,1fr)) !important}}' +
-      '@media (min-width:641px){#companyTabsBar{grid-template-columns:repeat(6,minmax(0,1fr)) !important}}' +
-      /* v253 owner said «بلش» on UI options 2 then 1: compact
-         header, no empty middle. Critical geometry so first
-         paint matches supabase-sync uxStyle (same rules). */
-      '.app-header{padding:8px 12px !important;gap:10px}' +
-      '.brand-box{gap:8px !important;min-width:0}' +
-      '.brand-logo-icon{width:34px !important;height:34px !important;border-radius:10px !important;font-size:1.1rem !important;flex:0 0 34px}' +
-      '.brand-subtitle{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}';
+      '@media (min-width:641px){#companyTabsBar{grid-template-columns:repeat(6,minmax(0,1fr)) !important}}';
     (document.head || document.documentElement).appendChild(_st);
   } catch (e) {}
   try {
@@ -153,7 +146,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v253';
+  var BUILD = 'synergy-sw-v252';
   window.__synergyBuild = BUILD;
   /* v246: assert the owner's 14800 before the template reads the
      stored rate (its embedded default is the stale 15900 and a
