@@ -109,7 +109,14 @@
       'html.synergy-hide-usd #hubTotalUSD,html.synergy-hide-usd #drawerTotalUSD{display:none !important}' +
       'html.synergy-hide-usd #mainCartFloatingBar #hubTotalSYP{display:inline !important}' +
       'html.synergy-hide-usd #quickCartDrawer #drawerTotalSYP{display:inline !important}' +
-      'html.synergy-hide-usd #quickCartDrawer .drawer-item-sub > span:not(.synergy-cart-line-syp){display:none !important}';
+      'html.synergy-hide-usd #quickCartDrawer .drawer-item-sub > span:not(.synergy-cart-line-syp){display:none !important}' +
+      /* v248 owner: search box deleted for everyone («مالو
+         استخدام», chose عند الكل). Critical CSS stops the
+         template search row flashing before supabase-sync.js
+         removes the nodes at the root; sort select takes the
+         freed width so no empty strip remains. */
+      '.search-wrapper,.btn-scan-barcode{display:none !important}' +
+      '.search-and-sort-row .sort-select{flex:1 1 auto !important;min-width:0 !important;min-height:44px !important}';
     (document.head || document.documentElement).appendChild(_st);
   } catch (e) {}
   try {
@@ -118,7 +125,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v247';
+  var BUILD = 'synergy-sw-v248';
   window.__synergyBuild = BUILD;
   /* v246: assert the owner's 14800 before the template reads the
      stored rate (its embedded default is the stale 15900 and a

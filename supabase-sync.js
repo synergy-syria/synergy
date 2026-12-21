@@ -677,7 +677,7 @@
        company navigation; show them (existing body.customer-mode CSS
        already hides the admin-only tabs) as a swipeable pill row on
        mobile instead of a tall wrapping block.
-     - floating "الشركات والبحث" pill + bottom cart capsule overlapped
+     - floating companies pill + bottom cart capsule overlapped
        cards: shrink them, respect safe-area insets, and give the page
        / grid enough bottom padding + scroll margins so the last cards
        can always scroll clear of the capsule.
@@ -699,7 +699,7 @@
         uxStyle.id = 'synergyCustomerUxStyles';
         uxStyle.textContent = `
           html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 72px);scroll-padding-bottom:calc(env(safe-area-inset-bottom,0px) + 124px)}
-          body{padding-bottom:calc(118px + env(safe-area-inset-bottom,0px)) !important;padding-left:var(--synergy-safe-left,env(safe-area-inset-left,0px)) !important;padding-right:var(--synergy-safe-right,env(safe-area-inset-right,0px)) !important} /* v219 main content (header/search/grid) clear of landscape notch; portrait insets are 0 */
+          body{padding-bottom:calc(118px + env(safe-area-inset-bottom,0px)) !important;padding-left:var(--synergy-safe-left,env(safe-area-inset-left,0px)) !important;padding-right:var(--synergy-safe-right,env(safe-area-inset-right,0px)) !important} /* v219 main content (header/controls/grid) clear of landscape notch; portrait insets are 0 */
           #productsGrid{padding-bottom:calc(36px + env(safe-area-inset-bottom,0px)) !important}
           .product-card{scroll-margin-top:76px;scroll-margin-bottom:124px}
           .floating-quick-top-pill{top:calc(env(safe-area-inset-top,0px) + 8px) !important;left:calc(var(--synergy-safe-left,env(safe-area-inset-left,0px)) + 8px) !important;padding:5px 10px !important;font-size:0.72rem !important;max-width:calc(100vw - 16px - var(--synergy-safe-left,env(safe-area-inset-left,0px)) - var(--synergy-safe-right,env(safe-area-inset-right,0px)));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -800,7 +800,6 @@
             body .catalog-grid:not(.xl-feed-view):not(.list-view) .stepper-input-wrap{flex:1 1 auto !important;min-width:0 !important;gap:3px !important}
             body .catalog-grid:not(.xl-feed-view):not(.list-view) .stepper-input-wrap .input-qty-box,body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card.has-order .input-qty-box{height:40px !important;min-height:40px !important;min-width:34px !important;font-size:1rem !important}
             body .catalog-grid:not(.xl-feed-view):not(.list-view) .stepper-unit-tag{font-size:0.58rem !important;padding:1px 3px !important;flex-shrink:0 !important}
-            .search-input{min-height:48px;font-size:1rem !important}
             .company-tab{min-height:44px}
             .floating-quick-top-pill{padding:4px 8px !important;font-size:0.68rem !important;max-width:46vw;opacity:0.94}
             #mainCartFloatingBar .cart-syp-total{font-size:0.74rem !important}
@@ -7355,191 +7354,11 @@
   })();
   /* === back to top end === */
 
-  /* ================= clear search (✕ مسح البحث) =================
-     After searching, clearing meant selecting all text by hand.
-     Small ✕ inside the search box (left side; the 🔍 sits right
-     in RTL), shown only while there is text. Tap clears the box,
-     re-runs the normal filter, and keeps focus for the next
-     search. Pure UI: no data, no prices, no orders touched. */
-  /* === clear search start === */
-  (function clearSearch() {
-    function init() {
-      try {
-        const input = document.getElementById('searchInput');
-        if (!input || document.getElementById('synergySearchClear')) {
-          return !!input;
-        }
-        const wrap = input.parentElement;
-        if (!wrap) return false;
-        if (getComputedStyle(wrap).position === 'static') {
-          wrap.style.position = 'relative';
-        }
-        const style = document.createElement('style');
-        style.id = 'synergySearchClearStyles';
-        style.textContent =
-          '#synergySearchClear{position:absolute;left:6px;top:50%;' +
-          'transform:translateY(-50%);width:34px;height:34px;' +
-          'border:none;border-radius:50%;cursor:pointer;' +
-          'background:rgba(255,120,40,0.16);color:#ea580c;' +
-          'font-size:1rem;font-weight:900;line-height:1;' +
-          'display:none;align-items:center;justify-content:center;' +
-          'z-index:5;padding:0}' +
-          '#synergySearchClear.synergy-clear-show{display:flex}' +
-          '#searchInput.synergy-has-text{padding-left:46px !important}' +
-          '#searchInput::-webkit-search-cancel-button{display:none}';
-        document.head.appendChild(style);
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.id = 'synergySearchClear';
-        btn.textContent = '✕';
-        btn.title = 'مسح البحث';
-        btn.setAttribute('aria-label', 'مسح البحث');
-        wrap.appendChild(btn);
-        function update() {
-          const has = !!(input.value && input.value.trim());
-          btn.classList.toggle('synergy-clear-show', has);
-          input.classList.toggle('synergy-has-text', has);
-        }
-        btn.addEventListener('click', () => {
-          input.value = '';
-          update();
-          try {
-            if (window.__synergyRecentSearches) {
-              window.__synergyRecentSearches.render();
-            }
-          } catch (_) {}
-          if (typeof window.onFilterOrSortChanged === 'function') {
-            window.onFilterOrSortChanged(true);
-          } else {
-            input.dispatchEvent(new Event('input', { bubbles: true }));
-          }
-          input.focus();
-        });
-        input.addEventListener('input', update);
-        input.addEventListener('change', update);
-        update();
-        window.__synergySearchClear = { button: btn, update };
-        return true;
-      } catch (_) { return true; /* never break the storefront */ }
-    }
-    if (!init()) {
-      let tries = 0;
-      const timer = setInterval(() => {
-        if (init() || ++tries > 20) clearInterval(timer);
-      }, 500);
-    }
-  })();
-  /* === clear search end === */
-
-  /* ================= empty search: show all (عرض كل المواد) =================
-     A search with no matches left the customer on a dead-end
-     «لا توجد قطع مطابقة» message. Add one clear button inside
-     that empty state (only while the search box has text, the
-     case clearing actually fixes) that empties the search and
-     re-runs the normal filter. Pure UI: no data, no prices,
-     no orders touched. */
-  /* === empty search show-all start === */
-  (function emptySearchShowAll() {
-    let observing = false;
-    let scanTimer = null;
-    let lastScanSig = '';
-    function scan(force) {
-      try {
-        const grid = document.getElementById('productsGrid');
-        const input = document.getElementById('searchInput');
-        if (!grid || !input) return false;
-        if (!observing && 'MutationObserver' in window) {
-          observing = true;
-          /* 400ms debounce + signature (below): chunked card
-             renders during search coalesce into one check. */
-          new MutationObserver(() => {
-            if (scanTimer) clearTimeout(scanTimer);
-            scanTimer = setTimeout(() => {
-              scanTimer = null;
-              scan(false);
-            }, 400);
-          }).observe(grid, { childList: true });
-        }
-        if (!input.value || !input.value.trim()) return true;
-        /* 18:50: the empty message can only exist with zero
-           cards, so one card in the grid ends the check at the
-           first match — no ~500-button / full-text scan on every
-           chunked render of a search that has results. */
-        if (grid.querySelector('.product-card')) return true;
-        const sig = input.value.trim() + '|' + grid.children.length +
-          '|' + (grid.firstElementChild
-            ? String(grid.firstElementChild.textContent || '')
-                .slice(0, 60) : '');
-        if (force === false && sig === lastScanSig) return true;
-        lastScanSig = sig;
-        /* The page itself may already show a «عرض كل المواد»
-           button in this state — never stack a duplicate. */
-        const existing = Array.from(grid.querySelectorAll('button'))
-          .some(b => !b.classList.contains('synergy-show-all-btn') &&
-            b.textContent && b.textContent.includes('عرض كل المواد'));
-        if (existing) return true;
-        /* Refresh signature after our own button lands so the
-           next observer pass is a no-op, not a rescan. */
-        const refreshSig = () => {
-          lastScanSig = input.value.trim() + '|' +
-            grid.children.length + '|' + (grid.firstElementChild
-              ? String(grid.firstElementChild.textContent || '')
-                  .slice(0, 60) : '');
-        };
-        Array.from(grid.children).forEach(el => {
-          if (!el.textContent ||
-              !el.textContent.includes('لا توجد قطع مطابقة في هذا التبويب') ||
-              el.querySelector('.synergy-show-all-btn')) return;
-          if (!document.getElementById('synergyShowAllStyles')) {
-            const style = document.createElement('style');
-            style.id = 'synergyShowAllStyles';
-            style.textContent =
-              '.synergy-show-all-btn{display:block;margin:14px auto 4px;' +
-              'padding:10px 22px;border:none;border-radius:999px;' +
-              'background:#ea580c;color:#fff;font-size:1rem;' +
-              'font-weight:800;cursor:pointer;min-height:44px}';
-            document.head.appendChild(style);
-          }
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'synergy-show-all-btn';
-          btn.textContent = 'عرض كل المواد';
-          btn.addEventListener('click', () => {
-            input.value = '';
-            try {
-              if (window.__synergyRecentSearches) {
-                window.__synergyRecentSearches.render();
-              }
-            } catch (_) {}
-            if (window.__synergySearchClear &&
-                typeof window.__synergySearchClear.update === 'function') {
-              window.__synergySearchClear.update();
-            }
-            if (typeof window.onFilterOrSortChanged === 'function') {
-              window.onFilterOrSortChanged(true);
-            } else {
-              input.dispatchEvent(new Event('input', { bubbles: true }));
-            }
-          });
-          el.appendChild(btn);
-        });
-        refreshSig();
-        return true;
-      } catch (_) { return true; /* never break the storefront */ }
-    }
-    if (!scan()) {
-      let tries = 0;
-      const timer = setInterval(() => {
-        if (scan() || ++tries > 20) clearInterval(timer);
-      }, 500);
-    }
-    window.__synergyShowAll = { scan };
-  })();
-  /* === empty search show-all end === */
-
   /* ================= result count (عدد المواد المعروضة) =================
-     The customer had no idea how many items a search or company
-     tab actually matched. Small muted line under the search row:
+     The customer had no idea how many items a company tab or
+     quick filter actually matched (v248: search box deleted at
+     owner request, count stays for browsing). Small muted line
+     under the sort row:
      «عرض X مادة», read from the page's own filtered list (the
      grid renders in chunks, so counting cards would undercount).
      Updates on every grid re-render. Pure UI: no data, no
@@ -7554,12 +7373,10 @@
     function update() {
       try {
         const grid = document.getElementById('productsGrid');
-        const input = document.getElementById('searchInput');
-        if (!grid || !input) return false;
+        if (!grid) return false;
         let label = document.getElementById('synergyResultCount');
         if (!label) {
-          const row = input.closest('.search-and-sort-row') ||
-            input.parentElement;
+          const row = document.querySelector('.search-and-sort-row');
           if (!row || !row.parentElement) return false;
           if (!document.getElementById('synergyResultCountStyles')) {
             const style = document.createElement('style');
@@ -7608,45 +7425,6 @@
     window.__synergyResultCount = { update };
   })();
   /* === result count end === */
-
-  /* ================= search keyboard (كيبورد البحث) =================
-     On phones the keyboard covered the results and its Enter key
-     did nothing useful. Give the search box a «بحث» enter key,
-     stop autocorrect mangling product names, and close the
-     keyboard on Enter so the customer sees the matches.
-     Pure UI: no data, no prices, no orders touched. */
-  /* === search keyboard start === */
-  (function searchKeyboard() {
-    function init() {
-      try {
-        const input = document.getElementById('searchInput');
-        if (!input) return false;
-        if (input.dataset.synergyKeyboard) return true;
-        input.dataset.synergyKeyboard = '1';
-        input.setAttribute('enterkeyhint', 'search');
-        input.setAttribute('autocomplete', 'off');
-        input.setAttribute('autocorrect', 'off');
-        input.setAttribute('autocapitalize', 'off');
-        input.setAttribute('spellcheck', 'false');
-        input.setAttribute('aria-label', 'ابحث عن مادة');
-        input.addEventListener('keydown', (event) => {
-          if (event.key === 'Enter') {
-            event.preventDefault();
-            input.blur();
-          }
-        });
-        window.__synergySearchKeyboard = { input };
-        return true;
-      } catch (_) { return true; /* never break the storefront */ }
-    }
-    if (!init()) {
-      let tries = 0;
-      const timer = setInterval(() => {
-        if (init() || ++tries > 20) clearInterval(timer);
-      }, 500);
-    }
-  })();
-  /* === search keyboard end === */
 
   /* ================= company tab scroll (تبويب الشركة) =================
      The tabs bar is sticky, so a customer deep in the list could
@@ -7746,129 +7524,6 @@
     } catch (_) { /* never break the storefront */ }
   })();
   /* === quantity keypad end === */
-
-  /* ================= Arabic search retry (بحث عربي) =================
-     Customers often type قهوه for قهوة or حلوي for حلوى and land
-     on «لا توجد قطع مطابقة». Only when a search yields zero
-     results, retry once with the common Arabic spelling variants
-     swapped (word-final ة/ه and ي/ى, hamza forms to ا, ؤ/ئ,
-     Arabic-Indic digits to Latin, diacritics/tatweel dropped).
-     If the retry also finds nothing, the customer's own text is
-     restored exactly. Each typed query is tried at most once, so
-     this can never loop. Pure UI: no data, prices, exchange rate
-     or orders touched. */
-  /* === arabic search retry start === */
-  (function arabicSearchRetry() {
-    try {
-      const tried = new Set();
-      let timer = null;
-      let busy = false;
-      function alternate(query) {
-        let q = String(query || '')
-          .replace(/[ً-ٰٟ]/g, '')
-          .replace(/ـ/g, '')
-          .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
-          .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
-          .replace(/[إأآٱ]/g, 'ا')
-          .replace(/ؤ/g, 'و')
-          .replace(/ئ/g, 'ي')
-          .replace(/\s+/g, ' ')
-          .trim();
-        /* One spelling fix at a time: إيتي -> ايتي must not also
-           swap its final ي, or the retry misses too. */
-        if (q !== String(query || '').trim()) return q;
-        q = q.split(' ').map(word => {
-          if (word.endsWith('ة')) return word.slice(0, -1) + 'ه';
-          if (word.endsWith('ه')) return word.slice(0, -1) + 'ة';
-          if (word.endsWith('ى')) return word.slice(0, -1) + 'ي';
-          if (word.endsWith('ي') && word.length > 2) {
-            return word.slice(0, -1) + 'ى';
-          }
-          return word;
-        }).join(' ');
-        return q;
-      }
-      function resultCount() {
-        try {
-          if (typeof currentFilteredItems !== 'undefined' &&
-              Array.isArray(currentFilteredItems)) {
-            return currentFilteredItems.length;
-          }
-        } catch (_) {}
-        return null;
-      }
-      function catalogReady() {
-        try {
-          return typeof currentProducts !== 'undefined' &&
-            Array.isArray(currentProducts) &&
-            currentProducts.length > 0;
-        } catch (_) { return false; }
-      }
-      function rerun(input) {
-        if (window.__synergySearchClear &&
-            typeof window.__synergySearchClear.update === 'function') {
-          window.__synergySearchClear.update();
-        }
-        if (typeof window.onFilterOrSortChanged === 'function') {
-          window.onFilterOrSortChanged(true);
-        } else {
-          input.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-      }
-      function check() {
-        try {
-          if (busy) return;
-          const input = document.getElementById('searchInput');
-          if (!input || !catalogReady()) return;
-          const query = (input.value || '').trim();
-          if (!query || tried.has(query)) return;
-          if (resultCount() !== 0) return;
-          const alt = alternate(query);
-          tried.add(query);
-          if (!alt || alt === query) return;
-          busy = true;
-          input.value = alt;
-          rerun(input);
-          setTimeout(() => {
-            try {
-              /* Restore the customer's text if the retry also
-                 found nothing and they have not typed since. */
-              if (resultCount() === 0 && input.value === alt) {
-                input.value = query;
-                rerun(input);
-              }
-            } catch (_) { /* never break the storefront */ }
-            busy = false;
-          }, 350);
-        } catch (_) { busy = false; }
-      }
-      function schedule() {
-        if (timer) clearTimeout(timer);
-        timer = setTimeout(check, 450);
-      }
-      function init() {
-        const input = document.getElementById('searchInput');
-        const grid = document.getElementById('productsGrid');
-        if (!input || !grid) return false;
-        if (input.dataset.synergyArabicRetry) return true;
-        input.dataset.synergyArabicRetry = '1';
-        input.addEventListener('input', schedule);
-        if ('MutationObserver' in window) {
-          new MutationObserver(schedule)
-            .observe(grid, { childList: true });
-        }
-        window.__synergyArabicSearch = { alternate, check };
-        return true;
-      }
-      if (!init()) {
-        let tries = 0;
-        const retry = setInterval(() => {
-          if (init() || ++tries > 20) clearInterval(retry);
-        }, 500);
-      }
-    } catch (_) { /* search retry must never break the storefront */ }
-  })();
-  /* === arabic search retry end === */
 
   /* ================= company tab reveal (تبويب الشركة) =================
      On phones the company tabs are one swipeable row, so the tab
@@ -8244,7 +7899,7 @@
         '<div class="synergy-howto-step">' +
         '<div class="synergy-howto-num">١</div><div>' +
         '<b>🛒 اختر المادة</b>' +
-        '<span>تصفّح الشركات أو ابحث عن المادة يلي بدك ياها</span>' +
+        '<span>تصفّح الشركات واختار المادة يلي بدك ياها</span>' +
         '</div></div>' +
         '<div class="synergy-howto-step">' +
         '<div class="synergy-howto-num">٢</div><div>' +
@@ -8315,146 +7970,6 @@
   })();
   /* === how to order end === */
 
-  /* ================= recent searches (آخر بحثاتك) =================
-     Repeat customers search the same items every order. Remember
-     the last few successful searches on this device only and
-     show them as tappable chips under the search box while it is
-     empty; one tap re-runs the search, ✕ forgets them all.
-     New customers with no history yet get popular-search chips
-     instead (بحثات شائعة), so a first visit still starts with
-     one tap. Pure UI + localStorage: no data or orders touched. */
-  /* === recent searches start === */
-  (function recentSearches() {
-    const KEY = 'synergyRecentSearches';
-    function load() {
-      try {
-        const list = JSON.parse(window.localStorage.getItem(KEY) || '[]');
-        return Array.isArray(list)
-          ? list.filter(s => typeof s === 'string' && s.trim()).slice(0, 5)
-          : [];
-      } catch (_) { return []; }
-    }
-    function save(list) {
-      try { window.localStorage.setItem(KEY, JSON.stringify(list)); }
-      catch (_) {}
-    }
-    function init() {
-      try {
-        const input = document.getElementById('searchInput');
-        if (!input) return false;
-        if (document.getElementById('synergyRecentSearches')) return true;
-        const row = input.closest('.search-and-sort-row') ||
-          input.parentElement;
-        if (!row || !row.parentElement) return false;
-        const style = document.createElement('style');
-        style.id = 'synergyRecentSearchStyles';
-        style.textContent =
-          '#synergyRecentSearches{display:none;flex-wrap:wrap;gap:6px;' +
-          'align-items:center;padding:4px 4px 0}' +
-          '#synergyRecentSearches.synergy-recent-show{display:flex}' +
-          '#synergyRecentSearches .synergy-recent-label{' +
-          'font-size:0.75rem;font-weight:700;color:var(--text-muted,#888)}' +
-          '#synergyRecentSearches button{border:1px solid ' +
-          'rgba(234,88,12,0.35);background:rgba(255,120,40,0.10);' +
-          'color:#ea580c;border-radius:999px;padding:5px 12px;' +
-          'font-size:0.82rem;font-weight:800;cursor:pointer;' +
-          'min-height:32px;max-width:100%;overflow:hidden;' +
-          'text-overflow:ellipsis;white-space:nowrap}' +
-          '#synergyRecentSearches .synergy-recent-clear{' +
-          'border:none;background:none;color:var(--text-muted,#888);' +
-          'padding:5px 6px}';
-        document.head.appendChild(style);
-        const box = document.createElement('div');
-        box.id = 'synergyRecentSearches';
-        const count = document.getElementById('synergyResultCount');
-        if (count && count.parentElement === row.parentElement) {
-          row.parentElement.insertBefore(box, count.nextSibling);
-        } else {
-          row.parentElement.insertBefore(box, row.nextSibling);
-        }
-        const POPULAR = ['قهوة', 'علكة', 'كاستانيا',
-          'بسكويت', 'مينتوس', 'شوكولا'];
-        function render() {
-          const list = load();
-          const empty = !(input.value && input.value.trim());
-          const popular = list.length === 0;
-          const terms = popular ? POPULAR : list;
-          box.textContent = '';
-          box.classList.toggle('synergy-recent-show', empty);
-          if (!empty) return;
-          const label = document.createElement('span');
-          label.className = 'synergy-recent-label';
-          label.textContent = popular
-            ? '🔥 بحثات شائعة:' : '🕘 آخر بحثاتك:';
-          box.appendChild(label);
-          terms.forEach(term => {
-            const chip = document.createElement('button');
-            chip.type = 'button';
-            chip.textContent = term;
-            chip.setAttribute('aria-label', 'ابحث عن ' + term);
-            chip.addEventListener('click', () => {
-              input.value = term;
-              if (window.__synergySearchClear &&
-                  typeof window.__synergySearchClear.update === 'function') {
-                window.__synergySearchClear.update();
-              }
-              if (typeof window.onFilterOrSortChanged === 'function') {
-                window.onFilterOrSortChanged(true);
-              } else {
-                input.dispatchEvent(new Event('input', { bubbles: true }));
-              }
-              render();
-            });
-            box.appendChild(chip);
-          });
-          if (!popular) {
-            const clear = document.createElement('button');
-            clear.type = 'button';
-            clear.className = 'synergy-recent-clear';
-            clear.textContent = '✕ مسح';
-            clear.setAttribute('aria-label', 'مسح آخر البحثات');
-            clear.addEventListener('click', () => { save([]); render(); });
-            box.appendChild(clear);
-          }
-        }
-        let timer = null;
-        input.addEventListener('input', () => {
-          render();
-          if (timer) clearTimeout(timer);
-          timer = setTimeout(() => {
-            try {
-              const term = (input.value || '').trim().slice(0, 40);
-              if (term.length < 2) return;
-              let found = true;
-              try {
-                if (typeof currentFilteredItems !== 'undefined' &&
-                    Array.isArray(currentFilteredItems)) {
-                  found = currentFilteredItems.length > 0;
-                }
-              } catch (_) {}
-              if (!found) return;
-              const list = load().filter(s =>
-                s.toLowerCase() !== term.toLowerCase());
-              list.unshift(term);
-              save(list.slice(0, 5));
-            } catch (_) {}
-          }, 1500);
-        });
-        input.addEventListener('focus', render);
-        render();
-        window.__synergyRecentSearches = { render, load };
-        return true;
-      } catch (_) { return true; /* never break the storefront */ }
-    }
-    if (!init()) {
-      let tries = 0;
-      const retry = setInterval(() => {
-        if (init() || ++tries > 20) clearInterval(retry);
-      }, 500);
-    }
-  })();
-  /* === recent searches end === */
-
   /* ================= stepper tap feedback =================
      Quantity steppers are the most-tapped controls in the
      catalog. Give each tap instant visible press feedback and,
@@ -8491,7 +8006,7 @@
      Google Chrome, and forced to Chrome if possible. A web page
      cannot force-exit WhatsApp's in-app browser reliably, but on
      Android auto-redirects via intent:// to Chrome (no button).
-     Small dismissible hint under the search row, customers only.
+     Small dismissible hint under the sort row, customers only.
      Pure UI: no data or orders touched. */
   /* === chrome hint start === */
   (function chromeHint() {
@@ -8530,10 +8045,8 @@
         try {
           /* v184: hint only where Chrome can actually help. */
           if (!isAndroid || isChrome) return true;
-          const input = document.getElementById('searchInput');
-          if (!input) return false;
           if (document.getElementById('synergyChromeHint')) return true;
-          const row = input.closest('.search-and-sort-row') || input.parentElement;
+          const row = document.querySelector('.search-and-sort-row');
           if (!row || !row.parentElement) return false;
           const style = document.createElement('style');
           style.id = 'synergyChromeHintStyles';
@@ -8559,12 +8072,7 @@
             try { window.localStorage.setItem(KEY, '1'); } catch (_) {}
           });
           box.appendChild(dismiss);
-          const recent = document.getElementById('synergyRecentSearches');
-          if (recent && recent.parentElement === row.parentElement) {
-            row.parentElement.insertBefore(box, recent.nextSibling);
-          } else {
-            row.parentElement.insertBefore(box, row.nextSibling);
-          }
+          row.parentElement.insertBefore(box, row.nextSibling);
           const syncVisibility = () => {
             let customer = true;
             try {
@@ -8593,7 +8101,7 @@
   /* ================= end of catalog (آخر المواد) =================
      A customer who scrolled to the end of the list (or of a
      filtered result) used to hit a dead end. Give that spot a
-     clear next step: search by name, or share the site with
+     clear next step: back to the companies, or share the site with
      another customer. Pure UI: no data or orders touched, and
      the share button reuses the existing share control. */
   /* === end of catalog start === */
@@ -8631,26 +8139,22 @@
         box.appendChild(title);
         const sub = document.createElement('div');
         sub.className = 'synergy-end-sub';
-        sub.textContent = 'ما لقيت اللي بدك ياه؟ ابحث بالاسم، ' +
+        sub.textContent = 'ما لقيت اللي بدك ياه؟ تصفّح الشركات، ' +
           'أو شارك الموقع مع زبون تاني.';
         box.appendChild(sub);
         const actions = document.createElement('div');
         actions.className = 'synergy-end-actions';
-        const searchBtn = document.createElement('button');
-        searchBtn.type = 'button';
-        searchBtn.textContent = '🔍 ابحث عن مادة';
-        searchBtn.addEventListener('click', () => {
+        const companiesBtn = document.createElement('button');
+        companiesBtn.type = 'button';
+        companiesBtn.textContent = '🏢 تصفّح الشركات';
+        companiesBtn.addEventListener('click', () => {
           try {
-            const input = document.getElementById('searchInput');
-            if (input) {
-              input.scrollIntoView({ block: 'center' });
-              input.focus({ preventScroll: true });
-            } else {
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }
+            const tabs = document.getElementById('companyTabsBar');
+            if (tabs) tabs.scrollIntoView({ block: 'center' });
+            else window.scrollTo({ top: 0, behavior: 'smooth' });
           } catch (_) {}
         });
-        actions.appendChild(searchBtn);
+        actions.appendChild(companiesBtn);
         const shareBtn = document.createElement('button');
         shareBtn.type = 'button';
         shareBtn.textContent = '📤 شارك الموقع';
@@ -8887,47 +8391,6 @@
     });
   }
 
-  // Search synonyms: customers typing the old spelling (شوكلا، نعنع،
-  // ايتي، اركو، بالوز) still find the corrected names.
-  function normalizeSearchQuery(q) {
-    if (typeof q !== 'string') return q;
-    return q.replace(/شوكلة/g, 'شوكولا')
-            .replace(/شوكلا/g, 'شوكولا')
-            .replace(/بالوز/g, 'باللوز')
-            .replace(/ايتي/g, 'إيتي')
-            .replace(/اركو/g, 'أركو')
-            .replace(/النعنع/g, 'النعناع')
-            .replace(/بالنعنع/g, 'بالنعناع')
-            .replace(/نعنع/g, 'نعناع');
-  }
-
-  function wrapSearch() {
-    try {
-      var original = window.onFilterOrSortChanged;
-      if (typeof original !== 'function') return false;
-      if (original.__synergyNameSearch) return true;
-      var wrapper = function () {
-        var result = original.apply(this, arguments);
-        try {
-          if (typeof searchQuery !== 'undefined' &&
-              typeof searchQuery === 'string') {
-            var normalized = normalizeSearchQuery(searchQuery);
-            if (normalized !== searchQuery) {
-              searchQuery = normalized;
-              if (typeof renderCatalog === 'function') renderCatalog();
-            }
-          }
-        } catch (_) {}
-        return result;
-      };
-      wrapper.__synergyNameSearch = true;
-      window.onFilterOrSortChanged = wrapper;
-      return true;
-    } catch (_) {
-      return false;
-    }
-  }
-
   function ensureAhabFlavors(products) {
     if (!Array.isArray(products) || !products.length) return;
     AHAB_FLAVORS.forEach(function (def) {
@@ -9093,8 +8556,7 @@
     tries += 1;
     var a = wrap('renderCatalog');
     var b = wrap('buildCompanyTabs');
-    var c = wrapSearch();
-    if ((a && b && c) || tries > 120) {
+    if ((a && b) || tries > 120) {
       window.clearInterval(installTimer);
       // Re-render once the catalog data is present so any hidden
       // cards from the first paint disappear for customers.
@@ -9411,15 +8873,14 @@
 
 /* ================= customer polish batch (2026-12-15) =================
    عيسى: «حسن موقع». Audited first: meta/OG, share button, lazy
-   images, search clear, empty-search show-all, back-to-top,
+   images, back-to-top,
    focus-visible and reduced-motion already exist — not duplicated.
    This batch adds only what was missing, pure UI, no data/prices/
    names/orders touched, nothing floating over products:
    1) bigger tap targets (cart actions 36px -> 44px, company tabs,
-      sort select, search input);
+      sort select);
    2) company-tabs edge fade so customers see the row scrolls;
-   3) popular-search suggestion chips in the no-results state;
-   4) share + back-to-top buttons inside the footer contact card.
+   3) share + back-to-top buttons inside the footer contact card.
    Reversible: remove this block. */
 /* === customer polish batch start === */
 (function customerPolishBatch() {
@@ -9433,13 +8894,9 @@
       '#mainCartFloatingBar .cart-actions-group button{min-height:44px !important}' +
       '.company-tab{min-height:42px}' +
       '.sort-select{min-height:44px}' +
-      '#searchInput{min-height:44px}' +
       '.company-tabs-container.synergy-fade-end{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 28px);mask-image:linear-gradient(to right,transparent 0,#000 28px)}' +
       '.company-tabs-container.synergy-fade-start{-webkit-mask-image:linear-gradient(to left,transparent 0,#000 28px);mask-image:linear-gradient(to left,transparent 0,#000 28px)}' +
       '.company-tabs-container.synergy-fade-both{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 28px,#000 calc(100% - 28px),transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 28px,#000 calc(100% - 28px),transparent 100%)}' +
-      '.synergy-suggest-wrap{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:14px auto 4px;max-width:420px}' +
-      '.synergy-suggest-chip{min-height:44px;padding:8px 16px;border-radius:999px;border:1.5px solid rgba(234,88,12,0.55);background:rgba(234,88,12,0.08);color:inherit;font:inherit;font-weight:800;cursor:pointer;touch-action:manipulation}' +
-      '.synergy-suggest-chip:active{transform:scale(0.97)}' +
       '#synergyContact .sc-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px}' +
       '#synergyContact .sc-actions button{min-height:44px;padding:8px 18px;border-radius:999px;border:1.5px solid rgba(34,197,94,0.55);background:transparent;color:inherit;font:inherit;font-weight:800;cursor:pointer;touch-action:manipulation}';
     (document.head || document.documentElement).appendChild(style);
@@ -9474,58 +8931,7 @@
       });
     }
 
-    /* 3) No-results suggestions. */
-    var SUGGESTIONS = ['كومبو', 'مينتوس', 'مارشميلو', 'قهوة', 'شوكولا'];
-    var lastEmptySig = '';
-    function scanEmpty() {
-      try {
-        var grid = document.getElementById('productsGrid');
-        var input = document.getElementById('searchInput');
-        if (!grid || !input || !input.value.trim()) return;
-        /* Signature gate: same search + same grid shape + chips
-           already there = zero work. */
-        var sig = input.value.trim() + '|' + grid.children.length +
-          '|' + (grid.querySelector('.synergy-suggest-wrap') ? 1 : 0) +
-          '|' + (grid.firstElementChild
-            ? String(grid.firstElementChild.textContent || '')
-                .slice(0, 40) : '');
-        if (sig === lastEmptySig) return;
-        lastEmptySig = sig;
-        Array.prototype.forEach.call(grid.children, function (el) {
-          if (!el.textContent ||
-              el.textContent.indexOf('لا توجد قطع مطابقة') === -1 ||
-              el.querySelector('.synergy-suggest-wrap')) return;
-          var wrap = document.createElement('div');
-          wrap.className = 'synergy-suggest-wrap';
-          wrap.setAttribute('aria-label', 'اقتراحات بحث');
-          SUGGESTIONS.forEach(function (word) {
-            var chip = document.createElement('button');
-            chip.type = 'button';
-            chip.className = 'synergy-suggest-chip';
-            chip.textContent = word;
-            chip.addEventListener('click', function () {
-              input.value = word;
-              if (window.__synergySearchClear &&
-                  typeof window.__synergySearchClear.update === 'function') {
-                window.__synergySearchClear.update();
-              }
-              if (typeof window.onFilterOrSortChanged === 'function') {
-                window.onFilterOrSortChanged(true);
-              } else {
-                input.dispatchEvent(new Event('input', { bubbles: true }));
-              }
-            });
-            wrap.appendChild(chip);
-          });
-          el.appendChild(wrap);
-          /* Stored sig must reflect chips now present, so a later
-             re-render that drops them (wrap back to 0) rescans. */
-          lastEmptySig = sig.replace(/\|0\|/, '|1|');
-        });
-      } catch (_) {}
-    }
-
-    /* 4) Footer share + back-to-top (inside contact card). */
+    /* 3) Footer share + back-to-top (inside contact card). */
     function ensureFooterActions() {
       try {
         var card = document.getElementById('synergyContact');
@@ -9564,9 +8970,8 @@
       } catch (_) { return false; }
     }
 
-    function tick() { updateTabsFade(); scanEmpty(); ensureFooterActions(); }
-    /* 18:00: no whole-page observer. Suggestions watch the grid
-       only (400ms debounce + signature in scanEmpty); footer
+    function tick() { updateTabsFade(); ensureFooterActions(); }
+    /* 18:00: no whole-page observer. Footer
        actions watch the grid's parent childList only and stop
        for good once placed; tabs fade stays on scroll/resize.
        The bounded startup interval also stops as soon as the
@@ -9577,14 +8982,6 @@
       var grid = document.getElementById('productsGrid');
       if (!grid) return;
       polishAttached = true;
-      var scanTimer = null;
-      new MutationObserver(function () {
-        if (scanTimer) window.clearTimeout(scanTimer);
-        scanTimer = window.setTimeout(function () {
-          scanTimer = null;
-          scanEmpty();
-        }, 400);
-      }).observe(grid, { childList: true });
       if (!ensureFooterActions() && grid.parentNode) {
         var footerObs = new MutationObserver(function () {
           if (ensureFooterActions()) footerObs.disconnect();
@@ -9970,278 +9367,21 @@
 
 /* redeploy retrigger 2026-12-16 structured order */
 
-/* === multi-word search + invoice preview sync (2026-12-16) ===
-   Live customer check after the structured WhatsApp order:
-   1) «كومبو إيتي» (words reversed vs the product name) found
-      nothing, while «كومبو» alone found it. Multi-word search
-      now matches every word separately, in any order (AND),
-      after the existing old-spelling normalization
-      (شوكلا/نعنع/ايتي/اركو). Single-word search is untouched,
-      hidden items stay hidden (the native render still runs
-      through the customer-visibility guard), names/prices
-      untouched.
-   2) «معاينة الفاتورة» showed the item and total but no
-      area/distribution-day line, and its customer-name field
-      was empty despite the cart name being filled. The preview
-      now mirrors the cart name + chosen area/day (same values
-      as the WhatsApp message), exactly once, updating in place
-      on reopen/reload. Reversible: delete this block. */
+/* === invoice preview sync (2026-12-16; search part deleted
+   v248 at owner request «مربع البحث مالو استخدام» عند الكل) ===
+   «معاينة الفاتورة» showed the item and total but no
+   area/distribution-day line, and its customer-name field
+   was empty despite the cart name being filled. The preview
+   now mirrors the cart name (same value as the WhatsApp
+   message), exactly once, updating in place on reopen/reload.
+   Reversible: delete this block. */
 (function () {
   'use strict';
   try {
-    if (window.__synergySearchInvoiceFix) return;
-    window.__synergySearchInvoiceFix = true;
+    if (window.__synergyInvoicePreviewFix) return;
+    window.__synergyInvoicePreviewFix = true;
 
-    /* ---------- shared Arabic normalization ---------- */
-    // Existing old-spelling synonyms (same as normalizeSearchQuery
-    // in the customer-visibility guard above).
-    function synonymNormalize(q) {
-      return String(q == null ? '' : q)
-        .replace(/شوكلة/g, 'شوكولا')
-        .replace(/شوكلا/g, 'شوكولا')
-        .replace(/بالوز/g, 'باللوز')
-        .replace(/ايتي/g, 'إيتي')
-        .replace(/اركو/g, 'أركو')
-        .replace(/النعنع/g, 'النعناع')
-        .replace(/بالنعنع/g, 'بالنعناع')
-        .replace(/نعنع/g, 'نعناع');
-    }
-    // Folded form for AND matching, applied identically to the
-    // query words and to product/card text: hamza forms, ة/ه,
-    // ى/ي, diacritics/tatweel and Arabic-Indic digits.
-    function fold(q) {
-      return synonymNormalize(q)
-        .replace(/[ً-ٰٟ]/g, '')
-        .replace(/ـ/g, '')
-        .replace(/[٠-٩]/g, function (d) {
-          return '٠١٢٣٤٥٦٧٨٩'.indexOf(d);
-        })
-        .replace(/[۰-۹]/g, function (d) {
-          return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d);
-        })
-        .replace(/[إأآٱ]/g, 'ا')
-        .replace(/ؤ/g, 'و')
-        .replace(/ئ/g, 'ي')
-        .replace(/ى/g, 'ي')
-        .replace(/ة/g, 'ه')
-        .toLowerCase()
-        .replace(/\s+/g, ' ')
-        .trim();
-    }
-    function queryWords(q) {
-      return fold(q).split(' ').filter(function (w) { return !!w; });
-    }
-    function productHaystack(p) {
-      if (!p) return '';
-      var parts = [p.name, p.brand, p.category, p._srcFlavor];
-      if (Array.isArray(p.flavors)) parts = parts.concat(p.flavors);
-      return fold(parts.filter(function (s) {
-        return typeof s === 'string';
-      }).join(' '));
-    }
-    function matchesAll(haystack, words) {
-      for (var i = 0; i < words.length; i++) {
-        if (haystack.indexOf(words[i]) === -1) return false;
-      }
-      return true;
-    }
-
-    /* ---------- 1) multi-word AND search ---------- */
-    var applying = false;
-    var activeWords = null; // folded words while AND results show
-
-    function currentQuery() {
-      try {
-        if (typeof searchQuery !== 'undefined' &&
-            typeof searchQuery === 'string' && searchQuery.trim()) {
-          return searchQuery;
-        }
-      } catch (_) {}
-      var input = document.getElementById('searchInput');
-      return input ? (input.value || '') : '';
-    }
-
-    function hideNonMatchingCards(onlyCards) {
-      if (!activeWords) return;
-      var grid = document.getElementById('productsGrid');
-      if (!grid) return;
-      Array.prototype.forEach.call(
-        onlyCards || grid.querySelectorAll('.product-card'),
-        function (card) {
-          var ok = matchesAll(fold(card.textContent || ''), activeWords);
-          if (!ok && card.style.display !== 'none') {
-            card.style.display = 'none';
-            card.setAttribute('data-synergy-mw-hidden', '1');
-          } else if (ok &&
-              card.getAttribute('data-synergy-mw-hidden') === '1') {
-            card.style.display = '';
-            card.removeAttribute('data-synergy-mw-hidden');
-          }
-        });
-    }
-
-    var gridObserved = false;
-    function observeGrid() {
-      if (gridObserved || !window.MutationObserver) return;
-      var grid = document.getElementById('productsGrid');
-      if (!grid) return;
-      gridObserved = true;
-      // Chunked rendering appends more cards on scroll; hide the
-      // non-matching ones as they arrive.
-      new MutationObserver(function (records) {
-        var added = [];
-        records.forEach(function (r) {
-          r.addedNodes.forEach(function (n) {
-            if (n.nodeType !== 1) return;
-            if (n.classList && n.classList.contains('product-card')) {
-              added.push(n);
-            } else if (n.querySelectorAll) {
-              n.querySelectorAll('.product-card').forEach(
-                function (c) { added.push(c); });
-            }
-          });
-        });
-        if (added.length) hideNonMatchingCards(added);
-      }).observe(grid, { childList: true });
-    }
-
-    function updateResultCount(n) {
-      var label = document.getElementById('synergyResultCount');
-      if (label) {
-        var text = window.__synergyCountLabel ? window.__synergyCountLabel(n) : 'عرض ' + n + ' مادة';
-        if (label.textContent !== text) label.textContent = text;
-      }
-    }
-
-    function wrapRenderCatalog() {
-      var original = window.renderCatalog;
-      if (typeof original !== 'function') return false;
-      if (original.__synergyMultiWordSearch) return true;
-      var wrapper = function () {
-        var rawQuery = currentQuery();
-        var words = queryWords(rawQuery);
-        if (applying || words.length < 2) {
-          if (words.length < 2) activeWords = null;
-          return original.apply(this, arguments);
-        }
-        // Pick the rarest word (native spelling) so the page's own
-        // filter renders a small superset of the AND matches,
-        // respecting the company tab and hidden-item guard.
-        var nativeWords = synonymNormalize(rawQuery)
-          .replace(/\s+/g, ' ').trim().split(' ')
-          .filter(function (w) { return !!w; });
-        var products = [];
-        try {
-          if (typeof currentProducts !== 'undefined' &&
-              Array.isArray(currentProducts)) {
-            products = currentProducts;
-          }
-        } catch (_) {}
-        var rarest = null;
-        var rarestCount = Infinity;
-        nativeWords.forEach(function (w) {
-          var lw = w.toLowerCase();
-          var count = 0;
-          products.forEach(function (p) {
-            var hay = ((p && p.name) || '') + ' ' +
-              ((p && p.brand) || '') + ' ' +
-              ((p && p.category) || '');
-            if (hay.toLowerCase().indexOf(lw) !== -1) count++;
-          });
-          if (count > 0 && count < rarestCount) {
-            rarestCount = count;
-            rarest = w;
-          }
-        });
-        if (!rarest) {
-          // No word matches natively: let the page show its own
-          // empty state (and the Arabic-spelling retry run).
-          activeWords = null;
-          return original.apply(this, arguments);
-        }
-        applying = true;
-        var result;
-        try {
-          try { searchQuery = rarest; } catch (_) {}
-          result = original.apply(this, arguments);
-          var filtered = [];
-          try {
-            if (typeof currentFilteredItems !== 'undefined' &&
-                Array.isArray(currentFilteredItems)) {
-              filtered = currentFilteredItems;
-            }
-          } catch (_) {}
-          var matched = filtered.filter(function (p) {
-            return matchesAll(productHaystack(p), words);
-          });
-          if (!matched.length) {
-            // Native empty state for the full phrase.
-            activeWords = null;
-            try { searchQuery = synonymNormalize(rawQuery); }
-            catch (_) {}
-            result = original.apply(this, arguments);
-          } else {
-            activeWords = words;
-            try { currentFilteredItems = matched; } catch (_) {}
-            observeGrid();
-            hideNonMatchingCards();
-            updateResultCount(matched.length);
-          }
-        } finally {
-          try { searchQuery = synonymNormalize(rawQuery); }
-          catch (_) {}
-          applying = false;
-        }
-        return result;
-      };
-      wrapper.__synergyMultiWordSearch = true;
-      window.renderCatalog = wrapper;
-      return true;
-    }
-
-    // Safety net: if some search path bypasses renderCatalog and
-    // a multi-word query lands on zero while AND matches exist,
-    // re-render once per query through the wrapped renderer.
-    var lastForcedQuery = '';
-    var forceTimer = null;
-    function scheduleForceCheck() {
-      if (forceTimer) clearTimeout(forceTimer);
-      forceTimer = setTimeout(function () {
-        try {
-          var input = document.getElementById('searchInput');
-          if (!input) return;
-          var q = (input.value || '').trim();
-          var words = queryWords(q);
-          if (words.length < 2 || q === lastForcedQuery) return;
-          var count = null;
-          try {
-            if (typeof currentFilteredItems !== 'undefined' &&
-                Array.isArray(currentFilteredItems)) {
-              count = currentFilteredItems.length;
-            }
-          } catch (_) {}
-          if (count !== 0) return;
-          var any = false;
-          try {
-            if (typeof currentProducts !== 'undefined' &&
-                Array.isArray(currentProducts)) {
-              any = currentProducts.some(function (p) {
-                return p && !p.isHidden &&
-                  matchesAll(productHaystack(p), words);
-              });
-            }
-          } catch (_) {}
-          if (!any) return;
-          lastForcedQuery = q;
-          try { searchQuery = q; } catch (_) {}
-          if (typeof window.renderCatalog === 'function') {
-            window.renderCatalog();
-          }
-        } catch (_) {}
-      }, 600);
-    }
-
-    /* ---------- 2) invoice preview mirrors cart ---------- */
+    /* ---------- invoice preview mirrors cart ---------- */
     function cartName() {
       try {
         if (typeof currentOrderName !== 'undefined' &&
@@ -10297,13 +9437,7 @@
     }
 
     function start() {
-      observeGrid();
       syncInvoicePreview();
-      var input = document.getElementById('searchInput');
-      if (input && !input.dataset.synergyMultiWord) {
-        input.dataset.synergyMultiWord = '1';
-        input.addEventListener('input', scheduleForceCheck);
-      }
       document.addEventListener('click', function (event) {
         try {
           var btn = event.target && event.target.closest
@@ -10324,22 +9458,6 @@
       });
     }
 
-    var tries = 0;
-    var installTimer = window.setInterval(function () {
-      tries += 1;
-      var wrapped = false;
-      try { wrapped = wrapRenderCatalog(); } catch (_) {}
-      if (wrapped || tries > 120) window.clearInterval(installTimer);
-    }, 250);
-    try { wrapRenderCatalog(); } catch (_) {}
-
-    // Exposed for local logic tests; harmless in production.
-    window.__synergyMultiWordSearch = {
-      fold: fold,
-      queryWords: queryWords,
-      matchesAll: matchesAll,
-      productHaystack: productHaystack
-    };
     window.__synergyInvoicePreviewSync = { sync: syncInvoicePreview };
 
     if (document.readyState === 'loading') {
@@ -10351,7 +9469,7 @@
     }
   } catch (_) { /* never break the storefront */ }
 })();
-/* === multi-word search + invoice preview sync end === */
+/* === invoice preview sync end === */
 
 /* === combo offer badge (owner 2026-12-16) ===
    إيتي كومبو 44.5غ: «10 علب + 2 مجانًا», adopted by عيسى.
@@ -10832,7 +9950,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v247';
+      window.__synergyBuild = 'synergy-sw-v248';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -14085,7 +13203,9 @@
 })();
 /* === v93 look end === */
 /* === v111 owner: research batch ===
-   zero-result WhatsApp help, search keyboard, bigger qty targets. */
+   zero-result WhatsApp help, bigger qty targets. v248: search
+   box deleted at owner request; help now fires on any empty
+   filtered view (company/filter), not only a search. */
 (function () {
   try {
     var st = document.createElement('style');
@@ -14095,21 +13215,19 @@
     document.head.appendChild(st);
     var tickTimer = null, lastTickSig = '';
     function tick() {
-      var inp = document.querySelector('.search-input,#searchInput');
       var grid = document.getElementById('productsGrid');
       var empty = null;
-      if (grid && inp && inp.value.trim()) {
+      if (grid) {
         Array.prototype.forEach.call(grid.children, function (el) {
           if (!empty && el.textContent &&
               el.textContent.indexOf('لا توجد قطع مطابقة') !== -1)
             empty = el;
         });
       }
-      var sig = (inp ? inp.type + inp.value : '') + '|' + !!empty + '|' +
+      var sig = !!empty + '|' +
         !!document.getElementById('synergyZeroHelp');
       if (sig === lastTickSig) return;
       lastTickSig = sig;
-      if (inp) { inp.type = 'search'; inp.setAttribute('inputmode','search'); }
       if (empty && !document.getElementById('synergyZeroHelp')) {
         var a = document.createElement('a');
         a.id = 'synergyZeroHelp';
@@ -14650,8 +13768,8 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
 
 /* v197 batch (owner approved all 11 previews 2026-12-20):
    orphan image-cache cleanup, drawer unit buttons 38px, stale-cart
-   prompt, drawer qty input, undo clear, 16px inputs + search
-   keyboard, swipe-down drawer, dvh heights. (Stamp-failure and
+   prompt, drawer qty input, undo clear, 16px inputs,
+   swipe-down drawer, dvh heights. (Stamp-failure and
    light-mode root fixes are in catalog-loader.js; dead region
    code deleted above.) */
 (function(){try{
@@ -14668,12 +13786,6 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
     '.synergy-drawer-qty,.input-qty-box{-moz-appearance:textfield;appearance:textfield}'+
     '.synergy-drawer-qty::-webkit-outer-spin-button,.synergy-drawer-qty::-webkit-inner-spin-button,.input-qty-box::-webkit-outer-spin-button,.input-qty-box::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}';
   (document.head||document.documentElement).appendChild(st);
-
-  /* search keyboard: بحث button, no autocorrect suggestions */
-  try{
-    var si=document.getElementById('searchInput');
-    if(si){si.setAttribute('enterkeyhint','search');si.setAttribute('autocomplete','off');si.setAttribute('autocorrect','off');si.setAttribute('autocapitalize','off');si.setAttribute('spellcheck','false');}
-  }catch(_){}
 
   function products(){try{return (typeof currentProducts!=='undefined'&&Array.isArray(currentProducts))?currentProducts:[];}catch(_){return[];}}
   function rerender(){try{if(typeof renderCatalog==='function')renderCatalog();}catch(_){}
@@ -15040,6 +14152,67 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
   },{passive:true});
 }catch(_){}})();
 
+/* === v248 search box deleted at root (owner 2026-12-21:
+   «مربع البحث ترتيبي مالو طعمة» / «مالو استخدام», chose
+   عند الكل لا الزبون فقط) ===
+   The template (inside the catalog zip) still ships the
+   search wrapper + barcode-scan button, whose scan result
+   only fed the search box; both nodes are removed here for
+   customer AND rep, never hidden-and-kept. Dead search code
+   in this layer (clear button, recent searches, Arabic
+   retry, multi-word matching, suggestion chips, search
+   keyboard) was deleted in the same release. Browsing stays:
+   company tabs, quick-filter chips and the sort select (now
+   full width) are untouched; result count and the zero-result
+   WhatsApp help now serve filter/company empty views.
+   Hide-USD moved to the rate bar (its own block below).
+   Critical CSS in catalog-loader.js prevents a first-paint
+   flash of the row before this runs. */
+(function () {
+  try {
+    if (window.__synergySearchDeleted) return;
+    window.__synergySearchDeleted = true;
+    try { localStorage.removeItem('synergyRecentSearches'); } catch (_) {}
+    function removeSearch() {
+      var changed = false;
+      document.querySelectorAll('.search-wrapper').forEach(function (el) {
+        el.remove(); changed = true;
+      });
+      document.querySelectorAll('.btn-scan-barcode').forEach(function (el) {
+        el.remove(); changed = true;
+      });
+      /* Floating pill said «الشركات والبحث»; search is gone. */
+      var pill = document.querySelector('.floating-quick-top-pill');
+      if (pill && pill.textContent.indexOf('والبحث') !== -1) {
+        pill.innerHTML = '<span>🏢 الشركات</span><span>⬆️</span>';
+        pill.title = 'العودة لشريط الشركات';
+        changed = true;
+      }
+      /* A stale query must never keep filtering invisibly. */
+      try {
+        if (typeof searchQuery !== 'undefined' && searchQuery) {
+          searchQuery = '';
+          if (typeof renderCatalog === 'function') renderCatalog();
+          changed = true;
+        }
+      } catch (_) {}
+      return changed;
+    }
+    removeSearch();
+    /* Template renders controls once, but mode switches can
+       re-show rows; a debounced observer keeps the deletion
+       rooted without the v234 freeze pattern (writes only
+       when a search node actually reappears). */
+    var t = null;
+    try {
+      new MutationObserver(function () {
+        if (t) return;
+        t = setTimeout(function () { t = null; removeSearch(); }, 400);
+      }).observe(document.body, { childList: true, subtree: true });
+    } catch (_) {}
+  } catch (_) {}
+})();
+
 /* === hide USD toggle (customer + rep), local-only ===
    v245 owner 2026-12-21: «زر اخفاء دولار بس محلي بدي ياه ما
    ياثر على موقع عند كل» + «ويخفي حتى ببالون سلة». State is
@@ -15131,8 +14304,11 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
     function ensure() {
       killOld();
       if (document.getElementById('synergyHideUsdBtn')) { apply(); return; }
-      var row = document.querySelector('.search-and-sort-row');
-      if (!row) return;
+      /* v248: search row deleted at owner request; the toggle
+         lives in the rate bar, before the hint, wrapping under
+         on narrow screens (rate bar is flex-wrap). */
+      var bar = document.getElementById('mainRateBar');
+      if (!bar) return;
       var b = document.createElement('button');
       b.type = 'button';
       b.id = 'synergyHideUsdBtn';
@@ -15141,7 +14317,8 @@ st.textContent='.product-card .card-title{position:static !important;display:blo
         try { localStorage.setItem(KEY, hidden() ? '0' : '1'); } catch (_) {}
         apply();
       });
-      row.appendChild(b);
+      var hint = bar.querySelector('.rate-hint');
+      if (hint) bar.insertBefore(b, hint); else bar.appendChild(b);
       apply();
     }
     ensure();
