@@ -162,7 +162,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v259';
+  var BUILD = 'synergy-sw-v260';
   window.__synergyBuild = BUILD;
   /* v246: assert the owner's 14800 before the template reads the
      stored rate (its embedded default is the stale 15900 and a

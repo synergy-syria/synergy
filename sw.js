@@ -29,7 +29,7 @@
    The image cache name is FIXED (not derived from VERSION) so
    downloaded product images survive every shell update and are
    never re-downloaded (owner: «مابدي اضل تحمل الصور من جديد»). */
-const VERSION = 'synergy-sw-v259';
+const VERSION = 'synergy-sw-v260';
 const SHELL_CACHE = VERSION + '-shell';
 const IMAGE_CACHE = 'synergy-sw-v1-images';
 const SHELL_URLS = [
@@ -84,6 +84,18 @@ self.addEventListener('install', event => {
       )))
       .then(() => self.skipWaiting())
   );
+});
+
+/* Page asks the worker its VERSION to light the update button
+   when a newer shell is ready (owner 2026-12-21). Reply only;
+   applying the update stays a manual tap, never auto-reload. */
+self.addEventListener('message', event => {
+  try {
+    if (event.data && event.data.type === 'SYNERGY_GET_VERSION' &&
+        event.ports && event.ports[0]) {
+      event.ports[0].postMessage({ version: VERSION });
+    }
+  } catch (_) {}
 });
 
 self.addEventListener('activate', event => {

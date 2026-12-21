@@ -5419,6 +5419,140 @@
       return performSiteUpdate(true);
     }
 
+    /* Single source for update-ready state (owner 2026-12-21:
+       «بدي يبين اذا في تحديث» / «زر تحديث يصير يضوي»).
+       Detection is service-worker native: ask the active /
+       waiting / installing worker its VERSION (sw.js answers
+       SYNERGY_GET_VERSION) and compare with this page's
+       SITE_VERSION. Newer worker ready -> the update button
+       glows; same version -> normal, no false glow. Checking
+       never reloads the page; applying stays the manual tap
+       (owner rule: no automatic reload ever). */
+    let updateReadyVersion = null;
+    function setUpdateReady(latestVersion) {
+      updateReadyVersion = latestVersion || null;
+      const pill = document.getElementById('synergyVersionStamp');
+      const repBtn = document.getElementById('synergyRepUpdate');
+      [pill, repBtn].forEach(el => {
+        if (el) el.classList.toggle(
+          'synergy-update-ready', !!updateReadyVersion);
+      });
+      if (!pill) return;
+      const label = pill.querySelector('span');
+      const action = document.getElementById(
+        'synergyVersionRefreshLabel');
+      if (updateReadyVersion) {
+        if (label) label.textContent =
+          updateReadyVersion === true
+            ? 'في تحديث'
+            : 'في تحديث ' + updateReadyVersion;
+        if (action) action.textContent = '✨ حدّث';
+        pill.title = 'في تحديث جاهز — كبس للتحديث';
+        pill.setAttribute('aria-label',
+          'في تحديث جاهز للموقع — كبس للتحديث');
+      } else {
+        if (label) label.textContent = 'الإصدار ' + SITE_VERSION;
+        if (action) action.textContent = '🔄 تحديث';
+        pill.title = 'تحديث الموقع لأحدث نسخة';
+        pill.setAttribute('aria-label',
+          'الإصدار ' + SITE_VERSION + ' — تحديث لأحدث نسخة');
+      }
+    }
+    function queryWorkerVersion(worker) {
+      return new Promise(resolve => {
+        if (!worker || typeof MessageChannel !== 'function') {
+          resolve(null); return;
+        }
+        let done = false;
+        const finish = value => {
+          if (!done) { done = true; resolve(value); }
+        };
+        try {
+          const channel = new MessageChannel();
+          channel.port1.onmessage = event => {
+            const data = event && event.data;
+            const m = data && String(data.version || '')
+              .match(/v(\d+)\s*$/);
+            finish(m ? 'v' + m[1] : null);
+          };
+          setTimeout(() => finish(null), 1500);
+          worker.postMessage(
+            { type: 'SYNERGY_GET_VERSION' }, [channel.port2]);
+        } catch (_) { finish(null); }
+      });
+    }
+    async function checkWorkerForUpdate(worker, assumeNewer) {
+      if (!worker || worker.state === 'redundant') return;
+      const version = await queryWorkerVersion(worker);
+      if (version) {
+        setUpdateReady(
+          versionIsNewer(version, SITE_VERSION) ? version : null);
+      } else if (assumeNewer &&
+          navigator.serviceWorker.controller &&
+          worker !== navigator.serviceWorker.controller) {
+        /* Pre-glow worker without the version reply: an
+           installed successor beside a live controller is
+           itself proof a newer shell is ready. */
+        setUpdateReady(true);
+      }
+    }
+    function watchForSiteUpdate() {
+      try {
+        if (!('serviceWorker' in navigator) ||
+            !/^https?:$/.test(window.location.protocol)) return;
+        navigator.serviceWorker.getRegistration('./')
+          .then(reg => {
+            if (!reg) return;
+            const track = worker => {
+              if (!worker) return;
+              worker.addEventListener('statechange', () => {
+                if (worker.state === 'installed' ||
+                    worker.state === 'activated') {
+                  checkWorkerForUpdate(worker, true);
+                }
+              });
+              if (worker.state === 'installed' ||
+                  worker.state === 'activated' ||
+                  worker.state === 'activating') {
+                checkWorkerForUpdate(worker, true);
+              }
+            };
+            track(reg.installing);
+            track(reg.waiting);
+            if (reg.active) checkWorkerForUpdate(reg.active, false);
+            reg.addEventListener('updatefound', () => {
+              track(reg.installing);
+            });
+            const checkNow = () => {
+              if (navigator.onLine === false) return;
+              reg.update().then(() => {
+                track(reg.installing);
+                track(reg.waiting);
+                if (reg.active) {
+                  checkWorkerForUpdate(reg.active, false);
+                }
+              }).catch(() => {});
+            };
+            /* Lightweight native check only (browser fetches
+               sw.js itself, updateViaCache:'none'); no shell
+               download, no reload. */
+            setTimeout(checkNow, 4000);
+            setInterval(() => {
+              if (!document.hidden) checkNow();
+            }, 5 * 60 * 1000);
+            document.addEventListener('visibilitychange', () => {
+              if (!document.hidden) checkNow();
+            });
+            window.addEventListener('online', checkNow);
+          }).catch(() => {});
+        navigator.serviceWorker.addEventListener(
+          'controllerchange', () => {
+            checkWorkerForUpdate(
+              navigator.serviceWorker.controller, true);
+          });
+      } catch (_) {}
+    }
+
     function initVersionStamp() {
       if (!document.body ||
           document.getElementById('synergyVersionStamp')) return;
@@ -5442,7 +5576,32 @@
         'body.dark-theme #synergyVersionStamp b{color:#111827}' +
         /* v90 owner: one version number only, hide catalog badge */
         '#catalogVersionBadge{display:none !important}' +
-        '#synergyVersionStamp:disabled{opacity:0.6;cursor:wait}';
+        '#synergyVersionStamp:disabled{opacity:0.6;cursor:wait}' +
+        /* Owner 2026-12-21: «زر تحديث يصير يضوي» — the update
+           button itself glows when a newer shell is ready, and
+           returns to normal on the latest version. Glow only,
+           never an automatic reload. */
+        '#synergyVersionStamp.synergy-update-ready,' +
+        '#synergyRepUpdate.synergy-update-ready{' +
+        'background:linear-gradient(135deg,#16a34a,#f59e0b) !important;' +
+        'color:#ffffff !important;' +
+        'animation:synergyUpdateGlow 1.6s ease-in-out infinite}' +
+        '#synergyVersionStamp.synergy-update-ready b{color:#ffffff}' +
+        'body.dark-theme #synergyVersionStamp.synergy-update-ready,' +
+        'body.dark-theme #synergyRepUpdate.synergy-update-ready{' +
+        'background:linear-gradient(135deg,#22c55e,#fbbf24) !important;' +
+        'color:#111827 !important}' +
+        'body.dark-theme #synergyVersionStamp.synergy-update-ready b{' +
+        'color:#111827}' +
+        '@keyframes synergyUpdateGlow{' +
+        '0%,100%{box-shadow:0 0 0 0 rgba(245,158,11,0.55),' +
+        '0 0 6px rgba(245,158,11,0.35)}' +
+        '50%{box-shadow:0 0 0 5px rgba(245,158,11,0.18),' +
+        '0 0 18px rgba(245,158,11,0.95)}}' +
+        '@media (prefers-reduced-motion:reduce){' +
+        '#synergyVersionStamp.synergy-update-ready,' +
+        '#synergyRepUpdate.synergy-update-ready{animation:none;' +
+        'outline:3px solid #f59e0b;outline-offset:2px}}';
       document.head.appendChild(style);
       const pill = document.createElement('button');
       pill.type = 'button';
@@ -5471,6 +5630,9 @@
         pill.style.zIndex = '94';
         document.body.appendChild(pill);
       }
+
+      if (updateReadyVersion) setUpdateReady(updateReadyVersion);
+      watchForSiteUpdate();
 
       /* After a refresh lands on a newer version, say so once.
          First sight of the stamp just records the version. */
@@ -5667,6 +5829,7 @@
         });
       document.getElementById('synergyRepUpdate')
         .addEventListener('click', () => { updateSiteApp(); });
+      if (updateReadyVersion) setUpdateReady(updateReadyVersion);
       document.getElementById('synergyRepOpen')
         .addEventListener('click', goToRepEditor);
       document.getElementById('synergyRepLogout')
@@ -9833,7 +9996,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v259';
+      window.__synergyBuild = 'synergy-sw-v260';
     }
   } catch (_) { /* never break the storefront */ }
 })();
