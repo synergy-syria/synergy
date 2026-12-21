@@ -241,7 +241,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
 .quick-filter-chips-row{display:flex;gap:6px;overflow-x:auto;padding:5px 0 8px;scrollbar-width:none;margin-bottom:6px}
 .quick-filter-chips-row::-webkit-scrollbar{display:none}
 </style>
-<link rel="stylesheet" data-cairo-font="1" href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&amp;display=swap">
+<!-- v278: Cairo loads deferred from the template script; a static head stylesheet blocked first paint (PWA splash stuck on S) on slow nets. -->
 <style id="mobile-performance-v12">
 /* تحسينات أداء الهاتف: تقليل كلفة الرسم والظلال أثناء تمرير الكتالوج. */
 @media (max-width: 640px) {
@@ -2489,7 +2489,8 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
             const poolNode = document.getElementById('synergy-image-pool-data');
             const productsNode = document.getElementById('synergy-products-data');
             const poolText = poolNode ? poolNode.textContent : '{}';
-            const productsText = productsNode ? productsNode.textContent : '[]';
+            /* v278 root fix: let, not const — the Pages workflow injects the cloud catalog by assigning productsText before parseOnMain; const threw TypeError on every repeat open, showing «تعذر تحميل بيانات الكتالوج» until sync rendered minutes later. */
+            let productsText = productsNode ? productsNode.textContent : '[]';
 
             // Release the inert DOM text as soon as the worker has received its copy.
             const parseOnMain = () => {

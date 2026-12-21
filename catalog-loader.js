@@ -35,13 +35,9 @@
     _pl.href = './supabase-sync.js';
     document.head.appendChild(_pl);
   } catch (e) {}
-  /* v184: Cairo is embedded in supabase-sync.js and the page
-     re-adds Google Fonts deferred on load; the static head
-     stylesheet only blocks first paint on weak nets. */
-  try {
-    var fl = document.querySelector('link[data-cairo-font]');
-    if (fl && fl.parentNode) fl.parentNode.removeChild(fl);
-  } catch (_) {}
+  /* v278: the static Cairo head stylesheet was deleted from
+     the template itself (it blocked first paint and held the
+     PWA splash on S); the template re-adds Cairo deferred. */
   if (window.__synergyCloudCatalogPromise) return;
 
   /* MUST match VERSION in sw.js, bump both together. A stale BUILD
@@ -183,7 +179,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v277';
+  var BUILD = 'synergy-sw-v278';
   window.__synergyBuild = BUILD;
   /* v275: assert the owner's 15500 (2026-12-21 12:41) before
      the template reads the stored rate. Only a deliberate button

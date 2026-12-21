@@ -31,7 +31,7 @@
    The image cache name is FIXED (not derived from VERSION) so
    downloaded product images survive every shell update and are
    never re-downloaded (owner: «مابدي اضل تحمل الصور من جديد»). */
-const VERSION = 'synergy-sw-v277';
+const VERSION = 'synergy-sw-v278';
 const SHELL_CACHE = VERSION + '-shell';
 const IMAGE_CACHE = 'synergy-sw-v1-images';
 const SHELL_URLS = [
@@ -74,10 +74,14 @@ self.addEventListener('install', event => {
               throw new Error('precache ' + url);
             }
             if (url === './') {
-              return Promise.all([
-                cache.put('./', response.clone()),
-                cache.put('./index.html', response)
-              ]);
+              /* v278: transform once at precache; serving used
+                 to re-read the whole 18MB shell text on every
+                 open, holding the PWA splash on S. */
+              return asyncSyncShell(response).then(fixed =>
+                Promise.all([
+                  cache.put('./', fixed.clone()),
+                  cache.put('./index.html', fixed)
+                ]));
             }
             return cache.put(url, response);
           })
@@ -199,13 +203,15 @@ async function networkFirst(request, event) {
        change returns 200 with the new file. Offline still
        falls back to the shell cache below. */
     const network = fetch(request.url, { cache: 'no-cache' })
-      .then(response => {
+      .then(async response => {
         if (response && response.ok) {
-          cache.put(request, response.clone()).catch(() => {});
+          const fixed = await asyncSyncShell(response);
+          cache.put(request, fixed.clone()).catch(() => {});
+          return fixed;
         }
         return response;
       });
-    if (!cachedFirst) return await asyncSyncShell(await network);
+    if (!cachedFirst) return await network;
     /* v192: a fast HTTP error (Pages deploy hiccup 404/5xx) is a
        failure like being offline: serve the cached shell instead
        of the error page. Errors are never cached (ok-only above),
@@ -223,11 +229,11 @@ async function networkFirst(request, event) {
     if (event && event.waitUntil) {
       event.waitUntil(network.catch(() => {}));
     }
-    return await asyncSyncShell(await Promise.race([
+    return await Promise.race([
       guardedNetwork,
       new Promise(resolve =>
         setTimeout(() => resolve(cachedFirst), 1200))
-    ]));
+    ]);
   } catch (_) {
     const cached = cachedFirst ||
       await cache.match(request, { ignoreSearch: true });
