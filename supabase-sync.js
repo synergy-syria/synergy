@@ -760,11 +760,21 @@
           .min-sale-badge{font-size:0.62rem !important;padding:2px 6px !important;line-height:1.25 !important;border-radius:6px !important}
           body.dark-theme .price-syp-val,body.dark-theme .box-syp-val{color:#cbd5e1 !important}
           body:not(.dark-theme) .price-syp-val,body:not(.dark-theme) .box-syp-val{color:#334155 !important}
-          body.customer-mode .customer-welcome-strip{margin:10px 10px 4px;padding:11px 14px;font-size:0.84rem}
+          body.customer-mode .customer-welcome-strip{margin:6px 10px 4px;padding:8px 12px;font-size:0.84rem}
           .company-tab{min-height:40px}
           body.synergy-overlay-open .floating-quick-top-pill,body.synergy-overlay-open #mainCartFloatingBar{opacity:0 !important;pointer-events:none !important;transform:translateY(14px) !important}body.synergy-overlay-open{overflow:hidden !important}.app-header,.cart-floating-bar{backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
           #mainCartFloatingBar{transition:transform 0.25s ease,opacity 0.2s ease}
           /* light mode: header + rate bar follow the theme */
+          /* v253 UI option 1 (owner «بلش»): compact header, no
+             empty middle, products reach the screen sooner.
+             This layer owns header geometry (template in zip). */
+          .app-header{padding:8px 12px !important;gap:10px}
+          .brand-box{gap:8px !important;min-width:0}
+          .brand-logo-icon{width:34px !important;height:34px !important;border-radius:10px !important;font-size:1.1rem !important;flex:0 0 34px}
+          .brand-title{white-space:nowrap}
+          .brand-subtitle{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+          .header-actions{gap:5px !important;flex-wrap:wrap;justify-content:flex-end}
+          .btn-header{padding:6px 9px !important;min-height:36px}
           body:not(.dark-theme) .app-header{background:linear-gradient(135deg,#ffffff,#fff7ed) !important;color:#0f172a !important;box-shadow:0 2px 14px rgba(15,23,42,0.10) !important}
           body:not(.dark-theme) .brand-title{color:#0f172a !important}
           body:not(.dark-theme) .brand-subtitle{color:#475569 !important}
@@ -5433,15 +5443,19 @@
       style.textContent =
         /* Owner 2026-12-13: stamp looked ugly — keep it a tiny,
            quiet corner label; tap still fetches the latest. */
+        /* v253 UI option 1: version pill high contrast in both
+           themes (was pale/faded, hard to read). */
         '#synergyVersionStamp{position:static;' +
         'direction:rtl;display:inline-flex;vertical-align:middle;' +
-        'margin-inline-start:8px;' +
-        'align-items:center;gap:5px;min-height:22px;' +
-        'padding:2px 8px;border-radius:999px;border:0;' +
-        'background:rgba(15,23,42,0.35);color:rgba(203,213,225,0.75);' +
-        'font:inherit;font-size:0.62rem;font-weight:600;' +
-        'cursor:pointer;opacity:0.75}' +
-        '#synergyVersionStamp b{color:rgba(253,186,116,0.9);font-weight:800}' +
+        'margin-inline-start:8px;white-space:nowrap;' +
+        'align-items:center;gap:5px;min-height:24px;' +
+        'padding:2px 9px;border-radius:999px;border:0;' +
+        'background:#0f172a;color:#ffffff;' +
+        'font:inherit;font-size:0.68rem;font-weight:800;' +
+        'cursor:pointer;opacity:1}' +
+        '#synergyVersionStamp b{color:#fbbf24;font-weight:900}' +
+        'body.dark-theme #synergyVersionStamp{background:#f59e0b;color:#111827}' +
+        'body.dark-theme #synergyVersionStamp b{color:#111827}' +
         /* v90 owner: one version number only, hide catalog badge */
         '#catalogVersionBadge{display:none !important}' +
         '#synergyVersionStamp:disabled{opacity:0.6;cursor:wait}';
@@ -9835,7 +9849,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v251';
+      window.__synergyBuild = 'synergy-sw-v253';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -12496,9 +12510,15 @@
       'body.customer-mode .product-card.synergy-clarity-empty .synergy-add-big{display:block}',
       'body.customer-mode .product-card.synergy-clarity-empty .stepper-bar{display:none !important}',
       '#synergyAddedToast{position:fixed;top:calc(env(safe-area-inset-top,0px) + 70px);inset-inline-start:50%;transform:translateX(50%) translateY(-8px);z-index:10004;background:#16a34a;color:#fff;font-weight:900;font-size:1rem;padding:10px 22px;border-radius:999px;box-shadow:0 10px 28px rgba(22,163,74,.5);opacity:0;pointer-events:none;transition:opacity .22s ease,transform .22s ease;direction:rtl;white-space:nowrap}',
-      '#synergyAddedToast.show{opacity:1;transform:translateX(50%) translateY(0)}',      '#synergyOrderGuideV65{margin:10px 12px 4px;background:#172554;border:1.5px solid #3b82f6;border-radius:14px;padding:12px 14px;font-size:.95rem;line-height:1.9;color:#dbeafe;direction:rtl;position:relative}',
-      '#synergyOrderGuideV65 b{color:#fff}',
-      '#synergyOrderGuideV65 .synergy-guide-close{position:absolute;top:6px;inset-inline-end:8px;background:none;border:0;color:#93c5fd;font-size:1.15rem;font-weight:900;cursor:pointer;padding:6px 10px;touch-action:manipulation}',
+      '#synergyAddedToast.show{opacity:1;transform:translateX(50%) translateY(0)}',      /* v253 UI option 2 (owner «بلش»): 3 steps in ONE row,
+         numbered green circles + short labels, far less height
+         than the old mostly-empty dark box (rules replaced). */
+      '#synergyOrderGuideV65{margin:8px 12px 4px;background:linear-gradient(135deg,#052e22,#0b3d2e);border:1px solid #14532d;border-radius:14px;padding:10px 12px;color:#fff;direction:rtl;position:relative}',
+      '#synergyOrderGuideV65 .synergy-guide-steps{display:flex;align-items:flex-start;gap:6px;padding-inline-end:36px}',
+      '#synergyOrderGuideV65 .synergy-guide-step{flex:1 1 0;min-width:0;text-align:center;font-size:.8rem;font-weight:800;line-height:1.35;position:relative}',
+      '#synergyOrderGuideV65 .synergy-guide-step:not(:last-child)::after{content:"";position:absolute;top:14px;right:calc(50% + 18px);width:calc(100% - 30px);height:2px;background:rgba(255,255,255,.35);border-radius:2px}',
+      '#synergyOrderGuideV65 .synergy-guide-num{display:flex;align-items:center;justify-content:center;width:30px;height:30px;margin:0 auto 4px;border-radius:50%;background:#16a34a;color:#fff;font-size:.95rem;font-weight:900;box-shadow:0 0 0 3px rgba(22,163,74,.25);position:relative;z-index:1}',
+      '#synergyOrderGuideV65 .synergy-guide-close{position:absolute;top:8px;inset-inline-end:8px;width:30px;height:30px;background:rgba(255,255,255,.14);border:0;border-radius:999px;color:#fff;font-size:1rem;font-weight:900;cursor:pointer;padding:0;touch-action:manipulation}',
       'body:not(.customer-mode) #synergyOrderGuideV65{display:none !important}'
     ].join('\n');
     (document.head || document.documentElement).appendChild(style);
@@ -12547,10 +12567,11 @@
       guide.id = 'synergyOrderGuideV65';
       guide.innerHTML =
         '<button type="button" class="synergy-guide-close" aria-label="إغلاق الإرشاد">✕</button>' +
-        '<b>الطلب بـ٣ خطوات:</b><br>' +
-        '١- اكبس «أضف» تحت المادة<br>' +
-        '٢- كمّل اختيار موادك<br>' +
-        '٣- اكبس شريط السلة تحت وابعت واتساب';
+        '<div class="synergy-guide-steps" aria-label="الطلب بثلاث خطوات">' +
+        '<span class="synergy-guide-step"><span class="synergy-guide-num">1</span>اختر المواد</span>' +
+        '<span class="synergy-guide-step"><span class="synergy-guide-num">2</span>اكتب اسمك</span>' +
+        '<span class="synergy-guide-step"><span class="synergy-guide-num">3</span>أرسل طلبك واتساب</span>' +
+        '</div>';
       guide.querySelector('.synergy-guide-close')
         .addEventListener('click', function () {
           markGuideSeen();
