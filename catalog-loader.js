@@ -118,8 +118,20 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v245';
+  var BUILD = 'synergy-sw-v246';
   window.__synergyBuild = BUILD;
+  /* v246: assert the owner's 14800 before the template reads the
+     stored rate (its embedded default is the stale 15900 and a
+     poisoned rateVersion-4 cloud payload may have stored
+     15900/15000). Only a deliberate button edit (manual v6) or a
+     rateVersion>=5 published edit survives. */
+  try {
+    if (!window.localStorage.getItem('synergy_rate_manual_v6') &&
+        Number(window.localStorage.getItem(
+          'synergy_rate_version_applied') || 0) < 5) {
+      window.localStorage.setItem('synergy_exchange_rate_val', '14800');
+    }
+  } catch (e) {}
 
   /* v71: never hang silently. Capture any JS error and show it
      on screen in the placeholder (owner stuck with no clue). */
@@ -600,7 +612,7 @@
       products.forEach(function (p) {
         if (p && String(p.id) === '1795526297792') p.isHidden = true;
       });
-      try{var _p=rows[0].payload;if(Number(_p.rateVersion||0)>=4){var _r=Number(_p.exchangeRate);if(_r>0){window.localStorage.setItem('synergy_exchange_rate_val',String(_r));window.localStorage.setItem('synergy_rate_version_applied',String(Number(_p.rateVersion)));window.localStorage.removeItem('synergy_rate_manual_v5');window.localStorage.removeItem('synergy_rate_manual_v4');}}else if(!window.localStorage.getItem('synergy_rate_manual_v5')){window.localStorage.setItem('synergy_exchange_rate_val','14800');window.localStorage.removeItem('synergy_rate_manual_v4');}}catch(_){}
+      try{var _p=rows[0].payload;if(Number(_p.rateVersion||0)>=5){var _r=Number(_p.exchangeRate);if(_r>0){window.localStorage.setItem('synergy_exchange_rate_val',String(_r));window.localStorage.setItem('synergy_rate_version_applied',String(Number(_p.rateVersion)));window.localStorage.removeItem('synergy_rate_manual_v6');window.localStorage.removeItem('synergy_rate_manual_v5');window.localStorage.removeItem('synergy_rate_manual_v4');}}else if(!window.localStorage.getItem('synergy_rate_manual_v6')){window.localStorage.setItem('synergy_exchange_rate_val','14800');window.localStorage.removeItem('synergy_rate_manual_v5');window.localStorage.removeItem('synergy_rate_manual_v4');}}catch(_){}
       window.__synergyMigrateBalloonImages(products);
       writeCache(products, (rows[0] && rows[0].updated_at) || null);
       return products;
