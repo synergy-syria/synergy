@@ -92,8 +92,8 @@
       _g + '.product-card{display:flex !important;flex-direction:column !important;justify-content:flex-start !important;gap:0 !important}' +
       _g + '.product-card-body,' + _g + '.product-card-body>div:first-child{display:contents !important}' +
       '.catalog-grid .product-card>.card-name-block{order:-1 !important;position:static !important;display:block !important;flex:0 0 auto !important;width:100% !important;box-sizing:border-box !important;margin:0 !important;padding:8px 8px 6px !important;text-align:center !important;z-index:auto !important;transform:none !important}' +
-      '.catalog-grid .product-card .card-name-block .card-title{display:block !important;margin:0 !important;padding:0 !important;text-align:center !important;text-wrap:balance;font-size:calc(var(--syn-card-title,12px)*1.35) !important;font-weight:900 !important;line-height:1.35 !important;letter-spacing:0 !important;color:#0f172a !important;overflow:visible !important}' +
-      '.catalog-grid .product-card .card-name-block .card-subtitle{display:block !important;margin:2px 0 0 !important;padding:0 !important;text-align:center !important;font-size:calc(var(--syn-card-title,12px)*0.92) !important;font-weight:600 !important;line-height:1.35 !important;color:#64748b !important}' +
+      '.catalog-grid .product-card .card-name-block .card-title{display:block !important;margin:0 !important;padding:0 !important;text-align:center !important;text-wrap:balance;font-family:"Noto Naskh Arabic","Traditional Arabic","Amiri",serif !important;font-size:calc(var(--syn-card-title,12px)*1.5) !important;font-weight:600 !important;line-height:1.5 !important;letter-spacing:0 !important;color:#0f172a !important;overflow:visible !important}' +
+      '.catalog-grid .product-card .card-name-block .card-subtitle{display:block !important;margin:0 0 1px !important;padding:0 !important;text-align:center !important;font-size:calc(var(--syn-card-title,12px)*0.92) !important;font-weight:500 !important;line-height:1.35 !important;color:#64748b !important}' +
       'body.dark-theme .catalog-grid .product-card .card-name-block .card-title{color:#ffffff !important}' +
       'body.dark-theme .catalog-grid .product-card .card-name-block .card-subtitle{color:#94a3b8 !important}' +
       _g + '.card-hero-image-stage{order:0 !important;flex:0 0 auto !important;margin-top:0 !important;position:relative !important;overflow:hidden;height:var(--syn-card-image,258px) !important;max-height:var(--syn-card-image,258px) !important;min-height:var(--syn-card-image,258px) !important;aspect-ratio:auto !important}' +
@@ -166,7 +166,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v271';
+  var BUILD = 'synergy-sw-v272';
   window.__synergyBuild = BUILD;
   /* v246: assert the owner's 14800 before the template reads the
      stored rate (its embedded default is the stale 15900 and a

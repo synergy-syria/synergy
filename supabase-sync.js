@@ -9991,7 +9991,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v271';
+      window.__synergyBuild = 'synergy-sw-v272';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13770,16 +13770,15 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   st.textContent=
     '.catalog-grid .product-card{display:flex !important;flex-direction:column !important;justify-content:flex-start !important;gap:0 !important}'+
     '.catalog-grid .product-card>.card-name-block{order:-1 !important;position:static !important;display:block !important;flex:0 0 auto !important;width:100% !important;box-sizing:border-box !important;margin:0 !important;padding:8px 8px 6px !important;text-align:center !important;z-index:auto !important;transform:none !important}'+
-    '.catalog-grid .product-card .card-name-block .card-title{display:block !important;margin:0 !important;padding:0 !important;text-align:center !important;text-wrap:balance;font-size:calc(var(--syn-card-title,12px)*1.35) !important;font-weight:900 !important;line-height:1.35 !important;letter-spacing:0 !important;color:#0f172a !important;overflow:visible !important}'+
-    '.catalog-grid .product-card .card-name-block .card-subtitle{display:block !important;margin:2px 0 0 !important;padding:0 !important;text-align:center !important;font-size:calc(var(--syn-card-title,12px)*0.92) !important;font-weight:600 !important;line-height:1.35 !important;color:#64748b !important}'+
+    '.catalog-grid .product-card .card-name-block .card-title{display:block !important;margin:0 !important;padding:0 !important;text-align:center !important;text-wrap:balance;font-family:"Noto Naskh Arabic","Traditional Arabic","Amiri",serif !important;font-size:calc(var(--syn-card-title,12px)*1.5) !important;font-weight:600 !important;line-height:1.5 !important;letter-spacing:0 !important;color:#0f172a !important;overflow:visible !important}'+
+    '.catalog-grid .product-card .card-name-block .card-subtitle{display:block !important;margin:0 0 1px !important;padding:0 !important;text-align:center !important;font-size:calc(var(--syn-card-title,12px)*0.92) !important;font-weight:500 !important;line-height:1.35 !important;color:#64748b !important}'+
     'body.dark-theme .catalog-grid .product-card .card-name-block .card-title{color:#ffffff !important}'+
     'body.dark-theme .catalog-grid .product-card .card-name-block .card-subtitle{color:#94a3b8 !important}'+
     '.catalog-grid .product-card>.card-hero-image-stage{flex:0 0 auto !important;margin-top:0 !important}'+
     '.card-title,.synergy-contact-card,#quickCartDrawer .drawer-item-name,.inv-table td,.inv-totals-box{user-select:text !important;-webkit-user-select:text !important;-webkit-touch-callout:default !important}';
   (document.head||document.documentElement).appendChild(st);
-  /* v271 owner: «خلي اسم شركة بخط اصغر متل ما كان» — big
-     name without the company, company in the small line under
-     it. Zip template renders it; this guard covers old cached
+  /* v272 owner chose preview 4 (نسخي ناعم) + «واسم شركة من
+     فوق»: company small ABOVE the soft Naskh product name. Zip template renders it; this guard covers old cached
      templates/shells by moving the stripped company prefix
      into .card-subtitle. Display only, cart/WhatsApp untouched. */
   var COMPANY_PREFIXES=['سمينت','Smint','مينتوس','Mentos','ايتي','إيتي','ETI','تشوبا تشوبس','Chupa Chups','كيدز مينيا','Kidsmania','اركو','أركو','Erko','كاستانيا','Castania','لندن تي','London Tea','ماريتي','Maretti','دامل','Damel Pectol','كوبيكو','سكاكر كوبيكو','سانتيفيري','دافيدوف','تشيبو','قهوة ومشروبات'];
@@ -13815,11 +13814,13 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         !(card.firstElementChild&&card.firstElementChild.classList&&
           card.firstElementChild.classList.contains('synergy-admin-hidden-badge')))
         card.insertBefore(t,card.firstElementChild);
+      var existingSub=card.querySelector('.card-subtitle');
+      if(existingSub&&title.previousElementSibling!==existingSub)title.before(existingSub);
       if(company){
         var sub=card.querySelector('.card-subtitle');
         if(!sub){
           sub=document.createElement('div');sub.className='card-subtitle';
-          title.after(sub);sub.textContent=company;
+          title.before(sub);sub.textContent=company;
         }else if(sub.textContent.indexOf(company)===-1){
           sub.textContent=company+(sub.textContent.trim()?' · '+sub.textContent.trim():'');
         }
