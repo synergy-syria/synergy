@@ -560,7 +560,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
         <div class="active-inv-bar-actions">
             <button type="button" id="btnToggleEditCatalogScope" class="btn-quick-save-inv" style="background: rgba(16, 185, 129, 0.92);" onclick="toggleActiveEditCatalogScope()">✅ المختارة فقط</button>
             <button type="button" class="btn-quick-save-inv" onclick="quickSaveActiveEditedInvoice()">💾 حفظ التعديل</button>
-            <button type="button" class="btn-quick-exit-inv" onclick="quickExitActiveEditedInvoice()">✕ إنهاء</button>
+            <button type="button" class="btn-quick-exit-inv" onclick="quickExitActiveEditedInvoice()">× إنهاء</button>
         </div>
     </div>
 
@@ -581,7 +581,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
                     <span style="font-size: 1.2rem;">↕️</span>
                     <span style="font-weight: 800; font-size: 0.95rem;">ترتيب المواد على كيفك</span>
                 </div>
-                <button type="button" class="btn-action-base btn-neutral" style="padding:2px 8px;" onclick="closeModal('productOrderModal')">✕</button>
+                <button type="button" class="btn-action-base btn-neutral" style="padding:2px 8px;" onclick="closeModal('productOrderModal')">×</button>
             </div>
             <div class="modal-body" style="overflow-y: auto; flex: 1; padding: 12px 14px;">
                 <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
@@ -613,7 +613,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
                     <span style="font-size: 1.2rem;">🔀</span>
                     <span style="font-weight: 800; font-size: 0.95rem;">ترتيب الشركات على كيفك</span>
                 </div>
-                <button type="button" class="btn-action-base btn-neutral" style="padding:2px 8px;" onclick="closeModal('companyOrderModal')">✕</button>
+                <button type="button" class="btn-action-base btn-neutral" style="padding:2px 8px;" onclick="closeModal('companyOrderModal')">×</button>
             </div>
             
             <div class="modal-body-content" style="flex: 1; overflow-y: auto; padding: 14px;">
@@ -860,7 +860,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
         <div class="modal-box" style="max-width:430px;" onclick="event.stopPropagation()">
             <div class="modal-top">
                 <span>📦 تعديل سعر العلبة والقطعة</span>
-                <button class="btn-action-base btn-neutral" style="padding:2px 8px;" onclick="closeModal('boxPriceEditModal')">✕</button>
+                <button class="btn-action-base btn-neutral" style="padding:2px 8px;" onclick="closeModal('boxPriceEditModal')">×</button>
             </div>
             <div class="modal-body-content">
                 <input type="hidden" id="quickBoxProdId" value="152_2">
@@ -912,7 +912,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
         <div class="modal-box">
             <div class="modal-top">
                 <span>🔄 تصدير ونقل الكتالوج والصور</span>
-                <button class="btn-action-base btn-neutral" style="padding:2px 8px;" onclick="closeModal('dataTransferModal')">✕</button>
+                <button class="btn-action-base btn-neutral" style="padding:2px 8px;" onclick="closeModal('dataTransferModal')">×</button>
             </div>
             <div class="modal-body-content">
                 <div style="background: rgba(37, 99, 235, 0.08); border: 1.5px solid rgba(37, 99, 235, 0.25); border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; font-size: 0.8rem; line-height: 1.45; color: var(--text-primary);">
@@ -1009,7 +1009,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
                 </div>
                 <div style="display:flex; align-items:center; gap:6px;">
                     <button type="button" id="btnDrawerOrderHistory" class="btn-action-base btn-blue" style="padding:4px 10px; font-size:0.78rem;" onclick="closeQuickCartDrawer(); openOrderHistoryModal('active');">📜 السجل (<span id="drawerHistoryCountBadge">0</span>)</button>
-                    <button class="btn-action-base btn-neutral" style="padding:4px 10px; font-size:0.8rem;" onclick="closeQuickCartDrawer()">✕ إغلاق</button>
+                    <button class="btn-action-base btn-neutral" style="padding:4px 10px; font-size:0.8rem;" onclick="closeQuickCartDrawer()">× إغلاق</button>
                 </div>
             </div>
             
@@ -1066,7 +1066,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
         <div class="modal-box" style="max-width:440px;">
             <div class="modal-top">
                 <span>📷 مسح باركود القطعة بالكاميرا</span>
-                <button class="btn-action-base btn-neutral" style="padding:2px 8px;" onclick="closeBarcodeScanner()">✕</button>
+                <button class="btn-action-base btn-neutral" style="padding:2px 8px;" onclick="closeBarcodeScanner()">×</button>
             </div>
             <div class="modal-body-content" style="text-align:center; padding:16px;">
                 <div class="scanner-laser-box" id="scannerViewport">
@@ -1164,7 +1164,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
         <div class="modal-box">
             <div class="modal-top">
                 <span id="productModalTitle">➕ إضافة مادة جديدة إلى الكتالوج</span>
-                <button class="btn-action-base btn-neutral" style="padding:2px 8px;" onclick="closeModal('productEditModal')">✕</button>
+                <button class="btn-action-base btn-neutral" style="padding:2px 8px;" onclick="closeModal('productEditModal')">×</button>
             </div>
             <div class="modal-body-content">
                 <input type="hidden" id="editProductId" value="">
@@ -1230,7 +1230,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
                 <div class="form-row" style="background:rgba(239, 68, 68, 0.05); border:1.5px dashed rgba(239, 68, 68, 0.35); border-radius:12px; padding:10px 12px;">
                     <label class="form-label-title" style="color:#ef4444; display:flex; justify-content:space-between; align-items:center;">
                         <span>🔥 شارة العرض الترويجي على البطاقة (اختياري):</span>
-                        <button type="button" onclick="setModalOfferPreset('', 'fire')" style="background:transparent; border:none; color:var(--danger); font-size:0.72rem; font-weight:800; cursor:pointer;">✕ إزالة الشارة</button>
+                        <button type="button" onclick="setModalOfferPreset('', 'fire')" style="background:transparent; border:none; color:var(--danger); font-size:0.72rem; font-weight:800; cursor:pointer;">× إزالة الشارة</button>
                     </label>
                     <div style="display:grid; grid-template-columns:1fr auto; gap:8px; margin-top:4px;">
                         <input type="text" id="editProductOfferBadge" class="form-input-field" placeholder="مثلاً: 🔥 عرض خاص، 🎁 10 + 1 مجاناً، 📉 خصم 15%...">
@@ -1268,7 +1268,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
         <div class="lightbox-box" onclick="event.stopPropagation()">
             <div class="modal-top" style="padding:12px 16px;">
                 <span id="lightboxProductTitle" style="font-size:0.95rem; line-height:1.3;">مينتوس / علكة 3D (5 حبات) - بطيخ</span>
-                <button class="btn-action-base btn-neutral" style="padding:2px 8px; flex-shrink:0;" onclick="closeModal('imageLightboxModal')">✕</button>
+                <button class="btn-action-base btn-neutral" style="padding:2px 8px; flex-shrink:0;" onclick="closeModal('imageLightboxModal')">×</button>
             </div>
             <div class="lightbox-img-area" id="lightboxTouchArea">
                 <button type="button" class="lightbox-nav-btn lightbox-nav-prev" onclick="navigateLightbox(-1)" title="القطعة السابقة">❯</button>
@@ -1345,7 +1345,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
         <div class="modal-box" style="max-width:400px;" onclick="event.stopPropagation()">
             <div class="modal-top">
                 <span id="customDialogTitle">🗑️ حذف الطلب</span>
-                <button type="button" class="btn-action-base btn-neutral" style="padding:2px 8px;" onclick="closeCustomDialog(false)">✕</button>
+                <button type="button" class="btn-action-base btn-neutral" style="padding:2px 8px;" onclick="closeCustomDialog(false)">×</button>
             </div>
             <div class="modal-body-content">
                 <div id="customDialogMessage" style="font-size:0.92rem; font-weight:800; line-height:1.5; white-space:pre-line; margin-bottom:10px;">هل أنت متأكد من حذف الطلب "طلب #1 (٠٧:٤٩ م)" نهائياً؟</div>
@@ -1375,7 +1375,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
                 <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
                     <button type="button" id="btnToggleTodaySummary" class="btn-action-base btn-blue" style="padding:5px 9px; font-size:0.75rem;" onclick="toggleTodaySalesSummary()" title="عرض ملخص مبيعات اليوم">📊 ملخص اليوم</button>
                     <button type="button" class="btn-action-base btn-green" style="padding:5px 9px; font-size:0.75rem;" onclick="saveCurrentOrderFromHistoryModal()" title="حفظ السلة الحالية كطلب جديد في السجل">➕ حفظ الحالي</button>
-                    <button type="button" class="btn-action-base btn-neutral" style="padding:2px 8px;" onclick="closeModal('orderHistoryModal')">✕</button>
+                    <button type="button" class="btn-action-base btn-neutral" style="padding:2px 8px;" onclick="closeModal('orderHistoryModal')">×</button>
                 </div>
             </div>
 
@@ -1440,7 +1440,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
                         <div style="font-size:0.72rem; color:var(--text-muted); font-weight:700;">اجمع من 2 إلى 6 أصناف في بوستر ستوري واحد احترافي مع تفريغ الخلفية</div>
                     </div>
                 </div>
-                <button type="button" class="btn-action-base btn-neutral" style="padding:2px 8px;" onclick="closeModal('groupStoryModal')">✕</button>
+                <button type="button" class="btn-action-base btn-neutral" style="padding:2px 8px;" onclick="closeModal('groupStoryModal')">×</button>
             </div>
 
             <div class="modal-body-content" style="padding:12px 14px;">
@@ -1570,7 +1570,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
         <div class="modal-box" style="max-width: 390px;" onclick="event.stopPropagation()">
             <div class="modal-top">
                 <span id="pinModalTitle">🔓 فك قفل وضع الزبون</span>
-                <button type="button" class="btn-action-base btn-neutral" style="padding:2px 8px;" onclick="closeModal('customerPinModal')">✕</button>
+                <button type="button" class="btn-action-base btn-neutral" style="padding:2px 8px;" onclick="closeModal('customerPinModal')">×</button>
             </div>
             <div class="modal-body-content" style="text-align:center; padding:16px;">
                 <div id="pinModalSubtitle" style="font-size:0.84rem; font-weight:800; color:var(--text-secondary); line-height:1.5;">أدخل رمز القفل المكون من 4 أرقام للعودة إلى وضع المندوب</div>
@@ -1624,7 +1624,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
         <div class="modal-box" style="max-width: 440px;" onclick="event.stopPropagation()">
             <div class="modal-top">
                 <span>🏷️ شارة العرض الترويجي للقطعة</span>
-                <button type="button" class="btn-action-base btn-neutral" style="padding:2px 8px;" onclick="closeModal('quickOfferBadgeModal')">✕</button>
+                <button type="button" class="btn-action-base btn-neutral" style="padding:2px 8px;" onclick="closeModal('quickOfferBadgeModal')">×</button>
             </div>
             <div class="modal-body-content">
                 <input type="hidden" id="quickOfferProdId" value="">
@@ -1691,7 +1691,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
                 </div>
                 <div style="display:flex; align-items:center; gap:6px;">
                     <button type="button" class="btn-action-base btn-orange" style="padding:4px 9px; font-size:0.74rem;" onclick="openGroupStoryFromSingleModal()" title="الانتقال إلى ستوري المجموعات مع هذه الشركة">📸 ستوري مجموعة</button>
-                    <button type="button" class="btn-action-base btn-neutral" style="padding:2px 8px;" onclick="closeModal('productPromoCardModal')">✕</button>
+                    <button type="button" class="btn-action-base btn-neutral" style="padding:2px 8px;" onclick="closeModal('productPromoCardModal')">×</button>
                 </div>
             </div>
             <div class="modal-body-content" style="padding:12px 14px;">
@@ -1768,7 +1768,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
                         <div style="font-size:0.72rem; color:var(--text-muted); font-weight:700;" id="invoiceStudioSub">جاهزة للتحميل كملف PDF أو صورة للاستديو أو الإرسال عبر واتساب وبلوتوث</div>
                     </div>
                 </div>
-                <button type="button" class="btn-action-base btn-neutral" style="padding:2px 8px;" onclick="closeModal('invoiceStudioModal')">✕</button>
+                <button type="button" class="btn-action-base btn-neutral" style="padding:2px 8px;" onclick="closeModal('invoiceStudioModal')">×</button>
             </div>
 
             <div class="modal-body-content" style="padding:12px 14px;">
@@ -1855,7 +1855,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
                         <div id="bulkHideModalSubtitle" style="font-size:0.72rem; color:var(--text-muted); font-weight:700;"></div>
                     </div>
                 </div>
-                <button type="button" class="btn-action-base btn-neutral" style="padding:2px 8px;" onclick="closeModal('bulkHideModal')">✕</button>
+                <button type="button" class="btn-action-base btn-neutral" style="padding:2px 8px;" onclick="closeModal('bulkHideModal')">×</button>
             </div>
             <div class="modal-body-content" style="padding: 12px 14px; display:flex; flex-direction:column; gap:10px;">
                 <div style="display:grid; grid-template-columns: 1fr auto; gap:8px;">
@@ -1893,7 +1893,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
                         <div style="font-size:0.72rem; color:var(--text-muted); font-weight:700;">تحسين وضوح الصور الحالية ورفع دقة حفظ الصور الجديدة</div>
                     </div>
                 </div>
-                <button type="button" class="btn-action-base btn-neutral" style="padding:2px 8px;" onclick="closeModal('imageQualityModal')">✕</button>
+                <button type="button" class="btn-action-base btn-neutral" style="padding:2px 8px;" onclick="closeModal('imageQualityModal')">×</button>
             </div>
             <div class="modal-body-content" style="padding: 14px 16px;">
                 <div class="form-row">
@@ -4210,7 +4210,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
                             <span class="usd-inline">${formatUSD(totals.lineUSD)}</span> <span style="font-size:0.76rem; font-weight:700; color:var(--text-secondary);">(${formatSYP(totals.lineSYP)})</span>
                         </div>
                     </div>
-                    <button type="button" class="btn-reset-item-qty" onclick="resetSingleProductQty('${p.id}')" title="إلغاء الكمية المختارة لهذه النكهة">✕ تصفير</button>
+                    <button type="button" class="btn-reset-item-qty" onclick="resetSingleProductQty('${p.id}')" title="إلغاء الكمية المختارة لهذه النكهة">× تصفير</button>
                 </div>
                 ${flavorBreakdownHtml}
                 ${isUnderMin ? `
@@ -5701,7 +5701,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
                                 <span class="card-total-price-highlight">${formatSYP(lineTotalSYP)}</span>
                                 <span class="usd-inline" style="font-size:0.78rem; color:var(--text-secondary);">(${formatUSD(lineTotalUSD)})</span>
                             </div>
-                            <button type="button" class="btn-reset-item-qty" onclick="resetSingleProductQty('${p.id}')">✕ تصفير</button>
+                            <button type="button" class="btn-reset-item-qty" onclick="resetSingleProductQty('${p.id}')">× تصفير</button>
                         </div>
                     ` : ''}
                 </div>
@@ -11384,7 +11384,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
             const icon = document.getElementById('fullscreenModeIcon');
             const label = document.getElementById('fullscreenModeLabel');
             if (btn) btn.classList.toggle('is-fullscreen', next);
-            if (icon) icon.textContent = next ? '✕' : '⛶';
+            if (icon) icon.textContent = next ? '×' : '⛶';
             if (label) label.textContent = next ? 'خروج ملء الشاشة' : 'ملء الشاشة';
         }
 
