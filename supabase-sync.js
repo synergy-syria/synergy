@@ -1459,7 +1459,7 @@
       if ((!a || !b) && ++tries < 20) setTimeout(install, 500);
     };
     install();
-    /* «تم الطلب» button in the main interface, next to «× إنهاء» in
+    /* «تم الطلب» button in the main interface, next to «✕ إنهاء» in
        the active-invoice quick bar (owner request 2026-12-14):
        saves any edits first, then completes + zeroes the cart. */
     function completeOpenOrder() {
@@ -6538,7 +6538,7 @@
       const chipDismiss = document.createElement('button');
       chipDismiss.type = 'button';
       chipDismiss.id = 'synergyInstallDismiss';
-      chipDismiss.textContent = '×';
+      chipDismiss.textContent = '✕';
       chipDismiss.title = 'إخفاء';
       chipDismiss.setAttribute('aria-label', 'إخفاء زر تنزيل التطبيق');
       chipDismiss.addEventListener('click', dismissChip);
@@ -8149,7 +8149,7 @@
           box.appendChild(text);
           const dismiss = document.createElement('button');
           dismiss.type = 'button';
-          dismiss.textContent = '×';
+          dismiss.textContent = '✕';
           dismiss.setAttribute('aria-label', 'إخفاء التنبيه');
           dismiss.addEventListener('click', () => {
             box.dataset.dismissed='1'; box.style.display = 'none';
@@ -9993,7 +9993,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v280';
+      window.__synergyBuild = 'synergy-sw-v276';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -11583,7 +11583,7 @@
         '#quickCartDrawer .synergy-cart-subtitle{font-size:.86rem !important;font-weight:700 !important;color:var(--text-secondary) !important;margin-top:3px;line-height:1.5}',
         '#quickCartDrawer .synergy-cart-counts{display:none !important}',
         '#quickCartDrawer .synergy-cart-close{display:inline-flex !important;align-items:center !important;justify-content:center !important;line-height:1 !important;width:40px !important;height:40px !important;min-width:40px !important;padding:0 !important;border-radius:50% !important;background:var(--bg-card) !important;border:1px solid var(--border-color) !important;box-shadow:none !important;font-size:1rem !important;color:var(--text-primary) !important}',
-        /* v276: modal × buttons share .btn-action-base (inline-flex,
+        /* v276: modal ✕ buttons share .btn-action-base (inline-flex,
            no centering), so in RTL the glyph sat on the start edge
            and clipped; center it at the one shared layer. */
         '.modal-top .btn-action-base{justify-content:center !important;line-height:1 !important}',
@@ -11882,7 +11882,7 @@
             } else if (t.indexOf('إغلاق') !== -1) {
               btn.classList.add('synergy-cart-close');
               btn.setAttribute('aria-label', 'إغلاق');
-              setText(btn, '×');
+              setText(btn, '✕');
             }
           });
 
@@ -12636,7 +12636,7 @@
    takes its place after the first add, an instant «انضافت للطلب ✓»
    toast + light vibration, a fixed bottom bar «🛒 سلتك: … — $
    — أكمل الطلب» opening the same cart drawer, and a 3-step guide
-   above the products on first visit only (× closes it for good).
+   above the products on first visit only (✕ closes it for good).
    No names/prices/hidden items touched; cart stays name-only,
    dollar-only, same green WhatsApp send button inside the drawer.
    Rep mode: every injected element is removed. No auto-reload. */
@@ -12710,7 +12710,7 @@
       var guide = document.createElement('div');
       guide.id = 'synergyOrderGuideV65';
       guide.innerHTML =
-        '<button type="button" class="synergy-guide-close" aria-label="إغلاق الإرشاد">×</button>' +
+        '<button type="button" class="synergy-guide-close" aria-label="إغلاق الإرشاد">✕</button>' +
         '<div class="synergy-guide-steps" aria-label="الطلب بثلاث خطوات">' +
         '<span class="synergy-guide-step"><span class="synergy-guide-num">1</span>اختر المواد</span>' +
         '<span class="synergy-guide-step"><span class="synergy-guide-num">2</span>اكتب اسمك</span>' +
