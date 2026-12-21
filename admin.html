@@ -950,7 +950,7 @@ function fmtUSD(n){ var v=Number(n); if(!isFinite(v)) return '—';
 function fmtSYP(n){ return Math.round(Number(n)||0).toLocaleString('en-US')+' ل.س'; }
 function fmtDate(iso){ try{ return new Date(iso).toLocaleString('ar'); }catch(e){ return iso||''; } }
 
-var rate = Number(DATA.defaultRate) > 0 ? Number(DATA.defaultRate) : 15900;
+var rate = Number(DATA.defaultRate) > 0 ? Number(DATA.defaultRate) : 15500;
 try{ var savedRate = Number(localStorage.getItem('synergy_offline_rate'));
   if(savedRate>0) rate = savedRate; }catch(e){}
 $('rate').value = rate;
@@ -1654,7 +1654,7 @@ const SESSION_KEY = 'synergy_admin_session';
 const DRAFT_KEY = 'synergy_admin_draft_v1';
 const RATE_KEY = 'synergy_admin_exchange_rate';
 const BUCKET = 'synergy-catalog';
-const DEFAULT_RATE = 15900;
+const DEFAULT_RATE = 15500;
 
 if (!CONFIG.url || !CONFIG.publishableKey) {
   $('loginStatus').textContent =
