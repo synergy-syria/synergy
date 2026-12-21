@@ -9991,7 +9991,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v262';
+      window.__synergyBuild = 'synergy-sw-v263';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -13755,13 +13755,14 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
 }catch(_){}})();
 
 /* v261 owner chose name layout 2 (اسم كبير وشركة/نكهة صغيرة
-   تحته): one .card-name-block (big .card-title + small
-   .card-subtitle from brand/category + selected flavour) is
-   the single name-layout source, lifted above the image on
-   insert (observer runs before paint, so reset/re-render
-   keeps it there). Old title-only rules deleted at root;
-   same rules in catalog-loader critical CSS (first paint).
-   Panel title value scales both lines proportionally. */
+   تحته); v263 root fix: the block was born UNDER the image
+   in the template body and only lifted by this observer +
+   CSS order, so a desktop/shell mismatch showed the plain
+   name under the image with no small line. The template DOM
+   now emits .card-name-block above the hero stage itself
+   (single source, every width); this block only styles it
+   and guards old cached templates. Panel title value scales
+   both lines proportionally. */
 (function(){try{
   if(window.__synergyV196)return;window.__synergyV196=true;
   var st=document.createElement('style');
@@ -13778,8 +13779,27 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   function fixTitle(card){
     try{
       var t=card.querySelector('.card-name-block');
-      if(t&&t.parentNode!==card)card.insertBefore(t,card.firstElementChild);
-      else if(t&&card.firstElementChild!==t&&
+      if(!t){
+        /* Old cached template: plain .card-title under the image,
+           no block/subtitle. Wrap it into the one name block and
+           take the company line from the section divider above. */
+        var title=card.querySelector('.card-title');
+        if(!title)return;
+        t=document.createElement('div');t.className='card-name-block';
+        card.insertBefore(t,card.firstElementChild);
+        t.appendChild(title);
+        var sib=card.previousElementSibling,brand='';
+        while(sib&&!sib.classList.contains('company-section-divider'))
+          sib=sib.previousElementSibling;
+        if(sib){var bn=sib.querySelector('.company-divider-name');
+          if(bn)brand=bn.textContent.trim();}
+        if(brand){var sub=document.createElement('div');
+          sub.className='card-subtitle';sub.textContent=brand;
+          t.appendChild(sub);}
+        return;
+      }
+      if(t.parentNode!==card)card.insertBefore(t,card.firstElementChild);
+      else if(card.firstElementChild!==t&&
         !(card.firstElementChild&&card.firstElementChild.classList&&
           card.firstElementChild.classList.contains('synergy-admin-hidden-badge')))
         card.insertBefore(t,card.firstElementChild);
