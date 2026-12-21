@@ -118,7 +118,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v246';
+  var BUILD = 'synergy-sw-v247';
   window.__synergyBuild = BUILD;
   /* v246: assert the owner's 14800 before the template reads the
      stored rate (its embedded default is the stale 15900 and a
@@ -421,7 +421,14 @@
      published catalog (assets/images/*-balloon.webp since v174).
      Cloud/local copies may still carry old image fields; migrate the
      product data itself at ingestion so card, story, promo and the
-     next rep publish all use the same image. No DOM override. */
+     next rep publish all use the same image. No DOM override.
+     v247 owner approved preview 2026-12-21: the three Castania
+     170g tins were the only visible products with no image. Their
+     chosen files (mixed kernels = red 2B) already live in the repo
+     as product-images/*.webp.b64.txt; fetched once, SW-cached
+     cache-first (isHdImageB64), set on the product data itself so
+     card/story/cart share one image, and a rep publish uploads the
+     data URI to storage, making it permanent in the cloud. */
   var BALLOON_IMAGES = {
     '1796647229002_1': 'assets/images/mentos-jar32-balloon.webp',
     '1796647101160': 'assets/images/mentos-jar50-balloon.webp',
@@ -429,6 +436,62 @@
     '1795182409000': 'assets/images/mentos-nano10-bubble-balloon.webp',
     '1795182471283': 'assets/images/mentos-nano10-strawberry-balloon.webp'
   };
+  var CASTANIA_B64 = {
+    '1797135223045': 'castania-pistachios-tin-170g',
+    '1797135223046': 'castania-mixed-kernels-tin-170g-red',
+    '1797135223047': 'castania-cashews-tin-170g'
+  };
+  var castaniaCache = {};
+  var castaniaBusy = false;
+  function applyCastaniaImages(products) {
+    if (!Array.isArray(products) || castaniaBusy) return;
+    var targets = products.filter(function (p) {
+      return p && CASTANIA_B64[String(p.id)] && !p.image;
+    });
+    if (!targets.length) return;
+    castaniaBusy = true;
+    Promise.all(targets.map(function (p) {
+      var name = CASTANIA_B64[String(p.id)];
+      if (castaniaCache[name]) {
+        p.image = castaniaCache[name];
+        return Promise.resolve(true);
+      }
+      return fetch('https://raw.githubusercontent.com/' +
+        'synergy-syria/synergy/main/product-images/' + name +
+        '.webp.b64.txt')
+        .then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.text();
+        })
+        .then(function (txt) {
+          var b64 = String(txt || '').replace(/\s+/g, '');
+          if (!/^[A-Za-z0-9+/=]+$/.test(b64)) return false;
+          castaniaCache[name] =
+            'data:image/webp;base64,' + b64;
+          p.image = castaniaCache[name];
+          return true;
+        })
+        .catch(function () { return false; });
+    })).then(function (results) {
+      castaniaBusy = false;
+      if (results.some(Boolean)) {
+        try {
+          if (typeof renderCatalog === 'function') renderCatalog();
+        } catch (_) {}
+      }
+    });
+  }
+  window.__synergyApplyCastaniaImages = applyCastaniaImages;
+  /* Live-sync may replace the products array with image-less cloud
+     copies; re-check lightly and re-apply from cache/SW. */
+  window.setInterval(function () {
+    try {
+      if (typeof currentProducts !== 'undefined' &&
+          Array.isArray(currentProducts)) {
+        applyCastaniaImages(currentProducts);
+      }
+    } catch (_) {}
+  }, 3000);
   window.__synergyMigrateBalloonImages = function (products) {
     var changed = false;
     if (!Array.isArray(products)) return false;
@@ -467,6 +530,7 @@
       var products = parsed && parsed.products;
       if (!Array.isArray(products) || !products.length) return null;
       window.__synergyMigrateBalloonImages(products);
+      applyCastaniaImages(products);
       /* Cache format is {"savedAt":...,"products":[...]} written
          below; keep the products slice verbatim for comparison.
          Any other shape just leaves it null (write proceeds). */
@@ -614,6 +678,7 @@
       });
       try{var _p=rows[0].payload;if(Number(_p.rateVersion||0)>=5){var _r=Number(_p.exchangeRate);if(_r>0){window.localStorage.setItem('synergy_exchange_rate_val',String(_r));window.localStorage.setItem('synergy_rate_version_applied',String(Number(_p.rateVersion)));window.localStorage.removeItem('synergy_rate_manual_v6');window.localStorage.removeItem('synergy_rate_manual_v5');window.localStorage.removeItem('synergy_rate_manual_v4');}}else if(!window.localStorage.getItem('synergy_rate_manual_v6')){window.localStorage.setItem('synergy_exchange_rate_val','14800');window.localStorage.removeItem('synergy_rate_manual_v5');window.localStorage.removeItem('synergy_rate_manual_v4');}}catch(_){}
       window.__synergyMigrateBalloonImages(products);
+      applyCastaniaImages(products);
       writeCache(products, (rows[0] && rows[0].updated_at) || null);
       return products;
     })
