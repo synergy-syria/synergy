@@ -67,17 +67,9 @@
       localStorage.getItem(SESSION_KEY) ||
       sessionStorage.getItem(SESSION_KEY) || 'null');
   } catch (_) {}
-  /* v299: secret rep link always requires a fresh login —
-     never reuse a stored session on that entry. */
-  if (window.__synergyAdminLoginRequired) {
-    session = null;
-    try {
-      localStorage.removeItem(SESSION_KEY);
-      sessionStorage.removeItem(SESSION_KEY);
-      localStorage.removeItem('synergy_admin_session');
-      sessionStorage.removeItem('synergy_admin_session');
-    } catch (_) {}
-  }
+  /* v307: remembered rep session survives the secret-link
+     gate and restores below; plain link remains stopped in
+     the loader regardless of any stored session. */
 
   /* v302: owner 2026-12-22 «خلي المزامنة أوتوماتيك بلا
      لوحة/زر يبين» — sync dock/panel/button deleted at the
@@ -1971,13 +1963,24 @@
       startOrderWatch();
       startHistorySync();
       setRepMode(true);
-      /* v299: only this fresh login lifts the stop gate. */
+      /* Fresh login lifts the stop gate. */
       try {
         if (window.__synergyUnlockSite) {
           window.__synergyUnlockSite();
         }
       } catch (_) {}
       return auth;
+    }
+
+    function unlockSiteIfRepGate() {
+      if (!window.__synergyAdminLoginRequired ||
+          !repLoggedIn()) return;
+      try {
+        if (window.__synergyUnlockSite) {
+          window.__synergyUnlockSite();
+        }
+      } catch (_) {}
+      closeRepPanel();
     }
 
     async function restoreRepSession() {
@@ -1996,6 +1999,7 @@
         try { installCatalogHooks(); } catch (_) {}
         setRepMode(true);
         updateRepUI();
+        unlockSiteIfRepGate();
       }
       try {
         await verifyRepAdmin(candidate);
@@ -2007,6 +2011,7 @@
         /* Remembered device: land straight in rep mode. */
         if (repRememberDevice) setRepMode(true);
         updateRepUI();
+        unlockSiteIfRepGate();
         try { installCatalogHooks(); } catch (_) {}
         try { attemptPendingPublish(); } catch (_) {}
         return true;
@@ -2029,6 +2034,7 @@
               startHistorySync();
               if (repRememberDevice) setRepMode(true);
               updateRepUI();
+              unlockSiteIfRepGate();
               try { installCatalogHooks(); } catch (_) {}
               try { attemptPendingPublish(); } catch (_) {}
               return true;
@@ -2640,7 +2646,7 @@
       }
     }
     function closeRepPanel() {
-      /* v299: while the secret-link gate is locked, the login
+      /* While the secret-link gate is locked, the login
          panel is the only way in — closing it would strand
          the rep on the stop page. */
       if (window.__synergyAdminLoginRequired &&
@@ -5325,7 +5331,7 @@
         /* v304: the rep secret was stripped from the URL, so
            this update reload used to land on the plain stopped
            link («ما فتح»). Keep this tab on the rep login gate
-           (fresh login still required by the loader). */
+           (remembered session restores there). */
         if (repVerified || window.__synergyAdminLoginRequired) {
           try {
             window.sessionStorage.setItem(
@@ -5953,11 +5959,17 @@
       }, 1500);
     }
     if (window.__synergyAdminLoginRequired) {
-      /* v299: secret rep link — clear any stored session and
-         ask for login anew, every open. */
-      clearStoredSession();
-      updateRepUI();
-      openRepPanel();
+      /* v307: secret rep link — restore the remembered
+         session and unlock automatically; ask for login only
+         when nothing valid is stored on this device. */
+      restoreRepSession().then(() => {
+        if (!repLoggedIn()) {
+          updateRepUI();
+          openRepPanel();
+        }
+      }).catch(() => {
+        if (!repLoggedIn()) openRepPanel();
+      });
     } else {
       restoreRepSession().catch(() => {});
     }
