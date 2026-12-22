@@ -5019,6 +5019,27 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
             if (drawer) drawer.classList.remove('active');
         }
 
+        /* v284 (owner «نفذ لنشوف»): «زباين طلبوا معها كمان» داخل
+           السلة قبل المجموع والإرسال. الاقتراحات من سجل الطلبات
+           الفعلي (ordersHistoryList): مواد ظهرت بنفس طلبات مواد
+           السلة، وإلا الأكثر طلبًا؛ بلا مواد بالسلة/مخفية، وزر
+           «أضف» يضيف علبة كاملة بنفس مسار بطاقة سعر العلبة. */
+        function getCartCrossSellSuggestions(orderedItems) {
+            const inCart = new Set(orderedItems.map(p => String(p.id)));
+            const score = new Map(), popularity = new Map();
+            (ordersHistoryList || []).forEach(o => {
+                const ids = [...new Set((o.items || []).map(it => String(it.id)))];
+                ids.forEach(id => popularity.set(id, (popularity.get(id) || 0) + 1));
+                if (!ids.some(id => inCart.has(id))) return;
+                ids.forEach(id => { if (!inCart.has(id)) score.set(id, (score.get(id) || 0) + 1); });
+            });
+            return currentProducts
+                .filter(p => !inCart.has(String(p.id)) && !(p.orderedQty > 0) && (!isCustomerMode || !p.isHidden))
+                .sort((a, b) => ((score.get(String(b.id)) || 0) - (score.get(String(a.id)) || 0)) ||
+                    ((popularity.get(String(b.id)) || 0) - (popularity.get(String(a.id)) || 0)))
+                .slice(0, 3);
+        }
+
         function renderQuickCartDrawer() {
             syncOrderNameUI();
             const listEl = document.getElementById('quickCartItemsList');
@@ -5101,7 +5122,26 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
                 `;
             });
 
+            const crossSell = getCartCrossSellSuggestions(orderedItems);
+            if (crossSell.length) {
+                html += `<div style="margin-top:14px;padding:12px;border:1px solid var(--border-color);border-radius:18px;background:var(--bg-card);">
+                    <div style="font-weight:900;font-size:.98rem;margin-bottom:10px;">زباين طلبوا معها كمان</div>
+                    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;">` +
+                    crossSell.map(p => {
+                        const bi = getBoxInfo(p);
+                        return `<div style="min-width:0;text-align:center;">
+                            ${getProductDisplayImage(p) ? `<img id="cross-img-${p.id}" alt="${escapeHtml(p.name)}" decoding="async" style="width:100%;height:76px;object-fit:contain;border-radius:12px;background:#fff;">` : ''}
+                            <div style="font-size:.72rem;font-weight:800;line-height:1.35;margin:6px 0 2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${escapeHtml(p.name)}</div>
+                            <div style="font-size:.72rem;font-weight:900;color:var(--success);"><span class="usd-inline">${escapeHtml(bi.unitTitle)}: ${formatUSD(bi.boxUSD)}</span><span class="synergy-cart-line-syp">${escapeHtml(bi.unitTitle)}: ${formatSYP(Math.round(bi.boxUSD * exchangeRate))}</span></div>
+                            <button type="button" onclick="selectUnitAndAdd('${p.id}', 'box'); renderQuickCartDrawer();" style="margin-top:7px;width:100%;min-height:38px;border:0;border-radius:11px;background:#16a34a;color:#fff;font:inherit;font-weight:900;cursor:pointer;">أضف</button>
+                        </div>`;
+                    }).join('') + `</div></div>`;
+            }
             listEl.innerHTML = html;
+            crossSell.forEach(p => {
+                const imgEl = document.getElementById('cross-img-' + p.id);
+                if (imgEl && getProductDisplayImage(p)) imgEl.src = getProductDisplayImage(p);
+            });
             orderedItems.forEach(p => {
                 if (getProductDisplayImage(p)) {
                     const imgEl = document.getElementById('drawer-img-' + p.id);

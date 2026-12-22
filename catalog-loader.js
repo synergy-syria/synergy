@@ -179,7 +179,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v283';
+  var BUILD = 'synergy-sw-v284';
   window.__synergyBuild = BUILD;
   /* v275: assert the owner's 15500 (2026-12-21 12:41) before
      the template reads the stored rate. Only a deliberate button
