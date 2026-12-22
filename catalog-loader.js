@@ -179,8 +179,47 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v293';
+  var BUILD = 'synergy-sw-v294';
   window.__synergyBuild = BUILD;
+  /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
+     site stopped for customers; only rep/admin opens it.
+     Bypass = stored admin session, unlocked session, or
+     ?admin=1 / #admin (owner login entry on a new device).
+     No product/price data touched; removing this block
+     reopens the site. */
+  try {
+    var _stopParams = new URLSearchParams(window.location.search);
+    var _isOwner = _stopParams.get('admin') === '1' ||
+      window.location.hash === '#admin' ||
+      window.sessionStorage.getItem('synergy_session_unlocked') === 'true' ||
+      window.localStorage.getItem('synergy_admin_session') ||
+      window.sessionStorage.getItem('synergy_admin_session') ||
+      window.localStorage.getItem('synergy_supabase_admin_session_v1') ||
+      window.sessionStorage.getItem('synergy_supabase_admin_session_v1');
+    if (!_isOwner) {
+      document.documentElement.classList.add('synergy-site-stopped');
+      var _stopStyle = document.createElement('style');
+      _stopStyle.textContent =
+        'html.synergy-site-stopped body>*:not(#synergyStopPage){display:none !important}' +
+        '#synergyStopPage{position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0b3d2e;color:#fff;font-family:system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box}' +
+        '#synergyStopPage .s-logo{width:84px;height:84px;border-radius:24px;background:#fff;color:#0b3d2e;font-size:52px;font-weight:900;display:flex;align-items:center;justify-content:center}' +
+        '#synergyStopPage h1{margin:0;font-size:1.6rem}' +
+        '#synergyStopPage p{margin:0;font-size:1rem;opacity:.9;line-height:1.8}';
+      (document.head || document.documentElement).appendChild(_stopStyle);
+      var _showStop = function () {
+        if (!document.body || document.getElementById('synergyStopPage')) return;
+        var _d = document.createElement('div');
+        _d.id = 'synergyStopPage';
+        _d.setAttribute('dir', 'rtl');
+        _d.innerHTML = '<div class="s-logo">S</div>' +
+          '<h1>الموقع متوقف مؤقتًا</h1>' +
+          '<p>سينرجي للتوزيع<br>للطلب والاستفسار واتساب: 0937281077</p>';
+        document.body.appendChild(_d);
+      };
+      if (document.body) _showStop();
+      else document.addEventListener('DOMContentLoaded', _showStop);
+    }
+  } catch (e) {}
   /* v293: assert the owner's 15000 (2026-12-22) before the
      template reads the stored rate. Only a deliberate button
      edit after this change (manual v8) or a rateVersion>=7
