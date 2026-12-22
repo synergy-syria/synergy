@@ -179,7 +179,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v290';
+  var BUILD = 'synergy-sw-v291';
   window.__synergyBuild = BUILD;
   /* v275: assert the owner's 15500 (2026-12-21 12:41) before
      the template reads the stored rate. Only a deliberate button
@@ -618,6 +618,25 @@
      cached copy. Null when there is no usable cache. */
   var cachedProductsJson = null;
 
+  /* Single visibility-normalization source (v291): every catalog
+     entry path (cloud fetch, device cache, live sync, embedded
+     fallback via supabase-sync) runs this, so all devices agree
+     even while the cloud flag lags. A later rep publish writes
+     the normalized flags back to the cloud.
+     - داريلو hidden by owner 2026-12-17 (cloud flag still false).
+     - إيتي بسكويت سادة بالحليب 200غ shown by owner 2026-12-22
+       («وصلتنا بسكوت سادة» / «اي معناتاة بس اظهار»); cloud
+       flag still true. Nothing else is force-shown/hidden. */
+  window.__synergyNormalizeVisibility = function (products) {
+    if (!Array.isArray(products)) return products;
+    products.forEach(function (p) {
+      if (!p) return;
+      if (String(p.id) === '1795526297792') p.isHidden = true;
+      if (String(p.id) === '1796402466335') p.isHidden = false;
+    });
+    return products;
+  };
+
   function readCache() {
     try {
       var raw = window.localStorage.getItem(CACHE_KEY);
@@ -629,6 +648,7 @@
       var parsed = JSON.parse(raw);
       var products = parsed && parsed.products;
       if (!Array.isArray(products) || !products.length) return null;
+      window.__synergyNormalizeVisibility(products);
       window.__synergyMigrateBalloonImages(products);
       applyCastaniaImages(products);
       /* Cache format is {"savedAt":...,"products":[...]} written
@@ -770,12 +790,10 @@
          without downloading the payload a second time. */
       window.__synergyCloudCatalogFreshStamp =
         (rows[0] && rows[0].updated_at) || null;
-      /* داريلو hidden by owner 2026-12-17; cloud flag still false,
-         normalize to hidden so every device agrees. Nothing is
-         force-visible anymore (بيكتول follows its cloud flag). */
-      products.forEach(function (p) {
-        if (p && String(p.id) === '1795526297792') p.isHidden = true;
-      });
+      /* Visibility normalization: single source above (داريلو
+         hidden, بسكويت سادة بالحليب shown; بيكتول and everything
+         else follow the cloud flag). */
+      window.__synergyNormalizeVisibility(products);
       try{var _p=rows[0].payload;if(Number(_p.rateVersion||0)>=6){var _r=Number(_p.exchangeRate);if(_r>0){window.localStorage.setItem('synergy_exchange_rate_val',String(_r));window.localStorage.setItem('synergy_rate_version_applied',String(Number(_p.rateVersion)));window.localStorage.removeItem('synergy_rate_manual_v7');window.localStorage.removeItem('synergy_rate_manual_v6');window.localStorage.removeItem('synergy_rate_manual_v5');window.localStorage.removeItem('synergy_rate_manual_v4');}}else if(!window.localStorage.getItem('synergy_rate_manual_v7')){window.localStorage.setItem('synergy_exchange_rate_val','15500');window.localStorage.removeItem('synergy_rate_manual_v6');window.localStorage.removeItem('synergy_rate_manual_v5');window.localStorage.removeItem('synergy_rate_manual_v4');}}catch(_){}
       window.__synergyMigrateBalloonImages(products);
       applyCastaniaImages(products);

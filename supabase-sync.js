@@ -8510,6 +8510,9 @@
       if (typeof currentProducts !== 'undefined' &&
           Array.isArray(currentProducts)) {
         fixProductNames(currentProducts);
+        if (window.__synergyNormalizeVisibility) {
+          window.__synergyNormalizeVisibility(currentProducts);
+        }
         ensureAhabFlavors(currentProducts);
       }
     } catch (_) {}
@@ -9644,14 +9647,19 @@
         if (window.localStorage.getItem(
             'synergy_rep_publish_pending_v1')) return false;
       } catch (_) {}
-      /* داريلو hidden by owner 2026-12-17; cloud flag still false
-         (his admin hide was overwritten by the old force-visible
-         normalization), so normalize to hidden on every device:
-         customer filter + rep badge/count agree. A later rep
-         publish writes isHidden=true to the cloud. */
-      products.forEach(function (p) {
-        if (p && String(p.id) === '1795526297792') p.isHidden = true;
-      });
+      /* Visibility normalization: single source in
+         catalog-loader.js (داريلو hidden 2026-12-17, إيتي
+         بسكويت سادة بالحليب 200غ shown 2026-12-22), so live
+         sync agrees with cloud fetch/cache on every device.
+         A later rep publish writes the flags to the cloud. */
+      if (window.__synergyNormalizeVisibility) {
+        window.__synergyNormalizeVisibility(products);
+      } else {
+        products.forEach(function (p) {
+          if (p && String(p.id) === '1795526297792') p.isHidden = true;
+          if (p && String(p.id) === '1796402466335') p.isHidden = false;
+        });
+      }
       try {
         if (window.__synergyMigrateBalloonImages) {
           window.__synergyMigrateBalloonImages(products);
