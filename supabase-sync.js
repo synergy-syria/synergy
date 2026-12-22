@@ -79,20 +79,17 @@
     } catch (_) {}
   }
 
+  /* v302: owner 2026-12-22 «خلي المزامنة أوتوماتيك بلا
+     لوحة/زر يبين» — sync dock/panel/button deleted at the
+     root. Catalog sync stays automatic: cloud fetch on load
+     and rep-edit auto-publish below; no visible sync UI. */
   const style = document.createElement('style');
-  /* v219: single safe-area source, all sides (landscape iPhone notch) */ style.textContent = ':root{--synergy-safe-bottom:env(safe-area-inset-bottom,0px);--synergy-safe-left:env(safe-area-inset-left,0px);--synergy-safe-right:env(safe-area-inset-right,0px)}#sbSyncDock{position:fixed;left:calc(12px + var(--synergy-safe-left));bottom:calc(105px + var(--synergy-safe-bottom));z-index:9999;direction:rtl;font-family:inherit}#sbSyncPanel{display:none;width:min(340px,calc(100vw - 24px - var(--synergy-safe-left) - var(--synergy-safe-right)));max-height:calc(100dvh - 160px - var(--synergy-safe-bottom));overflow-y:auto;overscroll-behavior:contain;margin-bottom:8px;padding:14px;background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:15px;box-shadow:0 8px 32px #0003}#sbSyncPanel input{box-sizing:border-box;width:100%;margin:5px 0 9px;padding:10px;border:1px solid #cbd5e1;border-radius:9px;font:inherit}#sbSyncPanel button,#sbSyncMain{border:0;border-radius:9px;padding:9px 11px;margin:3px 2px;font:inherit;font-weight:800;cursor:pointer;background:#e2e8f0;color:#0f172a}#sbSyncPanel button.primary,#sbSyncMain{background:#0369a1;color:#fff}#sbSyncStatus{font-size:12px;line-height:1.6;margin:8px 0;color:#475569}#sbSyncMain{box-shadow:0 4px 16px #0003}';
+  style.textContent = ':root{--synergy-safe-bottom:env(safe-area-inset-bottom,0px);--synergy-safe-left:env(safe-area-inset-left,0px);--synergy-safe-right:env(safe-area-inset-right,0px)}';
   document.head.appendChild(style);
 
-  const dock = document.createElement('div');
-  dock.id = 'sbSyncDock';
-  dock.innerHTML = '<section id="sbSyncPanel"><strong>☁️ مزامنة كتالوج سينرجي</strong><div id="sbSyncStatus">الاتصال غير مفحوص بعد.</div><div id="sbAuthFields"><input id="sbEmail" type="email" autocomplete="username" placeholder="بريد حساب الإدارة"><input id="sbPassword" type="password" autocomplete="current-password" placeholder="كلمة مرور حساب الإدارة"><button class="primary" id="sbLogin">تسجيل دخول الإدارة</button></div><div><button id="sbPull">⬇️ جلب آخر نسخة</button><button class="primary" id="sbPush">⬆️ نشر تعديلات الكتالوج</button><button id="sbLogout">تسجيل خروج</button></div><small>الكتالوج متاح للزوار، والتعديل محصور بحساب الإدارة المعتمد.</small></section><button id="sbSyncMain">☁️ مزامنة الكتالوج</button>';
-  document.body.appendChild(dock);
-  const adminMode = !!window.__synergyAdminLoginRequired;
-  if (!adminMode) dock.style.display = 'none';
-
-  const $ = id => document.getElementById(id);
-  const status = message => { const el = $('sbSyncStatus'); if (el) el.textContent = message; };
-  const authFields = () => $('sbAuthFields');
+  /* Silent sink: sync progress has no panel to report into;
+     rep auto-publish reports through repStatus/toast. */
+  const status = () => {};
   const headers = token => ({ apikey: SB_KEY, Authorization: 'Bearer ' + (token || SB_KEY), 'Content-Type': 'application/json' });
   async function request(path, options = {}) {
     const response = await fetch(SB_URL + path, { ...options, headers: { ...headers(session && session.access_token), ...(options.headers || {}) } });
@@ -101,64 +98,6 @@
     if (!response.ok) throw new Error((data && (data.message || data.msg || data.error)) || raw || ('HTTP ' + response.status));
     return data;
   }
-  function showSession() {
-    authFields().style.display = session && session.access_token ? 'none' : 'block';
-    if (session && session.access_token) status('جلسة إدارة محفوظة. عند انتهاء صلاحيتها سجّل الدخول مجدداً.');
-  }
-  $('sbSyncMain').addEventListener('click', () => {
-    const panel = $('sbSyncPanel');
-    panel.style.display = panel.style.display === 'block' ? 'none' : 'block';
-  });
-
-  $('sbLogin').addEventListener('click', async () => {
-    const email = $('sbEmail').value.trim(), password = $('sbPassword').value;
-    if (!email || !password) { status('أدخل البريد وكلمة المرور.'); return; }
-    status('جارٍ التحقق من الحساب...');
-    try {
-      const response = await fetch(SB_URL + '/auth/v1/token?grant_type=password', {
-        method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password })
-      });
-      const auth = await response.json();
-      if (!response.ok) throw new Error(auth.msg || auth.message || 'تعذر تسجيل الدخول');
-      session = auth;
-      const admins = await request('/rest/v1/catalog_admins?select=user_id&user_id=eq.' + encodeURIComponent(auth.user.id));
-      if (!admins || !admins.length) {
-        session = null;
-        throw new Error('هذا الحساب غير مضاف إلى قائمة مديري الكتالوج.');
-      }
-      try {
-        localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-        /* Keep the rep-mode editor (admin.html) session in sync so
-           opening it from here never asks for a second login. */
-        localStorage.setItem('synergy_admin_session',
-          JSON.stringify(session));
-        sessionStorage.removeItem(SESSION_KEY);
-        sessionStorage.removeItem('synergy_admin_session');
-      } catch (_) {}
-      showSession();
-      status('تم تسجيل الدخول والتحقق من صلاحية الإدارة.');
-      $('sbPassword').value = '';
-    } catch (error) {
-      session = null;
-      sessionStorage.removeItem(SESSION_KEY);
-      status('فشل الدخول: ' + error.message);
-    }
-  });
-
-  $('sbLogout').addEventListener('click', () => {
-    session = null;
-    try {
-      sessionStorage.removeItem(SESSION_KEY);
-      sessionStorage.removeItem('synergy_admin_session');
-      localStorage.removeItem(SESSION_KEY);
-      localStorage.removeItem('synergy_admin_session');
-    } catch (_) {}
-    showSession();
-    $('sbPassword').value = '';
-    status('تم تسجيل الخروج من المزامنة.');
-  });
-
   async function uploadImage(data, path) {
     if (typeof data !== 'string' || !/^data:image\/[a-z0-9.+-]+;base64,/i.test(data)) return data;
     const match = data.match(/^data:(image\/[a-z0-9.+-]+);base64,([\s\S]+)$/i);
@@ -208,34 +147,8 @@
     return jobs.length;
   }
 
-  async function pullCatalog(ask = true) {
-    if (ask && !confirm('سيتم استبدال بيانات المواد الحالية على هذا الجهاز بآخر نسخة سحابية. هل تريد المتابعة؟')) return false;
-    status('جارٍ جلب الكتالوج من قاعدة البيانات...');
-    const rows = await request('/rest/v1/catalog_state?select=payload,updated_at&id=eq.main');
-    if (!rows || !rows.length) { status('لا توجد نسخة منشورة في قاعدة البيانات بعد.'); return false; }
-    const products = rows[0].payload && rows[0].payload.products;
-    try { window.__synergyMigrateBalloonImages && window.__synergyMigrateBalloonImages(products); } catch (_) {}
-    if (!Array.isArray(products)) throw new Error('بنية بيانات قاعدة البيانات غير متوافقة.');
-    const previous = currentProducts;
-    currentProducts = products;
-    const saved = await saveProductsList(true);
-    if (!saved) {
-      currentProducts = previous;
-      throw new Error('فشل حفظ النسخة على هذا الجهاز؛ لم يتم اعتماد التغيير.');
-    }
-    if (typeof rebuildProductIndex === 'function') rebuildProductIndex();
-    if (typeof buildCompanyTabs === 'function') buildCompanyTabs();
-    if (typeof renderCatalog === 'function') renderCatalog();
-    status('اكتمل الجلب: ' + products.length + ' مادة.');
-    return true;
-  }
-  $('sbPull').addEventListener('click', async () => {
-    try { await pullCatalog(true); } catch (error) { status('تعذر الجلب: ' + error.message); }
-  });
-
   /* Publish the page's current catalog to catalog_state in the exact
-     shape admin.html uses. Shared by the ?admin=1 dock and the in-page
-     rep mode; the page's own saveProductsList() is local-only
+     shape admin.html uses. Called by rep-edit auto-publish; the page's own saveProductsList() is local-only
      (localStorage/IndexedDB) and never reaches the cloud. */
   async function publishCatalogFromPage(report, options) {
     const say = typeof report === 'function' ? report : status;
@@ -292,10 +205,6 @@
       return false;
     }
   }
-  $('sbPush').addEventListener('click', () => {
-    publishCatalogFromPage(status);
-  });
-
   // catalog-loader.js (injected into <head> by the Pages workflow) normally
   // starts this request early. When it did not run, do the same work here:
   // render from the cached cloud catalog after at most 900ms instead of
@@ -1691,7 +1600,6 @@
         drop.removeItem(SESSION_KEY);
         drop.removeItem(EDITOR_SESSION_KEY);
       } catch (_) {}
-      try { showSession(); } catch (_) {}
       /* Keep the realtime channel authenticated across token
          refreshes (access_token event) and schedule the next
          refresh before expiry. No-op until the socket exists. */
@@ -1775,7 +1683,6 @@
         window.sessionStorage.removeItem('synergy_session_unlocked');
         window.localStorage.removeItem(REMEMBER_FLAG_KEY);
       } catch (_) {}
-      try { showSession(); } catch (_) {}
     };
 
     async function verifyRepAdmin(auth) {
@@ -2355,9 +2262,9 @@
           autoPublishTimer = null;
           runAutoPublish(true);
         }, 30000);
-        repStatus('⚠️ ما اننشرت التعديلات — بتنعاد المحاولة بس ' +
-          'يرجع النت، أو كبس «نشر التعديلات» يدوياً.', true);
-        repToast('⚠️ ما اننشرت، كبس نشر التعديلات');
+        repStatus('⚠️ ما اننشرت التعديلات — بتنعاد المحاولة ' +
+          'أوتوماتيك بس يرجع النت.', true);
+        repToast('⚠️ ما اننشرت — بتنعاد أوتوماتيك');
       }
       if (autoPublishQueued) {
         autoPublishQueued = false;
@@ -5772,12 +5679,18 @@
         '<button type="button" class="synergy-rep-primary" ' +
         'id="synergyRepToggle">🧑‍💼 تفعيل وضع المندوب</button>' +
         '<button type="button" class="synergy-rep-ghost" ' +
-        'id="synergyRepPublish">⬆️ نشر التعديلات على الموقع</button>' +
-        '<button type="button" class="synergy-rep-ghost" ' +
         'id="synergyRepShare">🔗 رابط مشاركة 10 دقائق</button>' +
+        '<div id="synergyRepShareRow" ' +
+        'style="display:none;gap:10px;align-items:center;' +
+        'margin-top:8px">' +
         '<input id="synergyRepShareLink" readonly ' +
-        'style="display:none;margin-top:8px" ' +
+        'style="flex:1;min-width:0" ' +
         'aria-label="رابط المشاركة">' +
+        '<canvas id="synergyRepShareQr" width="656" ' +
+        'height="656" aria-label="رمز QR لرابط المشاركة" ' +
+        'style="width:140px;height:140px;background:#fff;' +
+        'border-radius:10px;padding:6px;box-sizing:border-box;' +
+        'flex:none"></canvas></div>' +
         '<button type="button" class="synergy-rep-ghost" ' +
         'id="synergyRepOffline">⬇️ نسخة أوفلاين</button>' +
         '<button type="button" class="synergy-rep-ghost" ' +
@@ -5823,28 +5736,6 @@
             : '👁️ عم تعرض وضع الزبون. جلستك لسا مسجلة.');
           if (repModeActive) closeRepPanel();
         });
-      document.getElementById('synergyRepPublish')
-        .addEventListener('click', async () => {
-          if (!repVerified) {
-            repStatus('سجّل دخول المندوب أولاً.', true);
-            return;
-          }
-          const btn = document.getElementById('synergyRepPublish');
-          btn.disabled = true;
-          const snap = catalogSnapshot();
-          try {
-            const ok = await publishWithAuthRecovery(
-              message => repStatus(message));
-            if (ok && snap) {
-              baselineCatalogText = snap.text;
-              /* Cloud now equals this device: any pending flag is
-                 resolved, even if its hash was from an older edit. */
-              clearPublishPending();
-            }
-          } finally {
-            btn.disabled = false;
-          }
-        });
       /* v298: owner 2026-12-22 share-link feature inside the
          site itself: rep generates a 10-minute, one-session
          link and copies it to send. Signature key must match
@@ -5872,7 +5763,19 @@
           const field = document.getElementById(
             'synergyRepShareLink');
           field.value = link;
-          field.style.display = 'block';
+          const row = document.getElementById(
+            'synergyRepShareRow');
+          if (row) row.style.display = 'flex';
+          /* v302: QR of the temporary share link beside it,
+             drawn by the site's own offline QR encoder. */
+          try {
+            const qrCanvas = document.getElementById(
+              'synergyRepShareQr');
+            if (qrCanvas && window.__synergyQR &&
+                window.__synergyQR.draw) {
+              window.__synergyQR.draw(qrCanvas, link);
+            }
+          } catch (_) {}
           field.select();
           let copied = false;
           try {
@@ -7332,6 +7235,8 @@
 
     window.__synergyQR = {
       encode: encodeQr,
+      draw: (targetCanvas, text) =>
+        drawQr(targetCanvas, encodeQr(text), false),
       open: openQr,
       close: closeQr,
       share: shareSite,
@@ -8375,7 +8280,6 @@
   /* === end of catalog end === */
 
 
-  showSession();
 })();
 
 /* === customer visibility guard start === */
@@ -10367,7 +10271,7 @@
     function declutterPanel() {
       var orders = document.getElementById('synergyRepOrders');
       if (!orders || document.getElementById('synergyPanelMore')) return;
-      var ids = ['synergyRepPublish','synergyRepOffline','synergyRepDeleted',
+      var ids = ['synergyRepOffline','synergyRepDeleted',
                  'synergyRepUpdate','synergyRepOpen','synergyRepLogout'];
       var els = ids.map(function (id) { return document.getElementById(id); })
                    .filter(Boolean);
@@ -13470,7 +13374,7 @@
       window.__synergyBadgeSig=_badgeSig;
       apply(cfg(), _needBadge);
       var _sb=document.getElementById('bulkReorderBar');
-      var _sig=(document.body.classList.contains('customer-mode')?'c':'r')+document.querySelectorAll('.product-card').length+JSON.stringify(cfg())+window.__synergyRateValue()+((_sb&&_sb.offsetHeight)||0)+((document.getElementById('sbSyncDock')||{}).offsetHeight||0)+((document.getElementById('synergyUndoBar')||{}).offsetHeight||0)+((document.getElementById('synergyStaleCartBar')||{}).offsetHeight||0);
+      var _sig=(document.body.classList.contains('customer-mode')?'c':'r')+document.querySelectorAll('.product-card').length+JSON.stringify(cfg())+window.__synergyRateValue()+((_sb&&_sb.offsetHeight)||0)+((document.getElementById('synergyUndoBar')||{}).offsetHeight||0)+((document.getElementById('synergyStaleCartBar')||{}).offsetHeight||0);
       if(_sig===_panelSig)return; _panelSig=_sig;
       var rep = !document.body.classList.contains('customer-mode');
       var b = document.getElementById('synergyCardSettingsBtn');
@@ -13488,33 +13392,19 @@
       }
       if (rep && !p) document.body.appendChild(buildPanel());
       if (b) b.style.setProperty('display', rep ? 'block' : 'none', 'important');
-      /* v207 overlap root fix: edit-card button (bottom:76) and
-         sync dock (bottom:105) shared the bottom-left corner, so
-         the button covered مزامنة الكتالوج and its panel covered
-         the sync panel. Stack dynamically above the sync dock
-         when visible; panel above the button. */
+      /* v302: sync dock deleted; stack above sort/undo bars. */
       try {
-        var dock = document.getElementById('sbSyncDock');
-        var dockH = (dock && dock.style.display !== 'none' &&
-          dock.offsetHeight) ? dock.offsetHeight + 37 : 0;
-        /* v220: sort bar (bottom:84) also under the button;
-           stack above it like the sync dock. */
         var sortBar = document.getElementById('bulkReorderBar');
         var sortH = (sortBar && sortBar.offsetHeight &&
             getComputedStyle(sortBar).display !== 'none')
           ? sortBar.offsetHeight + 16 : 0;
-        /* v225: undo/stale-cart bars (bottom:96, full width)
-           covered edit button + sync dock; lift both above. */
         var barsH = 0;
         ['synergyUndoBar','synergyStaleCartBar'].forEach(function(id){
           var bar = document.getElementById(id);
           if (bar && bar.style.display !== 'none' && bar.offsetHeight)
             barsH += bar.offsetHeight + 10;
         });
-        /* v221: sync dock itself lifts above sort bar too. */
-        if (dock) dock.style.bottom = (sortH || barsH)
-          ? 'calc(' + (105 + sortH + barsH) + 'px + var(--synergy-safe-bottom,0px))' : '';
-        dockH += sortH + (barsH ? barsH + 20 : 0);
+        var dockH = sortH + (barsH ? barsH + 20 : 0);
         if (b) b.style.bottom = 'calc(' + (76 + dockH) + 'px + var(--synergy-safe-bottom,0px))';
         if (p) {
           p.style.bottom = 'calc(' + (128 + dockH) + 'px + var(--synergy-safe-bottom,0px))';
