@@ -179,7 +179,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v296';
+  var BUILD = 'synergy-sw-v297';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -196,8 +196,41 @@
       window.sessionStorage.getItem('synergy_admin_session') ||
       window.localStorage.getItem('synergy_supabase_admin_session_v1') ||
       window.sessionStorage.getItem('synergy_supabase_admin_session_v1');
-    /* v296: owner 2026-12-22 cancelled the temporary share
-       link at the root; only rep/admin opens the site. */
+    /* v297: owner 2026-12-22 share link, 10 minutes, ONE
+       session only: first open activates viewing+buying;
+       refresh, leaving and coming back, or reopening the
+       link burns it and the stop page returns. Token is
+       stripped from the URL on activation and a burned
+       flag is kept on the device; only the token hash is
+       embedded. Expiry also stops it mid-session. */
+    var _shareExp = 1797942053; /* 2026-12-22 15:20:53 +03 */
+    var _shareTok = _stopParams.get('share') || '';
+    var _shareHash = 5381;
+    var _shareStr = _shareTok + String(_shareExp);
+    for (var _si = 0; _si < _shareStr.length; _si++) {
+      _shareHash = (((_shareHash * 33) ^ _shareStr.charCodeAt(_si)) >>> 0);
+    }
+    var _shareBurnKey = 'synergy_share_burned_' + _shareExp;
+    var _navType = '';
+    try {
+      var _nav = window.performance &&
+        window.performance.getEntriesByType &&
+        window.performance.getEntriesByType('navigation')[0];
+      _navType = (_nav && _nav.type) || '';
+    } catch (e) {}
+    var _shareOk = !!_shareTok && _shareHash === 2153769086 &&
+      Date.now() < _shareExp * 1000 && _navType !== 'reload' &&
+      !window.localStorage.getItem(_shareBurnKey);
+    if (_shareOk) {
+      try {
+        window.localStorage.setItem(_shareBurnKey, '1');
+        _stopParams.delete('share');
+        var _qs = _stopParams.toString();
+        window.history.replaceState(null, '',
+          window.location.pathname + (_qs ? '?' + _qs : '') +
+          window.location.hash);
+      } catch (e) {}
+    }
     var _applyStop = function () {
       document.documentElement.classList.add('synergy-site-stopped');
       var _stopStyle = document.createElement('style');
@@ -221,7 +254,13 @@
       if (document.body) _showStop();
       else document.addEventListener('DOMContentLoaded', _showStop);
     };
-    if (!_isOwner) _applyStop();
+    if (!_isOwner && !_shareOk) _applyStop();
+    else if (!_isOwner && _shareOk) {
+      setTimeout(_applyStop, Math.max(0, _shareExp * 1000 - Date.now()));
+      window.addEventListener('pageshow', function (e) {
+        if (e && e.persisted) _applyStop();
+      });
+    }
   } catch (e) {}
   /* v293: assert the owner's 15000 (2026-12-22) before the
      template reads the stored rate. Only a deliberate button
