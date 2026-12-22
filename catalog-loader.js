@@ -179,7 +179,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v295';
+  var BUILD = 'synergy-sw-v296';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -196,19 +196,8 @@
       window.sessionStorage.getItem('synergy_admin_session') ||
       window.localStorage.getItem('synergy_supabase_admin_session_v1') ||
       window.sessionStorage.getItem('synergy_supabase_admin_session_v1');
-    /* v295: owner 2026-12-22 temporary share link — opens the
-       catalog as customer (no rep login) until the fixed
-       expiry epoch below, then the stop page returns, even
-       mid-session. Only the token hash is embedded. */
-    var _shareExp = 1797942007; /* 2026-12-22 15:20:07 +03 */
-    var _shareTok = _stopParams.get('share') || '';
-    var _shareHash = 5381;
-    var _shareStr = _shareTok + String(_shareExp);
-    for (var _si = 0; _si < _shareStr.length; _si++) {
-      _shareHash = (((_shareHash * 33) ^ _shareStr.charCodeAt(_si)) >>> 0);
-    }
-    var _shareOk = _shareTok && _shareHash === 1110851481 &&
-      Date.now() < _shareExp * 1000;
+    /* v296: owner 2026-12-22 cancelled the temporary share
+       link at the root; only rep/admin opens the site. */
     var _applyStop = function () {
       document.documentElement.classList.add('synergy-site-stopped');
       var _stopStyle = document.createElement('style');
@@ -232,10 +221,7 @@
       if (document.body) _showStop();
       else document.addEventListener('DOMContentLoaded', _showStop);
     };
-    if (!_isOwner && !_shareOk) _applyStop();
-    else if (!_isOwner && _shareOk) {
-      setTimeout(_applyStop, Math.max(0, _shareExp * 1000 - Date.now()));
-    }
+    if (!_isOwner) _applyStop();
   } catch (e) {}
   /* v293: assert the owner's 15000 (2026-12-22) before the
      template reads the stored rate. Only a deliberate button
