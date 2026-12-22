@@ -51,7 +51,19 @@
    no catalog code. */
 (function () {
   'use strict';
-  var TARGET = './?fix=' + Date.now();
+  /* v301: rep entry passthrough — owner phone stuck on an old
+     shell whose loader does not know ?rep= yet, so the secret
+     link showed only the stop page. This page is SW-exempt and
+     always fresh; after wiping the stuck shell it hands the
+     rep secret to the fresh loader, which strips it from the
+     URL and requires a fresh login as before. */
+  var _rep = '';
+  try {
+    _rep = new URLSearchParams(window.location.search)
+      .get('rep') || '';
+  } catch (_) {}
+  var TARGET = './?fix=' + Date.now() +
+    (_rep ? '&rep=' + encodeURIComponent(_rep) : '');
   var done = false;
   var btn = document.getElementById('openBtn');
   var msg = document.getElementById('msg');

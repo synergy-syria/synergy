@@ -179,7 +179,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v300';
+  var BUILD = 'synergy-sw-v301';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -293,9 +293,36 @@
         var _d = document.createElement('div');
         _d.id = 'synergyStopPage';
         _d.setAttribute('dir', 'rtl');
+        /* v301: on the secret rep entry the stop page is only
+           the gate behind the login panel; saying «متوقف»
+           made the owner think the link failed while the
+           716KB sync layer was still loading on a weak net.
+           Show login-loading instead, and if the panel has
+           not appeared in 15s offer the SW-exempt rescue
+           page (secret kept only in memory for this button). */
         _d.innerHTML = '<div class="s-logo">S</div>' +
-          '<h1>الموقع متوقف مؤقتًا</h1>' +
-          '<p>سينرجي للتوزيع</p>';
+          (_adminEntry
+            ? '<h1>دخول المندوب</h1><p>عم يفتح… لحظة</p>' +
+              '<button type="button" id="synergyRepRepair" ' +
+              'style="display:none;background:#16a34a;color:#fff;' +
+              'border:0;border-radius:12px;padding:14px 26px;' +
+              'font-size:1.05rem;font-weight:900;cursor:pointer">' +
+              'ما فتح؟ اكبس للإصلاح والفتح</button>'
+            : '<h1>الموقع متوقف مؤقتًا</h1>' +
+              '<p>سينرجي للتوزيع</p>');
+        if (_adminEntry) {
+          setTimeout(function () {
+            var ov = document.getElementById('synergyRepOverlay');
+            if (ov && ov.classList.contains('active')) return;
+            var rb = document.getElementById('synergyRepRepair');
+            if (!rb) return;
+            rb.style.display = 'block';
+            rb.addEventListener('click', function () {
+              window.location.replace('./fix.html?rep=' +
+                encodeURIComponent(_repTok) + '&r=' + Date.now());
+            });
+          }, 15000);
+        }
         document.body.appendChild(_d);
       };
       if (document.body) _showStop();
