@@ -179,7 +179,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v316';
+  var BUILD = 'synergy-sw-v317';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -225,7 +225,33 @@
       _repTabMarker = window.sessionStorage.getItem(
         'synergy_rep_entry_tab_v1') === '1';
     } catch (e) {}
-    var _adminEntry = _repSecretOk || _repTabMarker;
+    /* v317 root fix (owner 2026-12-23 «وقف حتى عندي»): the
+       plain link / installed-app icon has no tab marker, so
+       the stop gate locked the OWNER out of his own device
+       even with a remembered rep session saved on it — the
+       v299 «plain never opens» rule defeated «خلي بس انا
+       افتحو». A device holding a remembered rep session IS
+       the owner's device: it opens (sync layer still
+       verifies/restores rep mode, and a dead session is
+       cleared there so the next plain open stops again).
+       Customers hold no rep session and stay stopped; the
+       secret link still bootstraps a new device. */
+    var _rememberedRep = false;
+    try {
+      if (window.localStorage.getItem(
+            'synergy_rep_remember_v1') !== '0') {
+        var _sessKeys = ['synergy_admin_session',
+          'synergy_supabase_admin_session_v1'];
+        for (var _ki = 0; _ki < _sessKeys.length; _ki++) {
+          var _sess = JSON.parse(window.localStorage
+            .getItem(_sessKeys[_ki]) || 'null');
+          if (_sess && _sess.access_token && _sess.user &&
+              _sess.user.id) { _rememberedRep = true; break; }
+        }
+      }
+    } catch (e) {}
+    var _adminEntry = _repSecretOk || _repTabMarker ||
+      _rememberedRep;
     if (_adminEntry) {
       /* Strip the secret from the address bar so it does not
          linger on screen or in screenshots; a refresh then
@@ -401,7 +427,15 @@
       var _sp = document.getElementById('synergyStopPage');
       if (_sp) _sp.remove();
     };
-    if (_adminEntry) {
+    if (_rememberedRep) {
+      /* Owner device: never show the stop gate. LoginRequired
+         stays true so the sync layer restores/verifies the
+         remembered session and activates rep mode; if the
+         session is dead it clears it and opens the login
+         panel, and the next plain open is stopped again. */
+      _siteUnlocked = true;
+    }
+    else if (_adminEntry) {
       _applyStop();
       /* v311 root fix (owner 2026-12-22): the gate covered the
          update button while the deployed shell was still v309,
