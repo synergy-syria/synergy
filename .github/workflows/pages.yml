@@ -133,6 +133,15 @@ jobs:
               )
               html = html[:match.start()] + injection + html[match.start():]
 
+          # v311: version shell subresources by commit so a new
+          # index can never pair with HTTP/SW-cached old loader or
+          # sync layer (stale gate over working rep mode).
+          import os
+          sha = os.environ.get("GITHUB_SHA", "dev")[:12]
+          html = html.replace("./catalog-loader.js",
+                              "./catalog-loader.js?v=" + sha)
+          html = html.replace("./supabase-sync.js",
+                              "./supabase-sync.js?v=" + sha)
           page.write_text(html, encoding="utf-8")
           PY
       - name: Configure Pages

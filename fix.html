@@ -149,9 +149,10 @@
     if (!window.fetch) return Promise.resolve();
     /* HTTP-cache copies of the small shell files only, so a
        stale catalog-loader.js (Pages max-age=600) cannot come
-       back. index.html deliberately NOT fetched here. */
+       back. v311: index fetched too — HTTP-cached old shell kept
+       v309 (gate over update button) after fix navigation. */
     return Promise.all(
-      ['./catalog-loader.js', './sw.js', './supabase-sync.js',
+      ['./', './catalog-loader.js', './sw.js', './supabase-sync.js',
        './supabase-config.js'].map(function (u) {
         return bounded(
           fetch(u, { cache: 'reload' }).then(function (r) {

@@ -179,7 +179,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v310';
+  var BUILD = 'synergy-sw-v311';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -401,7 +401,27 @@
       var _sp = document.getElementById('synergyStopPage');
       if (_sp) _sp.remove();
     };
-    if (_adminEntry) _applyStop();
+    if (_adminEntry) {
+      _applyStop();
+      /* v311 root fix (owner 2026-12-22): the gate covered the
+         update button while the deployed shell was still v309,
+         and unlock depended solely on the sync layer calling
+         __synergyUnlockSite — a stale/mixed sync layer that
+         restored rep mode behind the gate never lifted it.
+         Independent poll: once the sync layer reports a logged-in
+         rep session, lift the gate here. */
+      var _gatePoll = setInterval(function () {
+        if (_siteUnlocked) { clearInterval(_gatePoll); return; }
+        try {
+          var rl = window.__synergyRepLogin;
+          if (rl && rl.isLoggedIn && rl.isLoggedIn()) {
+            clearInterval(_gatePoll);
+            window.__synergyUnlockSite();
+          }
+        } catch (e) {}
+      }, 500);
+      setTimeout(function () { clearInterval(_gatePoll); }, 60000);
+    }
     else if (!_shareOk) _applyStop();
     else if (_shareOk) {
       /* v305: no time expiry — only refresh/leave burns it. */
