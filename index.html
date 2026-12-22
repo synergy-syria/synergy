@@ -5053,23 +5053,23 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
             const crossSell = getCartCrossSellSuggestions(orderedItems);
             if (!crossSell.length) { container.innerHTML = ''; return; }
             const hideUsd = document.documentElement.classList.contains('synergy-hide-usd');
-            /* v288 (owner photo «لسعتون مو مبينين»): the strip
+            /* v289 (owner photo again: strip clipped to image row; cards now fixed compact height, image 40px, all of name/price/أضف inside). v288 (owner photo «لسعتون مو مبينين»): the strip
                area was squeezed by the keyboard-height sheet, so
                only the white image row showed and name/price/أضف
                sat below the fold. Cards are now compact but
                COMPLETE: full uncropped image, 2-line name, price
                and add button all inside ~150px strip height. */
-            container.innerHTML = `<div style="margin-top:6px;padding:6px;border:1px solid var(--border-color);border-radius:14px;background:var(--bg-card);">
-                <div style="font-weight:900;font-size:.85rem;margin-bottom:5px;">زباين طلبوا معها كمان</div>
+            container.innerHTML = `<div style="margin-top:5px;padding:5px;border:1px solid var(--border-color);border-radius:14px;background:var(--bg-card);">
+                <div style="font-weight:900;font-size:.8rem;margin-bottom:3px;">زباين طلبوا معها كمان</div>
                 <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;">` +
                 crossSell.map(p => {
                     const bi = getBoxInfo(p);
                     const price = hideUsd ? formatSYP(Math.round(bi.boxUSD * exchangeRate)) : formatUSD(bi.boxUSD);
-                    return `<div style="min-width:0;text-align:center;border:1px solid var(--border-color);border-radius:12px;padding:5px 4px;background:var(--bg-body,#fff);">
-                        ${getProductDisplayImage(p) ? `<img id="cross-img-${p.id}" alt="${escapeHtml(p.name)}" decoding="async" style="display:block;width:100%;height:62px;object-fit:contain;border-radius:9px;background:#fff;">` : '<div style="height:62px"></div>'}
-                        <div style="font-size:.68rem;font-weight:800;line-height:1.3;height:2.6em;margin:3px 0 1px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${escapeHtml(p.name)}</div>
-                        <div style="font-size:.72rem;font-weight:900;color:var(--success);white-space:nowrap;">${escapeHtml(bi.unitTitle)}: ${price}</div>
-                        <button type="button" data-cross-add="${p.id}" style="margin-top:4px;width:100%;min-height:34px;border:0;border-radius:10px;background:#16a34a;color:#fff;font:inherit;font-size:.85rem;font-weight:900;cursor:pointer;">أضف</button>
+                    return `<div style="min-width:0;text-align:center;border:1px solid var(--border-color);border-radius:12px;padding:4px 3px;background:var(--bg-body,#fff);">
+                        ${getProductDisplayImage(p) ? `<img id="cross-img-${p.id}" alt="${escapeHtml(p.name)}" decoding="async" style="display:block;width:100%;height:40px;object-fit:contain;border-radius:9px;background:#fff;">` : '<div style="height:40px"></div>'}
+                        <div style="font-size:.62rem;font-weight:800;line-height:1.25;height:2.5em;margin:2px 0 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${escapeHtml(p.name)}</div>
+                        <div style="font-size:.68rem;font-weight:900;color:var(--success);white-space:nowrap;">${escapeHtml(bi.unitTitle)}: ${price}</div>
+                        <button type="button" data-cross-add="${p.id}" style="margin-top:3px;width:100%;min-height:30px;border:0;border-radius:10px;background:#16a34a;color:#fff;font:inherit;font-size:.85rem;font-weight:900;cursor:pointer;">أضف</button>
                     </div>`;
                 }).join('') + `</div></div>`;
             crossSell.forEach(p => {

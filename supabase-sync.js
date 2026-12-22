@@ -12928,7 +12928,7 @@
         var st = document.createElement('style');
         st.id = 'synergyCustomerNameStyles';
         st.textContent =
-          /* v288 owner photo «لسعتون مو مبينين»: fixed rows shrunk (title/hint/input/buttons) so the complete cross-sell cards fit above the keyboard instead of being clipped to the image row. v287 owner: «لسعتا» + «صغر نافذة الاسم». v286 bottom-anchored tall sheet still hid behind keyboard on Redmi/MIUI (visualViewport resize late/absent + focus scroll). Now compact sheet anchored to TOP of visual viewport, smaller padding/title/input/buttons, focus preventScroll. v286 owner: «زبطا بحيث ماتختفي بالكيبورد». Root
+          /* v289 owner photo again «لسعتون مو مبينين»: cross-sell was the ONLY shrinkable flex child (flex:1+min-height:0+overflow auto) so keyboard-height sheet clipped it to image row. Now strip is flex:none fixed-height, box scrolls as fallback, hint hides and rows shrink on short viewports. v288 owner photo «لسعتون مو مبينين»: fixed rows shrunk (title/hint/input/buttons) so the complete cross-sell cards fit above the keyboard instead of being clipped to the image row. v287 owner: «لسعتا» + «صغر نافذة الاسم». v286 bottom-anchored tall sheet still hid behind keyboard on Redmi/MIUI (visualViewport resize late/absent + focus scroll). Now compact sheet anchored to TOP of visual viewport, smaller padding/title/input/buttons, focus preventScroll. v286 owner: «زبطا بحيث ماتختفي بالكيبورد». Root
              cause: the sheet was anchored to the layout
              viewport bottom (inset:0 + flex-end), so the
              on-screen keyboard covered it; 100dvh alone does
@@ -12941,9 +12941,10 @@
              stay reachable. */
           '#synergyCustomerNameModal{position:fixed;left:0;right:0;top:var(--synergy-name-vv-top,0px);height:var(--synergy-name-vv-h,100dvh);z-index:1300;display:none;align-items:flex-start;justify-content:center;bottom:auto;overscroll-behavior:contain;background:rgba(2,6,23,.62);padding:calc(8px + env(safe-area-inset-top,0px)) calc(10px + var(--synergy-safe-right,env(safe-area-inset-right,0px))) 8px calc(10px + var(--synergy-safe-left,env(safe-area-inset-left,0px)));box-sizing:border-box}' +
           '#synergyCustomerNameModal.active{display:flex}' +
-          '#synergyCustomerNameBox{display:flex;flex-direction:column;width:min(440px,100%);max-height:100%;box-sizing:border-box;background:var(--bg-card,#fff);color:var(--text-primary,#0f172a);border:1px solid var(--border-color,#e2e8f0);border-radius:18px;padding:10px 12px 10px;direction:rtl;box-shadow:0 18px 50px rgba(0,0,0,.45);animation:synergyNameUp .22s ease-out}' +
+          '#synergyCustomerNameBox{display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;width:min(440px,100%);max-height:100%;box-sizing:border-box;background:var(--bg-card,#fff);color:var(--text-primary,#0f172a);border:1px solid var(--border-color,#e2e8f0);border-radius:18px;padding:10px 12px 10px;direction:rtl;box-shadow:0 18px 50px rgba(0,0,0,.45);animation:synergyNameUp .22s ease-out}' +
           '#synergyCustomerNameTitle,#synergyCustomerNameHint,#synergyCustomerNameInput,#synergyCustomerNameError,#synergyCustomerNameTotal,#synergyCustomerNameBtns{flex:0 0 auto}' +
-          '#synergyCustomerNameCrossSell{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}' +
+          '#synergyCustomerNameCrossSell{flex:0 0 auto;overflow:visible}' +
+          '@media (max-height:560px){#synergyCustomerNameHint{display:none}#synergyCustomerNameTitle{font-size:.92rem}#synergyCustomerNameInput{min-height:40px;padding:6px 10px}#synergyCustomerNameBtns{margin-top:5px;flex-wrap:nowrap}#synergyCustomerNameBtns button{min-height:40px;padding:7px 8px;font-size:.9rem;white-space:nowrap}#synergyCustomerNameTotal{margin-top:4px!important;font-size:.88rem!important}}' +
           '@keyframes synergyNameUp{from{transform:translateY(26px);opacity:.4}to{transform:none;opacity:1}}' +
           '@media (min-width:641px){#synergyCustomerNameModal{align-items:center}}' +
           '#synergyCustomerNameTitle{font-size:1rem;font-weight:900;margin:0}' +
