@@ -179,7 +179,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v312';
+  var BUILD = 'synergy-sw-v313';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -907,6 +907,15 @@
       ['mentos-white-tutti','مينتوس علكة وايت بنكهة التوتي فروتي','12 قطعة',0.3867,4.64],
       ['mentos-white-mint','مينتوس علكة وايت بنكهة النعنع','12 قطعة',0.3867,4.64]
     ];
+    /* v313 owner approved only the White Mint preview image:
+       force the corrected blue 12-piece pack at a new URL so
+       the fixed image cache cannot keep serving the wrong jar.
+       White Tutti and Blast are deliberately untouched. */
+    products.forEach(function (p) {
+      if (p && String(p.id) === 'mentos-white-mint') {
+        p.image = 'assets/images/mentos-white-mint-v313.webp';
+      }
+    });
     _newMentos.forEach(function (n) {
       if (products.some(function (p) { return p && String(p.id) === n[0]; })) return;
       products.push({ id: n[0], name: n[1], brand: 'Mentos',
@@ -914,7 +923,9 @@
         unitPriceUSD: n[3], customBoxPriceUSD: n[4],
         minSaleQty: 1, minSaleNote: '1 قطعة', flavors: [],
         flavorQuantities: {}, selectedFlavor: null, orderedQty: 0,
-        image: 'assets/images/' + n[0].replace('-297','') + '.webp' });
+        image: n[0] === 'mentos-white-mint'
+          ? 'assets/images/mentos-white-mint-v313.webp'
+          : 'assets/images/' + n[0].replace('-297','') + '.webp' });
     });
     return products;
   };
