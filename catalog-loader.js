@@ -179,7 +179,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v291';
+  var BUILD = 'synergy-sw-v292';
   window.__synergyBuild = BUILD;
   /* v275: assert the owner's 15500 (2026-12-21 12:41) before
      the template reads the stored rate. Only a deliberate button
@@ -626,13 +626,17 @@
      - داريلو hidden by owner 2026-12-17 (cloud flag still false).
      - إيتي بسكويت سادة بالحليب 200غ shown by owner 2026-12-22
        («وصلتنا بسكوت سادة» / «اي معناتاة بس اظهار»); cloud
-       flag still true. Nothing else is force-shown/hidden. */
+       flag still true.
+     - إيتي كراكس أصابع مملحة 32غ (المالح) shown by owner
+       2026-12-22 («والمالح كراكس»); cloud flag still true.
+       Nothing else is force-shown/hidden. */
   window.__synergyNormalizeVisibility = function (products) {
     if (!Array.isArray(products)) return products;
     products.forEach(function (p) {
       if (!p) return;
       if (String(p.id) === '1795526297792') p.isHidden = true;
       if (String(p.id) === '1796402466335') p.isHidden = false;
+      if (String(p.id) === '38') p.isHidden = false;
     });
     return products;
   };
