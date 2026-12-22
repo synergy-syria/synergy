@@ -8853,7 +8853,7 @@
       'font-weight:900;text-align:center}' +
       '#synergyContact .sc-wa{display:flex;align-items:center;' +
       'justify-content:center;gap:8px;max-width:420px;margin:0 auto;' +
-      'min-height:52px;padding:10px 14px;' +
+      'min-height:44px;padding:10px 14px;' +
       'border-radius:12px;background:#22c55e;color:#fff;' +
       'font-weight:900;font-size:1rem;text-decoration:none}' +
       '#synergyContact .sc-wa:active{background:#16a34a}' +
@@ -12454,7 +12454,7 @@
         wrap.style.cssText='direction:rtl;margin:0;order:5';
         wrap.innerHTML=
           '<label style="display:block;font-weight:800;margin:0 0 4px">رقم الهاتف (اختياري)</label>'+
-          '<input id="synergyRepPhoneInput" type="tel" inputmode="tel" autocomplete="tel" placeholder="09xxxxxxxx" style="width:100%;min-height:48px;border-radius:12px;box-sizing:border-box;padding:8px 12px;font:inherit">';
+          '<input id="synergyRepPhoneInput" type="tel" inputmode="tel" autocomplete="tel" placeholder="09xxxxxxxx" style="width:100%;min-height:44px;border-radius:12px;box-sizing:border-box;padding:8px 12px;font:inherit">';
         host.appendChild(wrap);writes++;
         var phone=wrap.querySelector('#synergyRepPhoneInput');
         try{phone.value=sessionStorage.getItem('synergyInvoicePhone')||'';}catch(_){}
@@ -12928,7 +12928,7 @@
         var st = document.createElement('style');
         st.id = 'synergyCustomerNameStyles';
         st.textContent =
-          /* v286 owner: «زبطا بحيث ماتختفي بالكيبورد». Root
+          /* v287 owner: «لسعتا» + «صغر نافذة الاسم». v286 bottom-anchored tall sheet still hid behind keyboard on Redmi/MIUI (visualViewport resize late/absent + focus scroll). Now compact sheet anchored to TOP of visual viewport, smaller padding/title/input/buttons, focus preventScroll. v286 owner: «زبطا بحيث ماتختفي بالكيبورد». Root
              cause: the sheet was anchored to the layout
              viewport bottom (inset:0 + flex-end), so the
              on-screen keyboard covered it; 100dvh alone does
@@ -12939,19 +12939,19 @@
              the box is a flex column whose cross-sell middle
              scrolls internally while title/input/total/send
              stay reachable. */
-          '#synergyCustomerNameModal{position:fixed;left:0;right:0;top:var(--synergy-name-vv-top,0px);height:var(--synergy-name-vv-h,100dvh);z-index:1300;display:none;align-items:flex-end;justify-content:center;overscroll-behavior:contain;background:rgba(2,6,23,.62);padding:calc(12px + env(safe-area-inset-top,0px)) calc(12px + var(--synergy-safe-right,env(safe-area-inset-right,0px))) 12px calc(12px + var(--synergy-safe-left,env(safe-area-inset-left,0px)));box-sizing:border-box}' +
+          '#synergyCustomerNameModal{position:fixed;left:0;right:0;top:var(--synergy-name-vv-top,0px);height:var(--synergy-name-vv-h,100dvh);z-index:1300;display:none;align-items:flex-start;justify-content:center;bottom:auto;overscroll-behavior:contain;background:rgba(2,6,23,.62);padding:calc(8px + env(safe-area-inset-top,0px)) calc(10px + var(--synergy-safe-right,env(safe-area-inset-right,0px))) 8px calc(10px + var(--synergy-safe-left,env(safe-area-inset-left,0px)));box-sizing:border-box}' +
           '#synergyCustomerNameModal.active{display:flex}' +
-          '#synergyCustomerNameBox{display:flex;flex-direction:column;width:min(440px,100%);max-height:100%;box-sizing:border-box;background:var(--bg-card,#fff);color:var(--text-primary,#0f172a);border:1px solid var(--border-color,#e2e8f0);border-radius:24px;padding:22px 20px 18px;direction:rtl;box-shadow:0 18px 50px rgba(0,0,0,.45);animation:synergyNameUp .22s ease-out}' +
+          '#synergyCustomerNameBox{display:flex;flex-direction:column;width:min(440px,100%);max-height:100%;box-sizing:border-box;background:var(--bg-card,#fff);color:var(--text-primary,#0f172a);border:1px solid var(--border-color,#e2e8f0);border-radius:18px;padding:14px 14px 12px;direction:rtl;box-shadow:0 18px 50px rgba(0,0,0,.45);animation:synergyNameUp .22s ease-out}' +
           '#synergyCustomerNameTitle,#synergyCustomerNameHint,#synergyCustomerNameInput,#synergyCustomerNameError,#synergyCustomerNameTotal,#synergyCustomerNameBtns{flex:0 0 auto}' +
           '#synergyCustomerNameCrossSell{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}' +
           '@keyframes synergyNameUp{from{transform:translateY(26px);opacity:.4}to{transform:none;opacity:1}}' +
           '@media (min-width:641px){#synergyCustomerNameModal{align-items:center}}' +
-          '#synergyCustomerNameTitle{font-size:1.35rem;font-weight:900;margin:0 0 6px}' +
-          '#synergyCustomerNameHint{font-size:.9rem;font-weight:700;line-height:1.6;color:var(--text-secondary,#475569);margin:0 0 14px}' +
+          '#synergyCustomerNameTitle{font-size:1.1rem;font-weight:900;margin:0 0 2px}' +
+          '#synergyCustomerNameHint{font-size:.8rem;font-weight:700;line-height:1.4;color:var(--text-secondary,#475569);margin:0 0 8px}' +
           '#synergyCustomerNameInput{width:100%;min-height:52px;box-sizing:border-box;border-radius:12px;border:1.5px solid var(--border-color,#cbd5e1);background:var(--bg-body,#f8fafc);color:var(--text-primary,#0f172a);padding:10px 12px;font:inherit;font-size:16px;font-weight:800}' +
           '#synergyCustomerNameError{display:none;margin-top:8px;font-size:.85rem;font-weight:900;color:#dc2626}' +
           'body.dark-theme #synergyCustomerNameError{color:#fca5a5}' +
-          '#synergyCustomerNameBtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}' +
+          '#synergyCustomerNameBtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}' +
           '#synergyCustomerNameBtns button{flex:1 1 130px;min-height:48px;border-radius:12px;font:inherit;font-weight:900;cursor:pointer;padding:10px 12px}' +
           '#synergyCustomerNameCancel{border:1.5px solid var(--border-color,#cbd5e1);background:transparent;color:var(--text-primary,#0f172a)}' +
           '#synergyCustomerNameConfirm{border:1.5px solid #16a34a;background:#16a34a;color:#fff}' +
@@ -12970,7 +12970,7 @@
           '<input id="synergyCustomerNameInput" type="text" autocomplete="name" enterkeyhint="send" maxlength="120" placeholder="اسمك أو اسم المحل">' +
           '<div id="synergyCustomerNameError" role="alert">✍️ اكتب الاسم قبل الإرسال</div>' +
           '<div id="synergyCustomerNameCrossSell"></div>' +
-          '<div id="synergyCustomerNameTotal" style="margin-top:12px;font-weight:900;font-size:1rem;color:var(--success,#059669)"></div>' +
+          '<div id="synergyCustomerNameTotal" style="margin-top:8px;font-weight:900;font-size:1rem;color:var(--success,#059669)"></div>' +
           '<div id="synergyCustomerNameBtns">' +
           '<button type="button" id="synergyCustomerNameCancel" aria-label="إغلاق">إلغاء</button>' +
           '<button type="button" id="synergyCustomerNameConfirm">إرسال الطلبية واتساب</button>' +
@@ -13075,7 +13075,7 @@
         } catch (_) {}
         renderNameTotal();
         setTimeout(function () {
-          try { nameInput.focus(); nameInput.select(); } catch (_) {}
+          try { nameInput.focus({preventScroll:true}); nameInput.select(); } catch (_) { try{nameInput.focus();}catch(__){} }
           /* Keyboard opening shrinks the visual viewport a
              beat later; re-sync so the sheet rides above it. */
           [120, 350, 700].forEach(function (ms) {
