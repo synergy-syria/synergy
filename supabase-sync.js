@@ -12928,9 +12928,22 @@
         var st = document.createElement('style');
         st.id = 'synergyCustomerNameStyles';
         st.textContent =
-          '#synergyCustomerNameModal{position:fixed;inset:0;z-index:1300;display:none;align-items:flex-end;justify-content:center;overflow-y:auto;overscroll-behavior:contain;background:rgba(2,6,23,.62);padding:calc(12px + env(safe-area-inset-top,0px)) calc(12px + var(--synergy-safe-right,env(safe-area-inset-right,0px))) calc(12px + env(safe-area-inset-bottom,0px)) calc(12px + var(--synergy-safe-left,env(safe-area-inset-left,0px)));box-sizing:border-box}' +
+          /* v286 owner: «زبطا بحيث ماتختفي بالكيبورد». Root
+             cause: the sheet was anchored to the layout
+             viewport bottom (inset:0 + flex-end), so the
+             on-screen keyboard covered it; 100dvh alone does
+             not shrink on every phone. The modal now tracks
+             the VISUAL viewport (syncNameModalViewport sets
+             --synergy-name-vv-h/-top from visualViewport), so
+             its bottom always sits above the keyboard, and
+             the box is a flex column whose cross-sell middle
+             scrolls internally while title/input/total/send
+             stay reachable. */
+          '#synergyCustomerNameModal{position:fixed;left:0;right:0;top:var(--synergy-name-vv-top,0px);height:var(--synergy-name-vv-h,100dvh);z-index:1300;display:none;align-items:flex-end;justify-content:center;overscroll-behavior:contain;background:rgba(2,6,23,.62);padding:calc(12px + env(safe-area-inset-top,0px)) calc(12px + var(--synergy-safe-right,env(safe-area-inset-right,0px))) 12px calc(12px + var(--synergy-safe-left,env(safe-area-inset-left,0px)));box-sizing:border-box}' +
           '#synergyCustomerNameModal.active{display:flex}' +
-          '#synergyCustomerNameBox{width:min(440px,100%);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;background:var(--bg-card,#fff);color:var(--text-primary,#0f172a);border:1px solid var(--border-color,#e2e8f0);border-radius:24px;padding:22px 20px calc(18px + env(safe-area-inset-bottom,0px));direction:rtl;box-shadow:0 18px 50px rgba(0,0,0,.45);animation:synergyNameUp .22s ease-out}' +
+          '#synergyCustomerNameBox{display:flex;flex-direction:column;width:min(440px,100%);max-height:100%;box-sizing:border-box;background:var(--bg-card,#fff);color:var(--text-primary,#0f172a);border:1px solid var(--border-color,#e2e8f0);border-radius:24px;padding:22px 20px 18px;direction:rtl;box-shadow:0 18px 50px rgba(0,0,0,.45);animation:synergyNameUp .22s ease-out}' +
+          '#synergyCustomerNameTitle,#synergyCustomerNameHint,#synergyCustomerNameInput,#synergyCustomerNameError,#synergyCustomerNameTotal,#synergyCustomerNameBtns{flex:0 0 auto}' +
+          '#synergyCustomerNameCrossSell{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}' +
           '@keyframes synergyNameUp{from{transform:translateY(26px);opacity:.4}to{transform:none;opacity:1}}' +
           '@media (min-width:641px){#synergyCustomerNameModal{align-items:center}}' +
           '#synergyCustomerNameTitle{font-size:1.35rem;font-weight:900;margin:0 0 6px}' +
@@ -12966,6 +12979,29 @@
         nameInput = nameModal.querySelector('#synergyCustomerNameInput');
         nameError = nameModal.querySelector('#synergyCustomerNameError');
         nameConfirmBtn = nameModal.querySelector('#synergyCustomerNameConfirm');
+        function syncNameModalViewport() {
+          try {
+            var vv = window.visualViewport;
+            if (vv) {
+              nameModal.style.setProperty(
+                '--synergy-name-vv-h', vv.height + 'px');
+              nameModal.style.setProperty(
+                '--synergy-name-vv-top', vv.offsetTop + 'px');
+            }
+          } catch (_) {}
+        }
+        nameModal._syncViewport = syncNameModalViewport;
+        try {
+          if (window.visualViewport) {
+            window.visualViewport.addEventListener(
+              'resize', syncNameModalViewport);
+            window.visualViewport.addEventListener(
+              'scroll', syncNameModalViewport);
+          }
+          window.addEventListener('resize', syncNameModalViewport);
+          window.addEventListener(
+            'orientationchange', syncNameModalViewport);
+        } catch (_) {}
         function closeNameModal() {
           nameModal.classList.remove('active');
           pendingNameCb = null;
@@ -13029,6 +13065,7 @@
         nameInput.value = savedName();
         nameError.style.display = 'none';
         nameModal.classList.add('active');
+        if (nameModal._syncViewport) nameModal._syncViewport();
         try {
           if (typeof renderCrossSellStrip === 'function') {
             renderCrossSellStrip(
@@ -13039,6 +13076,15 @@
         renderNameTotal();
         setTimeout(function () {
           try { nameInput.focus(); nameInput.select(); } catch (_) {}
+          /* Keyboard opening shrinks the visual viewport a
+             beat later; re-sync so the sheet rides above it. */
+          [120, 350, 700].forEach(function (ms) {
+            setTimeout(function () {
+              if (nameModal._syncViewport) {
+                nameModal._syncViewport();
+              }
+            }, ms);
+          });
         }, 80);
       }
       /* v87: tidy order text, one item per two lines so Arabic
