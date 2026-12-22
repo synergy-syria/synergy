@@ -5800,6 +5800,28 @@
               window.__synergyQR.draw(qrCanvas, link);
             }
           } catch (_) {}
+          /* v314 owner 2026-12-22 «مشاركة رابط الموقع بكبسة
+             وحدة»: one tap generates the temporary link and
+             opens the device share sheet (WhatsApp etc.)
+             immediately, inside the same user gesture. Copy +
+             QR row stay as fallback only. */
+          if (navigator.share) {
+            try {
+              await navigator.share({
+                title: 'سينرجي للتوزيع',
+                text: 'كتالوج سينرجي للتوزيع',
+                url: link
+              });
+              repStatus('✅ انبعت الرابط المؤقت. ' +
+                'بيشتغل بجلسة وحدة: إذا طلع أو حدّث بينحرق.');
+              return link;
+            } catch (error) {
+              if (error && error.name === 'AbortError') {
+                repStatus('الرابط جاهز بالخانة مع QR إذا بدك تبعته.');
+                return link;
+              }
+            }
+          }
           field.select();
           let copied = false;
           try {
@@ -7168,7 +7190,6 @@
         const rep = window.__synergyRepLogin;
         if (rep && rep.isLoggedIn && rep.isLoggedIn() &&
             rep.generateShareLink) {
-          rep.openPanel();
           return await rep.generateShareLink();
         }
       } catch (_) {}
@@ -7406,7 +7427,6 @@
          stopped plain link. */
       const rep = window.__synergyRepLogin;
       if (rep && rep.isLoggedIn && rep.isLoggedIn()) {
-        rep.openPanel();
         return await rep.generateShareLink();
       }
       const url = siteUrl();

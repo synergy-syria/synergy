@@ -179,7 +179,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v313';
+  var BUILD = 'synergy-sw-v314';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -926,6 +926,38 @@
         image: n[0] === 'mentos-white-mint'
           ? 'assets/images/mentos-white-mint-v313.webp'
           : 'assets/images/' + n[0].replace('-297','') + '.webp' });
+    });
+    /* v314 owner 2026-12-22 «رتب مواد مينتوس»: logical
+       Mentos order in the single normalization source, so
+       cloud/cache/live/embedded all agree: candy rolls,
+       Ice, White, Blast, Nano, 3D, jars, stand last.
+       Stable within each group; other brands keep their
+       positions. No name/price/hidden change. */
+    var _mentosRank = function (p) {
+      var n = String((p && p.name) || '');
+      if (!/مينتوس|Mentos/i.test(n) &&
+          String((p && p.brand) || '') !== 'Mentos') return -1;
+      if (/ستاند/.test(n)) return 80;
+      if (/حلوى/.test(n)) return 10;
+      if (/آيس|ايس/.test(n)) return 20;
+      if (/وايت/.test(n)) return 30;
+      if (/بلاست/.test(n)) return 40;
+      if (/نانو/.test(n)) return 50;
+      if (/3D|٣د/i.test(n)) return 60;
+      if (/مرطبان|مطربان/.test(n)) return 70;
+      return 75;
+    };
+    var _mentosIdx = [];
+    products.forEach(function (p, i) {
+      if (_mentosRank(p) >= 0) _mentosIdx.push(i);
+    });
+    var _mentosSorted = _mentosIdx.map(function (i) {
+      return products[i];
+    }).sort(function (a, b) {
+      return _mentosRank(a) - _mentosRank(b);
+    });
+    _mentosIdx.forEach(function (pos, k) {
+      products[pos] = _mentosSorted[k];
     });
     return products;
   };
