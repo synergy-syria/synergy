@@ -179,7 +179,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v311';
+  var BUILD = 'synergy-sw-v312';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -327,7 +327,7 @@
               'style="background:#16a34a;color:#fff;' +
               'border:0;border-radius:12px;padding:14px 26px;' +
               'font-size:1.05rem;font-weight:900;cursor:pointer">' +
-              'ما فتح؟ اكبس للإصلاح والفتح</button>'
+              '🆘 ما فتح؟ اكبس: إلغاء تسجيل + مسح كاش + فتح</button>'
             : '<h1>الموقع متوقف مؤقتًا</h1>' +
               '<p>سينرجي للتوزيع</p>');
         if (_adminEntry) {
@@ -420,13 +420,14 @@
           }
         } catch (e) {}
       }, 500);
-      setTimeout(function () { clearInterval(_gatePoll); }, 60000);
+      /* v312: poll while gate locked, no 60s expiry */
     }
     else if (!_shareOk) _applyStop();
     else if (_shareOk) {
       /* v305: no time expiry — only refresh/leave burns it. */
       window.addEventListener('pageshow', function (e) {
-        if (e && e.persisted) _applyStop();
+        if (e && e.persisted && !_siteUnlocked) _applyStop();
+        else if (e && e.persisted) document.documentElement.classList.remove('synergy-site-stopped');
       });
     }
   } catch (e) {}
@@ -575,7 +576,7 @@
     if ('serviceWorker' in navigator &&
         /^https?:$/.test(window.location.protocol)) {
       navigator.serviceWorker
-        .register('./sw.js', { scope: './', updateViaCache: 'none' })
+        .register('./sw.js?v=' + BUILD, { scope: './', updateViaCache: 'none' })
         .then(function (reg) {
           /* v187: explicit update check every open so a stuck
              old shell (v80 report) converges next open online.
@@ -887,6 +888,33 @@
       if (String(p.id) === '1795526297792') p.isHidden = true;
       if (String(p.id) === '1796402466335') p.isHidden = false;
       if (String(p.id) === '38') p.isHidden = false;
+    });
+
+    /* v312 owner 2026-12-22 «ضيف الجديد»: tablet-photo Mentos
+       items missing from cloud catalog, tablet box prices,
+       original pack images in assets/images. Existing prices
+       untouched; appended only when absent, rep publish writes
+       them to cloud. */
+    var _newMentos = [
+      ['mentos-rainbow-297','مينتوس حلوى قوس قزح 29.7غ','24 قطعة',0.2042,4.90],
+      ['mentos-ice-green','مينتوس آيس علكة بنكهة النعنع الأخضر','12 قطعة',0.37,4.44],
+      ['mentos-ice-blue','مينتوس آيس علكة بنكهة النعنع الأزرق','12 قطعة',0.37,4.44],
+      ['mentos-candy-tutti','مينتوس حلوى توتي فروتي 11 قطعة','24 قطعة',0.2042,4.90],
+      ['mentos-candy-strawberry','مينتوس حلوى فريز 11 قطعة','24 قطعة',0.2042,4.90],
+      ['mentos-candy-fruit','مينتوس حلوى فواكه 11 قطعة','24 قطعة',0.2042,4.90],
+      ['mentos-candy-mint','مينتوس حلوى نعنع 11 قطعة','24 قطعة',0.2042,4.90],
+      ['mentos-blast-fruit','مينتوس علكة بلاست بنكهة الفواكه','12 قطعة',0.3867,4.64],
+      ['mentos-white-tutti','مينتوس علكة وايت بنكهة التوتي فروتي','12 قطعة',0.3867,4.64],
+      ['mentos-white-mint','مينتوس علكة وايت بنكهة النعنع','12 قطعة',0.3867,4.64]
+    ];
+    _newMentos.forEach(function (n) {
+      if (products.some(function (p) { return p && String(p.id) === n[0]; })) return;
+      products.push({ id: n[0], name: n[1], brand: 'Mentos',
+        category: 'Mentos', code: '', pack: n[2],
+        unitPriceUSD: n[3], customBoxPriceUSD: n[4],
+        minSaleQty: 1, minSaleNote: '1 قطعة', flavors: [],
+        flavorQuantities: {}, selectedFlavor: null, orderedQty: 0,
+        image: 'assets/images/' + n[0].replace('-297','') + '.webp' });
     });
     return products;
   };

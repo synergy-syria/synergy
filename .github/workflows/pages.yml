@@ -7,7 +7,7 @@
 # this docs/ copy can be deleted.
 #
 # What changed vs the current workflow:
-# 1. concurrency cancel-in-progress: true (2026-12-22 root fix:
+# 1. concurrency cancel-in-progress: false (2026-12-22 root fix:
 #    queueing left v308/v309 undeployed >13min behind a stuck
 #    run while live stayed v307 and the owner gate was stuck;
 #    only the latest push ever needs to deploy).
@@ -36,7 +36,7 @@ permissions:
 
 concurrency:
   group: "pages"
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -44,6 +44,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -154,4 +155,7 @@ jobs:
           path: "site"
       - name: Deploy
         id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Deploy retry
+        if: failure() && !cancelled()
         uses: actions/deploy-pages@v4

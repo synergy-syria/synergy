@@ -31,7 +31,7 @@
    The image cache name is FIXED (not derived from VERSION) so
    downloaded product images survive every shell update and are
    never re-downloaded (owner: «مابدي اضل تحمل الصور من جديد»). */
-const VERSION = 'synergy-sw-v311';
+const VERSION = 'synergy-sw-v312';
 const SHELL_CACHE = VERSION + '-shell';
 const IMAGE_CACHE = 'synergy-sw-v1-images';
 const SHELL_URLS = [
@@ -201,9 +201,9 @@ async function asyncSyncShell(response) {
     const type = response.headers.get('content-type') || '';
     if (!response.ok || type.indexOf('text/html') === -1) return response;
     const text = await response.clone().text();
-    if (text.indexOf('<script src="./supabase-sync.js">') === -1) return response;
-    const fixed = text.replace('<script src="./supabase-sync.js">',
-      '<script async src="./supabase-sync.js">');
+    const fixed = text.replace(/<script src="\.\/supabase-sync\.js(\?v=[^"]*)?">/,
+      '<script async src="./supabase-sync.js$1">');
+    if (fixed === text) return response;
     const headers = new Headers(response.headers);
     headers.delete('content-length');
     headers.delete('content-encoding');

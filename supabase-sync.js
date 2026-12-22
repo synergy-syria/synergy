@@ -5670,6 +5670,11 @@
 
       repOverlay = document.createElement('div');
       repOverlay.id = 'synergyRepOverlay';
+      repOverlay.addEventListener('click', (e) => {
+        if (e.target && e.target.id === 'synergyRepEmergency') {
+          window.location.replace('./fix.html?r=' + Date.now());
+        }
+      });
       repOverlay.className = 'modal-overlay';
       repOverlay.innerHTML =
         '<section id="synergyRepPanel" role="dialog" aria-modal="true" ' +
@@ -5690,7 +5695,10 @@
         'تذكّر هالجهاز</label>' +
         '<button type="submit" class="synergy-rep-primary" ' +
         'id="synergyRepSubmit">تسجيل الدخول وتفعيل وضع المندوب</button>' +
-        '</form></div>' +
+        '</form>' +
+        '<button type="button" class="synergy-rep-ghost" ' +
+        'id="synergyRepEmergency">🆘 ما فتح؟ إلغاء تسجيل + مسح كاش + فتح</button>' +
+        '</div>' +
         '<div id="synergyRepSessionView" style="display:none">' +
         '<div id="synergyRepWho"></div>' +
         '<button type="button" class="synergy-rep-primary" ' +
