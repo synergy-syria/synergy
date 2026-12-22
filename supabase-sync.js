@@ -9993,7 +9993,7 @@
     /* Keep the loader's current build stamp; never overwrite
        it with a stale hardcoded one (it read v61 on v65). */
     if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v284';
+      window.__synergyBuild = 'synergy-sw-v285';
     }
   } catch (_) { /* never break the storefront */ }
 })();
@@ -12956,6 +12956,8 @@
           '<p id="synergyCustomerNameHint">اكتب اسمك أو اسم المحل، منشان تنحفظ الطلبية باسمك.</p>' +
           '<input id="synergyCustomerNameInput" type="text" autocomplete="name" enterkeyhint="send" maxlength="120" placeholder="اسمك أو اسم المحل">' +
           '<div id="synergyCustomerNameError" role="alert">✍️ اكتب الاسم قبل الإرسال</div>' +
+          '<div id="synergyCustomerNameCrossSell"></div>' +
+          '<div id="synergyCustomerNameTotal" style="margin-top:12px;font-weight:900;font-size:1rem;color:var(--success,#059669)"></div>' +
           '<div id="synergyCustomerNameBtns">' +
           '<button type="button" id="synergyCustomerNameCancel" aria-label="إغلاق">إلغاء</button>' +
           '<button type="button" id="synergyCustomerNameConfirm">إرسال الطلبية واتساب</button>' +
@@ -12997,6 +12999,28 @@
         });
         return nameModal;
       }
+      /* v285 owner: cross-sell strip moved here from the cart
+         drawer (send never opens the cart). Single renderer in
+         the template (renderCrossSellStrip); أضف adds a box and
+         this total refreshes; doSendTidyText re-reads
+         currentProducts, so additions are sent. */
+      function renderNameTotal() {
+        var el = document.getElementById('synergyCustomerNameTotal');
+        if (!el) return;
+        try {
+          var usd = 0, syp = 0;
+          currentProducts.forEach(function (p) {
+            if (p.orderedQty > 0 && !p.isHidden) {
+              var t = getProductOrderTotals(p);
+              usd += t.lineUSD; syp += t.lineSYP;
+            }
+          });
+          var hide = document.documentElement.classList
+            .contains('synergy-hide-usd');
+          el.textContent = 'المجموع: ' + (hide
+            ? formatSYP(Math.round(syp)) : formatUSD(usd));
+        } catch (_) { el.textContent = ''; }
+      }
       function askCustomerName(cb) {
         if (Date.now() < sendGuardUntil) return;
         ensureNameModal();
@@ -13005,6 +13029,14 @@
         nameInput.value = savedName();
         nameError.style.display = 'none';
         nameModal.classList.add('active');
+        try {
+          if (typeof renderCrossSellStrip === 'function') {
+            renderCrossSellStrip(
+              document.getElementById('synergyCustomerNameCrossSell'),
+              renderNameTotal);
+          }
+        } catch (_) {}
+        renderNameTotal();
         setTimeout(function () {
           try { nameInput.focus(); nameInput.select(); } catch (_) {}
         }, 80);
