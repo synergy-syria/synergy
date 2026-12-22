@@ -179,18 +179,19 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v292';
+  var BUILD = 'synergy-sw-v293';
   window.__synergyBuild = BUILD;
-  /* v275: assert the owner's 15500 (2026-12-21 12:41) before
-     the template reads the stored rate. Only a deliberate button
-     edit after this change (manual v7) or a rateVersion>=6
-     published edit survives; 14800 and older payloads do not. */
+  /* v293: assert the owner's 15000 (2026-12-22) before the
+     template reads the stored rate. Only a deliberate button
+     edit after this change (manual v8) or a rateVersion>=7
+     published edit survives; 15500 and older payloads do not. */
   try {
+    window.localStorage.removeItem('synergy_rate_manual_v7');
     window.localStorage.removeItem('synergy_rate_manual_v6');
-    if (!window.localStorage.getItem('synergy_rate_manual_v7') &&
+    if (!window.localStorage.getItem('synergy_rate_manual_v8') &&
         Number(window.localStorage.getItem(
-          'synergy_rate_version_applied') || 0) < 6) {
-      window.localStorage.setItem('synergy_exchange_rate_val', '15500');
+          'synergy_rate_version_applied') || 0) < 7) {
+      window.localStorage.setItem('synergy_exchange_rate_val', '15000');
     }
   } catch (e) {}
 
@@ -798,7 +799,7 @@
          hidden, بسكويت سادة بالحليب shown; بيكتول and everything
          else follow the cloud flag). */
       window.__synergyNormalizeVisibility(products);
-      try{var _p=rows[0].payload;if(Number(_p.rateVersion||0)>=6){var _r=Number(_p.exchangeRate);if(_r>0){window.localStorage.setItem('synergy_exchange_rate_val',String(_r));window.localStorage.setItem('synergy_rate_version_applied',String(Number(_p.rateVersion)));window.localStorage.removeItem('synergy_rate_manual_v7');window.localStorage.removeItem('synergy_rate_manual_v6');window.localStorage.removeItem('synergy_rate_manual_v5');window.localStorage.removeItem('synergy_rate_manual_v4');}}else if(!window.localStorage.getItem('synergy_rate_manual_v7')){window.localStorage.setItem('synergy_exchange_rate_val','15500');window.localStorage.removeItem('synergy_rate_manual_v6');window.localStorage.removeItem('synergy_rate_manual_v5');window.localStorage.removeItem('synergy_rate_manual_v4');}}catch(_){}
+      try{var _p=rows[0].payload;if(Number(_p.rateVersion||0)>=7){var _r=Number(_p.exchangeRate);if(_r>0){window.localStorage.setItem('synergy_exchange_rate_val',String(_r));window.localStorage.setItem('synergy_rate_version_applied',String(Number(_p.rateVersion)));window.localStorage.removeItem('synergy_rate_manual_v8');window.localStorage.removeItem('synergy_rate_manual_v7');window.localStorage.removeItem('synergy_rate_manual_v6');window.localStorage.removeItem('synergy_rate_manual_v5');window.localStorage.removeItem('synergy_rate_manual_v4');}}else if(!window.localStorage.getItem('synergy_rate_manual_v8')){window.localStorage.setItem('synergy_exchange_rate_val','15000');window.localStorage.removeItem('synergy_rate_manual_v7');window.localStorage.removeItem('synergy_rate_manual_v6');window.localStorage.removeItem('synergy_rate_manual_v5');window.localStorage.removeItem('synergy_rate_manual_v4');}}catch(_){}
       window.__synergyMigrateBalloonImages(products);
       applyCastaniaImages(products);
       writeCache(products, (rows[0] && rows[0].updated_at) || null);
