@@ -7378,6 +7378,17 @@
       }
     }
     async function shareSite() {
+      /* v306 root fix: this header button is created by the
+         customer-reach module, whose shareSite was a second
+         plain-link source v303 missed (it fixed only the QR
+         module copy). A logged-in rep must always generate
+         the one-session share link + QR, never copy the
+         stopped plain link. */
+      const rep = window.__synergyRepLogin;
+      if (rep && rep.isLoggedIn && rep.isLoggedIn()) {
+        rep.openPanel();
+        return await rep.generateShareLink();
+      }
       const url = siteUrl();
       if (window.navigator.share) {
         try {
