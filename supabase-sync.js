@@ -5690,7 +5690,7 @@
         '<button type="button" class="synergy-rep-primary" ' +
         'id="synergyRepToggle">🧑‍💼 تفعيل وضع المندوب</button>' +
         '<button type="button" class="synergy-rep-ghost" ' +
-        'id="synergyRepShare">🔗 رابط مشاركة 10 دقائق</button>' +
+        'id="synergyRepShare">🔗 رابط مشاركة</button>' +
         '<div id="synergyRepShareRow" ' +
         'style="display:none;gap:10px;align-items:center;' +
         'margin-top:8px">' +
@@ -5747,12 +5747,12 @@
             : '👁️ عم تعرض وضع الزبون. جلستك لسا مسجلة.');
           if (repModeActive) closeRepPanel();
         });
-      /* v298: owner 2026-12-22 share-link feature inside the
-         site itself: rep generates a 10-minute, one-session
-         link and copies it to send. Signature key must match
-         catalog-loader.js validation. */
+      /* v298/v305: owner 2026-12-22 share-link feature inside
+         the site itself: rep generates a one-session link (no
+         time expiry — burns only on refresh/leave) and copies
+         it to send. Signature key must match catalog-loader.js
+         validation. */
       generateShareLink = async function () {
-          const exp = Math.floor(Date.now() / 1000) + 600;
           const nonceBytes = new Uint8Array(6);
           (window.crypto || {}).getRandomValues
             ? window.crypto.getRandomValues(nonceBytes)
@@ -5761,14 +5761,14 @@
               });
           const nonce = Array.from(nonceBytes,
             b => b.toString(16).padStart(2, '0')).join('');
-          const str = exp + '.' + nonce +
+          const str = nonce +
             '.c37d5002babc877db75a2fc3';
           let hash = 5381;
           for (let i = 0; i < str.length; i++) {
             hash = (((hash * 33) ^ str.charCodeAt(i)) >>> 0);
           }
           const link = window.location.origin +
-            window.location.pathname + '?share=' + exp + '.' +
+            window.location.pathname + '?share=' +
             nonce + '.' + hash.toString(36);
           const field = document.getElementById(
             'synergyRepShareLink');
@@ -5795,13 +5795,10 @@
             try { copied = document.execCommand('copy'); }
             catch (_) {}
           }
-          const until = new Date(exp * 1000)
-            .toLocaleTimeString('ar-SY',
-              { hour: '2-digit', minute: '2-digit' });
           repStatus((copied ? '✅ انسخ الرابط، ابعته. ' :
             'الرابط جاهز، انسخه من الخانة. ') +
-            'بيشتغل 10 دقائق لحد ' + until +
-            '، وبجلسة وحدة: إذا طلع أو حدّث بينحرق.');
+            'بيشتغل بجلسة وحدة وما بينتهي بالوقت: ' +
+            'إذا طلع أو حدّث بينحرق.');
           return link;
       };
       document.getElementById('synergyRepShare')
@@ -7145,7 +7142,7 @@
     async function shareSite() {
       /* v303: the plain link is stopped for customers, so a
          logged-in rep sharing from the header must generate
-         the 10-minute link (and see its QR), never copy the
+         the one-session link (and see its QR), never copy the
          stopped plain link. */
       try {
         const rep = window.__synergyRepLogin;
