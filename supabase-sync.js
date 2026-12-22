@@ -5581,6 +5581,7 @@
     }
     /* === site update end === */
 
+    let generateShareLink = null;
     function initRepUI() {
       if (document.getElementById('synergyRepBtn')) return;
       const style = document.createElement('style');
@@ -5740,8 +5741,7 @@
          site itself: rep generates a 10-minute, one-session
          link and copies it to send. Signature key must match
          catalog-loader.js validation. */
-      document.getElementById('synergyRepShare')
-        .addEventListener('click', async () => {
+      generateShareLink = async function () {
           const exp = Math.floor(Date.now() / 1000) + 600;
           const nonceBytes = new Uint8Array(6);
           (window.crypto || {}).getRandomValues
@@ -5792,7 +5792,10 @@
             'الرابط جاهز، انسخه من الخانة. ') +
             'بيشتغل 10 دقائق لحد ' + until +
             '، وبجلسة وحدة: إذا طلع أو حدّث بينحرق.');
-        });
+          return link;
+      };
+      document.getElementById('synergyRepShare')
+        .addEventListener('click', generateShareLink);
       document.getElementById('synergyRepOffline')
         .addEventListener('click', () => { generateOfflineCopy(); });
       document.getElementById('synergyRepOrders')
@@ -5858,6 +5861,8 @@
       isLoggedIn: () => repLoggedIn(),
       rememberDevice: () => repRememberDevice,
       openPanel: openRepPanel,
+      generateShareLink: () => generateShareLink
+        ? generateShareLink() : Promise.resolve(null),
       closePanel: closeRepPanel,
       generateOffline: generateOfflineCopy,
       scheduleAutoPublish,
@@ -7128,6 +7133,18 @@
       }
     }
     async function shareSite() {
+      /* v303: the plain link is stopped for customers, so a
+         logged-in rep sharing from the header must generate
+         the 10-minute link (and see its QR), never copy the
+         stopped plain link. */
+      try {
+        const rep = window.__synergyRepLogin;
+        if (rep && rep.isLoggedIn && rep.isLoggedIn() &&
+            rep.generateShareLink) {
+          rep.openPanel();
+          return await rep.generateShareLink();
+        }
+      } catch (_) {}
       const url = siteUrl();
       if (window.navigator.share) {
         try {
