@@ -179,7 +179,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v308';
+  var BUILD = 'synergy-sw-v309';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -316,13 +316,30 @@
           (_adminEntry
             ? '<h1>دخول المندوب</h1><p>عم يفتح… لحظة</p>' +
               '<button type="button" id="synergyRepRepair" ' +
-              'style="display:none;background:#16a34a;color:#fff;' +
+              'style="background:#16a34a;color:#fff;' +
               'border:0;border-radius:12px;padding:14px 26px;' +
               'font-size:1.05rem;font-weight:900;cursor:pointer">' +
               'ما فتح؟ اكبس للإصلاح والفتح</button>'
             : '<h1>الموقع متوقف مؤقتًا</h1>' +
               '<p>سينرجي للتوزيع</p>');
         if (_adminEntry) {
+          /* v309 root fix (owner 2026-12-22 «ما فتح»): the gate
+             covers the whole page incl. the update button, and
+             the rescue button used to stay hidden for 8s and
+             only get its click handler inside the watchdog's
+             second-failure branch — a stuck gate («عم يفتح»
+             over v307 while v308 deploy had not landed) left
+             no way out. The rescue button is now visible and
+             bound from the first paint, single source for the
+             manual tap and the watchdog: fix.html is SW-exempt
+             and always fresh, tab marker survives it. */
+          var _goRepair = function () {
+            window.location.replace('./fix.html?r=' +
+              Date.now() + (_repTok
+                ? '&rep=' + encodeURIComponent(_repTok) : ''));
+          };
+          var _rb0 = _d.querySelector('#synergyRepRepair');
+          if (_rb0) _rb0.addEventListener('click', _goRepair);
           _repWatchdog = setTimeout(function () {
             /* v308 root fix (owner 2026-12-22 «ما فتح» after
                v307): v307 auto-restores the remembered session
@@ -352,19 +369,11 @@
                 window.sessionStorage.setItem(
                   'synergy_rep_rescue_at', String(Date.now()));
               } catch (e) {}
-              window.location.replace('./fix.html?r=' +
-                Date.now() + (_repTok
-                  ? '&rep=' + encodeURIComponent(_repTok) : ''));
+              _goRepair();
               return;
             }
-            var rb = document.getElementById('synergyRepRepair');
-            if (!rb) return;
-            rb.style.display = 'block';
-            rb.addEventListener('click', function () {
-              window.location.replace('./fix.html?r=' +
-                Date.now() + (_repTok
-                  ? '&rep=' + encodeURIComponent(_repTok) : ''));
-            });
+            /* Second failure: no auto-loop; the rescue button
+               is already visible and bound (v309). */
           }, 8000);
         }
         document.body.appendChild(_d);
