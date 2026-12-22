@@ -67,6 +67,17 @@
       localStorage.getItem(SESSION_KEY) ||
       sessionStorage.getItem(SESSION_KEY) || 'null');
   } catch (_) {}
+  /* v299: secret rep link always requires a fresh login —
+     never reuse a stored session on that entry. */
+  if (window.__synergyAdminLoginRequired) {
+    session = null;
+    try {
+      localStorage.removeItem(SESSION_KEY);
+      sessionStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem('synergy_admin_session');
+      sessionStorage.removeItem('synergy_admin_session');
+    } catch (_) {}
+  }
 
   const style = document.createElement('style');
   /* v219: single safe-area source, all sides (landscape iPhone notch) */ style.textContent = ':root{--synergy-safe-bottom:env(safe-area-inset-bottom,0px);--synergy-safe-left:env(safe-area-inset-left,0px);--synergy-safe-right:env(safe-area-inset-right,0px)}#sbSyncDock{position:fixed;left:calc(12px + var(--synergy-safe-left));bottom:calc(105px + var(--synergy-safe-bottom));z-index:9999;direction:rtl;font-family:inherit}#sbSyncPanel{display:none;width:min(340px,calc(100vw - 24px - var(--synergy-safe-left) - var(--synergy-safe-right)));max-height:calc(100dvh - 160px - var(--synergy-safe-bottom));overflow-y:auto;overscroll-behavior:contain;margin-bottom:8px;padding:14px;background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:15px;box-shadow:0 8px 32px #0003}#sbSyncPanel input{box-sizing:border-box;width:100%;margin:5px 0 9px;padding:10px;border:1px solid #cbd5e1;border-radius:9px;font:inherit}#sbSyncPanel button,#sbSyncMain{border:0;border-radius:9px;padding:9px 11px;margin:3px 2px;font:inherit;font-weight:800;cursor:pointer;background:#e2e8f0;color:#0f172a}#sbSyncPanel button.primary,#sbSyncMain{background:#0369a1;color:#fff}#sbSyncStatus{font-size:12px;line-height:1.6;margin:8px 0;color:#475569}#sbSyncMain{box-shadow:0 4px 16px #0003}';
@@ -76,7 +87,7 @@
   dock.id = 'sbSyncDock';
   dock.innerHTML = '<section id="sbSyncPanel"><strong>☁️ مزامنة كتالوج سينرجي</strong><div id="sbSyncStatus">الاتصال غير مفحوص بعد.</div><div id="sbAuthFields"><input id="sbEmail" type="email" autocomplete="username" placeholder="بريد حساب الإدارة"><input id="sbPassword" type="password" autocomplete="current-password" placeholder="كلمة مرور حساب الإدارة"><button class="primary" id="sbLogin">تسجيل دخول الإدارة</button></div><div><button id="sbPull">⬇️ جلب آخر نسخة</button><button class="primary" id="sbPush">⬆️ نشر تعديلات الكتالوج</button><button id="sbLogout">تسجيل خروج</button></div><small>الكتالوج متاح للزوار، والتعديل محصور بحساب الإدارة المعتمد.</small></section><button id="sbSyncMain">☁️ مزامنة الكتالوج</button>';
   document.body.appendChild(dock);
-  const adminMode = new URLSearchParams(window.location.search).get('admin') === '1' || window.location.hash === '#admin';
+  const adminMode = !!window.__synergyAdminLoginRequired;
   if (!adminMode) dock.style.display = 'none';
 
   const $ = id => document.getElementById(id);
@@ -2053,6 +2064,12 @@
       startOrderWatch();
       startHistorySync();
       setRepMode(true);
+      /* v299: only this fresh login lifts the stop gate. */
+      try {
+        if (window.__synergyUnlockSite) {
+          window.__synergyUnlockSite();
+        }
+      } catch (_) {}
       return auth;
     }
 
@@ -2716,6 +2733,11 @@
       }
     }
     function closeRepPanel() {
+      /* v299: while the secret-link gate is locked, the login
+         panel is the only way in — closing it would strand
+         the rep on the stop page. */
+      if (window.__synergyAdminLoginRequired &&
+          !repLoggedIn()) return;
       if (repOverlay) repOverlay.classList.remove('active');
       stopOrdersAutoRefresh();
     }
@@ -6015,7 +6037,15 @@
         }
       }, 1500);
     }
-    restoreRepSession().catch(() => {});
+    if (window.__synergyAdminLoginRequired) {
+      /* v299: secret rep link — clear any stored session and
+         ask for login anew, every open. */
+      clearStoredSession();
+      updateRepUI();
+      openRepPanel();
+    } else {
+      restoreRepSession().catch(() => {});
+    }
   })();
   /* === rep login end === */
 
