@@ -7,9 +7,10 @@
 # this docs/ copy can be deleted.
 #
 # What changed vs the current workflow:
-# 1. concurrency cancel-in-progress: false. Rapid successive pushes on
-#    2026-12-14 cancelled each other's deploys, which surfaced as
-#    repeated deploy failures/notifications. Queue instead of cancel.
+# 1. concurrency cancel-in-progress: true (2026-12-22 root fix:
+#    queueing left v308/v309 undeployed >13min behind a stuck
+#    run while live stayed v307 and the owner gate was stuck;
+#    only the latest push ever needs to deploy).
 # 2. The catalog-payload injection no longer depends on one exact
 #    literal string (12 spaces + "const parseOnMain = () => {"). It
 #    matches the parser with a regex tolerant of indentation/spacing,
@@ -35,7 +36,7 @@ permissions:
 
 concurrency:
   group: "pages"
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   deploy:
