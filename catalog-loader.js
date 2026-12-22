@@ -179,7 +179,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v307';
+  var BUILD = 'synergy-sw-v308';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -288,6 +288,7 @@
           window.location.hash);
       } catch (e) {}
     }
+    var _repWatchdog = null;
     var _applyStop = function () {
       document.documentElement.classList.add('synergy-site-stopped');
       var _stopStyle = document.createElement('style');
@@ -322,7 +323,16 @@
             : '<h1>الموقع متوقف مؤقتًا</h1>' +
               '<p>سينرجي للتوزيع</p>');
         if (_adminEntry) {
-          setTimeout(function () {
+          _repWatchdog = setTimeout(function () {
+            /* v308 root fix (owner 2026-12-22 «ما فتح» after
+               v307): v307 auto-restores the remembered session
+               and unlocks immediately, so the login panel is
+               legitimately closed by the time this watchdog
+               fires — it mistook success for a stuck gate and
+               kicked the owner to fix.html 8s after opening.
+               Rescue only while the gate is still locked. */
+            if (!window.__synergyAdminLoginRequired ||
+                !document.getElementById('synergyStopPage')) return;
             var ov = document.getElementById('synergyRepOverlay');
             if (ov && ov.classList.contains('active')) return;
             /* v304: do not leave the owner staring at «عم
@@ -364,6 +374,10 @@
     };
     window.__synergyUnlockSite = function () {
       window.__synergyAdminLoginRequired = false;
+      if (_repWatchdog) {
+        clearTimeout(_repWatchdog);
+        _repWatchdog = null;
+      }
       document.documentElement.classList.remove(
         'synergy-site-stopped');
       var _sp = document.getElementById('synergyStopPage');
