@@ -5766,17 +5766,26 @@
          time expiry — burns only on refresh/leave) and copies
          it to send. Signature key must match catalog-loader.js
          validation. */
-      generateShareLink = async function () {
+      generateShareLink = function () {
+          /* v316 root fix: v314 generated the link only inside
+             the hidden rep panel and reported only there, so
+             when device share was unavailable/aborted/failed
+             (desktop live check) the tap looked dead and no
+             temporary link was visible. Generate synchronously
+             in the tap gesture, open device share immediately,
+             and on any non-share outcome show the link + QR
+             visibly in the opened panel and copy it. */
           const nonceBytes = new Uint8Array(6);
-          (window.crypto || {}).getRandomValues
-            ? window.crypto.getRandomValues(nonceBytes)
-            : nonceBytes.forEach((_, i) => {
-                nonceBytes[i] = Math.floor(Math.random() * 256);
-              });
+          if (window.crypto && window.crypto.getRandomValues) {
+            window.crypto.getRandomValues(nonceBytes);
+          } else {
+            nonceBytes.forEach((_, i) => {
+              nonceBytes[i] = Math.floor(Math.random() * 256);
+            });
+          }
           const nonce = Array.from(nonceBytes,
             b => b.toString(16).padStart(2, '0')).join('');
-          const str = nonce +
-            '.c37d5002babc877db75a2fc3';
+          const str = nonce + '.c37d5002babc877db75a2fc3';
           let hash = 5381;
           for (let i = 0; i < str.length; i++) {
             hash = (((hash * 33) ^ str.charCodeAt(i)) >>> 0);
@@ -5784,58 +5793,56 @@
           const link = window.location.origin +
             window.location.pathname + '?share=' +
             nonce + '.' + hash.toString(36);
-          const field = document.getElementById(
-            'synergyRepShareLink');
-          field.value = link;
-          const row = document.getElementById(
-            'synergyRepShareRow');
-          if (row) row.style.display = 'flex';
-          /* v302: QR of the temporary share link beside it,
-             drawn by the site's own offline QR encoder. */
-          try {
-            const qrCanvas = document.getElementById(
-              'synergyRepShareQr');
-            if (qrCanvas && window.__synergyQR &&
-                window.__synergyQR.draw) {
-              window.__synergyQR.draw(qrCanvas, link);
-            }
-          } catch (_) {}
-          /* v314 owner 2026-12-22 «مشاركة رابط الموقع بكبسة
-             وحدة»: one tap generates the temporary link and
-             opens the device share sheet (WhatsApp etc.)
-             immediately, inside the same user gesture. Copy +
-             QR row stay as fallback only. */
-          if (navigator.share) {
+          const showFallback = async (message) => {
+            const field = document.getElementById(
+              'synergyRepShareLink');
+            const row = document.getElementById(
+              'synergyRepShareRow');
+            if (field) field.value = link;
+            if (row) row.style.display = 'flex';
             try {
-              await navigator.share({
-                title: 'سينرجي للتوزيع',
-                text: 'كتالوج سينرجي للتوزيع',
-                url: link
-              });
-              repStatus('✅ انبعت الرابط المؤقت. ' +
-                'بيشتغل بجلسة وحدة: إذا طلع أو حدّث بينحرق.');
-              return link;
-            } catch (error) {
-              if (error && error.name === 'AbortError') {
-                repStatus('الرابط جاهز بالخانة مع QR إذا بدك تبعته.');
-                return link;
+              const qrCanvas = document.getElementById(
+                'synergyRepShareQr');
+              if (qrCanvas && window.__synergyQR &&
+                  window.__synergyQR.draw) {
+                window.__synergyQR.draw(qrCanvas, link);
               }
+            } catch (_) {}
+            openRepPanel();
+            let copied = false;
+            try {
+              await navigator.clipboard.writeText(link);
+              copied = true;
+            } catch (_) {
+              try {
+                if (field) { field.select(); }
+                copied = document.execCommand('copy');
+              } catch (_) {}
             }
+            const text = message +
+              (copied ? ' وانسخ، ابعته. ' :
+                ' انسخه من الخانة. ') +
+              'بيشتغل بجلسة وحدة وما بينتهي بالوقت: ' +
+              'إذا طلع أو حدّث بينحرق.';
+            repStatus(text);
+            repToast('🔗 ' + text);
+            return link;
+          };
+          if (navigator.share) {
+            return navigator.share({
+              title: 'سينرجي للتوزيع',
+              text: 'كتالوج سينرجي للتوزيع',
+              url: link
+            }).then(() => {
+              repToast('✅ انبعت الرابط المؤقت');
+              return link;
+            }).catch(error => showFallback(
+              error && error.name === 'AbortError'
+                ? 'الرابط المؤقت جاهز بالخانة مع QR'
+                : 'الرابط المؤقت جاهز بالخانة مع QR'));
           }
-          field.select();
-          let copied = false;
-          try {
-            await navigator.clipboard.writeText(link);
-            copied = true;
-          } catch (_) {
-            try { copied = document.execCommand('copy'); }
-            catch (_) {}
-          }
-          repStatus((copied ? '✅ انسخ الرابط، ابعته. ' :
-            'الرابط جاهز، انسخه من الخانة. ') +
-            'بيشتغل بجلسة وحدة وما بينتهي بالوقت: ' +
-            'إذا طلع أو حدّث بينحرق.');
-          return link;
+          return showFallback(
+            'الرابط المؤقت جاهز بالخانة مع QR');
       };
       document.getElementById('synergyRepShare')
         .addEventListener('click', generateShareLink);
@@ -7426,8 +7433,14 @@
          the one-session share link + QR, never copy the
          stopped plain link. */
       const rep = window.__synergyRepLogin;
-      if (rep && rep.isLoggedIn && rep.isLoggedIn()) {
+      if (rep && rep.isLoggedIn && rep.isLoggedIn() &&
+          rep.generateShareLink) {
         return await rep.generateShareLink();
+      }
+      if (rep && rep.openPanel &&
+          window.__synergyAdminLoginRequired) {
+        rep.openPanel();
+        return 'rep-login';
       }
       const url = siteUrl();
       if (window.navigator.share) {
