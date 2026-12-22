@@ -179,7 +179,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v314';
+  var BUILD = 'synergy-sw-v315';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -927,38 +927,160 @@
           ? 'assets/images/mentos-white-mint-v313.webp'
           : 'assets/images/' + n[0].replace('-297','') + '.webp' });
     });
-    /* v314 owner 2026-12-22 «رتب مواد مينتوس»: logical
-       Mentos order in the single normalization source, so
-       cloud/cache/live/embedded all agree: candy rolls,
-       Ice, White, Blast, Nano, 3D, jars, stand last.
-       Stable within each group; other brands keep their
-       positions. No name/price/hidden change. */
-    var _mentosRank = function (p) {
-      var n = String((p && p.name) || '');
-      if (!/مينتوس|Mentos/i.test(n) &&
-          String((p && p.brand) || '') !== 'Mentos') return -1;
-      if (/ستاند/.test(n)) return 80;
-      if (/حلوى/.test(n)) return 10;
-      if (/آيس|ايس/.test(n)) return 20;
-      if (/وايت/.test(n)) return 30;
-      if (/بلاست/.test(n)) return 40;
-      if (/نانو/.test(n)) return 50;
-      if (/3D|٣د/i.test(n)) return 60;
-      if (/مرطبان|مطربان/.test(n)) return 70;
-      return 75;
-    };
-    var _mentosIdx = [];
-    products.forEach(function (p, i) {
-      if (_mentosRank(p) >= 0) _mentosIdx.push(i);
-    });
-    var _mentosSorted = _mentosIdx.map(function (i) {
-      return products[i];
-    }).sort(function (a, b) {
-      return _mentosRank(a) - _mentosRank(b);
-    });
-    _mentosIdx.forEach(function (pos, k) {
-      products[pos] = _mentosSorted[k];
-    });
+    /* v315 owner 2026-12-22 «رتب المواد بترتيب بتحسو ممكن
+       يساعدني بالبيع»: sales order for EVERY brand in the
+       single normalization source (replaces the v314
+       Mentos-only order at the root). Logic: company blocks
+       keep their current sequence; inside each company the
+       strongest-selling families come first (family strength
+       = its best seller in the 225-order history, then the
+       family total), and inside each family the most-ordered
+       item first, so a hero product leads and its flavours
+       follow for cross-selling. Hidden items go last inside
+       their company (never unhidden). Brand-new items with
+       no order history get a small visibility boost so they
+       can start selling (new Mentos 15, new Castania 170g
+       tins and new pet tins 6). sortOrder is rewritten to
+       match, because the catalog renders by sortOrder, not
+       array order. One-time: the _salesOrderV315 marker
+       rides the catalog, so a later manual reorder by the
+       rep is never undone. No name/price/hidden change. */
+    if (!products.some(function (p) { return p && p._salesOrderV315; })) {
+      var _salesScores = {"1796661336415":1,"1796660758786_0":2,"1796660758786_1":1,"1796647618590":1,"1796647229002_0":4,"1796647229002_1":4,"1796647101160":4,"1796402466335":6,"1796233063226_1":3,"1795526297792":12,"1795526230286_0_0_0":10,"1795526230286_0_0_1":6,"1795526230286_1":14,"1795240833664_0":7,"1795240833664_1":7,"1795185048828_0":3,"1795185048828_1":4,"1795183324939_0":22,"1795183324939_1":22,"1795183253097_0":20,"1795183253097_1":16,"1795183253097_2":20,"1795182691805_0":22,"1795182691805_1":19,"1795182471283":37,"1795182409000":25,"1795182274549":26,"1795182237334":24,"1795182199834":31,"1795182036208":29,"1794939902044":2,"1794645022971":32,"1793179914236":12,"1793179869118":19,"1793179786397":16,"1793179682801":17,"1793179589311":13,"1793059300196":4,"1793059209144":6,"1793058041126":2,"1793057779554":3,"1793057424781":4,"1792671719540":32,"1792671654212":27,"1792658567994":5,"1792658511673":5,"1792001432286_1_0":42,"1792001432286_1_1":1,"1792001432286_2":14,"3":39,"4":5,"11_0_0":21,"11_0_1":1,"11_1":34,"16_0":17,"16_1":10,"16_2":10,"16_3":31,"20_0":8,"20_1":11,"20_2":6,"23_0":6,"23_1":9,"25":38,"26":23,"27":38,"28":33,"29":15,"31_0":11,"31_1":15,"31_2":9,"32":9,"35_0":14,"35_1":25,"35_2":29,"38":39,"39":16,"41_0":10,"41_1":13,"41_2":5,"41_3":11,"41_4":7,"41_5":5,"41_6":5,"41_7":5,"41_8":5,"69_0":4,"69_1":6,"69_2":4,"69_3":10,"69_4":6,"69_5":11,"74":7,"75":4,"76":6,"77":9,"78":2,"79_0":3,"79_1":3,"81_0":2,"81_1":2,"82":3,"106":2,"111_0":10,"111_1":12,"111_2":11,"114_0":13,"114_1":20,"114_2":20,"114_3":4,"118_0":21,"118_1":14,"133_0":69,"138_0_0_0_0":29,"138_0_0_0_1":3,"138_0_1":2,"152_0":103,"152_1":90,"162":16,"163":17,"164":26,"165":8,"166_0":5,"166_1":3,"166_2":4,"166_3":4,"166_4":3,"173":2,"174_0":2,"174_1":16,"177_0":2,"177_1":4,"180_0":8,"183":4,"192_0":11,"192_1":5,"197":7,"201":5,"206":4,"207":2,"208":5,"209":5,"210":4,"212":2,"215":3,"216":5,"217":3,"246_0":22,"246_1":7,"248_0":8,"248_1":6,"248_2":5,"251_0":5,"251_1":7,"253_0":4,"253_1":3,"255_0":4,"255_1":3,"257":4,"258_0":2,"258_1":2,"258_2":2,"258_3":2,"258_4":1,"263_0":1};
+      var _salesScore = function (p) {
+        var id = String((p && p.id) || '');
+        if (_salesScores[id]) return _salesScores[id];
+        if (/^mentos-/.test(id)) return 15;
+        if (/^ahab-/.test(id)) return 6;
+        if (id === '1797135223045' || id === '1797135223046' ||
+            id === '1797135223047') return 6;
+        return 0;
+      };
+      var _salesFamily = function (p) {
+        var b = String((p && p.brand) || '');
+        var n = String((p && p.name) || '');
+        if (b === 'ETI') {
+          if (/بوب كيك ميني/.test(n)) return ['popmini', 3];
+          if (/بوب كيك/.test(n)) return ['pop', 1];
+          if (/كومبو/.test(n)) return ['combo', 2];
+          if (/كراكس/.test(n)) return ['crax', 4];
+          if (/أديكتو/.test(n)) return ['addicto', 5];
+          if (/وانتد/.test(n)) return ['wanted', 6];
+          if (/ويف أب كلاسيك/.test(n)) return ['waveclassic', 7];
+          if (/ويف أب إكسترا/.test(n)) return ['waveextra', 8];
+          if (/ويف أب ويفر/.test(n)) return ['wavewafer', 9];
+          if (/غونغ/.test(n)) return ['gong', 10];
+          if (/باف/.test(n)) return ['puff', 11];
+          if (/دايجستيف/.test(n)) return ['digestive', 12];
+          if (/نيرو/.test(n)) return ['nero', 13];
+          if (/داريلو/.test(n)) return ['darilo', 14];
+          return ['biscuit', 15];
+        }
+        if (b === 'Mentos') {
+          if (/ستاند/.test(n)) return ['stand', 9];
+          if (/نانو/.test(n)) return ['nano', 1];
+          if (/وايت|فليب توب/.test(n)) return ['white', 2];
+          if (/آيس|ايس/.test(n)) return ['ice', 3];
+          if (/حلوى/.test(n)) return ['candy', 4];
+          if (/بلاست/.test(n)) return ['blast', 5];
+          if (/3D|٣د/i.test(n)) return ['3d', 6];
+          if (/مرطبان|مطربان/.test(n)) return ['jar', 7];
+          return ['purefresh', 8];
+        }
+        if (b === 'Chupa Chups') {
+          if (/جيليه/.test(n)) return ['jelly', 1];
+          if (/قشاط|ساور بيلت/.test(n)) return ['sourbelt', 2];
+          if (/علكة بابل|كاسات/.test(n)) return ['bubble', 3];
+          if (/مصاص/.test(n)) return ['lollipop', 4];
+          return ['other', 5];
+        }
+        if (b === 'Erko') {
+          if (/مستطيل|مجدولة/.test(n)) return ['rect', 1];
+          if (/حبيبات/.test(n)) return ['granules', 2];
+          if (/بوظة/.test(n)) return ['icecream', 3];
+          if (/محشي/.test(n)) return ['stuffed', 4];
+          if (/عصا/.test(n)) return ['stick', 5];
+          return ['other', 6];
+        }
+        if (b === 'Castania') {
+          if (/تنك/.test(n)) return ['tin', 2];
+          if (/دوار الشمس/.test(n)) return ['sunflower', 3];
+          if (/يقطين/.test(n)) return ['pumpkin', 4];
+          return ['mixedbag', 1];
+        }
+        if (b === 'سانتيفيري') {
+          if (/كعك الارز/.test(n)) return ['ricecake', 2];
+          if (/مغطس/.test(n)) return ['coated', 3];
+          return ['light', 1];
+        }
+        if (b === 'Damel Pectol') {
+          if (/ظرف/.test(n)) return ['envelope', 1];
+          return ['head', 2];
+        }
+        if (b === 'سكاكر كوبيكو') {
+          if (/كابوتشينو/.test(n)) return ['cappuccino', 2];
+          return ['coffee', 1];
+        }
+        if (b === 'سمينت') {
+          if (/معدن/.test(n)) return ['metal', 1];
+          return ['plastic', 2];
+        }
+        if (b === 'أغذية حيوانات') {
+          if (/أحب قطتي/.test(n)) return ['cattin', 1];
+          if (/للقطط/.test(n)) return ['catwanpy', 2];
+          if (/أحب كلبي/.test(n)) return ['dogtin', 3];
+          if (/للكلاب/.test(n)) return ['dogwanpy', 4];
+          return ['other', 5];
+        }
+        return ['all', 1];
+      };
+      var _brandRank = {};
+      products.forEach(function (p, i) {
+        var b = String((p && p.brand) || '');
+        var so = (p && typeof p.sortOrder === 'number')
+          ? p.sortOrder : 1e6 + i;
+        if (_brandRank[b] === undefined || so < _brandRank[b]) {
+          _brandRank[b] = so;
+        }
+      });
+      var _famStats = {};
+      products.forEach(function (p) {
+        if (!p || p.isHidden) return;
+        var key = String(p.brand || '') + '|' + _salesFamily(p)[0];
+        var st = _famStats[key] || (_famStats[key] = { max: 0, total: 0 });
+        var sc = _salesScore(p);
+        if (sc > st.max) st.max = sc;
+        st.total += sc;
+      });
+      var _salesSorted = products.map(function (p, i) {
+        return { p: p, i: i };
+      }).sort(function (a, b) {
+        var pa = a.p || {}, pb = b.p || {};
+        var ba = _brandRank[String(pa.brand || '')] || 0;
+        var bb = _brandRank[String(pb.brand || '')] || 0;
+        if (ba !== bb) return ba - bb;
+        var ha = pa.isHidden ? 1 : 0, hb = pb.isHidden ? 1 : 0;
+        if (ha !== hb) return ha - hb;
+        var fa = _salesFamily(pa), fb = _salesFamily(pb);
+        var sa = _famStats[String(pa.brand || '') + '|' + fa[0]] ||
+          { max: 0, total: 0 };
+        var sb = _famStats[String(pb.brand || '') + '|' + fb[0]] ||
+          { max: 0, total: 0 };
+        if (sa.max !== sb.max) return sb.max - sa.max;
+        if (sa.total !== sb.total) return sb.total - sa.total;
+        if (fa[1] !== fb[1]) return fa[1] - fb[1];
+        var sca = _salesScore(pa), scb = _salesScore(pb);
+        if (sca !== scb) return scb - sca;
+        return a.i - b.i;
+      });
+      _salesSorted.forEach(function (entry, rank) {
+        products[rank] = entry.p;
+        if (entry.p) entry.p.sortOrder = rank;
+      });
+      if (products.length && products[0]) {
+        products[0]._salesOrderV315 = 1;
+      }
+    }
     return products;
   };
 
