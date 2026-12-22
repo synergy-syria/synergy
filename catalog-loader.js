@@ -179,7 +179,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v309';
+  var BUILD = 'synergy-sw-v310';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -289,6 +289,7 @@
       } catch (e) {}
     }
     var _repWatchdog = null;
+    var _siteUnlocked = false;
     var _applyStop = function () {
       document.documentElement.classList.add('synergy-site-stopped');
       var _stopStyle = document.createElement('style');
@@ -301,7 +302,14 @@
         '#synergyStopPage p{margin:0;font-size:1rem;opacity:.9;line-height:1.8}';
       (document.head || document.documentElement).appendChild(_stopStyle);
       var _showStop = function () {
-        if (!document.body || document.getElementById('synergyStopPage')) return;
+        /* v310 root fix (owner 2026-12-22): unlock can run
+           before DOMContentLoaded (remembered session restores
+           while the page is still parsing); this deferred
+           _showStop then appended the «عم يفتح» gate AFTER the
+           unlock removed it, leaving it stuck over a working
+           catalog/rep mode. Never show the gate once unlocked. */
+        if (_siteUnlocked || !document.body ||
+            document.getElementById('synergyStopPage')) return;
         var _d = document.createElement('div');
         _d.id = 'synergyStopPage';
         _d.setAttribute('dir', 'rtl');
@@ -382,6 +390,7 @@
       else document.addEventListener('DOMContentLoaded', _showStop);
     };
     window.__synergyUnlockSite = function () {
+      _siteUnlocked = true;
       window.__synergyAdminLoginRequired = false;
       if (_repWatchdog) {
         clearTimeout(_repWatchdog);
