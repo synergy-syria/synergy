@@ -1615,7 +1615,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
                     </div>
                     <div>
                         <label style="font-size:0.74rem; font-weight:800; color:var(--text-secondary); display:block; margin-bottom:3px;">📞 رقم المندوب أسفل الفاتورة:</label>
-                        <input type="tel" id="invRepPhoneInput" class="form-input-field" style="padding:6px 10px; font-size:0.84rem; direction:ltr; text-align:right;" placeholder="0937281077" oninput="onInvoiceRepSettingsChanged()">
+                        <input type="tel" id="invRepPhoneInput" class="form-input-field" style="padding:6px 10px; font-size:0.84rem; direction:ltr; text-align:right;" placeholder="رقم الهاتف" oninput="onInvoiceRepSettingsChanged()">
                     </div>
                     <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 10px; background:var(--bg-card); border-radius:10px; border:1px solid var(--border-color);">
                         <label for="invShowThumbsToggle" style="font-size:0.78rem; font-weight:800; color:var(--text-primary); cursor:pointer; display:flex; align-items:center; gap:6px; margin:0;">
@@ -5184,7 +5184,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
             if (totalSYPEl) totalSYPEl.innerText = `(${formatSYP(totalSYP)})`;
         }
 
-        const DIRECT_ORDER_WHATSAPP_NUMBER = '963937281077'; // 0937281077
+        const DIRECT_ORDER_WHATSAPP_NUMBER = '963937281077'; 
 
         function sendOrderDirectlyToWhatsApp() {
             const orderedItems = currentProducts.filter(p => p.orderedQty > 0 && (!isCustomerMode || !p.isHidden));
@@ -5246,7 +5246,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
             const text = lines.join('\n');
             const waUrl = `https://wa.me/${DIRECT_ORDER_WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
             window.open(waUrl, '_blank', 'noopener,noreferrer');
-            showToast('💬 جاري فتح واتساب لإرسال الطلبية إلى 0937281077');
+            showToast('💬 جاري فتح واتساب لإرسال الطلبية');
         }
 
         function sendHistoryOrderToWhatsApp(orderId) {
@@ -5255,7 +5255,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
             const text = formatHistoryOrderSummaryText(ord);
             const waUrl = `https://wa.me/${DIRECT_ORDER_WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
             window.open(waUrl, '_blank', 'noopener,noreferrer');
-            showToast('💬 جاري فتح واتساب لإرسال الطلبية إلى 0937281077');
+            showToast('💬 جاري فتح واتساب لإرسال الطلبية');
         }
 
         function copySelectedSummaryToClipboard() {
@@ -8358,7 +8358,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
 
         function getInvoiceRepSettings() {
             let name = 'عيسى اليونس';
-            let phone = '0937281077';
+            let phone = '';
             try {
                 const sn = localStorage.getItem(INV_REP_NAME_KEY);
                 const sp = localStorage.getItem(INV_REP_PHONE_KEY);

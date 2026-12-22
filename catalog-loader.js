@@ -179,7 +179,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v299';
+  var BUILD = 'synergy-sw-v300';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -295,7 +295,7 @@
         _d.setAttribute('dir', 'rtl');
         _d.innerHTML = '<div class="s-logo">S</div>' +
           '<h1>الموقع متوقف مؤقتًا</h1>' +
-          '<p>سينرجي للتوزيع<br>للطلب والاستفسار واتساب: 0937281077</p>';
+          '<p>سينرجي للتوزيع</p>';
         document.body.appendChild(_d);
       };
       if (document.body) _showStop();

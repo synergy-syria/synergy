@@ -12754,7 +12754,7 @@
    invoice image share, where the customer picks the recipient
    and the order may never reach the owner. In customer mode it
    now sends the order as text straight to the owner number
-   0937281077 via sendOrderDirectlyToWhatsApp (wa.me link,
+   the rep via sendOrderDirectlyToWhatsApp (wa.me link,
    message ready, one tap). Rep mode keeps the invoice image.
    Names/prices untouched. Small warning given: customer mode.
    Reversible: delete this block. */
@@ -13094,7 +13094,7 @@
         } catch (_) {}
         window.open(url, '_blank', 'noopener,noreferrer');
         if (typeof showToast === 'function') {
-          showToast('💬 جاري فتح واتساب لإرسال الطلبية إلى 0937281077');
+          showToast('💬 جاري فتح واتساب لإرسال الطلبية');
         }
       }
       var wrapped = function () {
