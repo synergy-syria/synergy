@@ -31,7 +31,7 @@
    The image cache name is FIXED (not derived from VERSION) so
    downloaded product images survive every shell update and are
    never re-downloaded (owner: «مابدي اضل تحمل الصور من جديد»). */
-const VERSION = 'synergy-sw-v303';
+const VERSION = 'synergy-sw-v304';
 const SHELL_CACHE = VERSION + '-shell';
 const IMAGE_CACHE = 'synergy-sw-v1-images';
 const SHELL_URLS = [
@@ -261,6 +261,15 @@ async function networkFirst(request, event) {
         return response;
       });
     if (!cachedFirst) return await network;
+    /* v304: a rep-entry navigation (?rep=) must never be
+       answered by the 1.2s cached-shell race — an old cached
+       shell whose loader predates the secret link shows only
+       the stop page («ما فتح»). Wait for the network copy;
+       the cached shell is only the offline/error fallback. */
+    if (new URL(request.url).searchParams.has('rep')) {
+      const fresh = await network.catch(() => null);
+      return (fresh && fresh.ok) ? fresh : cachedFirst;
+    }
     /* v192: a fast HTTP error (Pages deploy hiccup 404/5xx) is a
        failure like being offline: serve the cached shell instead
        of the error page. Errors are never cached (ok-only above),
@@ -322,8 +331,11 @@ function isShellSubresource(url) {
 }
 async function shellCacheFirst(request, event) {
   const cache = await caches.open(SHELL_CACHE);
-  const cached = await cache.match(request, { ignoreSearch: true }) ||
-    await caches.match(request, { ignoreSearch: true });
+  /* v304: current shell only — never mix an old cached
+     catalog-loader/supabase-sync from a previous shell cache
+     with the new page (mixed layers left the rep gate stuck
+     on «عم يفتح» with no login panel). */
+  const cached = await cache.match(request, { ignoreSearch: true });
   if (cached) return cached;
   return networkFirst(request, event);
 }

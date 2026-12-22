@@ -179,7 +179,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v303';
+  var BUILD = 'synergy-sw-v304';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -199,7 +199,7 @@
     var _repSeeds = [[5381, 33], [52711, 31], [9113823, 37],
       [97266353, 39]];
     var _repExpect = [1882893355, 1840725601, 4289341409, 3639770691];
-    var _adminEntry = !!_repTok && _repSeeds.every(
+    var _repSecretOk = !!_repTok && _repSeeds.every(
       function (sm, i) {
         var h = sm[0];
         var str = _repTok + '.synergy-rep-v299';
@@ -208,6 +208,25 @@
         }
         return h === _repExpect[i];
       });
+    /* v304 root fix (owner 2026-12-22 19:00 «ما فتح»): the
+       secret is stripped from the URL on first open, so the
+       update button's reload (and any refresh) landed on the
+       plain stopped link with no login at all. A tab-scoped
+       marker set only after the secret validates keeps THIS
+       tab on the rep login gate across update/refresh; every
+       load still clears the stored session and requires a
+       fresh login, and a fresh tab / plain link has no marker
+       and stays stopped. */
+    var _repTabMarker = false;
+    try {
+      if (_repSecretOk) {
+        window.sessionStorage.setItem(
+          'synergy_rep_entry_tab_v1', '1');
+      }
+      _repTabMarker = window.sessionStorage.getItem(
+        'synergy_rep_entry_tab_v1') === '1';
+    } catch (e) {}
+    var _adminEntry = _repSecretOk || _repTabMarker;
     if (_adminEntry) {
       /* Strip the secret from the address bar so it does not
          linger on screen or in screenshots; a refresh then
@@ -314,14 +333,37 @@
           setTimeout(function () {
             var ov = document.getElementById('synergyRepOverlay');
             if (ov && ov.classList.contains('active')) return;
+            /* v304: do not leave the owner staring at «عم
+               يفتح» when the sync layer is stale/mixed and the
+               login panel never appears. Rescue once via the
+               SW-exempt fix.html (tab marker survives it, the
+               secret is passed when this load still has it);
+               a second failure shows the manual button instead
+               of looping. */
+            var lastRescue = 0;
+            try {
+              lastRescue = Number(window.sessionStorage.getItem(
+                'synergy_rep_rescue_at') || 0);
+            } catch (e) {}
+            if (Date.now() - lastRescue > 120000) {
+              try {
+                window.sessionStorage.setItem(
+                  'synergy_rep_rescue_at', String(Date.now()));
+              } catch (e) {}
+              window.location.replace('./fix.html?r=' +
+                Date.now() + (_repTok
+                  ? '&rep=' + encodeURIComponent(_repTok) : ''));
+              return;
+            }
             var rb = document.getElementById('synergyRepRepair');
             if (!rb) return;
             rb.style.display = 'block';
             rb.addEventListener('click', function () {
-              window.location.replace('./fix.html?rep=' +
-                encodeURIComponent(_repTok) + '&r=' + Date.now());
+              window.location.replace('./fix.html?r=' +
+                Date.now() + (_repTok
+                  ? '&rep=' + encodeURIComponent(_repTok) : ''));
             });
-          }, 15000);
+          }, 8000);
         }
         document.body.appendChild(_d);
       };

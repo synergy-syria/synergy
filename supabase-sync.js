@@ -5322,6 +5322,16 @@
         }
       } catch (_) {}
       try {
+        /* v304: the rep secret was stripped from the URL, so
+           this update reload used to land on the plain stopped
+           link («ما فتح»). Keep this tab on the rep login gate
+           (fresh login still required by the loader). */
+        if (repVerified || window.__synergyAdminLoginRequired) {
+          try {
+            window.sessionStorage.setItem(
+              'synergy_rep_entry_tab_v1', '1');
+          } catch (_) {}
+        }
         const url = new URL(window.location.href);
         url.searchParams.set('v', String(Date.now()));
         window.location.href = url.href;
