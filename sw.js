@@ -31,7 +31,7 @@
    The image cache name is FIXED (not derived from VERSION) so
    downloaded product images survive every shell update and are
    never re-downloaded (owner: «مابدي اضل تحمل الصور من جديد»). */
-const VERSION = 'synergy-sw-v321';
+const VERSION = 'synergy-sw-v322';
 const SHELL_CACHE = VERSION + '-shell';
 const IMAGE_CACHE = 'synergy-sw-v1-images';
 const SHELL_URLS = [
@@ -131,20 +131,28 @@ self.addEventListener('message', event => {
 
 self.addEventListener('activate', event => {
   event.waitUntil(
-    caches.open(SHELL_CACHE)
-      .then(cache => Promise.all(ESSENTIAL_SHELL.map(url =>
-        cache.match(url, { ignoreSearch: true }))))
-      .then(found => {
-        const complete = found.every(Boolean);
-        return caches.keys()
-          .then(names => Promise.all(names
-            .filter(name => name !== SHELL_CACHE &&
-              name !== IMAGE_CACHE && !name.endsWith('-images') &&
-              /* Keep old shell if new one is incomplete. */
-              (complete || !/-shell$/.test(name)))
-            .map(name => caches.delete(name))));
-      })
+    /* v322 root fix (owner 2026-12-23 «مابدي يلي عندو نسخة
+       قديمة يفتح عندو»): every other shell cache is deleted
+       on activation, complete new shell or not — an old shell
+       kept as offline fallback is exactly the old version
+       reopening. Images survive (fixed cache, never shell).
+       Open pages are told the new version; v322+ pages blank
+       themselves if they are older (catalog-loader.js). */
+    caches.keys()
+      .then(names => Promise.all(names
+        .filter(name => name !== SHELL_CACHE &&
+          name !== IMAGE_CACHE && !name.endsWith('-images'))
+        .map(name => caches.delete(name))))
       .then(() => self.clients.claim())
+      .then(() => self.clients.matchAll(
+        { type: 'window', includeUncontrolled: true }))
+      .then(clients => clients.forEach(client => {
+        try {
+          client.postMessage(
+            { type: 'SYNERGY_VERSION', version: VERSION });
+        } catch (_) {}
+      }))
+      .catch(() => {})
   );
 });
 
@@ -224,11 +232,12 @@ async function networkFirst(request, event) {
   const isShellPage = request.mode === 'navigate' ||
     reqPath.endsWith('/index.html') || reqPath.endsWith('/');
   const cacheKey = isShellPage ? './' : request;
-  const cachedFirst = await cache.match(cacheKey, { ignoreSearch: true }) ||
-    await caches.match(cacheKey, { ignoreSearch: true }) ||
-    (isShellPage
-      ? await caches.match('./index.html', { ignoreSearch: true })
-      : null);
+  /* v322: own-version cache only. Looking across caches (the
+     v279 fallback) served a previous version's shell offline/
+     on error — the old version reopening. No own copy +
+     no network = blank page below, never an old shell. */
+  const cachedFirst = await cache.match(
+    cacheKey, { ignoreSearch: true });
   try {
     /* 'no-cache' revalidates with the server (ETag) on every
        open instead of serving the HTTP cache blindly: an
@@ -280,7 +289,11 @@ async function networkFirst(request, event) {
          offline/error fallback, exactly like ?rep= since
          v304. Only a valid share link opens without login. */
       const fresh = await network.catch(() => null);
-      return (fresh && fresh.ok) ? fresh : cachedFirst;
+      if (fresh && fresh.ok) return fresh;
+      if (cachedFirst) return cachedFirst;
+      return new Response('<!doctype html><title></title>',
+        { status: 200,
+          headers: { 'Content-Type': 'text/html' } });
     }
     /* v192: a fast HTTP error (Pages deploy hiccup 404/5xx) is a
        failure like being offline: serve the cached shell instead
@@ -305,15 +318,15 @@ async function networkFirst(request, event) {
         setTimeout(() => resolve(cachedFirst), 1200))
     ]);
   } catch (_) {
-    const cached = cachedFirst ||
-      await caches.match(request, { ignoreSearch: true });
-    if (cached) return cached;
+    if (cachedFirst) return cachedFirst;
     if (request.mode === 'navigate') {
-      const shell = await caches.match('./',
-        { ignoreSearch: true }) ||
-        await caches.match('./index.html',
-          { ignoreSearch: true });
+      const shell = await cache.match('./',
+        { ignoreSearch: true });
       if (shell) return shell;
+      /* v322: blank, never another version's shell. */
+      return new Response('<!doctype html><title></title>',
+        { status: 200,
+          headers: { 'Content-Type': 'text/html' } });
     }
     throw _;
   }

@@ -167,12 +167,40 @@
         const copy = JSON.parse(JSON.stringify(product));
         copy.orderedQty = 0;
         copy.flavorQuantities = {};
+        /* v322 root fix (owner 2026-12-23 «مابدي يلي عندو
+           نسخة قديمة يفتح عندو»): seal the cloud catalog.
+           Every product ships blank+hidden with its real
+           display fields in realV322; only v322+ normalization
+           (catalog-loader.js) unseals them. Any older cached
+           version that comes online and syncs therefore gets
+           an empty catalog and its device cache is overwritten
+           empty — it can no longer open the shop. Prices/names
+           themselves are unchanged, just sealed. */
+        if (copy.realV322 && typeof copy.realV322 === 'object') {
+          Object.assign(copy, copy.realV322);
+          delete copy.realV322;
+        }
+        copy.realV322 = {
+          name: copy.name, brand: copy.brand,
+          category: copy.category, code: copy.code,
+          pack: copy.pack, unitPriceUSD: copy.unitPriceUSD,
+          customBoxPriceUSD: copy.customBoxPriceUSD,
+          image: copy.image, flavors: copy.flavors,
+          flavorImages: copy.flavorImages,
+          isHidden: !!copy.isHidden
+        };
+        copy.name = ''; copy.brand = ''; copy.category = '';
+        copy.code = ''; copy.pack = '';
+        copy.unitPriceUSD = 0; copy.customBoxPriceUSD = 0;
+        copy.image = ''; copy.flavors = [];
+        copy.flavorImages = {}; copy.isHidden = true;
         return copy;
       });
       try { window.__synergyMigrateBalloonImages && window.__synergyMigrateBalloonImages(products); } catch (_) {}
       const imageCount = await externalizeImages(products);
       const payload = {
         products,
+        minBuild: 322,
         exchangeRate: window.__synergyPublishRate(),
         rateVersion: RATE_VERSION,
         version: 2,
@@ -247,7 +275,11 @@
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const rows = await response.json();
       const products = rows && rows[0] && rows[0].payload && rows[0].payload.products;
+      window.__synergyCatalogMinBuild = Number(
+        (rows && rows[0] && rows[0].payload &&
+         rows[0].payload.minBuild) || 0);
       if (!Array.isArray(products) || !products.length) return null;
+      try { window.__synergyNormalizeVisibility && window.__synergyNormalizeVisibility(products); } catch (_) {}
       try { window.__synergyApplyPublishedRate && window.__synergyApplyPublishedRate(rows[0].payload.exchangeRate, rows[0].payload.rateVersion); } catch (_) {}
       try { window.__synergyMigrateBalloonImages && window.__synergyMigrateBalloonImages(products); } catch (_) {}
       writeCache(products);
@@ -1959,6 +1991,7 @@
       await verifyRepAdmin(auth);
       storeSession(auth, remember !== false);
       repVerified = true;
+      try { ensureCatalogLocked(); } catch (_) {}
       repOfflineTrusted = false;
       startOrderWatch();
       startHistorySync();
@@ -2017,6 +2050,7 @@
         unlockSiteIfRepGate();
         try { installCatalogHooks(); } catch (_) {}
         try { attemptPendingPublish(); } catch (_) {}
+        try { ensureCatalogLocked(); } catch (_) {}
         return true;
       } catch (error) {
         if (error.repCode === 'expired') {
@@ -2040,6 +2074,7 @@
               unlockSiteIfRepGate();
               try { installCatalogHooks(); } catch (_) {}
               try { attemptPendingPublish(); } catch (_) {}
+        try { ensureCatalogLocked(); } catch (_) {}
               return true;
             } catch (refreshError) {
               if (refreshError.repCode !== 'network') {
@@ -2280,6 +2315,58 @@
         scheduleAutoPublish();
       }
       return ok;
+    }
+    /* v322: one-time cloud-catalog lock. The sealed payload
+       (minBuild 322) only exists after a verified rep publish,
+       so the first v322 rep session that sees an unsealed
+       cloud catalog republishes it sealed — no owner tap, no
+       data change. Guards: verified rep only, payload state
+       actually known (loader/instant-sync flag), and the page
+       catalog must be the full real one (>100 items, mostly
+       visible after unsealing) so a stale/empty local copy
+       can never overwrite the cloud. Retries briefly while
+       the flag/session settle, then gives up until next open. */
+    let catalogLockAttempted = false;
+    function ensureCatalogLocked() {
+      if (catalogLockAttempted) return false;
+      let tries = 0;
+      const attempt = () => {
+        if (catalogLockAttempted) return;
+        tries++;
+        const minBuild = window.__synergyCatalogMinBuild;
+        if (typeof minBuild === 'number' && minBuild >= 322) {
+          catalogLockAttempted = true;
+          return;
+        }
+        let ready = false;
+        try {
+          ready = repVerified &&
+            typeof minBuild === 'number' &&
+            typeof currentProducts !== 'undefined' &&
+            Array.isArray(currentProducts) &&
+            currentProducts.length > 100 &&
+            currentProducts.filter(p => p && !p.isHidden)
+              .length > 100;
+        } catch (_) {}
+        if (ready) {
+          catalogLockAttempted = true;
+          publishWithAuthRecovery(
+            message => repStatus(message),
+            { skipConfirm: true }).then(ok => {
+              if (ok) {
+                window.__synergyCatalogMinBuild = 322;
+                const snap = catalogSnapshot();
+                if (snap) baselineCatalogText = snap.text;
+              } else {
+                catalogLockAttempted = false;
+              }
+            }).catch(() => { catalogLockAttempted = false; });
+          return;
+        }
+        if (tries < 20) setTimeout(attempt, 2000);
+      };
+      attempt();
+      return true;
     }
     /* Publish a pending snapshot from an earlier session/offline
        period. The page may still be loading the locally-edited
@@ -5920,6 +6007,7 @@
       closePanel: closeRepPanel,
       generateOffline: generateOfflineCopy,
       scheduleAutoPublish,
+      ensureCatalogLocked,
       autoPublishNow: () => runAutoPublish(false),
       attemptPendingPublish,
       isPublishPending: () => !!readPublishPending(),
@@ -9854,8 +9942,16 @@
           if (!row) return;
           if (row.updated_at) lastStamp = row.updated_at;
           var products = row.payload && row.payload.products;
+          window.__synergyCatalogMinBuild = Number(
+            (row.payload && row.payload.minBuild) || 0);
           try { window.__synergyApplyPublishedRate && window.__synergyApplyPublishedRate(row.payload && row.payload.exchangeRate, row.payload && row.payload.rateVersion); } catch (_) {}
           applyProducts(products);
+          try {
+            if (window.__synergyRepLogin &&
+                window.__synergyRepLogin.ensureCatalogLocked) {
+              window.__synergyRepLogin.ensureCatalogLocked();
+            }
+          } catch (_) {}
         });
     }
     function check() {

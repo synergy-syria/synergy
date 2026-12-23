@@ -179,7 +179,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v321';
+  var BUILD = 'synergy-sw-v322';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -322,6 +322,96 @@
     }
     var _repWatchdog = null;
     var _siteUnlocked = false;
+    /* v322 root fix (owner 2026-12-23 «مابدي يلي عندو نسخة
+       قديمة يفتح عندو»): an old cached shell is a complete
+       catalog copy already on the device, so no server change
+       can reach inside it while it stays offline. Two roots:
+       (1) the cloud catalog payload is locked from v322 on
+       (see publish transform in supabase-sync.js): every
+       product ships blank+hidden with its real fields sealed
+       in realV322, which only v322+ normalization restores —
+       any older version that comes online and syncs gets an
+       empty catalog, and its cache is overwritten empty too;
+       (2) from v322 on, a page that learns a newer build is
+       deployed (sw.js probe / new worker activation) blanks
+       itself and never unlocks, so this generation cannot
+       become the next stale opener. Offline current-version
+       opens are untouched (probe failure = allow). */
+    var _buildNum = Number((BUILD.match(/v(\d+)$/) || [])[1] || 0);
+    var _deployedNewer = false;
+    var _versionChecked = false;
+    var _unlockPending = false;
+    var _blankOldVersion = function () {
+      _deployedNewer = true;
+      _siteUnlocked = false;
+      try { document.title = ''; } catch (e) {}
+      document.documentElement.classList.add(
+        'synergy-site-stopped');
+      var _bs = document.createElement('style');
+      _bs.textContent =
+        'html.synergy-site-stopped,html.synergy-site-stopped body{background:#fff !important}' +
+        'html.synergy-site-stopped body>*{display:none !important}';
+      (document.head || document.documentElement)
+        .appendChild(_bs);
+      var _sp2 = document.getElementById('synergyStopPage');
+      if (_sp2) _sp2.remove();
+      try {
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.getRegistration('./')
+            .then(function (reg) { if (reg) reg.update(); })
+            .catch(function () {});
+        }
+      } catch (e) {}
+    };
+    try {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.addEventListener('message',
+          function (event) {
+            var d = event && event.data;
+            if (!d || d.type !== 'SYNERGY_VERSION') return;
+            var n = Number((String(d.version || '')
+              .match(/v(\d+)$/) || [])[1] || 0);
+            if (n > _buildNum) _blankOldVersion();
+          });
+      }
+    } catch (e) {}
+    try {
+      var _probeDone = false;
+      var _probeTimer = setTimeout(function () {
+        if (_probeDone) return;
+        _probeDone = true;
+        _versionChecked = true;
+        if ((_shareOk || _unlockPending) && !_deployedNewer) {
+          window.__synergyUnlockSite();
+        }
+      }, 5000);
+      fetch('./sw.js?kill=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { return r && r.ok ? r.text() : ''; })
+        .then(function (text) {
+          if (_probeDone) return;
+          _probeDone = true;
+          clearTimeout(_probeTimer);
+          _versionChecked = true;
+          var m = String(text || '')
+            .match(/VERSION\s*=\s*'synergy-sw-v(\d+)'/);
+          if (m && Number(m[1]) > _buildNum) {
+            _blankOldVersion();
+            return;
+          }
+          if ((_shareOk || _unlockPending) && !_deployedNewer) {
+            window.__synergyUnlockSite();
+          }
+        })
+        .catch(function () {
+          if (_probeDone) return;
+          _probeDone = true;
+          clearTimeout(_probeTimer);
+          _versionChecked = true;
+          if ((_shareOk || _unlockPending) && !_deployedNewer) {
+            window.__synergyUnlockSite();
+          }
+        });
+    } catch (e) { _versionChecked = true; }
     var _applyStop = function () {
       document.documentElement.classList.add('synergy-site-stopped');
       var _stopStyle = document.createElement('style');
@@ -429,6 +519,9 @@
       else document.addEventListener('DOMContentLoaded', _showStop);
     };
     window.__synergyUnlockSite = function () {
+      if (_deployedNewer) { _blankOldVersion(); return; }
+      if (!_versionChecked) { _unlockPending = true; return; }
+      _unlockPending = false;
       _siteUnlocked = true;
       window.__synergyAdminLoginRequired = false;
       if (_repWatchdog) {
@@ -441,6 +534,11 @@
       if (_sp) _sp.remove();
     };
     if (_shareOk) {
+      /* v322: hold the blank gate until the deployed-version
+         probe settles (unlock fires from the probe above), so
+         a superseded share page never flashes the catalog. */
+      if (!_versionChecked) _applyStop();
+      else if (!_deployedNewer) window.__synergyUnlockSite();
       /* v305: no time expiry — only refresh/leave burns it. */
       window.addEventListener('pageshow', function (e) {
         if (e && e.persisted && !_siteUnlocked) _applyStop();
@@ -953,6 +1051,13 @@
     if (!Array.isArray(products)) return products;
     products.forEach(function (p) {
       if (!p) return;
+      /* v322: unseal the locked cloud payload (see gate note
+         above). Older versions never run this, so for them
+         every product stays blank+hidden. */
+      if (p.realV322 && typeof p.realV322 === 'object') {
+        Object.assign(p, p.realV322);
+        delete p.realV322;
+      }
       if (String(p.id) === '1795526297792') p.isHidden = true;
       if (String(p.id) === '1796402466335') p.isHidden = false;
       if (String(p.id) === '38') p.isHidden = false;
@@ -1299,6 +1404,9 @@
     })
     .then(function (rows) {
       var products = rows && rows[0] && rows[0].payload && rows[0].payload.products;
+      window.__synergyCatalogMinBuild = Number(
+        (rows && rows[0] && rows[0].payload &&
+         rows[0].payload.minBuild) || 0);
       if (!Array.isArray(products) || !products.length) return null;
       /* Stamp of this fresh copy, so instant-sync's first check can
          tell "same catalog" from "changed since the loader fetch"
