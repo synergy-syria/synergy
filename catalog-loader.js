@@ -179,7 +179,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v328';
+  var BUILD = 'synergy-sw-v329';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1090,7 +1090,11 @@
        explicitly and normalize the cloud copies too, not
        only appended ones. Prices stay the tablet prices;
        only filled when missing so a later rep price edit
-       is never reverted by this normalization. */
+       is never reverted by this normalization.
+       v329 owner «والحد الأدنى علب»: the minimum IS one
+       box (stepper already adds whole boxes); the label
+       said '24 قطعة', now reads '1 علبة'. Internal
+       minSaleQty stays pieces for validation/stepper. */
     var _newMentos = [
       ['mentos-rainbow-297','مينتوس حلوى قوس قزح 29.7غ',24,0.2042,4.90],
       ['mentos-ice-green','مينتوس آيس علكة بنكهة النعنع الأخضر',12,0.37,4.44],
@@ -1112,7 +1116,7 @@
       p.pack = 'العلبة: ' + n[2] + ' قطعة';
       p.customBoxQty = n[2];
       p.minSaleQty = n[2];
-      p.minSaleNote = n[2] + ' قطعة';
+      p.minSaleNote = '1 علبة';
       p.orderUnitMode = 'box';
       if (!(Number(p.unitPriceUSD) > 0)) p.unitPriceUSD = n[3];
       if (!(Number(p.customBoxPriceUSD) > 0)) {
@@ -1152,7 +1156,7 @@
         pack: 'العلبة: ' + n[2] + ' قطعة',
         unitPriceUSD: n[3], customBoxPriceUSD: n[4],
         customBoxQty: n[2], orderUnitMode: 'box',
-        minSaleQty: n[2], minSaleNote: n[2] + ' قطعة', flavors: [],
+        minSaleQty: n[2], minSaleNote: '1 علبة', flavors: [],
         flavorQuantities: {}, selectedFlavor: null, orderedQty: 0,
         image: _imageFix[n[0]] ||
           'assets/images/' + n[0].replace('-297','') + '.webp' });

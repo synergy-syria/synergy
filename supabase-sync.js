@@ -13199,7 +13199,7 @@
           var msg = 'في مواد تحت الحد الأدنى:\n' +
             belowMin.map(function (p) {
               return '- ' + p.name + ': طلبت ' + p.orderedQty +
-                ' والحد الأدنى ' + p.minSaleQty;
+                ' والحد الأدنى ' + (p.minSaleNote || p.minSaleQty);
             }).join('\n') +
             '\n\nتبعت الطلبية متل ما هي؟';
           if (!window.confirm(msg)) return;
