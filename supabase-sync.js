@@ -9039,9 +9039,11 @@
 /* === no plus-one-box button guard end === */
 
 /* === orders + distribution areas (owner approved 2026-12-15) ===
-   «انا باخد طلبيات» + WhatsApp 0937 281 077. Owner's own
+   «انا باخد طلبيات» + WhatsApp order button. Owner's own
    day classification (2026-12-15). Footer card after the
-   product grid (owner: «حطلي رقمي تحت بشكل مرتب»). Static,
+   product grid. v326: owner number removed from every
+   visible text (2026-12-22 «الغيلي رقمي من الموقع»); it
+   stays only inside the wa.me order destination. Static,
    non-floating (owner disliked floating badges), idempotent.
    Remove this block to revert. */
 (function () {
@@ -9073,7 +9075,6 @@
       'border-radius:12px;background:#22c55e;color:#fff;' +
       'font-weight:900;font-size:1rem;text-decoration:none}' +
       '#synergyContact .sc-wa:active{background:#16a34a}' +
-      '#synergyContact .sc-num{direction:ltr;unicode-bidi:embed}' +
       '#synergyContact .sc-areas{margin:16px 0 0;font-size:0.92rem;' +
       'line-height:1.9;text-align:center}' +
       '#synergyContact .sc-day{display:grid;' +
@@ -9097,7 +9098,7 @@
     a.href = WA_LINK;
     a.target = '_blank';
     a.rel = 'noopener';
-    a.innerHTML = '💬 اطلب واتساب <span class="sc-num">0937 281 077</span>';
+    a.textContent = '💬 اطلب واتساب';
     section.appendChild(a);
     var areas = document.createElement('p');
     areas.className = 'sc-areas';
@@ -9212,7 +9213,7 @@
         share.setAttribute('aria-label', 'مشاركة الكتالوج');
         share.addEventListener('click', function () {
           var url = window.location.origin + window.location.pathname;
-          var data = { title: 'سينرجي للتوزيع', text: 'كتالوج سينرجي للتوزيع — للطلبات واتساب 0937 281 077', url: url };
+          var data = { title: 'سينرجي للتوزيع', text: 'كتالوج سينرجي للتوزيع — للطلبات واتساب', url: url };
           if (navigator.share) {
             navigator.share(data).catch(function () {});
           } else if (navigator.clipboard && navigator.clipboard.writeText) {
