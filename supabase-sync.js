@@ -2005,12 +2005,16 @@
       return auth;
     }
 
-    function unlockSiteIfRepGate() {
-      /* v319: a stored/offline-trusted token is NOT a login.
-         The catalog gate lifts only after verifyRepAdmin has
-         passed (repVerified) or a fresh login succeeded. */
+    function unlockSiteIfRepGate(verifyNetworkFailed) {
+      /* v319: a stored token alone is NOT a login online.
+         v323: offline, verification cannot run, so a
+         remembered rep session (stored only after a verified
+         login) opens locally; online the gate still lifts
+         only after verifyRepAdmin passes / fresh login. */
       if (!window.__synergyAdminLoginRequired ||
-          !repVerified) return;
+          !(repVerified ||
+            (repOfflineTrusted &&
+              (verifyNetworkFailed || !navigator.onLine)))) return;
       try {
         if (window.__synergyUnlockSite) {
           window.__synergyUnlockSite();
@@ -2081,6 +2085,7 @@
                 clearStoredSession();
               } /* network: keep offline-trusted rep mode */
               updateRepUI();
+              unlockSiteIfRepGate(true);
               return false;
             }
           }
@@ -2088,6 +2093,7 @@
             /* Transient/offline: keep stored session + offline
                rep mode; refresh retries when net returns. */
             updateRepUI();
+            unlockSiteIfRepGate(true);
             return false;
           }
           clearStoredSession();
@@ -2099,6 +2105,7 @@
            session and offline-trusted rep mode; verification
            reruns on 'online'. Cloud writes stay token-gated. */
         updateRepUI();
+        unlockSiteIfRepGate(true);
         return false;
       }
     }
@@ -6000,6 +6007,7 @@
         : Promise.resolve(false),
       isLoggedIn: () => repLoggedIn(),
       isVerified: () => repVerified,
+      isOfflineTrusted: () => repOfflineTrusted,
       rememberDevice: () => repRememberDevice,
       openPanel: openRepPanel,
       generateShareLink: () => generateShareLink

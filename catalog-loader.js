@@ -179,7 +179,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v322';
+  var BUILD = 'synergy-sw-v323';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -568,7 +568,18 @@
         if (_siteUnlocked) { clearInterval(_gatePoll); return; }
         try {
           var rl = window.__synergyRepLogin;
-          if (rl && rl.isVerified && rl.isVerified()) {
+          /* v323 root fix (owner 2026-12-23 «ما فتحو الموقع
+             اوف لاين على تاب»): v319 required server
+             verification before ANY unlock, so a remembered
+             rep tablet offline could never open — verify
+             cannot run without net. Online still requires
+             verification (stored token alone never opens);
+             offline, a remembered rep session on this device
+             (only ever stored after a verified login) opens
+             locally. Customers hold no session: still blank. */
+          if (rl && ((rl.isVerified && rl.isVerified()) ||
+              (!navigator.onLine && rl.isOfflineTrusted &&
+               rl.isOfflineTrusted()))) {
             clearInterval(_gatePoll);
             window.__synergyUnlockSite();
           }

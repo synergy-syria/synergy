@@ -31,7 +31,7 @@
    The image cache name is FIXED (not derived from VERSION) so
    downloaded product images survive every shell update and are
    never re-downloaded (owner: «مابدي اضل تحمل الصور من جديد»). */
-const VERSION = 'synergy-sw-v322';
+const VERSION = 'synergy-sw-v323';
 const SHELL_CACHE = VERSION + '-shell';
 const IMAGE_CACHE = 'synergy-sw-v1-images';
 const SHELL_URLS = [
@@ -100,16 +100,18 @@ self.addEventListener('install', event => {
             return cache.put(url, response);
           })
           .catch(err => {
-            if (url !== './' && ESSENTIAL_SHELL.includes(url)) {
+            if (ESSENTIAL_SHELL.includes(url)) {
               throw err;
             }
           });
-          if (url === './') {
-            return Promise.race([
-              precache,
-              new Promise(resolve => setTimeout(resolve, 15000))
-            ]);
-          }
+          /* v323 root fix (owner 2026-12-23 offline tablet
+             would not open): the 15s race let this worker
+             activate and (v322) delete every older shell
+             before its own page had landed, leaving NO shell
+             to serve offline. The page is essential: install
+             completes only with the full shell cached, else
+             it fails and the old worker+shell keep serving
+             offline until a complete download succeeds. */
           return precache;
         })
       ))
