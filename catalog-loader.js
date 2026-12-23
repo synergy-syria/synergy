@@ -179,7 +179,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v326';
+  var BUILD = 'synergy-sw-v327';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1081,18 +1081,44 @@
        original pack images in assets/images. Existing prices
        untouched; appended only when absent, rep publish writes
        them to cloud. */
+    /* v327 owner 2026-12-23 «السكاكر والآيس الجداد فيهم خطأ»
+       (box price): v312 wrote pack as bare '24 قطعة' with
+       minSaleQty 1 and no customBoxQty, so getBoxInfo fell
+       back to qty 1 — the box card showed the full tablet
+       box price (candies 4.90 / Ice 4.44) for ONE piece and
+       a box tap added a single piece. Carry the box qty
+       explicitly and normalize the cloud copies too, not
+       only appended ones. Prices stay the tablet prices;
+       only filled when missing so a later rep price edit
+       is never reverted by this normalization. */
     var _newMentos = [
-      ['mentos-rainbow-297','مينتوس حلوى قوس قزح 29.7غ','24 قطعة',0.2042,4.90],
-      ['mentos-ice-green','مينتوس آيس علكة بنكهة النعنع الأخضر','12 قطعة',0.37,4.44],
-      ['mentos-ice-blue','مينتوس آيس علكة بنكهة النعنع الأزرق','12 قطعة',0.37,4.44],
-      ['mentos-candy-tutti','مينتوس حلوى توتي فروتي 11 قطعة','24 قطعة',0.2042,4.90],
-      ['mentos-candy-strawberry','مينتوس حلوى فريز 11 قطعة','24 قطعة',0.2042,4.90],
-      ['mentos-candy-fruit','مينتوس حلوى فواكه 11 قطعة','24 قطعة',0.2042,4.90],
-      ['mentos-candy-mint','مينتوس حلوى نعنع 11 قطعة','24 قطعة',0.2042,4.90],
-      ['mentos-blast-fruit','مينتوس علكة بلاست بنكهة الفواكه','12 قطعة',0.3867,4.64],
-      ['mentos-white-tutti','مينتوس علكة وايت بنكهة التوتي فروتي','12 قطعة',0.3867,4.64],
-      ['mentos-white-mint','مينتوس علكة وايت بنكهة النعنع','12 قطعة',0.3867,4.64]
+      ['mentos-rainbow-297','مينتوس حلوى قوس قزح 29.7غ',24,0.2042,4.90],
+      ['mentos-ice-green','مينتوس آيس علكة بنكهة النعنع الأخضر',12,0.37,4.44],
+      ['mentos-ice-blue','مينتوس آيس علكة بنكهة النعنع الأزرق',12,0.37,4.44],
+      ['mentos-candy-tutti','مينتوس حلوى توتي فروتي 11 قطعة',24,0.2042,4.90],
+      ['mentos-candy-strawberry','مينتوس حلوى فريز 11 قطعة',24,0.2042,4.90],
+      ['mentos-candy-fruit','مينتوس حلوى فواكه 11 قطعة',24,0.2042,4.90],
+      ['mentos-candy-mint','مينتوس حلوى نعنع 11 قطعة',24,0.2042,4.90],
+      ['mentos-blast-fruit','مينتوس علكة بلاست بنكهة الفواكه',12,0.3867,4.64],
+      ['mentos-white-tutti','مينتوس علكة وايت بنكهة التوتي فروتي',12,0.3867,4.64],
+      ['mentos-white-mint','مينتوس علكة وايت بنكهة النعنع',12,0.3867,4.64]
     ];
+    var _newMentosById = {};
+    _newMentos.forEach(function (n) { _newMentosById[n[0]] = n; });
+    products.forEach(function (p) {
+      if (!p) return;
+      var n = _newMentosById[String(p.id)];
+      if (!n) return;
+      p.pack = 'العلبة: ' + n[2] + ' قطعة';
+      p.customBoxQty = n[2];
+      p.minSaleQty = n[2];
+      p.minSaleNote = n[2] + ' قطعة';
+      p.orderUnitMode = 'box';
+      if (!(Number(p.unitPriceUSD) > 0)) p.unitPriceUSD = n[3];
+      if (!(Number(p.customBoxPriceUSD) > 0)) {
+        p.customBoxPriceUSD = n[4];
+      }
+    });
     /* v313 owner approved only the White Mint preview image:
        force the corrected blue 12-piece pack at a new URL so
        the fixed image cache cannot keep serving the wrong jar.
@@ -1105,9 +1131,11 @@
     _newMentos.forEach(function (n) {
       if (products.some(function (p) { return p && String(p.id) === n[0]; })) return;
       products.push({ id: n[0], name: n[1], brand: 'Mentos',
-        category: 'Mentos', code: '', pack: n[2],
+        category: 'Mentos', code: '',
+        pack: 'العلبة: ' + n[2] + ' قطعة',
         unitPriceUSD: n[3], customBoxPriceUSD: n[4],
-        minSaleQty: 1, minSaleNote: '1 قطعة', flavors: [],
+        customBoxQty: n[2], orderUnitMode: 'box',
+        minSaleQty: n[2], minSaleNote: n[2] + ' قطعة', flavors: [],
         flavorQuantities: {}, selectedFlavor: null, orderedQty: 0,
         image: n[0] === 'mentos-white-mint'
           ? 'assets/images/mentos-white-mint-v313.webp'
