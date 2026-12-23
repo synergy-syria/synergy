@@ -1973,8 +1973,11 @@
     }
 
     function unlockSiteIfRepGate() {
+      /* v319: a stored/offline-trusted token is NOT a login.
+         The catalog gate lifts only after verifyRepAdmin has
+         passed (repVerified) or a fresh login succeeded. */
       if (!window.__synergyAdminLoginRequired ||
-          !repLoggedIn()) return;
+          !repVerified) return;
       try {
         if (window.__synergyUnlockSite) {
           window.__synergyUnlockSite();
@@ -2607,9 +2610,9 @@
       const sessionView =
         document.getElementById('synergyRepSessionView');
       if (loginView) loginView.style.display =
-        repLoggedIn() ? 'none' : 'block';
+        repVerified ? 'none' : 'block';
       if (sessionView) sessionView.style.display =
-        repLoggedIn() ? 'block' : 'none';
+        repVerified ? 'block' : 'none';
       const who = document.getElementById('synergyRepWho');
       if (who && repLoggedIn() && repSession && repSession.user) {
         who.textContent = 'مسجل كمندوب' +
@@ -2650,7 +2653,7 @@
          panel is the only way in — closing it would strand
          the rep on the stop page. */
       if (window.__synergyAdminLoginRequired &&
-          !repLoggedIn()) return;
+          !repVerified) return;
       if (repOverlay) repOverlay.classList.remove('active');
       stopOrdersAutoRefresh();
     }
@@ -5909,6 +5912,7 @@
         ? publishCatalogFromPage(message => repStatus(message))
         : Promise.resolve(false),
       isLoggedIn: () => repLoggedIn(),
+      isVerified: () => repVerified,
       rememberDevice: () => repRememberDevice,
       openPanel: openRepPanel,
       generateShareLink: () => generateShareLink
@@ -6000,12 +6004,12 @@
          session and unlock automatically; ask for login only
          when nothing valid is stored on this device. */
       restoreRepSession().then(() => {
-        if (!repLoggedIn()) {
+        if (!repVerified) {
           updateRepUI();
           openRepPanel();
         }
       }).catch(() => {
-        if (!repLoggedIn()) openRepPanel();
+        if (!repVerified) openRepPanel();
       });
     } else {
       restoreRepSession().catch(() => {});

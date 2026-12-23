@@ -179,7 +179,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v318';
+  var BUILD = 'synergy-sw-v319';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -434,15 +434,24 @@
       var _sp = document.getElementById('synergyStopPage');
       if (_sp) _sp.remove();
     };
-    if (_rememberedRep) {
-      /* Owner device: never show the stop gate. LoginRequired
-         stays true so the sync layer restores/verifies the
-         remembered session and activates rep mode; if the
-         session is dead it clears it and opens the login
-         panel, and the next plain open is stopped again. */
-      _siteUnlocked = true;
+    if (_shareOk) {
+      /* v305: no time expiry — only refresh/leave burns it. */
+      window.addEventListener('pageshow', function (e) {
+        if (e && e.persisted && !_siteUnlocked) _applyStop();
+        else if (e && e.persisted) document.documentElement.classList.remove('synergy-site-stopped');
+      });
     }
     else if (_adminEntry) {
+      /* v319 root fix (owner 2026-12-23 «فتح موقع بدون تسجيل
+         دخول»): v317 unlocked the catalog immediately on any
+         device merely HOLDING a stored session token — before
+         any verification, even a dead/forged one — so the site
+         opened with no login at all. A stored token is not a
+         login: the gate now stays up on the owner's device too
+         until the sync layer VERIFIES the session against the
+         server (or a fresh login succeeds); only then does it
+         lift. Dead session -> login panel; customer with no
+         session and no share link -> blank page (v318). */
       _applyStop();
       /* v311 root fix (owner 2026-12-22): the gate covered the
          update button while the deployed shell was still v309,
@@ -455,7 +464,7 @@
         if (_siteUnlocked) { clearInterval(_gatePoll); return; }
         try {
           var rl = window.__synergyRepLogin;
-          if (rl && rl.isLoggedIn && rl.isLoggedIn()) {
+          if (rl && rl.isVerified && rl.isVerified()) {
             clearInterval(_gatePoll);
             window.__synergyUnlockSite();
           }
@@ -463,14 +472,7 @@
       }, 500);
       /* v312: poll while gate locked, no 60s expiry */
     }
-    else if (!_shareOk) _applyStop();
-    else if (_shareOk) {
-      /* v305: no time expiry — only refresh/leave burns it. */
-      window.addEventListener('pageshow', function (e) {
-        if (e && e.persisted && !_siteUnlocked) _applyStop();
-        else if (e && e.persisted) document.documentElement.classList.remove('synergy-site-stopped');
-      });
-    }
+    else _applyStop();
   } catch (e) {}
   /* v293: assert the owner's 15000 (2026-12-22) before the
      template reads the stored rate. Only a deliberate button
