@@ -4,7 +4,8 @@
   const SB_KEY = 'sb_publishable_Uz4sLkMCZQACedWAHDoTmg_rSTxwt1e';
   const SESSION_KEY = 'synergy_supabase_admin_session_v1';
   const BUCKET = 'synergy-catalog';
-  /* v293 owner 2026-12-22: dollar is 15000 exactly.
+  /* v325 owner 2026-12-23: dollar is 14600 exactly.
+     v293 owner 2026-12-22: dollar was 15000.
      v275 owner 2026-12-21 12:41: dollar was 15500.
      v238 owner 2026-12-20 20:08: dollar was 14800. v246 root fix:
      every catalog publish used to stamp whatever stale rate the
@@ -13,11 +14,11 @@
      auto-publish overwrote the owner's 14800 for everyone and
      customers flipped live 15900 -> 15000 (seen 2026-12-21
      03:09). Version 5 retires all of that: a publish now carries
-     only a deliberate «تعديل الدولار» edit (manual v8) or the
-     owner's rate, and rateVersion<7 payloads are ignored so the
-     previous 15500 cannot overwrite 15000. */
-  const RATE_DEFAULT = 15000;
-  const RATE_VERSION = 7;
+     only a deliberate «تعديل الدولار» edit (manual v9) or the
+     owner's rate, and rateVersion<8 payloads are ignored so the
+     previous 15000 cannot overwrite 14600. */
+  const RATE_DEFAULT = 14600;
+  const RATE_VERSION = 8;
   window.__synergyRateDefault = RATE_DEFAULT;
   window.__synergyRateVersion = RATE_VERSION;
   /* v239: the rate in the bar is plain display text (a span),
@@ -48,12 +49,12 @@
   };
   /* The only rate a catalog publish may carry: a deliberate rep
      edit from the «تعديل الدولار» button, else the owner's
-     15000. Never the device's current global, which can be a
+     14600. Never the device's current global, which can be a
      stale template/stored value (15900/15000) the rep never
      chose — stamping that as authoritative was the root bug. */
   window.__synergyPublishRate = function () {
     try {
-      var m = Number(localStorage.getItem('synergy_rate_manual_v8'));
+      var m = Number(localStorage.getItem('synergy_rate_manual_v9'));
       if (isFinite(m) && m > 0) return m;
     } catch (_) {}
     return RATE_DEFAULT;
@@ -805,8 +806,8 @@
          manual choice and left alone. */
       try {
         const RATE_VAL_KEY = 'synergy_exchange_rate_val';
-        const RATE_MANUAL_KEY = 'synergy_rate_manual_v8';
-        const RATE_OLD_DEFAULTS = [15500, 14800, 15900, 14900, 15600, 13900];
+        const RATE_MANUAL_KEY = 'synergy_rate_manual_v9';
+        const RATE_OLD_DEFAULTS = [15000, 15500, 14800, 15900, 14900, 15600, 13900];
         let rateGuardApplying = false;
         const rateStored = () => {
           const v = Number(localStorage.getItem(RATE_VAL_KEY));
@@ -816,8 +817,8 @@
           const v = Number(localStorage.getItem(RATE_MANUAL_KEY));
           return isFinite(v) && v > 0 ? v : 0;
         };
-        /* v8 manual key only records deliberate button edits
-           made after the v293 owner rate change, so any value in
+        /* v9 manual key only records deliberate button edits
+           made after the v325 owner rate change, so any value in
            it wins. Older manual keys are retired and never
            resurrect a stale rate. */
         const rateDesired = () => rateManual() || RATE_DEFAULT;
@@ -825,7 +826,8 @@
           rateGuardApplying = true;
           try {
             localStorage.setItem(RATE_VAL_KEY, String(value));
-            localStorage.setItem('synergy_rate_default_15000_v7', '1');
+            localStorage.setItem('synergy_rate_default_14600_v8', '1');
+            localStorage.removeItem('synergy_rate_manual_v8');
             localStorage.removeItem('synergy_rate_manual_v7');
             localStorage.removeItem('synergy_rate_manual_v6');
             localStorage.removeItem('synergy_rate_manual_v4');
@@ -844,18 +846,18 @@
             const stored = rateStored();
             const shown = window.__synergyRateValue();
             const stale = v => !v || RATE_OLD_DEFAULTS.includes(v);
-            /* v293: a stored rate only survives the 15000 reset
-               if it arrived as a published rateVersion>=7 payload
-               (a deliberate future rep edit) or as a v8 manual
-               edit. Anything older — including 15500 — resets
-               to the owner's 15000. */
+            /* v325: a stored rate only survives the 14600 reset
+               if it arrived as a published rateVersion>=8 payload
+               (a deliberate future rep edit) or as a v9 manual
+               edit. Anything older — including 15000 — resets
+               to the owner's 14600. */
             const appliedVersion = Number(
               localStorage.getItem('synergy_rate_version_applied')) || 0;
             if (!rateManual() && stored &&
-                stored !== RATE_DEFAULT && appliedVersion >= 7) {
+                stored !== RATE_DEFAULT && appliedVersion >= 8) {
               return;
             }
-            if (!rateManual() && appliedVersion < 7 &&
+            if (!rateManual() && appliedVersion < 8 &&
                 (stored !== desired || shown !== desired)) {
               applyRate(desired);
             } else if (stale(stored) ||
@@ -14196,13 +14198,14 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     try{
       /* Pre-v246 payloads may carry a stale device rate stamped
          authoritative by a routine catalog publish (15900/15000
-         overwrote the owner's rate live): ignore pre-v293 payloads,
-         the owner's 15000 stands until a deliberate rep edit. */
-      if(Number(version||0)<7)return;
+         overwrote the owner's rate live): ignore pre-v325 payloads,
+         the owner's 14600 stands until a deliberate rep edit. */
+      if(Number(version||0)<8)return;
       rate=Number(rate); if(!isFinite(rate)||rate<=0)return;
       var cur=Number(localStorage.getItem('synergy_exchange_rate_val'));
       localStorage.setItem('synergy_exchange_rate_val',String(rate));
       localStorage.setItem('synergy_rate_version_applied',String(Number(version)));
+      localStorage.removeItem('synergy_rate_manual_v9');
       localStorage.removeItem('synergy_rate_manual_v8');
       localStorage.removeItem('synergy_rate_manual_v7');
       localStorage.removeItem('synergy_rate_manual_v6');
@@ -14694,15 +14697,16 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       var msg = document.getElementById('synergyRateEditorMsg');
       var v = field ? Number(String(field.value).replace(/[^\d.]/g, '')) : 0;
       if (!isFinite(v) || v < 100 || v > 1000000) {
-        if (msg) msg.textContent = 'اكتب سعر صرف صحيح، متل 15000';
+        if (msg) msg.textContent = 'اكتب سعر صرف صحيح، متل 14600';
         if (field) field.focus();
         return;
       }
       v = Math.round(v);
       try {
-        localStorage.setItem('synergy_rate_manual_v8', String(v));
+        localStorage.setItem('synergy_rate_manual_v9', String(v));
         localStorage.setItem('synergy_exchange_rate_val', String(v));
-        localStorage.setItem('synergy_rate_version_applied', '7');
+        localStorage.setItem('synergy_rate_version_applied', '8');
+        localStorage.removeItem('synergy_rate_manual_v8');
         localStorage.removeItem('synergy_rate_manual_v7');
         localStorage.removeItem('synergy_rate_manual_v6');
         localStorage.removeItem('synergy_rate_manual_v5');

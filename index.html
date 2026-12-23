@@ -410,7 +410,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
             <span class="rate-label">⚡ سعر الصرف:</span>
             <div class="rate-control">
                 <button class="rate-step-btn" onclick="stepExchangeRate(-50)">−</button>
-                <input type="number" id="exchangeRateInput" value="15000" step="25" class="rate-input" oninput="onRateInputChanged(this.value)">
+                <input type="number" id="exchangeRateInput" value="14600" step="25" class="rate-input" oninput="onRateInputChanged(this.value)">
                 <button class="rate-step-btn" onclick="stepExchangeRate(50)">+</button>
             </div>
             <span style="font-size:0.8rem; font-weight:800; color:#fdba74;">ل.س / $</span>
@@ -1980,7 +1980,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
         let currentFilteredItems = [];
         let productMapById = new Map();
         let defaultProductMapById = new Map();
-        let exchangeRate = 15000;
+        let exchangeRate = 14600;
         let activeCompanyTab = 'all';
         let searchQuery = '';
         let currentSort = 'default';
