@@ -179,7 +179,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v317';
+  var BUILD = 'synergy-sw-v318';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -319,10 +319,18 @@
     var _applyStop = function () {
       document.documentElement.classList.add('synergy-site-stopped');
       var _stopStyle = document.createElement('style');
+      /* v318 owner 2026-12-23 «ما يفتح عند الزبائن بنوب بلا
+         شاشة»: a customer with no rep session and no valid
+         share link gets a completely blank page — no logo,
+         no text, no stop screen. Rep entry keeps its gate. */
+      if (!_adminEntry) { try { document.title = ''; } catch (e) {} }
       _stopStyle.textContent =
         'html.synergy-site-stopped body>*:not(#synergyStopPage):not(#synergyRepOverlay){display:none !important}' +
         '#synergyRepOverlay{z-index:2147483647 !important}' +
-        '#synergyStopPage{position:fixed;inset:0;z-index:2147483646;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0b3d2e;color:#fff;font-family:system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box}' +
+        (_adminEntry
+          ? '#synergyStopPage{position:fixed;inset:0;z-index:2147483646;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0b3d2e;color:#fff;font-family:system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box}'
+          : 'html.synergy-site-stopped,html.synergy-site-stopped body{background:#fff !important}' +
+            '#synergyStopPage{position:fixed;inset:0;z-index:2147483646;background:#fff}') +
         '#synergyStopPage .s-logo{width:84px;height:84px;border-radius:24px;background:#fff;color:#0b3d2e;font-size:52px;font-weight:900;display:flex;align-items:center;justify-content:center}' +
         '#synergyStopPage h1{margin:0;font-size:1.6rem}' +
         '#synergyStopPage p{margin:0;font-size:1rem;opacity:.9;line-height:1.8}';
@@ -346,16 +354,15 @@
            Show login-loading instead, and if the panel has
            not appeared in 15s offer the SW-exempt rescue
            page (secret kept only in memory for this button). */
-        _d.innerHTML = '<div class="s-logo">S</div>' +
-          (_adminEntry
-            ? '<h1>دخول المندوب</h1><p>عم يفتح… لحظة</p>' +
-              '<button type="button" id="synergyRepRepair" ' +
-              'style="background:#16a34a;color:#fff;' +
-              'border:0;border-radius:12px;padding:14px 26px;' +
-              'font-size:1.05rem;font-weight:900;cursor:pointer">' +
-              '🆘 ما فتح؟ اكبس: إلغاء تسجيل + مسح كاش + فتح</button>'
-            : '<h1>الموقع متوقف مؤقتًا</h1>' +
-              '<p>سينرجي للتوزيع</p>');
+        _d.innerHTML = _adminEntry
+          ? '<div class="s-logo">S</div>' +
+            '<h1>دخول المندوب</h1><p>عم يفتح… لحظة</p>' +
+            '<button type="button" id="synergyRepRepair" ' +
+            'style="background:#16a34a;color:#fff;' +
+            'border:0;border-radius:12px;padding:14px 26px;' +
+            'font-size:1.05rem;font-weight:900;cursor:pointer">' +
+            '🆘 ما فتح؟ اكبس: إلغاء تسجيل + مسح كاش + فتح</button>'
+          : '';
         if (_adminEntry) {
           /* v309 root fix (owner 2026-12-22 «ما فتح»): the gate
              covers the whole page incl. the update button, and
