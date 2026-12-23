@@ -652,7 +652,20 @@
           .product-card{scroll-margin-top:76px;scroll-margin-bottom:124px}
           .floating-quick-top-pill{top:calc(env(safe-area-inset-top,0px) + 8px) !important;left:calc(var(--synergy-safe-left,env(safe-area-inset-left,0px)) + 8px) !important;padding:5px 10px !important;font-size:0.72rem !important;max-width:calc(100vw - 16px - var(--synergy-safe-left,env(safe-area-inset-left,0px)) - var(--synergy-safe-right,env(safe-area-inset-right,0px)));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
           #mainCartFloatingBar.cart-floating-bar{bottom:calc(env(safe-area-inset-bottom,0px) + 10px) !important;left:calc(var(--synergy-safe-left,env(safe-area-inset-left,0px)) + 10px) !important;max-width:calc(100vw - 20px - var(--synergy-safe-left,env(safe-area-inset-left,0px)) - var(--synergy-safe-right,env(safe-area-inset-right,0px))) !important}
-          .floating-toast{top:calc(20px + env(safe-area-inset-top,0px)) !important;width:max-content !important;max-width:calc(100vw - 24px - var(--synergy-safe-left,env(safe-area-inset-left,0px)) - var(--synergy-safe-right,env(safe-area-inset-right,0px))) !important}
+          .floating-toast{top:calc(20px + env(safe-area-inset-top,0px)) !important;width:max-content !important;max-width:calc(100vw - 24px - var(--synergy-safe-left,env(safe-area-inset-left,0px)) - var(--synergy-safe-right,env(safe-area-inset-right,0px))) !important;pointer-events:none !important}
+          /* v328 owner «نفذ الباقي» small tap targets: quick-filter
+             chips ~26px -> 38px, flavour arrows 24px -> 36px,
+             top toast never blocks taps, rep card-manage labels
+             wrap instead of clipping, faint small text darker. */
+          .chip-filter-btn{min-height:38px !important;padding:8px 14px !important;font-size:0.8rem !important}
+          .hero-flavor-nav-btn{width:36px !important;height:36px !important;font-size:0.85rem !important}
+          #synergyAddedToast{pointer-events:none !important}
+          .btn-card-manage{min-height:38px !important;white-space:normal !important;overflow:visible !important;text-overflow:clip !important;line-height:1.3 !important}
+          @media (max-width:640px){.catalog-grid:not(.xl-feed-view):not(.list-view) .btn-card-manage{font-size:0.72rem !important;padding:6px 4px !important}}
+          :root{--text-muted:#64748b}
+          body.dark-theme{--text-muted:#a8b8cc}
+          .btn-quick-sub,.card-pack,.card-pack-badge{color:var(--text-muted) !important}
+          body.dark-theme .btn-quick-sub{color:#a8b8cc !important}
           .lightbox-box{max-height:calc(100dvh - 24px) !important;overflow-y:auto !important;overscroll-behavior:contain}
           .bottom-sheet-box{max-height:82dvh !important;min-height:0 !important}
           .bottom-sheet-content{min-height:0 !important}
@@ -6758,6 +6771,13 @@
     } catch (_) {}
 
     updateChip();
+    /* v328: chip must follow customer/rep mode switches, not
+       only install events (updateChip checks customer-mode). */
+    try {
+      new MutationObserver(updateChip).observe(document.body, {
+        attributes: true, attributeFilter: ['class']
+      });
+    } catch (_) {}
     window.__synergyInstall = {
       promptInstall,
       dismissChip,
@@ -8708,6 +8728,12 @@
       var clone = JSON.parse(JSON.stringify(template));
       clone.id = id;
       clone.name = name;
+      /* v328: each flavour its own original can, not the
+         sibling's (single map in catalog-loader). */
+      if (window.__synergyImageFix &&
+          window.__synergyImageFix[id]) {
+        clone.image = window.__synergyImageFix[id];
+      }
       clone._srcFlavor = flavor;
       clone.sortOrder = def[3];
       clone.isHidden = false;

@@ -179,7 +179,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v327';
+  var BUILD = 'synergy-sw-v328';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1119,13 +1119,30 @@
         p.customBoxPriceUSD = n[4];
       }
     });
-    /* v313 owner approved only the White Mint preview image:
-       force the corrected blue 12-piece pack at a new URL so
-       the fixed image cache cannot keep serving the wrong jar.
-       White Tutti and Blast are deliberately untouched. */
+    /* v313 White Mint + v328 owner «نفذ الباقي»: White Tutti
+       (pink 12-piece box) and Blast (red fruit-lime pack) from
+       the approved preview, and each أحب 415g flavour gets its
+       own original can (the 8 added flavours were cloned from
+       the chicken-cat / beef-dog sibling image, so tuna etc.
+       all showed the sibling). New URLs so the fixed image
+       cache cannot keep serving the wrong pack. Single map:
+       supabase-sync ensureAhabFlavors reads it for clones. */
+    var _imageFix = window.__synergyImageFix = {
+      'mentos-white-mint': 'assets/images/mentos-white-mint-v313.webp',
+      'mentos-white-tutti': 'assets/images/mentos-white-tutti-v328.webp',
+      'mentos-blast-fruit': 'assets/images/mentos-blast-fruit-v328.webp',
+      'ahab-cat-turkey-kidney-415': 'assets/images/ahab-cat-turkey-kidney-v328.webp',
+      'ahab-cat-lamb-415': 'assets/images/ahab-cat-lamb-v328.webp',
+      'ahab-cat-beef-415': 'assets/images/ahab-cat-beef-v328.webp',
+      'ahab-cat-fish-415': 'assets/images/ahab-cat-fish-v328.webp',
+      'ahab-cat-tuna-415': 'assets/images/ahab-cat-tuna-v328.webp',
+      'ahab-dog-lamb-415': 'assets/images/ahab-dog-lamb-v328.webp',
+      'ahab-dog-chicken-415': 'assets/images/ahab-dog-chicken-v328.webp',
+      'ahab-dog-turkey-415': 'assets/images/ahab-dog-turkey-v328.webp'
+    };
     products.forEach(function (p) {
-      if (p && String(p.id) === 'mentos-white-mint') {
-        p.image = 'assets/images/mentos-white-mint-v313.webp';
+      if (p && _imageFix[String(p.id)]) {
+        p.image = _imageFix[String(p.id)];
       }
     });
     _newMentos.forEach(function (n) {
@@ -1137,9 +1154,8 @@
         customBoxQty: n[2], orderUnitMode: 'box',
         minSaleQty: n[2], minSaleNote: n[2] + ' قطعة', flavors: [],
         flavorQuantities: {}, selectedFlavor: null, orderedQty: 0,
-        image: n[0] === 'mentos-white-mint'
-          ? 'assets/images/mentos-white-mint-v313.webp'
-          : 'assets/images/' + n[0].replace('-297','') + '.webp' });
+        image: _imageFix[n[0]] ||
+          'assets/images/' + n[0].replace('-297','') + '.webp' });
     });
     /* v315 owner 2026-12-22 «رتب المواد بترتيب بتحسو ممكن
        يساعدني بالبيع»: sales order for EVERY brand in the
