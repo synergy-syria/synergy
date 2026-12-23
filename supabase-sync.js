@@ -8440,11 +8440,48 @@
     return false;
   }
 
-  // Rep viewing = verified rep mode is active in this page. The sync
-  // layer flips the page's `isCustomerMode` off only after Supabase
-  // admin verification, so a customer can never reach this state by
-  // editing local storage alone.
+  // Rep viewing = rep mode is active in this page. The live state
+  // in the rep-login layer is the single source: it only turns rep
+  // mode on after a fresh login or a remembered-session restore.
+  // v321 root fix (owner 2026-12-23 «الكبسات على تاب متل سجل ما عم
+  // يكبسو»): this guard used to re-derive rep viewing from the
+  // STORED session (refresh token / unexpired access token) plus
+  // isCustomerMode===false, and withVisibleOnly/enforceCustomerView
+  // silently forced isCustomerMode=true whenever that derivation
+  // failed — e.g. a tablet session whose access token had expired
+  // with no refresh token, or template init (isCustomerMode=true)
+  // finishing after the restore. The body kept the rep shape
+  // (سجل visible) while the variable said customer, so every rep
+  // button returned silently. Now: live rep mode wins, and any
+  // desync heals back to rep instead of flipping to customer.
+  function liveRepMode() {
+    try {
+      var rl = window.__synergyRepLogin;
+      return !!(rl && rl.isRepMode && rl.isRepMode() &&
+        rl.isLoggedIn && rl.isLoggedIn());
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function reconcileRepState() {
+    if (!liveRepMode()) return false;
+    try {
+      if (typeof isCustomerMode !== 'undefined' &&
+          isCustomerMode) {
+        isCustomerMode = false;
+        if (typeof applyCustomerModeUI === 'function') {
+          applyCustomerModeUI();
+        } else if (document.body) {
+          document.body.classList.remove('customer-mode');
+        }
+      }
+    } catch (_) {}
+    return true;
+  }
+
   function repViewing() {
+    if (reconcileRepState()) return true;
     try {
       return hasValidRepSession() &&
         typeof isCustomerMode !== 'undefined' &&
