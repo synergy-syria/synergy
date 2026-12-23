@@ -179,7 +179,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v319';
+  var BUILD = 'synergy-sw-v320';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -193,6 +193,7 @@
      session is asked to log in. The plain link stays stopped
      even on the owner's device.
      No product/price data touched. */
+  var _shareOkOuter = false;
   try {
     var _stopParams = new URLSearchParams(window.location.search);
     var _repTok = _stopParams.get('rep') || '';
@@ -299,12 +300,17 @@
         window.performance.getEntriesByType('navigation')[0];
       _navType = (_nav && _nav.type) || '';
     } catch (e) {}
+    var _shareBurned = true;
+    try {
+      _shareBurned = !!window.localStorage.getItem(_shareBurnKey);
+    } catch (e) { _shareBurned = true; }
     var _shareOk = !!_shareNonce &&
       (_shareParts.length === 2 || _shareLegacy) &&
       _shareSig === _shareHash.toString(36) &&
       _navType !== 'reload' &&
-      !window.localStorage.getItem(_shareBurnKey);
+      !_shareBurned;
     if (_shareOk) {
+      _shareOkOuter = true;
       try {
         window.localStorage.setItem(_shareBurnKey, '1');
         _stopParams.delete('share');
@@ -473,7 +479,26 @@
       /* v312: poll while gate locked, no 60s expiry */
     }
     else _applyStop();
-  } catch (e) {}
+  } catch (e) {
+    /* v320 fail-closed (owner 2026-12-23: plain link opened
+       the catalog on a device with no session): any error in
+       the gate above used to be swallowed here and the
+       catalog rendered ungated. Only a validated share link
+       may open without login; on any gate error, blank. */
+    if (!_shareOkOuter) {
+      try {
+        document.documentElement.classList.add(
+          'synergy-site-stopped');
+        document.title = '';
+        var _fs = document.createElement('style');
+        _fs.textContent =
+          'html.synergy-site-stopped,html.synergy-site-stopped body{background:#fff !important}' +
+          'html.synergy-site-stopped body>*{display:none !important}';
+        (document.head || document.documentElement)
+          .appendChild(_fs);
+      } catch (_) {}
+    }
+  }
   /* v293: assert the owner's 15000 (2026-12-22) before the
      template reads the stored rate. Only a deliberate button
      edit after this change (manual v8) or a rateVersion>=7

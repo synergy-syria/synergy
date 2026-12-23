@@ -31,7 +31,7 @@
    The image cache name is FIXED (not derived from VERSION) so
    downloaded product images survive every shell update and are
    never re-downloaded (owner: «مابدي اضل تحمل الصور من جديد»). */
-const VERSION = 'synergy-sw-v319';
+const VERSION = 'synergy-sw-v320';
 const SHELL_CACHE = VERSION + '-shell';
 const IMAGE_CACHE = 'synergy-sw-v1-images';
 const SHELL_URLS = [
@@ -266,7 +266,19 @@ async function networkFirst(request, event) {
        shell whose loader predates the secret link shows only
        the stop page («ما فتح»). Wait for the network copy;
        the cached shell is only the offline/error fallback. */
-    if (new URL(request.url).searchParams.has('rep')) {
+    if (new URL(request.url).searchParams.has('rep') ||
+        isShellPage) {
+      /* v320 root fix (owner 2026-12-23: he shared the plain
+         link by browser QR and it opened the catalog on a
+         device with no session): the 1.2s race below served
+         the CACHED shell on any slow open — on a device that
+         last visited before the stop gate existed, that
+         cached shell has no gate at all and the catalog
+         opened with no login and no share link. The shell
+         page now always waits for the network copy (current
+         gate code) when online; the cached shell is only the
+         offline/error fallback, exactly like ?rep= since
+         v304. Only a valid share link opens without login. */
       const fresh = await network.catch(() => null);
       return (fresh && fresh.ok) ? fresh : cachedFirst;
     }
