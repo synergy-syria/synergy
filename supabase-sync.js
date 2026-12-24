@@ -618,6 +618,68 @@
     queue: readOrderQueue
   };
 
+  /* v332 owner 2026-12-24 «نفّذ عدّاد الطلبات يلي ما انبعتت»:
+     rep-only counter of orders still queued on THIS device
+     (Supabase record queue + Sheet copy queue, deduped by id so
+     one order in both counts once). Hidden at zero and in
+     customer mode; tap retries both flushes. A queue on a
+     customer's phone is only visible on that phone until it
+     flushes — this stops silent loss on the rep's own device
+     and completed sales. */
+  (function unsentOrdersCounter() {
+    let badge = null;
+    function unsentCount() {
+      const ids = new Set();
+      readOrderQueue().forEach(r => { if (r && r.id) ids.add(String(r.id)); });
+      readSheetQueue().forEach(p => { if (p && p.id) ids.add(String(p.id)); });
+      return ids.size;
+    }
+    function repMode() {
+      try {
+        return typeof isCustomerMode !== 'undefined' &&
+          isCustomerMode === false &&
+          !document.body.classList.contains('customer-mode');
+      } catch (_) { return false; }
+    }
+    function refresh() {
+      try {
+        const n = unsentCount();
+        if (!n || !repMode()) {
+          if (badge) badge.style.display = 'none';
+          return;
+        }
+        if (!badge) {
+          badge = document.createElement('button');
+          badge.id = 'synergyUnsentOrders';
+          badge.type = 'button';
+          badge.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top,0px) + 64px);' +
+            'inset-inline-start:50%;transform:translateX(50%);z-index:99997;' +
+            'border:none;border-radius:999px;background:#dc2626;color:#fff;' +
+            'font:inherit;font-size:0.95rem;font-weight:900;padding:11px 18px;' +
+            'box-shadow:0 8px 22px rgba(220,38,38,.45);cursor:pointer;' +
+            'touch-action:manipulation;direction:rtl;white-space:nowrap';
+          badge.addEventListener('click', async () => {
+            badge.textContent = 'عم حاول ابعت…';
+            try { await flushOrderQueue(); } catch (_) {}
+            try { await flushSheetQueue(); } catch (_) {}
+            refresh();
+          });
+          document.body.appendChild(badge);
+        }
+        badge.textContent = '⚠️ ' + n + (n === 1 ? ' طلب ما انبعت' : ' طلبات ما انبعتت') + ' — كبس لإعادة المحاولة';
+        badge.style.display = '';
+      } catch (_) { /* never break the storefront */ }
+    }
+    window.__synergyUnsentOrders = { count: unsentCount, refresh };
+    window.addEventListener('online', () => setTimeout(refresh, 1500));
+    window.addEventListener('storage', refresh);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) setTimeout(refresh, 1500);
+    });
+    setInterval(refresh, 15000);
+    setTimeout(refresh, 1200);
+  })();
+
   /* ================= customer storefront UX fixes =================
      Targeted presentation tweaks only (no catalog/order logic):
      - company tabs were present in the DOM but permanently hidden by
