@@ -14851,6 +14851,10 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          does not leak the SYP total instead. */
       'html body.customer-mode #mainCartFloatingBar #hubTotalUSD,html body.customer-mode #mainCartFloatingBar #hubTotalSYP{display:none !important}' +
       'html body.customer-mode #quickCartDrawer .synergy-cart-total,html body.customer-mode #quickCartDrawer #drawerTotalUSD,html body.customer-mode #quickCartDrawer #drawerTotalSYP{display:none !important}' +
+      /* v341: per-line totals in the drawer also hidden from
+         customers (one line = whole cart value; lines sum to
+         it). Unit/box prices in the line stay, as on the card. */
+      'html body.customer-mode #quickCartDrawer .drawer-item-sub .usd-inline,html body.customer-mode #quickCartDrawer .drawer-item-sub .synergy-cart-line-syp{display:none !important}' +
       'html.synergy-hide-usd #quickCartDrawer .drawer-item-sub > span:not(.synergy-cart-line-syp){display:none !important}' +
       'html.synergy-hide-usd #quickCartDrawer .synergy-cart-line-syp{display:inline !important;font-size:.95rem !important;font-weight:900 !important;color:var(--success) !important}' +
       '#synergyHideUsdBtn{flex:0 0 auto;min-height:38px;padding:8px 12px;border-radius:999px;border:1.5px solid #cbd5e1;background:#fff;color:#0f172a;font:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap}' +
