@@ -13024,6 +13024,12 @@
           '#synergyCustomerNameBox{display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;width:min(440px,100%);max-height:100%;box-sizing:border-box;background:var(--bg-card,#fff);color:var(--text-primary,#0f172a);border:1px solid var(--border-color,#e2e8f0);border-radius:18px;padding:10px 12px 10px;direction:rtl;box-shadow:0 18px 50px rgba(0,0,0,.45);animation:synergyNameUp .22s ease-out}' +
           '#synergyCustomerNameTitle,#synergyCustomerNameHint,#synergyCustomerNameInput,#synergyCustomerNameError,#synergyCustomerNameTotal,#synergyCustomerNameBtns{flex:0 0 auto}' +
           '#synergyCustomerNameCrossSell{flex:0 0 auto;overflow:visible}' +
+          /* v330 owner 2026-12-24 «بدي تكملة اسما الزبائن
+             اوتوماتيك بنافذة الحفظ»: name suggestions under
+             the input, from this device's order history only. */
+          '#synergyCustomerNameSuggest{flex:0 0 auto;display:none;flex-wrap:wrap;gap:6px;margin-top:6px}' +
+          '#synergyCustomerNameSuggest.active{display:flex}' +
+          '#synergyCustomerNameSuggest button{min-height:38px;border-radius:999px;border:1.5px solid var(--border-color,#cbd5e1);background:var(--bg-body,#f8fafc);color:var(--text-primary,#0f172a);font:inherit;font-size:.9rem;font-weight:800;padding:6px 12px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
           '@media (max-height:560px){#synergyCustomerNameHint{display:none}#synergyCustomerNameTitle{font-size:.92rem}#synergyCustomerNameInput{min-height:40px;padding:6px 10px}#synergyCustomerNameBtns{margin-top:5px;flex-wrap:nowrap}#synergyCustomerNameBtns button{min-height:40px;padding:7px 8px;font-size:.9rem;white-space:nowrap}#synergyCustomerNameTotal{margin-top:4px!important;font-size:.88rem!important}}' +
           '@keyframes synergyNameUp{from{transform:translateY(26px);opacity:.4}to{transform:none;opacity:1}}' +
           '@media (min-width:641px){#synergyCustomerNameModal{align-items:center}}' +
@@ -13048,7 +13054,8 @@
           '<div id="synergyCustomerNameBox">' +
           '<h2 id="synergyCustomerNameTitle">شو اسمك؟</h2>' +
           '<p id="synergyCustomerNameHint">اكتب اسمك أو اسم المحل، منشان تنحفظ الطلبية باسمك.</p>' +
-          '<input id="synergyCustomerNameInput" type="text" autocomplete="name" enterkeyhint="send" maxlength="120" placeholder="اسمك أو اسم المحل">' +
+          '<input id="synergyCustomerNameInput" type="text" autocomplete="off" enterkeyhint="send" maxlength="120" placeholder="اسمك أو اسم المحل">' +
+          '<div id="synergyCustomerNameSuggest"></div>' +
           '<div id="synergyCustomerNameError" role="alert">✍️ اكتب الاسم قبل الإرسال</div>' +
           '<div id="synergyCustomerNameCrossSell"></div>' +
           '<div id="synergyCustomerNameTotal" style="margin-top:6px;font-weight:900;font-size:.95rem;color:var(--success,#059669)"></div>' +
@@ -13099,8 +13106,72 @@
             nameConfirmBtn.click();
           }
         });
+        /* v330: autocomplete from this device's order history
+           (ordersHistoryList + its localStorage log + saved
+           name). Read-only, nothing leaves the device. */
+        var nameSuggest = nameModal.querySelector(
+          '#synergyCustomerNameSuggest');
+        function normName(v) {
+          return String(v || '').toLowerCase()
+            .replace(/[ً-ٰٟ]/g, '')
+            .replace(/[إأآ]/g, 'ا').replace(/ة/g, 'ه')
+            .replace(/ى/g, 'ي').replace(/[._\-،,]/g, ' ')
+            .replace(/\s+/g, ' ').trim();
+        }
+        function knownNames() {
+          var seen = {}, out = [];
+          function add(v) {
+            var n = cleanName(v), k = normName(n);
+            if (!n || !k || seen[k] || n === 'زبون الموقع' ||
+                n === '.' || /اختبار|test/i.test(n)) return;
+            seen[k] = 1; out.push(n);
+          }
+          try {
+            if (typeof ordersHistoryList !== 'undefined' &&
+                Array.isArray(ordersHistoryList)) {
+              ordersHistoryList.forEach(function (o) {
+                if (o) add(o.name);
+              });
+            }
+          } catch (_) {}
+          try {
+            var raw = JSON.parse(localStorage.getItem(
+              'synergy_orders_history_log_v1') || 'null');
+            var list = Array.isArray(raw) ? raw
+              : (raw && Array.isArray(raw.orders) ? raw.orders : []);
+            list.forEach(function (o) { if (o) add(o.name); });
+          } catch (_) {}
+          add(savedName());
+          return out;
+        }
+        function renderNameSuggest() {
+          var q = normName(nameInput.value);
+          nameSuggest.innerHTML = '';
+          nameSuggest.classList.remove('active');
+          if (q.length < 2) return;
+          var hits = knownNames().filter(function (n) {
+            var k = normName(n);
+            return k !== q && (k.indexOf(q) === 0 ||
+              k.indexOf(' ' + q) > -1);
+          }).slice(0, 5);
+          hits.forEach(function (n) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = n;
+            b.addEventListener('click', function () {
+              nameInput.value = n;
+              nameError.style.display = 'none';
+              renderNameSuggest();
+              try { nameInput.focus({preventScroll:true}); } catch (_) {}
+            });
+            nameSuggest.appendChild(b);
+          });
+          if (hits.length) nameSuggest.classList.add('active');
+        }
+        nameModal._renderSuggest = renderNameSuggest;
         nameInput.addEventListener('input', function () {
           nameError.style.display = 'none';
+          renderNameSuggest();
         });
         nameConfirmBtn.addEventListener('click', function () {
           var name = cleanName(nameInput.value);
@@ -13145,6 +13216,7 @@
         pendingNameCb = cb;
         nameInput.value = savedName();
         nameError.style.display = 'none';
+        if (nameModal._renderSuggest) nameModal._renderSuggest();
         nameModal.classList.add('active');
         if (nameModal._syncViewport) nameModal._syncViewport();
         try {
