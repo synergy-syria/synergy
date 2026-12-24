@@ -10430,6 +10430,13 @@
       var p = Date.parse((o && o.createdAt) || '');
       return p > 0 ? p : 0;
     }
+    function isTestOrder338(o) {
+      /* v338: the two confirmed name-autocomplete test orders
+         (2026-12-24) stay in the log itself, but never count
+         in the daily dashboard, its totals or its top list. */
+      return /^طلب\s+#32[13](\s|\(|$)/.test(
+        String((o && o.name) || '').trim());
+    }
     function todayOrders() {
       var list = [];
       try {
@@ -10444,13 +10451,29 @@
       list.forEach(function (o) {
         var ts = o && orderTs(o);
         if (!o || !ts || ts < cutoff ||
-            damascusDay(ts) !== today) return;
+            damascusDay(ts) !== today ||
+            isTestOrder338(o)) return;
         var id = String(o.id != null ? o.id : orderTs(o));
         if (!byId[id] || (o.isCompleted && !byId[id].isCompleted)) {
           byId[id] = o;
         }
       });
-      return Object.keys(byId).map(function (id) { return byId[id]; });
+      /* v338 second pass: the same order saved twice under two
+         ids (seen live: «طلب #321» twice in أكبر طلبات اليوم)
+         dedupes by name + total + minute, keeping a completed
+         copy. Dashboard accounting only; the log is untouched. */
+      var byKey = {};
+      Object.keys(byId).forEach(function (id) {
+        var o = byId[id];
+        var key = String(o.name || '').trim().toLowerCase() +
+          '|' + (Number(o.totalUSD) || 0).toFixed(2) +
+          '|' + Math.floor(orderTs(o) / 60000);
+        if (!byKey[key] ||
+            (o.isCompleted && !byKey[key].isCompleted)) {
+          byKey[key] = o;
+        }
+      });
+      return Object.keys(byKey).map(function (k) { return byKey[k]; });
     }
     function totals(orders) {
       var usd = 0, syp = 0;
@@ -10465,11 +10488,16 @@
     function summaryText() {
       var orders = todayOrders();
       var done = orders.filter(function (o) { return o.isCompleted; });
-      var t = totals(done); /* always تم الطلب, never jumps meaning */
+      /* v338: «تم الطلب» is a manual rep move, customer orders
+         never reach it alone, so sales = all of today's orders
+         (deduped, tests out); done stays a labelled subset. */
+      var t = totals(orders);
+      var td = totals(done);
       var lines = ['📒 سجل طلبات سينرجي — اليوم ' + damascusDay(Date.now()),
         'الطلبات: ' + orders.length + ' (تم الطلب: ' + done.length + ')',
-        'مجموع تم الطلب: $' + t.usd.toFixed(2) + ' | ' +
-          Math.round(t.syp).toLocaleString('en-US') + ' ل.س'];
+        'مجموع طلبات اليوم: $' + t.usd.toFixed(2) + ' | ' +
+          Math.round(t.syp).toLocaleString('en-US') + ' ل.س',
+        'منها تم الطلب: $' + td.usd.toFixed(2)];
       try {
         var unsent337 = window.__synergyUnsentOrders &&
           window.__synergyUnsentOrders.count
@@ -10486,15 +10514,13 @@
     }
     function renderSummary(host) {
       if (!host) return;
-      /* v57: cheap signature; unchanged list = zero work */
-      var __list = [];
-      try {
-        if (typeof ordersHistoryList !== 'undefined' &&
-            Array.isArray(ordersHistoryList)) __list = ordersHistoryList;
-      } catch (_) {}
+      /* v338: signature from the deduped, test-free today list
+         itself, so a duplicate/test row cannot stale the box. */
+      var __orders0 = todayOrders();
       var __done = 0, __sum = 0;
-      __list.forEach(function (o) {
-        if (o && o.isCompleted) { __done++; __sum += Number(o.totalUSD) || 0; }
+      __orders0.forEach(function (o) {
+        __sum += Number(o.totalUSD) || 0;
+        if (o.isCompleted) __done++;
       });
       /* v337 daily rep dashboard: unsent-queue count (v332
          counter, same device) joins the signature so the box
@@ -10506,14 +10532,16 @@
           __unsent = window.__synergyUnsentOrders.count() || 0;
         }
       } catch (_) {}
-      var __sig = __list.length + '|' + __done + '|' +
+      var __sig = __orders0.length + '|' + __done + '|' +
         __sum.toFixed(2) + '|' + __unsent + '|' +
         damascusDay(Date.now());
       var __box0 = host.querySelector(':scope > .synergy-log-summary');
       if (__box0 && __box0.__sig57 === __sig) return;
-      var orders = todayOrders();
+      var orders = __orders0;
       var done = orders.filter(function (o) { return o.isCompleted; });
-      var t = totals(done); /* always تم الطلب, never jumps meaning */
+      /* v338: sales = all today's orders; «تم الطلب» is only
+         the manually-moved subset shown in the header count. */
+      var t = totals(orders);
       var box = host.querySelector(':scope > .synergy-log-summary');
       if (!box) {
         box = document.createElement('div');
@@ -10554,7 +10582,7 @@
       var html = '<b style="font-size:1.05rem">📊 لوحة اليوم: ' +
         orders.length + ' طلبات · تم الطلب ' + done.length + '</b>' +
         '<div class="nums">' +
-        '<div class="num"><b>$' + t.usd.toFixed(2) + '</b><span>مبيعات اليوم (تم الطلب)</span></div>' +
+        '<div class="num"><b>$' + t.usd.toFixed(2) + '</b><span>مجموع طلبات اليوم</span></div>' +
         '<div class="num"><b>' + sypShort + '</b><span>بالليرة</span></div>' +
         '<div class="num"><b>' +
         (__unsent ? '⚠️ ' + __unsent : '✅ 0') +
