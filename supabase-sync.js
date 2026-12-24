@@ -267,9 +267,16 @@
         }, 8000);
       }
     } catch (_) { freshController = null; }
-    const fresh = fetch(SB_URL + '/rest/v1/catalog_state?select=payload&id=eq.main', {
-      method: 'GET',
-      headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY },
+    /* v333: catalog via get_catalog() only (rep session or
+       server-minted share token); plain anon read closes next. */
+    const fresh = fetch(SB_URL + '/rest/v1/rpc/get_catalog', {
+      method: 'POST',
+      headers: { apikey: SB_KEY,
+        Authorization: 'Bearer ' + (window.__synergyCatalogAuth
+          ? window.__synergyCatalogAuth() : SB_KEY),
+        'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        p_token: window.__synergyShareToken || null }),
       cache: 'no-cache',
       signal: freshController ? freshController.signal : undefined
     }).then(async response => {
@@ -2813,6 +2820,12 @@
         try { syncHistory('panel-open'); } catch (_) {}
       }
       repStatus('');
+      /* v333: pre-mint a spare share token while the panel is
+         open so the share tap stays synchronous. */
+      if (repVerified && window.__synergyMintSpareShare &&
+          !window.__synergySpareShareToken) {
+        try { window.__synergyMintSpareShare(); } catch (_) {}
+      }
       repOverlay.classList.add('active');
       if (!repLoggedIn()) {
         const email = document.getElementById('synergyRepEmail');
@@ -5949,24 +5962,39 @@
              in the tap gesture, open device share immediately,
              and on any non-share outcome show the link + QR
              visibly in the opened panel and copy it. */
-          const nonceBytes = new Uint8Array(6);
-          if (window.crypto && window.crypto.getRandomValues) {
-            window.crypto.getRandomValues(nonceBytes);
-          } else {
-            nonceBytes.forEach((_, i) => {
-              nonceBytes[i] = Math.floor(Math.random() * 256);
-            });
-          }
-          const nonce = Array.from(nonceBytes,
-            b => b.toString(16).padStart(2, '0')).join('');
-          const str = nonce + '.c37d5002babc877db75a2fc3';
-          let hash = 5381;
-          for (let i = 0; i < str.length; i++) {
-            hash = (((hash * 33) ^ str.charCodeAt(i)) >>> 0);
+          /* v333 price protection: the token is minted by the
+             server (mint_share_link, admin only) — no signing key
+             in client code anymore. A spare is pre-minted so the
+             tap still shares synchronously; after use, mint next. */
+          const mintSpare = () => {
+            const tok = (typeof repSession !== 'undefined' &&
+              repSession && repSession.access_token) ||
+              (window.__synergyCatalogAuth &&
+                window.__synergyCatalogAuth());
+            if (!tok || tok === SB_KEY) return;
+            fetch(SB_URL + '/rest/v1/rpc/mint_share_link', {
+              method: 'POST',
+              headers: { apikey: SB_KEY,
+                Authorization: 'Bearer ' + tok,
+                'Content-Type': 'application/json' },
+              body: '{}'
+            }).then(r => r.ok ? r.json() : null)
+              .then(t => {
+                if (typeof t === 'string' && t.includes('.')) {
+                  window.__synergySpareShareToken = t;
+                }
+              }).catch(() => {});
+          };
+          window.__synergyMintSpareShare = mintSpare;
+          const token = window.__synergySpareShareToken || '';
+          window.__synergySpareShareToken = '';
+          mintSpare();
+          if (!token) {
+            repToast('⏳ عم جهّز رابط مؤقت آمن، كبس مرة تانية بعد ثانية');
+            return null;
           }
           const link = window.location.origin +
-            window.location.pathname + '?share=' +
-            nonce + '.' + hash.toString(36);
+            window.location.pathname + '?share=' + token;
           const showFallback = async (message) => {
             const field = document.getElementById(
               'synergyRepShareLink');
@@ -6017,6 +6045,26 @@
           }
           return showFallback(
             'الرابط المؤقت جاهز بالخانة مع QR');
+      };
+      /* v333: spare share-token minter (server-signed). */
+      window.__synergyMintSpareShare = function () {
+        const tok = (typeof repSession !== 'undefined' &&
+          repSession && repSession.access_token) ||
+          (window.__synergyCatalogAuth &&
+            window.__synergyCatalogAuth());
+        if (!tok || tok === SB_KEY) return;
+        fetch(SB_URL + '/rest/v1/rpc/mint_share_link', {
+          method: 'POST',
+          headers: { apikey: SB_KEY,
+            Authorization: 'Bearer ' + tok,
+            'Content-Type': 'application/json' },
+          body: '{}'
+        }).then(r => r.ok ? r.json() : null)
+          .then(t => {
+            if (typeof t === 'string' && t.includes('.')) {
+              window.__synergySpareShareToken = t;
+            }
+          }).catch(() => {});
       };
       document.getElementById('synergyRepShare')
         .addEventListener('click', generateShareLink);
@@ -9852,7 +9900,14 @@
     var lastSignature = '';
 
     function headers() {
-      return { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY };
+      return { apikey: SB_KEY,
+        Authorization: 'Bearer ' + (window.__synergyCatalogAuth
+          ? window.__synergyCatalogAuth() : SB_KEY),
+        'Content-Type': 'application/json' };
+    }
+    function rpcBody() {
+      return JSON.stringify({
+        p_token: window.__synergyShareToken || null });
     }
     function repEditing() {
       /* Owner 2026-12-16 («طبعا صلحها»): rep mode must sync the
@@ -10028,10 +10083,9 @@
       } catch (_) { return undefined; }
     }
     function fetchPayload() {
-      return fetch(SB_URL +
-        '/rest/v1/catalog_state?select=payload,updated_at&id=eq.main',
-        { method: 'GET', headers: headers(), cache: 'no-store',
-          signal: timeoutSignal(20000) })
+      return fetch(SB_URL + '/rest/v1/rpc/get_catalog',
+        { method: 'POST', headers: headers(), body: rpcBody(),
+          cache: 'no-store', signal: timeoutSignal(20000) })
         .then(function (r) {
           if (!r.ok) throw new Error('HTTP ' + r.status);
           return r.json();
@@ -10058,16 +10112,16 @@
       if (typeof navigator !== 'undefined' && !navigator.onLine) return;
       if (document.hidden) return;
       checking = true;
-      fetch(SB_URL +
-        '/rest/v1/catalog_state?select=updated_at&id=eq.main',
-        { method: 'GET', headers: headers(), cache: 'no-store',
-          signal: timeoutSignal(8000) })
+      fetch(SB_URL + '/rest/v1/rpc/get_catalog_stamp',
+        { method: 'POST', headers: headers(), body: rpcBody(),
+          cache: 'no-store', signal: timeoutSignal(8000) })
         .then(function (r) {
           if (!r.ok) throw new Error('HTTP ' + r.status);
           return r.json();
         })
         .then(function (rows) {
-          var stamp = rows && rows[0] && rows[0].updated_at;
+          var stamp = (typeof rows === 'string') ? rows
+            : (rows && rows[0] && rows[0].updated_at);
           if (!stamp) return null;
           if (lastStamp === null) {
             /* 18:25: the loader already downloaded the full catalog

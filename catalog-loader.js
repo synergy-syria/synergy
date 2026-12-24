@@ -188,7 +188,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v332';
+  var BUILD = 'synergy-sw-v333';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -313,11 +313,20 @@
     try {
       _shareBurned = !!window.localStorage.getItem(_shareBurnKey);
     } catch (e) { _shareBurned = true; }
+    /* v333 price protection: server-minted tokens are
+       nonce(24 hex).sig(32 hex); the secret lives only in the
+       database, so the gate checks format and get_catalog()
+       decides. Legacy client-signed tokens still pass the gate
+       but the server rejects them (not minted) — old links die,
+       the rep mints a fresh one. */
+    var _shareServerFormat = /^[0-9a-f]{24}$/.test(_shareNonce) &&
+      /^[0-9a-f]{32}$/.test(_shareSig);
     var _shareOk = !!_shareNonce &&
       (_shareParts.length === 2 || _shareLegacy) &&
-      _shareSig === _shareHash.toString(36) &&
+      (_shareServerFormat || _shareSig === _shareHash.toString(36)) &&
       _navType !== 'reload' &&
       !_shareBurned;
+    if (_shareOk) window.__synergyShareToken = _shareTok;
     if (_shareOk) {
       _shareOkOuter = true;
       try {
@@ -1461,13 +1470,34 @@
       return c.signal;
     } catch (_) { return undefined; }
   }
+  /* v333: catalog only via get_catalog() — rep session or a
+     server-minted share token. Plain anon read is revoked in
+     step 2, so no token/session means no catalog download. */
+  window.__synergyCatalogAuth = function () {
+    try {
+      var keys = ['synergy_supabase_admin_session_v1',
+        'synergy_admin_session'];
+      for (var i = 0; i < keys.length; i++) {
+        var sess = JSON.parse(window.localStorage.getItem(keys[i]) || 'null');
+        if (sess && sess.access_token) return sess.access_token;
+      }
+    } catch (e) {}
+    return SB_KEY;
+  };
+  window.__synergyCatalogRpc = function (fn, ms) {
+    return fetch(SB_URL + '/rest/v1/rpc/' + fn, {
+      method: 'POST',
+      headers: { apikey: SB_KEY,
+        Authorization: 'Bearer ' + window.__synergyCatalogAuth(),
+        'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        p_token: window.__synergyShareToken || null }),
+      cache: 'no-store',
+      signal: timeoutSignal(ms || 8000)
+    });
+  };
   function fetchFull() {
-    return fetch(SB_URL + '/rest/v1/catalog_state?select=payload,updated_at&id=eq.main', {
-    method: 'GET',
-    headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY },
-    cache: 'no-store',
-    signal: timeoutSignal(8000)
-  })
+    return window.__synergyCatalogRpc('get_catalog', 8000)
     .then(function (response) {
       if (!response.ok) throw new Error('HTTP ' + response.status);
       return response.json();
@@ -1502,16 +1532,13 @@
   try { cachedStamp = window.localStorage.getItem(STAMP_KEY); }
   catch (_) {}
   var fresh = (cached && cachedStamp)
-    ? fetch(SB_URL + '/rest/v1/catalog_state?select=updated_at&id=eq.main', {
-        method: 'GET',
-        headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY },
-        cache: 'no-store',
-        signal: timeoutSignal(4000)
-      }).then(function (r) {
+    ? window.__synergyCatalogRpc('get_catalog_stamp', 4000)
+      .then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.json();
       }).then(function (rows) {
-        var stamp = rows && rows[0] && rows[0].updated_at;
+        var stamp = (typeof rows === 'string') ? rows
+          : (rows && rows[0] && rows[0].updated_at);
         if (stamp && stamp === cachedStamp) {
           window.__synergyCloudCatalogFreshStamp = stamp;
           return cached;
