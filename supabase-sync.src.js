@@ -15044,6 +15044,14 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          it). Unit/box prices in the line stay, as on the card. */
       'html body.customer-mode #quickCartDrawer .drawer-item-sub .usd-inline,html body.customer-mode #quickCartDrawer .drawer-item-sub .synergy-cart-line-syp{display:none !important}' +
       'html body.customer-mode #synergyCustomerNameTotal{display:none !important}' +
+      /* v353: same leak on the card + lightbox selected-qty
+         row (template buildCardOrderSummaryHtml /
+         refreshLightboxContent): line USD+SYP totals sum to
+         the cart value, one item = the whole cart. Hide the
+         money for customers only; selected qty + reset stay,
+         rep keeps the totals. Same rule in catalog-loader.js
+         critical CSS so nothing flashes before sync loads. */
+      'html body.customer-mode .card-total-price-highlight,html body.customer-mode #lightboxControlsContainer .usd-inline{display:none !important}' +
       'html.synergy-hide-usd #quickCartDrawer .drawer-item-sub > span:not(.synergy-cart-line-syp){display:none !important}' +
       /* v348 owner «مايبن مبلغ»: rep cart amount must always
          show (customer-only hiding above untouched). USD
