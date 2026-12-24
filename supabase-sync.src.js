@@ -13998,7 +13998,16 @@
         b = document.createElement('button');
         b.id = 'synergyCardSettingsBtn';
         b.textContent = 'تعديل البطاقة';
-        b.style.cssText = 'position:fixed;left:calc(12px + var(--synergy-safe-left,env(safe-area-inset-left,0px)));bottom:calc(76px + var(--synergy-safe-bottom,0px));z-index:99998;padding:10px 14px;border-radius:999px;border:1px solid #ff7828;background:#1e293b;color:#fff;font:inherit;font-weight:800;cursor:pointer';
+        /* v347: smaller + translucent so it stops covering the
+           filter chips row at top scroll (rep only); full
+           opacity on hover/focus/touch. */
+        b.style.cssText = 'position:fixed;left:calc(12px + var(--synergy-safe-left,env(safe-area-inset-left,0px)));bottom:calc(76px + var(--synergy-safe-bottom,0px));z-index:99998;padding:7px 10px;border-radius:999px;border:1px solid #ff7828;background:#1e293b;color:#fff;font:inherit;font-size:12px;font-weight:800;cursor:pointer;opacity:.82;transition:opacity .15s';
+        ['mouseenter','focus','touchstart'].forEach(function(ev){
+          b.addEventListener(ev, function(){ b.style.opacity='1'; }, {passive:true});
+        });
+        ['mouseleave','blur'].forEach(function(ev){
+          b.addEventListener(ev, function(){ b.style.opacity='.82'; });
+        });
         b.addEventListener('click', function () {
           var panel = document.getElementById('synergyCardSettingsPanel');
           if (panel) panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
