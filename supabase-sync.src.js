@@ -15335,7 +15335,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   } catch (_) { /* never break the storefront */ }
 })();
 
-/* === order-log redesign v342/v343 (owner 2026-12-24 «زبطلي شكل
+/* === order-log redesign v342-v344 (owner 2026-12-24 «زبطلي شكل
    السجل» + «تعلم من نت», preview approved «نفذ شكل السجل
    هاد»): compact summary chips first, one primary line per
    order card, status pill, done + ⋯ on one row, no repeated
@@ -15361,14 +15361,14 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       R + ' .synergy-log-summary .num span{display:block !important;font-size:.76rem !important;opacity:.85 !important}',
       R + ' .synergy-log-summary .synergy-daily-top{font-size:.84rem !important;line-height:1.7 !important;margin-top:8px !important;text-align:center !important}',
       R + ' .synergy-log-summary .acts{display:flex !important;gap:8px !important;margin-top:8px !important}',
-      R + ' .synergy-log-summary .acts button,' + R + ' .synergy-log-summary .acts a{flex:1 !important;justify-content:center !important;min-height:44px !important;background:transparent !important;color:inherit !important;border:1px solid rgba(100,116,139,.4) !important;border-radius:12px !important}',
+      R + ' .synergy-log-summary .acts button,' + R + ' .synergy-log-summary .acts a{flex:1 !important;justify-content:center !important;min-height:40px !important;font-size:.88rem !important;background:transparent !important;color:inherit !important;border:1px solid rgba(100,116,139,.4) !important;border-radius:12px !important}',
       R + ' .synergy-prep{order:3 !important;margin:0 0 8px !important}',
-      R + ' .synergy-prep-btn{min-height:44px !important;background:transparent !important;color:inherit !important;border:1px solid rgba(100,116,139,.4) !important;border-radius:12px !important}',
+      R + ' .synergy-prep-btn{min-height:40px !important;font-size:.9rem !important;background:transparent !important;color:inherit !important;border:1px solid rgba(100,116,139,.4) !important;border-radius:12px !important}',
       R + ' .modal-body-content{order:4 !important;padding:0 !important;overflow-y:auto !important;min-height:0 !important}',
       R + ' .modal-bottom{order:5 !important}',
       R + ' .history-tabs-switcher{display:flex !important;gap:4px !important;background:rgba(100,116,139,.14) !important;border:0 !important;border-radius:999px !important;padding:4px !important;margin:0 0 8px !important}',
-      R + ' .history-tab-btn{flex:1 !important;min-height:46px !important;border-radius:999px !important;font-weight:900 !important}',
-      R + ' #orderHistorySearchInput{width:100% !important;min-height:48px !important;border-radius:12px !important;font-size:1rem !important;box-sizing:border-box !important}',
+      R + ' .history-tab-btn{flex:1 !important;min-height:42px !important;font-size:.92rem !important;border-radius:999px !important;font-weight:900 !important}',
+      R + ' #orderHistorySearchInput{width:100% !important;min-height:44px !important;border-radius:12px !important;font-size:1rem !important;box-sizing:border-box !important}',
       R + ' .synergy-log-hint{display:none !important}',
       R + ' .history-day-group{border:0 !important;background:transparent !important;margin-bottom:8px !important;overflow:visible !important}',
       R + ' .history-day-header{background:rgba(5,150,105,.10) !important;border:0 !important;border-radius:12px !important;padding:9px 12px !important;font-weight:900 !important}',
@@ -15377,10 +15377,10 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       R + ' .history-order-title{font-size:1rem !important;font-weight:900 !important}',
       R + ' .history-order-date{display:none !important}',
       R + ' .history-totals-banner{background:transparent !important;border:0 !important;padding:4px 0 !important;margin:2px 0 !important;font-size:.9rem !important}',
-      R + ' .synergy-done-big{flex:1 1 auto !important;order:90 !important;width:auto !important;display:flex !important;align-items:center !important;justify-content:center !important;min-height:52px !important;margin:8px 0 0 !important;border-radius:12px !important;background:#16a34a !important;color:#fff !important;border:0 !important;font-size:1.05rem !important;font-weight:900 !important}',
-      R + ' .synergy-more-one{flex:0 0 56px !important;order:91 !important;width:56px !important;display:flex !important;align-items:center !important;justify-content:center !important;min-height:52px !important;margin:8px 0 0 !important;border-radius:12px !important;font-size:1.15rem !important;font-weight:900 !important;opacity:1 !important}',
+      R + ' .synergy-done-big{flex:1 1 auto !important;order:90 !important;width:auto !important;display:flex !important;align-items:center !important;justify-content:center !important;min-height:44px !important;margin:8px 0 0 !important;border-radius:12px !important;background:#16a34a !important;color:#fff !important;border:0 !important;font-size:.98rem !important;font-weight:900 !important}',
+      R + ' .synergy-more-one{flex:0 0 48px !important;order:91 !important;width:48px !important;display:flex !important;align-items:center !important;justify-content:center !important;min-height:44px !important;margin:8px 0 0 !important;border-radius:12px !important;font-size:1.15rem !important;font-weight:900 !important;opacity:1 !important}',
       R + ' .history-actions-row{display:contents !important}',
-      R + ' .synergy-extra-btn{order:92 !important;flex:1 1 30% !important;min-height:44px !important;margin-top:8px !important}'
+      R + ' .synergy-extra-btn{order:92 !important;flex:1 1 30% !important;min-height:40px !important;font-size:.88rem !important;margin-top:8px !important}'
     ].join('\n');
     (document.head || document.documentElement).appendChild(st);
     function tidy() {
