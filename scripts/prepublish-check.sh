@@ -65,8 +65,8 @@ EOF
 for f in catalog-loader.js supabase-sync.src.js; do
   grep -q "body.customer-mode #mainCartFloatingBar #hubTotalUSD" "$f" && grep -q "body.customer-mode #quickCartDrawer .synergy-cart-total" "$f" && grep -q "body.customer-mode #quickCartDrawer .drawer-item-sub .usd-inline" "$f" && echo "OK v340 customer cart-total hidden in $f" || { echo "FAIL v340 customer cart-total rule missing in $f"; fail=1; }
 done
-# v342: order-log redesign guard present in source.
-grep -q "synergyLogV342Style" supabase-sync.src.js && echo "OK v342 log redesign guard" || { echo "FAIL v342 log redesign guard missing"; fail=1; }
+# v345: WhatsApp-list order log guard present, v342 card shape gone.
+grep -q "synergyLogV345Style" supabase-sync.src.js && ! grep -q "synergyLogV342Style" supabase-sync.src.js && echo "OK v345 WhatsApp-list log guard" || { echo "FAIL v345 log guard missing or v342 back"; fail=1; }
 sync=$(wc -c < supabase-sync.js); echo "supabase-sync.js=$sync"
 [ "$sync" -lt 600000 ] || { echo "FAIL built sync unexpectedly large"; fail=1; }
 [ "$fail" -eq 0 ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAILED"; exit 1; }

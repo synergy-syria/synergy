@@ -15335,56 +15335,177 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   } catch (_) { /* never break the storefront */ }
 })();
 
-/* === order-log redesign v342-v344 (owner 2026-12-24 «زبطلي شكل
-   السجل» + «تعلم من نت», preview approved «نفذ شكل السجل
-   هاد»): compact summary chips first, one primary line per
-   order card, status pill, done + ⋯ on one row, no repeated
-   title/time/exchange line, modal capped at phone width on
-   wide screens too. Rep log only; data/actions untouched. */
+/* === order-log WhatsApp list v345 (owner 2026-12-24
+   «السجل مو عاجبني شكلو» + «نافذة بدا تغيير من جذورها»,
+   chose preview 1 «قائمة متل واتساب»): root change —
+   no summary boxes, no pending/done tabs, no order cards.
+   One header line (today count · total · unsent), then
+   WhatsApp-style rows: avatar initial, name, items·time,
+   status dot, amount, small green «تم» on pending rows.
+   Pending first, then done, newest first inside each
+   (base render order). Row tap expands the original card
+   body (details + every existing action); «تم» clicks the
+   original move button and never expands. Rep log only;
+   data/actions/prices/gate untouched. */
 (function () {
   try {
-    if (document.getElementById('synergyLogV342Style')) return;
+    if (document.getElementById('synergyLogV345Style')) return;
     var R = 'html body:not(.customer-mode) #orderHistoryModal';
     var st = document.createElement('style');
-    st.id = 'synergyLogV342Style';
+    st.id = 'synergyLogV345Style';
     st.textContent = [
       R + ' .modal-box{display:flex !important;flex-direction:column !important;width:min(560px,96vw) !important;max-width:min(560px,96vw) !important;max-height:94dvh !important;border-radius:22px !important;padding:14px !important;box-sizing:border-box !important}',
-      R + ' .modal-top{order:1 !important;margin-bottom:8px !important}',
+      R + ' .modal-top{order:1 !important;margin-bottom:2px !important}',
       R + ' #orderHistoryModalMainTitle{font-size:1.15rem !important;font-weight:900 !important;white-space:nowrap !important}',
-      R + ' .synergy-log-summary{order:2 !important;background:transparent !important;color:inherit !important;box-shadow:none !important;padding:0 !important;margin:2px 0 8px !important}',
-      R + ' .synergy-log-summary>b,' + R + ' .synergy-log-summary .cloud,' + R + ' .synergy-log-summary .synergy-log-more{display:none !important}',
-      R + ' .synergy-log-summary .nums{display:grid !important;grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:8px !important;margin:0 !important;overflow:visible !important}',
-      R + ' .synergy-log-summary .num{min-width:0 !important;border-radius:14px !important;padding:9px 4px !important;text-align:center !important;background:rgba(5,150,105,.10) !important;border:1px solid rgba(5,150,105,.30) !important}',
-      R + ' .synergy-log-summary .num:nth-child(2){background:rgba(100,116,139,.10) !important;border-color:rgba(100,116,139,.30) !important}',
-      R + ' .synergy-log-summary .num:nth-child(3){background:rgba(234,88,12,.10) !important;border-color:rgba(234,88,12,.35) !important}',
-      R + ' .synergy-log-summary .num b{display:block !important;font-size:1.12rem !important;line-height:1.25 !important}',
-      R + ' .synergy-log-summary .num span{display:block !important;font-size:.76rem !important;opacity:.85 !important}',
-      R + ' .synergy-log-summary .synergy-daily-top{font-size:.84rem !important;line-height:1.7 !important;margin-top:8px !important;text-align:center !important}',
-      R + ' .synergy-log-summary .acts{display:flex !important;gap:8px !important;margin-top:8px !important}',
-      R + ' .synergy-log-summary .acts button,' + R + ' .synergy-log-summary .acts a{flex:1 !important;justify-content:center !important;min-height:40px !important;font-size:.88rem !important;background:transparent !important;color:inherit !important;border:1px solid rgba(100,116,139,.4) !important;border-radius:12px !important}',
+      /* one-line header, no boxes */
+      R + ' .synergy-log-summary{order:2 !important;background:transparent !important;color:inherit !important;box-shadow:none !important;padding:0 !important;margin:0 0 6px !important;display:flex !important;align-items:center !important;gap:8px !important}',
+      R + ' .synergy-log-summary .nums,' + R + ' .synergy-log-summary .cloud,' + R + ' .synergy-log-summary .synergy-daily-top,' + R + ' .synergy-log-summary .synergy-log-more,' + R + ' .synergy-log-summary .synergy-log-wa{display:none !important}',
+      R + ' .synergy-log-summary>b{flex:1 !important;min-width:0 !important;font-size:.86rem !important;font-weight:800 !important;opacity:.85 !important;white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important}',
+      R + ' .synergy-log-summary .acts{display:flex !important;margin:0 !important;flex:none !important}',
+      R + ' .synergy-log-summary .acts button{min-height:34px !important;padding:4px 10px !important;font-size:.8rem !important;background:transparent !important;color:inherit !important;border:1px solid rgba(100,116,139,.4) !important;border-radius:10px !important}',
       R + ' .synergy-prep{order:3 !important;margin:0 0 8px !important}',
-      R + ' .synergy-prep-btn{min-height:40px !important;font-size:.9rem !important;background:transparent !important;color:inherit !important;border:1px solid rgba(100,116,139,.4) !important;border-radius:12px !important}',
+      R + ' .synergy-prep-btn{min-height:38px !important;font-size:.88rem !important;background:transparent !important;color:inherit !important;border:1px solid rgba(100,116,139,.4) !important;border-radius:12px !important}',
       R + ' .modal-body-content{order:4 !important;padding:0 !important;overflow-y:auto !important;min-height:0 !important}',
       R + ' .modal-bottom{order:5 !important}',
-      R + ' .history-tabs-switcher{display:flex !important;gap:4px !important;background:rgba(100,116,139,.14) !important;border:0 !important;border-radius:999px !important;padding:4px !important;margin:0 0 8px !important}',
-      R + ' .history-tab-btn{flex:1 !important;min-height:42px !important;font-size:.92rem !important;border-radius:999px !important;font-weight:900 !important}',
-      R + ' #orderHistorySearchInput{width:100% !important;min-height:44px !important;border-radius:12px !important;font-size:1rem !important;box-sizing:border-box !important}',
-      R + ' .synergy-log-hint{display:none !important}',
-      R + ' .history-day-group{border:0 !important;background:transparent !important;margin-bottom:8px !important;overflow:visible !important}',
-      R + ' .history-day-header{background:rgba(5,150,105,.10) !important;border:0 !important;border-radius:12px !important;padding:9px 12px !important;font-weight:900 !important}',
-      R + ' .history-card{display:flex !important;flex-wrap:wrap !important;gap:0 8px !important;background:var(--bg-card) !important;border:1px solid var(--border-color) !important;border-inline-start:4px solid #f97316 !important;border-radius:16px !important;padding:12px !important;margin:8px 0 !important;box-sizing:border-box !important}',
-      R + ' .history-card>*{flex:1 1 100% !important;min-width:0 !important}',
-      R + ' .history-order-title{font-size:1rem !important;font-weight:900 !important}',
-      R + ' .history-order-date{display:none !important}',
-      R + ' .history-totals-banner{background:transparent !important;border:0 !important;padding:4px 0 !important;margin:2px 0 !important;font-size:.9rem !important}',
-      R + ' .synergy-done-big{flex:1 1 auto !important;order:90 !important;width:auto !important;display:flex !important;align-items:center !important;justify-content:center !important;min-height:44px !important;margin:8px 0 0 !important;border-radius:12px !important;background:#16a34a !important;color:#fff !important;border:0 !important;font-size:.98rem !important;font-weight:900 !important}',
-      R + ' .synergy-more-one{flex:0 0 48px !important;order:91 !important;width:48px !important;display:flex !important;align-items:center !important;justify-content:center !important;min-height:44px !important;margin:8px 0 0 !important;border-radius:12px !important;font-size:1.15rem !important;font-weight:900 !important;opacity:1 !important}',
-      R + ' .history-actions-row{display:contents !important}',
-      R + ' .synergy-extra-btn{order:92 !important;flex:1 1 30% !important;min-height:40px !important;font-size:.88rem !important;margin-top:8px !important}'
+      /* tabs gone: pending + done live in one list */
+      R + ' .history-tabs-switcher,' + R + ' .synergy-log-hint{display:none !important}',
+      R + ' #orderHistorySearchInput{width:100% !important;min-height:42px !important;border-radius:12px !important;font-size:1rem !important;box-sizing:border-box !important}',
+      R + ' .history-day-group{border:0 !important;background:transparent !important;margin:0 !important;overflow:visible !important}',
+      R + ' .history-day-header{display:none !important}',
+      R + ' .history-day-body{padding:0 !important}',
+      R + ' .synergy-wa-sep{font-size:.8rem !important;font-weight:900 !important;opacity:.65 !important;padding:14px 4px 2px !important}',
+      /* the row */
+      R + ' .history-card{display:block !important;background:transparent !important;border:0 !important;border-bottom:1px solid var(--border-color) !important;border-radius:0 !important;box-shadow:none !important;padding:0 !important;margin:0 !important;box-sizing:border-box !important}',
+      R + ' .synergy-wa-row{display:flex !important;align-items:center !important;gap:10px !important;width:100% !important;min-height:62px !important;padding:10px 2px !important;background:transparent !important;border:0 !important;color:inherit !important;font:inherit !important;text-align:right !important;cursor:pointer !important;box-sizing:border-box !important}',
+      R + ' .synergy-wa-av{flex:none !important;width:42px !important;height:42px !important;border-radius:50% !important;background:#059669 !important;color:#fff !important;display:flex !important;align-items:center !important;justify-content:center !important;font-size:1.05rem !important;font-weight:900 !important}',
+      R + ' .synergy-wa-main{flex:1 !important;min-width:0 !important;display:block !important}',
+      R + ' .synergy-wa-name{display:block !important;font-size:1rem !important;font-weight:900 !important;white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important}',
+      R + ' .synergy-wa-sub{display:block !important;font-size:.8rem !important;opacity:.7 !important;margin-top:2px !important;white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important}',
+      R + ' .synergy-wa-dot{flex:none !important;width:9px !important;height:9px !important;border-radius:50% !important;background:#f59e0b !important}',
+      R + ' .synergy-wa-dot.done{background:#16a34a !important}',
+      R + ' .synergy-wa-amt{flex:none !important;font-size:.98rem !important;font-weight:900 !important;white-space:nowrap !important;font-variant-numeric:tabular-nums !important}',
+      R + ' .synergy-wa-done{flex:none !important;min-height:38px !important;padding:6px 14px !important;border:0 !important;border-radius:10px !important;background:#16a34a !important;color:#fff !important;font:inherit !important;font-size:.92rem !important;font-weight:900 !important;cursor:pointer !important}',
+      /* original card body = expanded details only */
+      R + ' .history-card:not(.synergy-expanded)>:not(.synergy-wa-row){display:none !important}',
+      R + ' .history-card.synergy-expanded{padding-bottom:10px !important}',
+      R + ' .history-card.synergy-expanded .history-card-top,' + R + ' .history-card.synergy-expanded .history-totals-banner{display:none !important}',
+      R + ' .synergy-done-big{display:none !important}',
+      R + ' .synergy-more-one{width:100% !important;min-height:40px !important;margin:8px 0 0 !important;border-radius:12px !important;font-size:1.1rem !important;font-weight:900 !important}',
+      R + ' .history-actions-row{display:flex !important;flex-wrap:wrap !important;gap:8px !important;margin-top:8px !important}',
+      R + ' .synergy-extra-btn{flex:1 1 30% !important;min-height:40px !important;font-size:.88rem !important}'
     ].join('\n');
     (document.head || document.documentElement).appendChild(st);
+
+    var merging = false;
+    function esc(s) {
+      return String(s == null ? '' : s)
+        .replace(/[&<>"']/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;',
+            '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+    function rowify(card) {
+      if (!card || card.__synergyWa345) return;
+      card.__synergyWa345 = true;
+      var titleEl = card.querySelector('.history-order-title');
+      var name = titleEl
+        ? titleEl.textContent.replace(/🏷️/g, '')
+            .replace(/مفتوح حالياً/g, '').trim()
+        : 'زبون';
+      if (!name) name = 'زبون';
+      var banner = card.querySelector('.history-totals-banner');
+      var amtEl = banner ? banner.querySelector('strong') : null;
+      /* amount is the last strong in the banner */
+      var strongs = banner ? banner.querySelectorAll('strong') : [];
+      if (strongs.length) amtEl = strongs[strongs.length - 1];
+      var species = strongs.length > 1
+        ? strongs[0].textContent.trim() : '';
+      var dateEl = card.querySelector('.history-order-date');
+      var when = dateEl
+        ? dateEl.textContent.replace(/📅/g, '')
+            .split('•')[0].replace(/\s+/g, ' ').trim()
+        : '';
+      var moveBtn = card.querySelector('.move-to-completed');
+      var done = !moveBtn;
+      var row = document.createElement('div');
+      row.className = 'synergy-wa-row';
+      row.setAttribute('role', 'button');
+      row.innerHTML =
+        '<span class="synergy-wa-av">' +
+          esc(name.charAt(0)) + '</span>' +
+        '<span class="synergy-wa-main">' +
+          '<span class="synergy-wa-name">' + esc(name) + '</span>' +
+          '<span class="synergy-wa-sub">' +
+            esc((species ? species + ' مواد' : '') +
+              (species && when ? ' · ' : '') + when) +
+          '</span></span>' +
+        '<span class="synergy-wa-dot' + (done ? ' done' : '') +
+          '"></span>' +
+        '<span class="synergy-wa-amt">' +
+          esc(amtEl ? amtEl.textContent.trim() : '') + '</span>' +
+        (done ? '' :
+          '<button type="button" class="synergy-wa-done">تم</button>');
+      row.addEventListener('click', function () {
+        card.classList.toggle('synergy-expanded');
+      });
+      var doneBtn = row.querySelector('.synergy-wa-done');
+      if (doneBtn && moveBtn) {
+        doneBtn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          moveBtn.click();
+        });
+      }
+      card.insertBefore(row, card.firstChild);
+    }
+    function mergeDone(list) {
+      /* Base renders one tab at a time; capture the done tab
+         once per signature and append it under pending, so
+         both live in one list with no tab switcher. Inline
+         onclick actions keep working in the appended HTML. */
+      if (merging) return;
+      var search = document.getElementById('orderHistorySearchInput');
+      var sig = list.querySelectorAll('.history-card').length +
+        '|' + (search ? search.value : '') + '|' +
+        (typeof orderHistoryPeriodFilter !== 'undefined'
+          ? orderHistoryPeriodFilter : '');
+      var existing = list.querySelector(':scope > .synergy-wa-done-wrap');
+      if (existing && existing.__sig345 === sig) return;
+      if (typeof renderOrderHistoryList !== 'function' ||
+          typeof activeOrderHistoryTab === 'undefined') return;
+      merging = true;
+      try {
+        var prevTab = activeOrderHistoryTab;
+        activeOrderHistoryTab = 'completed';
+        renderOrderHistoryList();
+        var doneHtml = list.innerHTML;
+        var doneCount =
+          list.querySelectorAll('.history-card').length;
+        activeOrderHistoryTab = 'active';
+        renderOrderHistoryList();
+        if (prevTab !== 'active' &&
+            typeof switchOrderHistoryTab === 'function') {
+          /* keep bulk bar etc. in pending state */
+        }
+        if (doneCount) {
+          var wrap = document.createElement('div');
+          wrap.className = 'synergy-wa-done-wrap';
+          wrap.__sig345 = sig;
+          wrap.innerHTML =
+            '<div class="synergy-wa-sep">✅ تم الطلب (' +
+            doneCount + ')</div>' + doneHtml;
+          list.appendChild(wrap);
+        } else {
+          var empty = document.createElement('div');
+          empty.className = 'synergy-wa-done-wrap';
+          empty.__sig345 = sig;
+          list.appendChild(empty);
+        }
+      } catch (_) {
+      } finally { merging = false; }
+    }
     function tidy() {
       try {
+        if (merging) return;
         if (typeof isCustomerMode === 'undefined' ||
             isCustomerMode !== false) return;
         var modal = document.getElementById('orderHistoryModal');
@@ -15395,13 +15516,44 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         if (t && t.textContent !== 'سجل الطلبات') {
           t.textContent = 'سجل الطلبات';
         }
-        var tab = modal.querySelector('#histTabBtnActive span');
-        if (tab && tab.textContent !== '⏳ قيد الانتظار') {
-          tab.textContent = '⏳ قيد الانتظار';
+        /* header one-liner from the summary's own numbers */
+        var box = modal.querySelector('.synergy-log-summary');
+        if (box) {
+          var b = box.querySelector(':scope > b');
+          var nums = box.querySelectorAll('.nums .num b');
+          if (b && nums.length >= 3) {
+            var m = b.textContent.match(/(\d+)\s*طلبات/);
+            var line = 'اليوم ' + (m ? m[1] : '0') +
+              ' طلبات · ' + nums[0].textContent.trim() +
+              ' · ما انبعت ' +
+              nums[2].textContent.replace(/[⚠️✅]/g, '').trim();
+            if (b.textContent !== line) b.textContent = line;
+          }
+          var cp = box.querySelector('.synergy-log-copy');
+          if (cp && cp.textContent !== '📋 نسخ') {
+            cp.textContent = '📋 نسخ';
+          }
         }
+        var list = document.getElementById(
+          'orderHistoryListContainer');
+        if (!list) return;
+        /* collapsed day groups render no cards: expand them
+           so no order hides behind a hidden header */
+        var collapsed = list.querySelectorAll(
+          '.history-day-group.is-collapsed .history-day-header');
+        if (collapsed.length && !list.__waExpanding345) {
+          list.__waExpanding345 = true;
+          collapsed.forEach(function (h) { h.click(); });
+          window.setTimeout(function () {
+            list.__waExpanding345 = false; tidy();
+          }, 60);
+          return;
+        }
+        mergeDone(list);
+        list.querySelectorAll('.history-card').forEach(rowify);
         modal.querySelectorAll('.synergy-more-one').forEach(
-          function (b) {
-            if (b.textContent !== '⋯') b.textContent = '⋯';
+          function (btn) {
+            if (btn.textContent !== '⋯') btn.textContent = '⋯';
           });
       } catch (_) {}
     }
@@ -15417,4 +15569,4 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     tidy();
   } catch (_) { /* never break the storefront */ }
 })();
-/* === order-log redesign v342 end === */
+/* === order-log WhatsApp list v345 end === */
