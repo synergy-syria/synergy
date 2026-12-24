@@ -15780,26 +15780,51 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
 })();
 /* === order-log WhatsApp list v345 end === */
 
-/* === v354 close-glyph fix: template close buttons use ✕
-   (U+2715), which the embedded Cairo subset / some system
-   fonts render as an empty tofu box (seen live 2026-12-24 in
-   the order-log header). × (U+00D7) renders everywhere.
-   Generated buttons above already emit ×; this normalises the
-   static template buttons once at startup. Text only. === */
+/* === v354 close-glyph fix, completed v355: template buttons
+   use ✕ (U+2715), which the embedded Cairo subset / some
+   system fonts render as an empty tofu box (seen live
+   2026-12-24 in the order-log header). × (U+00D7) renders
+   everywhere. v354 only normalised static close buttons at
+   startup, so ✕ survived in «✕ تصفير» on product cards
+   (rendered later, customer-visible), «✕ إنهاء»,
+   «✕ إزالة الشارة» and the fullscreen icon (set dynamically).
+   Now every button + that icon is normalised, including
+   nodes added later; the observer only touches added nodes
+   whose text actually contains ✕. Text only. === */
 (function () {
   try {
-    function fixCloseGlyphs() {
-      document.querySelectorAll(
-        '.modal-top button,button[onclick*="close" i],' +
-        'button[aria-label*="إغلاق"]'
-      ).forEach(function (btn) {
-        if ((btn.textContent || '').indexOf('✕') !== -1) {
-          btn.textContent = btn.textContent.replace(/✕/g, '×');
-        }
-      });
+    function fixOne(el) {
+      if (el && (el.textContent || '').indexOf('✕') !== -1) {
+        el.textContent = el.textContent.replace(/✕/g, '×');
+      }
     }
+    function fixWithin(root) {
+      if (!root || root.nodeType !== 1) return;
+      if (root.tagName === 'BUTTON' ||
+          root.id === 'fullscreenModeIcon') fixOne(root);
+      root.querySelectorAll('button,#fullscreenModeIcon')
+        .forEach(fixOne);
+    }
+    function fixCloseGlyphs() { fixWithin(document.body); }
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', fixCloseGlyphs);
     } else { fixCloseGlyphs(); }
+    new MutationObserver(function (muts) {
+      muts.forEach(function (m) {
+        m.addedNodes.forEach(function (n) {
+          if (n.nodeType === 3) {
+            if ((n.nodeValue || '').indexOf('✕') !== -1) {
+              var p = n.parentElement;
+              if (p && (p.tagName === 'BUTTON' ||
+                  p.id === 'fullscreenModeIcon')) fixOne(p);
+            }
+          } else if (n.nodeType === 1 &&
+              (n.textContent || '').indexOf('✕') !== -1) {
+            fixWithin(n);
+          }
+        });
+      });
+    }).observe(document.documentElement,
+      { childList: true, subtree: true });
   } catch (_) {}
 })();
