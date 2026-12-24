@@ -13202,6 +13202,112 @@
 })();
 /* === order clarity v65 end === */
 
+/* === v351 cart grouped by company (owner «شوف المناسب») ===
+   Drawer rows regrouped under light company headers with item
+   counts, companies in the site's fixed order (first appearance
+   in the catalog), no-company items under «أخرى» last. Rows
+   themselves untouched: same image, qty, −/+ and unit buttons,
+   cart value still hidden from customers / kept for rep, and
+   WhatsApp text + order saving unchanged (display only). */
+(function cartGroupByCompanyV351() {
+  try {
+    if (window.__synergyCartGroupV351) return;
+    window.__synergyCartGroupV351 = true;
+    var style = document.createElement('style');
+    style.id = 'synergyCartGroupV351Style';
+    style.textContent =
+      '#quickCartItemsList .synergy-cart-company{display:flex;align-items:center;gap:8px;padding:10px 4px 2px;font-size:.85rem;font-weight:900;color:var(--text-secondary,#475569);direction:rtl}' +
+      '#quickCartItemsList .synergy-cart-company::after{content:"";flex:1;height:1px;background:var(--border-color,#e2e8f0)}' +
+      '#quickCartItemsList .synergy-cart-company .synergy-cart-company-count{font-size:.75rem;font-weight:800;opacity:.85;white-space:nowrap}';
+    (document.head || document.documentElement).appendChild(style);
+
+    function groupDrawer() {
+      var list = document.getElementById('quickCartItemsList');
+      if (!list || typeof currentProducts === 'undefined' ||
+          !Array.isArray(currentProducts)) return;
+      var rows = Array.prototype.slice.call(
+        list.querySelectorAll(':scope > .drawer-item-row'));
+      if (rows.length < 2) {
+        list.querySelectorAll(':scope > .synergy-cart-company')
+          .forEach(function (h) { h.remove(); });
+        return;
+      }
+      var byId = {}, rank = {}, next = 0;
+      currentProducts.forEach(function (p) {
+        byId[String(p.id)] = p;
+        var brand = String(p.brand || p.category || '').trim();
+        if (brand && !(brand in rank)) rank[brand] = next++;
+      });
+      function rowBrand(row) {
+        var id = '';
+        var img = row.querySelector('img[id^="drawer-img-"]');
+        if (img) id = img.id.slice('drawer-img-'.length);
+        if (!id) {
+          var btn = row.querySelector('[onclick*="modifyQty"]');
+          var m = btn && String(btn.getAttribute('onclick') || '')
+            .match(/modifyQty\('([^']+)'/);
+          if (m) id = m[1];
+        }
+        var p = byId[String(id)];
+        var brand = p ? String(p.brand || p.category || '').trim() : '';
+        return brand || 'أخرى';
+      }
+      var tagged = rows.map(function (row, i) {
+        var brand = rowBrand(row);
+        return { row: row, brand: brand, i: i,
+          r: brand === 'أخرى' ? 1e9 : (rank[brand] != null ? rank[brand] : 1e8) };
+      });
+      tagged.sort(function (a, b) {
+        return a.r - b.r || a.i - b.i;
+      });
+      list.querySelectorAll(':scope > .synergy-cart-company')
+        .forEach(function (h) { h.remove(); });
+      var counts = {};
+      tagged.forEach(function (t) {
+        counts[t.brand] = (counts[t.brand] || 0) + 1;
+      });
+      var last = null;
+      tagged.forEach(function (t) {
+        if (t.brand !== last) {
+          last = t.brand;
+          var n = counts[t.brand];
+          var head = document.createElement('div');
+          head.className = 'synergy-cart-company';
+          var name = document.createElement('span');
+          name.textContent = t.brand;
+          var count = document.createElement('span');
+          count.className = 'synergy-cart-company-count';
+          count.textContent = n === 1 ? 'مادة واحدة'
+            : n === 2 ? 'مادتين' : n + ' مواد';
+          head.appendChild(name);
+          head.appendChild(count);
+          list.appendChild(head);
+        }
+        list.appendChild(t.row);
+      });
+    }
+
+    var tries = 0;
+    var boot = function () {
+      var orig = window.renderQuickCartDrawer;
+      if (typeof orig !== 'function') {
+        if (++tries < 40) setTimeout(boot, 500);
+        return;
+      }
+      if (orig.__synergyCartGroupV351) return;
+      var wrapped = function () {
+        var out = orig.apply(this, arguments);
+        try { groupDrawer(); } catch (_) {}
+        return out;
+      };
+      wrapped.__synergyCartGroupV351 = true;
+      window.renderQuickCartDrawer = wrapped;
+    };
+    boot();
+  } catch (_) {}
+})();
+/* === v351 cart grouped by company end === */
+
 /* v65 deploy retrigger: Pages Deploy step intermittent failure */
 
 
@@ -13484,6 +13590,23 @@
          this total refreshes; doSendTidyText re-reads
          currentProducts, so additions are sent. */
       function renderNameTotal() {
+        /* v351 (owner chose preview 2): send button shows the
+           item count, never an amount — «إرسال الطلبية واتساب
+           (5 مواد)». Refreshes here because cross-sell adds
+           already call renderNameTotal. Both modes, harmless. */
+        try {
+          var btn = document.getElementById(
+            'synergyCustomerNameConfirm');
+          if (btn && typeof currentProducts !== 'undefined') {
+            var n = currentProducts.filter(function (p) {
+              return p.orderedQty > 0 && !p.isHidden;
+            }).length;
+            btn.textContent = 'إرسال الطلبية واتساب' + (n
+              ? ' (' + (n === 1 ? 'مادة واحدة'
+                : n === 2 ? 'مادتين' : n + ' مواد') + ')'
+              : '');
+          }
+        } catch (_) {}
         var el = document.getElementById('synergyCustomerNameTotal');
         if (!el) return;
         /* v349: v340 hid the cart value from customers in the
