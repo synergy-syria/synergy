@@ -13865,7 +13865,7 @@
     try { localStorage.removeItem('synergy_name_size_v1'); } catch (_) {}
     window.applyCustomCompanyOrder = function () {};
     var KEY = 'synergy_card_settings_v1';
-    var def = { title: 12, image: 258, pack: 10, price: 17, add: 12 };
+    var def = { title: 10, image: 258, pack: 10, price: 17, add: 12 }; /* v346 owner: عنوان 10 */
     function cfg() {
       var c = Object.assign({}, def);
       try { Object.assign(c, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (_) {}
@@ -14274,8 +14274,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   st.textContent=
     '.catalog-grid .product-card{display:flex !important;flex-direction:column !important;justify-content:flex-start !important;gap:0 !important}'+
     '.catalog-grid .product-card>.card-name-block{order:-1 !important;position:static !important;display:block !important;flex:0 0 auto !important;width:100% !important;box-sizing:border-box !important;margin:0 !important;padding:8px 8px 6px !important;text-align:center !important;z-index:auto !important;transform:none !important}'+
-    '.catalog-grid .product-card .card-name-block .card-title{display:block !important;margin:0 !important;padding:0 !important;text-align:center !important;text-wrap:balance;font-family:"Noto Naskh Arabic","Traditional Arabic","Amiri",serif !important;font-size:calc(var(--syn-card-title,12px)*1.5) !important;font-weight:600 !important;line-height:1.5 !important;letter-spacing:0 !important;color:#0f172a !important;overflow:visible !important}'+
-    '.catalog-grid .product-card .card-name-block .card-subtitle{display:block !important;margin:0 0 1px !important;padding:0 !important;text-align:center !important;font-size:calc(var(--syn-card-title,12px)*0.92) !important;font-weight:500 !important;line-height:1.35 !important;color:#64748b !important}'+
+    '.catalog-grid .product-card .card-name-block .card-title{display:block !important;margin:0 !important;padding:0 !important;text-align:center !important;text-wrap:balance;font-family:"Noto Naskh Arabic","Traditional Arabic","Amiri",serif !important;font-size:calc(var(--syn-card-title,10px)*1.5) !important;font-weight:600 !important;line-height:1.5 !important;letter-spacing:0 !important;color:#0f172a !important;overflow:visible !important}'+
+    '.catalog-grid .product-card .card-name-block .card-subtitle{display:block !important;margin:0 0 1px !important;padding:0 !important;text-align:center !important;font-size:calc(var(--syn-card-title,10px)*0.92) !important;font-weight:500 !important;line-height:1.35 !important;color:#64748b !important}'+
     'body.dark-theme .catalog-grid .product-card .card-name-block .card-title{color:#ffffff !important}'+
     'body.dark-theme .catalog-grid .product-card .card-name-block .card-subtitle{color:#94a3b8 !important}'+
     '.catalog-grid .product-card>.card-hero-image-stage{flex:0 0 auto !important;margin-top:0 !important}'+
