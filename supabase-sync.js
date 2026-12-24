@@ -13866,9 +13866,14 @@
       window.__synergyBadgeSig=_badgeSig;
       apply(cfg(), _needBadge);
       var _sb=document.getElementById('bulkReorderBar');
-      var _sig=(document.body.classList.contains('customer-mode')?'c':'r')+document.querySelectorAll('.product-card').length+JSON.stringify(cfg())+window.__synergyRateValue()+((_sb&&_sb.offsetHeight)||0)+((document.getElementById('synergyUndoBar')||{}).offsetHeight||0)+((document.getElementById('synergyStaleCartBar')||{}).offsetHeight||0);
+      var _sig=(document.body.classList.contains('customer-mode')?'c':'r')+(document.documentElement.classList.contains('synergy-site-stopped')?'s':'')+document.querySelectorAll('.product-card').length+JSON.stringify(cfg())+window.__synergyRateValue()+((_sb&&_sb.offsetHeight)||0)+((document.getElementById('synergyUndoBar')||{}).offsetHeight||0)+((document.getElementById('synergyStaleCartBar')||{}).offsetHeight||0);
       if(_sig===_panelSig)return; _panelSig=_sig;
-      var rep = !document.body.classList.contains('customer-mode');
+      /* v335: while the stop/old-version gate blanks the page,
+         this button's inline display !important leaked through
+         as the only visible element on the white page. The gate
+         is the single source: no card button/panel while stopped. */
+      var rep = !document.body.classList.contains('customer-mode') &&
+        !document.documentElement.classList.contains('synergy-site-stopped');
       var b = document.getElementById('synergyCardSettingsBtn');
       var p = document.getElementById('synergyCardSettingsPanel');
       if (rep && !b) {

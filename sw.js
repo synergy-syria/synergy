@@ -31,7 +31,7 @@
    The image cache name is FIXED (not derived from VERSION) so
    downloaded product images survive every shell update and are
    never re-downloaded (owner: «مابدي اضل تحمل الصور من جديد»). */
-const VERSION = 'synergy-sw-v334';
+const VERSION = 'synergy-sw-v335';
 const SHELL_CACHE = VERSION + '-shell';
 const IMAGE_CACHE = 'synergy-sw-v1-images';
 const SHELL_URLS = [
@@ -358,6 +358,46 @@ function isShellSubresource(url) {
 }
 async function shellCacheFirst(request, event) {
   const cache = await caches.open(SHELL_CACHE);
+  /* v335 root fix (owner 2026-12-24 first open after an
+     update: blank page, only «تعديل البطاقة» visible, until
+     a manual reload — recurring since v323): the navigation
+     is network-first, so the first open after a deploy got
+     the NEW page, but this handler answered its versioned
+     script tags (?v=<deploy sha>) from the PREVIOUS shell
+     cache via ignoreSearch — new HTML running the old
+     loader/sync. The old loader's deployed-version probe
+     then saw the newer sw.js and blanked the page for good
+     (v322 old-version lock), while the sync layer's card
+     button (inline display !important) leaked through.
+     A versioned URL must never be answered by another
+     version's cache entry: exact match first; on a miss
+     fetch that exact version from the network (the
+     navigation just proved we are online) and store it
+     under its exact URL, replacing the unversioned
+     precache entry so copies never accumulate. Offline,
+     the precached copy is the fallback. No auto-reload. */
+  const url = new URL(request.url);
+  if (url.searchParams.has('v')) {
+    const exact = await cache.match(request);
+    if (exact) return exact;
+    try {
+      const fresh = await fetch(request.url,
+        { cache: 'no-cache' });
+      if (!fresh || !fresh.ok) {
+        throw new Error('shell fetch ' + url.pathname);
+      }
+      const stored = fresh.clone();
+      event.waitUntil(cache.put(request, stored)
+        .then(() => cache.delete(url.origin + url.pathname))
+        .catch(() => {}));
+      return fresh;
+    } catch (err) {
+      const fallback = await cache.match(request,
+        { ignoreSearch: true });
+      if (fallback) return fallback;
+      throw err;
+    }
+  }
   /* v304: current shell only — never mix an old cached
      catalog-loader/supabase-sync from a previous shell cache
      with the new page (mixed layers left the rep gate stuck
