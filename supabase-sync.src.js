@@ -13009,8 +13009,12 @@
       '.synergy-add-big:active{transform:scale(.98)}',
       'body.customer-mode .product-card.synergy-clarity-empty .synergy-add-big{display:block}',
       'body.customer-mode .product-card.synergy-clarity-empty .stepper-bar{display:none !important}',
-      '#synergyAddedToast{position:fixed;top:calc(env(safe-area-inset-top,0px) + 70px);inset-inline-start:50%;transform:translateX(50%) translateY(-8px);z-index:10004;background:#16a34a;color:#fff;font-weight:900;font-size:1rem;padding:10px 22px;border-radius:999px;box-shadow:0 10px 28px rgba(22,163,74,.5);opacity:0;pointer-events:none;transition:opacity .22s ease,transform .22s ease;direction:rtl;white-space:nowrap}',
-      '#synergyAddedToast.show{opacity:1;transform:translateX(50%) translateY(0)}',      /* v253 UI option 2 (owner «بلش»): 3 steps in ONE row,
+      /* v350 (owner chose preview 1): added-confirmation sits
+         ABOVE the cart bar, names the item, never shows any
+         amount (cart value stays hidden from customers), and
+         pointer-events:none so it never blocks taps. */
+      '#synergyAddedToast{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 80px);left:50%;transform:translateX(-50%) translateY(8px);z-index:10004;background:#16a34a;color:#fff;font-weight:900;font-size:1rem;line-height:1.35;text-align:center;padding:10px 22px;border-radius:999px;box-shadow:0 10px 28px rgba(22,163,74,.5);opacity:0;pointer-events:none;transition:opacity .22s ease,transform .22s ease;direction:rtl;max-width:calc(100vw - 24px);box-sizing:border-box}',
+      '#synergyAddedToast.show{opacity:1;transform:translateX(-50%) translateY(0)}',      /* v253 UI option 2 (owner «بلش»): 3 steps in ONE row,
          numbered green circles + short labels, far less height
          than the old mostly-empty dark box (rules replaced). */
       '#synergyOrderGuideV65{margin:8px 12px 4px;background:linear-gradient(135deg,#052e22,#0b3d2e);border:1px solid #14532d;border-radius:14px;padding:10px 12px;color:#fff;direction:rtl;position:relative}',
@@ -13045,17 +13049,26 @@
     }
 
     var toast = null, toastTimer = null;
-    function showAdded() {
+    function showAdded(card) {
       if (!toast) {
         toast = document.createElement('div');
         toast.id = 'synergyAddedToast';
-        toast.textContent = 'انضافت للطلب ✓';
+        toast.setAttribute('aria-live', 'polite');
         document.body.appendChild(toast);
       }
+      /* v350: name the item, no amount ever. textContent keeps
+         the name HTML-escaped. One shared toast: rapid taps
+         replace the text and restart the 2s timer, no stacking. */
+      var name = '';
+      try {
+        var title = card && card.querySelector('.card-title');
+        name = title ? title.textContent.trim() : '';
+      } catch (_) {}
+      toast.textContent = name ? '✅ انضافت: ' + name : '✅ انضافت للطلب';
       toast.classList.add('show');
       try { if (navigator.vibrate) navigator.vibrate(30); } catch (_) {}
       if (toastTimer) clearTimeout(toastTimer);
-      toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 1600);
+      toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 2000);
     }
 
     function ensureGuide() {
@@ -13133,7 +13146,7 @@
                 modifyQty(id, 1);
               }
             } catch (_) {}
-            showAdded();
+            showAdded(card);
             setTimeout(scan, 60);
           });
           controls.insertBefore(existing, stepper);
@@ -13162,13 +13175,15 @@
       scanning = false;
     }
 
-    /* Toast also when the price column itself is tapped to add. */
+    /* Toast also when the price column itself is tapped to add
+       (piece/box). v350: both modes — rep sees it too, harmless,
+       and it never carries an amount. */
     document.addEventListener('click', function (event) {
-      if (!isCustomer()) return;
       var col = event.target.closest &&
         event.target.closest('.price-col-unit,.price-col-box');
-      if (col && col.closest('.product-card')) {
-        showAdded();
+      var card = col && col.closest('.product-card');
+      if (card) {
+        showAdded(card);
         setTimeout(scan, 60);
       }
     }, true);
