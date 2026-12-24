@@ -15794,12 +15794,18 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
    «✕ إزالة الشارة» and the fullscreen icon (set dynamically).
    Now every button + that icon is normalised, including
    nodes added later; the observer only touches added nodes
-   whose text actually contains ✕. Text only. === */
+   whose text actually contains ✕. Text only.
+   v357: the fullscreen icon's idle glyph ⛶ (U+26F6) is the
+   same tofu box in this font stack (seen live 2026-12-25
+   beside «ملء الشاشة»); the label alone is clear, so the
+   glyph is dropped and only × shows while fullscreen. === */
 (function () {
   try {
     function fixOne(el) {
-      if (el && (el.textContent || '').indexOf('✕') !== -1) {
-        el.textContent = el.textContent.replace(/✕/g, '×');
+      if (!el) return;
+      var t = el.textContent || '';
+      if (t.indexOf('✕') !== -1 || t.indexOf('⛶') !== -1) {
+        el.textContent = t.replace(/✕/g, '×').replace(/⛶/g, '');
       }
     }
     function fixWithin(root) {
@@ -15817,13 +15823,13 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       muts.forEach(function (m) {
         m.addedNodes.forEach(function (n) {
           if (n.nodeType === 3) {
-            if ((n.nodeValue || '').indexOf('✕') !== -1) {
+            if (/[✕⛶]/.test(n.nodeValue || '')) {
               var p = n.parentElement;
               if (p && (p.tagName === 'BUTTON' ||
                   p.id === 'fullscreenModeIcon')) fixOne(p);
             }
           } else if (n.nodeType === 1 &&
-              (n.textContent || '').indexOf('✕') !== -1) {
+              /[✕⛶]/.test(n.textContent || '')) {
             fixWithin(n);
           }
         });
