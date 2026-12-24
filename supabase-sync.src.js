@@ -6851,7 +6851,7 @@
       const chipDismiss = document.createElement('button');
       chipDismiss.type = 'button';
       chipDismiss.id = 'synergyInstallDismiss';
-      chipDismiss.textContent = '✕';
+      chipDismiss.textContent = '×';
       chipDismiss.title = 'إخفاء';
       chipDismiss.setAttribute('aria-label', 'إخفاء زر تنزيل التطبيق');
       chipDismiss.addEventListener('click', dismissChip);
@@ -8498,7 +8498,7 @@
           box.appendChild(text);
           const dismiss = document.createElement('button');
           dismiss.type = 'button';
-          dismiss.textContent = '✕';
+          dismiss.textContent = '×';
           dismiss.setAttribute('aria-label', 'إخفاء التنبيه');
           dismiss.addEventListener('click', () => {
             box.dataset.dismissed='1'; box.style.display = 'none';
@@ -12258,7 +12258,7 @@
             } else if (t.indexOf('إغلاق') !== -1) {
               btn.classList.add('synergy-cart-close');
               btn.setAttribute('aria-label', 'إغلاق');
-              setText(btn, '✕');
+              setText(btn, '×');
             }
           });
 
@@ -13099,7 +13099,7 @@
       var guide = document.createElement('div');
       guide.id = 'synergyOrderGuideV65';
       guide.innerHTML =
-        '<button type="button" class="synergy-guide-close" aria-label="إغلاق الإرشاد">✕</button>' +
+        '<button type="button" class="synergy-guide-close" aria-label="إغلاق الإرشاد">×</button>' +
         '<div class="synergy-guide-steps" aria-label="الطلب بثلاث خطوات">' +
         '<span class="synergy-guide-step"><span class="synergy-guide-num">1</span>اختر المواد</span>' +
         '<span class="synergy-guide-step"><span class="synergy-guide-num">2</span>اكتب اسمك</span>' +
@@ -15779,3 +15779,27 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   } catch (_) { /* never break the storefront */ }
 })();
 /* === order-log WhatsApp list v345 end === */
+
+/* === v354 close-glyph fix: template close buttons use ✕
+   (U+2715), which the embedded Cairo subset / some system
+   fonts render as an empty tofu box (seen live 2026-12-24 in
+   the order-log header). × (U+00D7) renders everywhere.
+   Generated buttons above already emit ×; this normalises the
+   static template buttons once at startup. Text only. === */
+(function () {
+  try {
+    function fixCloseGlyphs() {
+      document.querySelectorAll(
+        '.modal-top button,button[onclick*="close" i],' +
+        'button[aria-label*="إغلاق"]'
+      ).forEach(function (btn) {
+        if ((btn.textContent || '').indexOf('✕') !== -1) {
+          btn.textContent = btn.textContent.replace(/✕/g, '×');
+        }
+      });
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', fixCloseGlyphs);
+    } else { fixCloseGlyphs(); }
+  } catch (_) {}
+})();
