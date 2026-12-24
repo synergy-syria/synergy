@@ -15618,6 +15618,10 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
             .replace(/مفتوح حالياً/g, '').trim()
         : 'زبون';
       if (!name) name = 'زبون';
+      /* v356: web/offline orders carry a 🌐/📴 name prefix;
+         charAt(0) took half its surrogate pair, so the avatar
+         showed an empty box. Initial = first letter/digit. */
+      var initial = (name.match(/[\p{L}\p{N}]/u) || ['ز'])[0];
       var banner = card.querySelector('.history-totals-banner');
       var amtEl = banner ? banner.querySelector('strong') : null;
       /* amount is the last strong in the banner */
@@ -15637,7 +15641,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       row.setAttribute('role', 'button');
       row.innerHTML =
         '<span class="synergy-wa-av">' +
-          esc(name.charAt(0)) + '</span>' +
+          esc(initial) + '</span>' +
         '<span class="synergy-wa-main">' +
           '<span class="synergy-wa-name">' + esc(name) + '</span>' +
           '<span class="synergy-wa-sub">' +
