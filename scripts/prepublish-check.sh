@@ -63,7 +63,7 @@ EOF
 # v340: cart value hidden from customers only (bar + drawer),
 # in critical CSS and sync source; rep totals untouched.
 for f in catalog-loader.js supabase-sync.src.js; do
-  grep -q "body.customer-mode #mainCartFloatingBar #hubTotalUSD" "$f" && grep -q "body.customer-mode #quickCartDrawer .synergy-cart-total" "$f" && grep -q "body.customer-mode #quickCartDrawer .drawer-item-sub .usd-inline" "$f" && echo "OK v340 customer cart-total hidden in $f" || { echo "FAIL v340 customer cart-total rule missing in $f"; fail=1; }
+  grep -q "body.customer-mode #mainCartFloatingBar #hubTotalUSD" "$f" && grep -q "body.customer-mode #quickCartDrawer .synergy-cart-total" "$f" && grep -q "body.customer-mode #quickCartDrawer .drawer-item-sub .usd-inline" "$f" && grep -q "body.customer-mode #synergyCustomerNameTotal" "$f" && echo "OK v340 customer cart-total hidden in $f" || { echo "FAIL v340 customer cart-total rule missing in $f"; fail=1; }
 done
 # v345: WhatsApp-list order log guard present, v342 card shape gone.
 grep -q "synergyLogV345Style" supabase-sync.src.js && ! grep -q "synergyLogV342Style" supabase-sync.src.js && echo "OK v345 WhatsApp-list log guard" || { echo "FAIL v345 log guard missing or v342 back"; fail=1; }

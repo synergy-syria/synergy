@@ -13471,6 +13471,18 @@
       function renderNameTotal() {
         var el = document.getElementById('synergyCustomerNameTotal');
         if (!el) return;
+        /* v349: v340 hid the cart value from customers in the
+           bar/drawer/lines, but this name-modal total still
+           showed it before sending — same owner rule («اخفيها
+           عن الزبون بس، وخليها عندي مندوب»): customer gets
+           no amount here, rep keeps it, WhatsApp text after
+           sending unchanged. */
+        if (document.body.classList.contains('customer-mode')) {
+          el.textContent = '';
+          el.style.display = 'none';
+          return;
+        }
+        el.style.display = '';
         try {
           var usd = 0, syp = 0;
           currentProducts.forEach(function (p) {
@@ -14860,6 +14872,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          customers (one line = whole cart value; lines sum to
          it). Unit/box prices in the line stay, as on the card. */
       'html body.customer-mode #quickCartDrawer .drawer-item-sub .usd-inline,html body.customer-mode #quickCartDrawer .drawer-item-sub .synergy-cart-line-syp{display:none !important}' +
+      'html body.customer-mode #synergyCustomerNameTotal{display:none !important}' +
       'html.synergy-hide-usd #quickCartDrawer .drawer-item-sub > span:not(.synergy-cart-line-syp){display:none !important}' +
       /* v348 owner «مايبن مبلغ»: rep cart amount must always
          show (customer-only hiding above untouched). USD
