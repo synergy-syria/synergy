@@ -171,6 +171,7 @@
          text after sending. Critical CSS here + same rule in
          supabase-sync.src.js so no total flashes before sync. */
       'html body.customer-mode #mainCartFloatingBar #hubTotalUSD,html body.customer-mode #mainCartFloatingBar #hubTotalSYP{display:none !important}' +
+      'html:not(.synergy-hide-usd) body:not(.customer-mode) #mainCartFloatingBar #hubTotalUSD{display:inline !important;flex:none !important;white-space:nowrap !important;font-size:1rem !important;font-weight:900 !important}' +
       'html body.customer-mode #quickCartDrawer .synergy-cart-total,html body.customer-mode #quickCartDrawer #drawerTotalUSD,html body.customer-mode #quickCartDrawer #drawerTotalSYP{display:none !important}' +
       /* v341: per-line totals in the drawer also hidden from
          customers (one line = whole cart value; lines sum to
@@ -212,7 +213,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v347';
+  var BUILD = 'synergy-sw-v348';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.

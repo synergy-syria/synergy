@@ -13998,21 +13998,18 @@
         b = document.createElement('button');
         b.id = 'synergyCardSettingsBtn';
         b.textContent = 'تعديل البطاقة';
-        /* v347: smaller + translucent so it stops covering the
-           filter chips row at top scroll (rep only); full
-           opacity on hover/focus/touch. */
-        b.style.cssText = 'position:fixed;left:calc(12px + var(--synergy-safe-left,env(safe-area-inset-left,0px)));bottom:calc(76px + var(--synergy-safe-bottom,0px));z-index:99998;padding:7px 10px;border-radius:999px;border:1px solid #ff7828;background:#1e293b;color:#fff;font:inherit;font-size:12px;font-weight:800;cursor:pointer;opacity:.82;transition:opacity .15s';
-        ['mouseenter','focus','touchstart'].forEach(function(ev){
-          b.addEventListener(ev, function(){ b.style.opacity='1'; }, {passive:true});
-        });
-        ['mouseleave','blur'].forEach(function(ev){
-          b.addEventListener(ev, function(){ b.style.opacity='.82'; });
-        });
+        /* v348: in-flow row under the header, never floating —
+           v347 shrink/translucency still covered content on the
+           owner's phone. Static = covers nothing at any scroll. */
+        b.style.cssText = 'display:block;margin:8px 12px 0;padding:8px 14px;border-radius:999px;border:1px solid #ff7828;background:#1e293b;color:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer';
         b.addEventListener('click', function () {
           var panel = document.getElementById('synergyCardSettingsPanel');
           if (panel) panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
         });
-        document.body.appendChild(b);
+        var _hdr = document.querySelector('.app-header');
+        if (_hdr && _hdr.parentNode) {
+          _hdr.parentNode.insertBefore(b, _hdr.nextSibling);
+        } else document.body.appendChild(b);
       }
       if (rep && !p) document.body.appendChild(buildPanel());
       if (b) b.style.setProperty('display', rep ? 'block' : 'none', 'important');
@@ -14029,7 +14026,6 @@
             barsH += bar.offsetHeight + 10;
         });
         var dockH = sortH + (barsH ? barsH + 20 : 0);
-        if (b) b.style.bottom = 'calc(' + (76 + dockH) + 'px + var(--synergy-safe-bottom,0px))';
         if (p) {
           p.style.bottom = 'calc(' + (128 + dockH) + 'px + var(--synergy-safe-bottom,0px))';
           p.style.maxHeight = 'calc(100dvh - ' + (148 + dockH) +
@@ -14865,6 +14861,11 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          it). Unit/box prices in the line stay, as on the card. */
       'html body.customer-mode #quickCartDrawer .drawer-item-sub .usd-inline,html body.customer-mode #quickCartDrawer .drawer-item-sub .synergy-cart-line-syp{display:none !important}' +
       'html.synergy-hide-usd #quickCartDrawer .drawer-item-sub > span:not(.synergy-cart-line-syp){display:none !important}' +
+      /* v348 owner «مايبن مبلغ»: rep cart amount must always
+         show (customer-only hiding above untouched). USD
+         normally, SYP when hide-USD is on; never squeezed. */
+      'html:not(.synergy-hide-usd) body:not(.customer-mode) #mainCartFloatingBar #hubTotalUSD{display:inline !important;flex:none !important;white-space:nowrap !important;font-size:1rem !important;font-weight:900 !important}' +
+      'html.synergy-hide-usd body:not(.customer-mode) #mainCartFloatingBar #hubTotalSYP{display:inline !important;flex:none !important;white-space:nowrap !important}' +
       'html.synergy-hide-usd #quickCartDrawer .synergy-cart-line-syp{display:inline !important;font-size:.95rem !important;font-weight:900 !important;color:var(--success) !important}' +
       '#synergyHideUsdBtn{flex:0 0 auto;min-height:38px;padding:8px 12px;border-radius:999px;border:1.5px solid #cbd5e1;background:#fff;color:#0f172a;font:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap}' +
       'body.dark-theme #synergyHideUsdBtn{background:#1e293b;border-color:#475569;color:#f8fafc}' +
@@ -15369,7 +15370,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       /* one-line header, no boxes */
       R + ' .synergy-log-summary{order:2 !important;background:transparent !important;color:inherit !important;box-shadow:none !important;padding:0 !important;margin:0 0 6px !important;display:flex !important;align-items:center !important;gap:8px !important}',
       R + ' .synergy-log-summary .nums,' + R + ' .synergy-log-summary .cloud,' + R + ' .synergy-log-summary .synergy-daily-top,' + R + ' .synergy-log-summary .synergy-log-more,' + R + ' .synergy-log-summary .synergy-log-wa{display:none !important}',
-      R + ' .synergy-log-summary>b{flex:1 !important;min-width:0 !important;font-size:.86rem !important;font-weight:800 !important;opacity:.85 !important;white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important}',
+      R + ' .synergy-log-summary>b{flex:1 !important;min-width:0 !important;font-size:.86rem !important;font-weight:800 !important;opacity:.85 !important;white-space:normal !important;line-height:1.5 !important}',
       R + ' .synergy-log-summary .acts{display:flex !important;margin:0 !important;flex:none !important}',
       R + ' .synergy-log-summary .acts button{min-height:34px !important;padding:4px 10px !important;font-size:.8rem !important;background:transparent !important;color:inherit !important;border:1px solid rgba(100,116,139,.4) !important;border-radius:10px !important}',
       R + ' .synergy-prep{order:3 !important;margin:0 0 8px !important}',
@@ -15390,9 +15391,12 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       R + ' .synergy-wa-main{flex:1 !important;min-width:0 !important;display:block !important}',
       R + ' .synergy-wa-name{display:block !important;font-size:1rem !important;font-weight:900 !important;white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important}',
       R + ' .synergy-wa-sub{display:block !important;font-size:.8rem !important;opacity:.7 !important;margin-top:2px !important;white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important}',
+      R + ' .synergy-wa-end{flex:none !important;display:flex !important;flex-direction:column !important;align-items:flex-end !important;gap:6px !important;min-width:max-content !important}',
+      R + ' .synergy-wa-amtline{display:flex !important;align-items:center !important;gap:6px !important}',
       R + ' .synergy-wa-dot{flex:none !important;width:9px !important;height:9px !important;border-radius:50% !important;background:#f59e0b !important}',
       R + ' .synergy-wa-dot.done{background:#16a34a !important}',
-      R + ' .synergy-wa-amt{flex:none !important;font-size:.98rem !important;font-weight:900 !important;white-space:nowrap !important;font-variant-numeric:tabular-nums !important}',
+      R + ' .synergy-wa-amt{flex:none !important;font-size:1.05rem !important;font-weight:900 !important;white-space:nowrap !important;font-variant-numeric:tabular-nums !important;color:#059669 !important;direction:ltr !important;unicode-bidi:embed !important}',
+      R + ' .synergy-wa-row{gap:8px !important}',
       R + ' .synergy-wa-done{flex:none !important;min-height:38px !important;padding:6px 14px !important;border:0 !important;border-radius:10px !important;background:#16a34a !important;color:#fff !important;font:inherit !important;font-size:.92rem !important;font-weight:900 !important;cursor:pointer !important}',
       /* original card body = expanded details only */
       R + ' .history-card:not(.synergy-expanded)>:not(.synergy-wa-row){display:none !important}',
@@ -15448,12 +15452,16 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
             esc((species ? species + ' مواد' : '') +
               (species && when ? ' · ' : '') + when) +
           '</span></span>' +
-        '<span class="synergy-wa-dot' + (done ? ' done' : '') +
-          '"></span>' +
-        '<span class="synergy-wa-amt">' +
-          esc(amtEl ? amtEl.textContent.trim() : '') + '</span>' +
-        (done ? '' :
-          '<button type="button" class="synergy-wa-done">تم</button>');
+        '<span class="synergy-wa-end">' +
+          '<span class="synergy-wa-amtline">' +
+            '<span class="synergy-wa-dot' + (done ? ' done' : '') +
+              '"></span>' +
+            '<span class="synergy-wa-amt">' +
+              esc(amtEl ? amtEl.textContent.trim() : '') +
+            '</span></span>' +
+          (done ? '' :
+            '<button type="button" class="synergy-wa-done">تم</button>') +
+        '</span>';
       row.addEventListener('click', function () {
         card.classList.toggle('synergy-expanded');
       });
