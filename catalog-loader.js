@@ -185,6 +185,12 @@
          customers only; selected qty + reset stay, rep keeps
          the totals, unit/box prices stay as on the card. */
       'html body.customer-mode .card-total-price-highlight,html body.customer-mode #lightboxControlsContainer .usd-inline{display:none !important}' +
+      /* v358 owner «ساوي المناسب» #1: share controls are
+         rep-only (rep generates the one-session link); a
+         customer sharing sends the stopped plain link and
+         the receiver sees a blank page. Critical CSS +
+         same rule in supabase-sync.src.js. */
+      'html body.customer-mode #synergyShareBtn,html body.customer-mode .synergy-end-share,html body.customer-mode .synergy-footer-share{display:none !important}' +
       'html.synergy-hide-usd #quickCartDrawer .drawer-item-sub > span:not(.synergy-cart-line-syp){display:none !important}' +
       /* v248 owner: search box deleted for everyone («مالو
          استخدام», chose عند الكل). Critical CSS stops the
@@ -221,7 +227,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v357';
+  var BUILD = 'synergy-sw-v358';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.

@@ -8590,6 +8590,7 @@
         actions.appendChild(companiesBtn);
         const shareBtn = document.createElement('button');
         shareBtn.type = 'button';
+        shareBtn.className = 'synergy-end-share'; /* v358 rep-only */
         shareBtn.textContent = '📤 شارك الموقع';
         shareBtn.addEventListener('click', () => {
           try {
@@ -9387,6 +9388,7 @@
         row.className = 'sc-actions';
         var share = document.createElement('button');
         share.type = 'button';
+        share.className = 'synergy-footer-share'; /* v358 rep-only */
         share.textContent = '🔗 شارك الكتالوج';
         share.setAttribute('aria-label', 'مشاركة الكتالوج');
         share.addEventListener('click', function () {
@@ -13739,7 +13741,43 @@
         var totalPieces = 0, totalBoxes = 0, boxedPieces = 0;
         var lines = ['*طلبية سينرجي للتوزيع*',
           'الزبون: ' + orderTitle, '——————'];
-        items.forEach(function (p, i) {
+        /* v358 owner «ساوي المناسب» #16: group the WhatsApp
+           text by company (fixed site order = first appearance
+           in the catalog, no-company last under «أخرى») with a
+           header + item count per company, like the drawer
+           (v351). Quantities/prices/total lines unchanged. */
+        var rank358 = {}, next358 = 0;
+        currentProducts.forEach(function (p) {
+          var b = String(p.brand || p.category || '').trim();
+          if (b && !(b in rank358)) rank358[b] = next358++;
+        });
+        function brand358(p) {
+          return String(p.brand || p.category || '').trim() ||
+            'أخرى';
+        }
+        var counts358 = {};
+        items.forEach(function (p) {
+          var b = brand358(p);
+          counts358[b] = (counts358[b] || 0) + 1;
+        });
+        var sorted358 = items.map(function (p, i) {
+          var b = brand358(p);
+          return { p: p, i: i, b: b,
+            r: b === 'أخرى' ? 1e9
+              : (rank358[b] != null ? rank358[b] : 1e8) };
+        }).sort(function (a, b) {
+          return a.r - b.r || a.i - b.i;
+        });
+        var lastBrand358 = null;
+        sorted358.forEach(function (t, i) {
+          var p = t.p;
+          if (t.b !== lastBrand358) {
+            lastBrand358 = t.b;
+            var n358 = counts358[t.b];
+            lines.push('🏭 ' + t.b + ' (' + (n358 === 1
+              ? 'مادة واحدة' : n358 === 2 ? 'مادتين'
+              : n358 + ' مواد') + ')');
+          }
           var totals = getProductOrderTotals(p);
           totalUSD += totals.lineUSD;
           totalPieces += Number(p.orderedQty) || 0;
@@ -15838,3 +15876,279 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       { childList: true, subtree: true });
   } catch (_) {}
 })();
+
+/* === v358 owner «ساوي المناسب» batch (previews 1,2,3,5,12,
+   13,14; #16 WhatsApp grouping is in doSendTidyText above):
+   1) share controls rep-only — a customer sharing sends the
+      stopped plain link, receiver sees a blank page. Header,
+      end-of-catalog and footer share buttons hidden in
+      customer mode (critical CSS in catalog-loader.js too);
+      rep keeps generating the one-session link.
+   2) order-log search by customer name already exists in the
+      template (#orderHistorySearchInput, filters pending and
+      done via renderOrderHistoryList + v345 merge); only its
+      placeholder is set to «دوّر باسم الزبون…». Rep log only.
+   3) per-company subtotal in the drawer company header,
+      rep only; customer never gets an amount.
+   5) small «🗑 حذف» per cart line; class btn-reset-item-qty
+      so the existing undo snapshot/bar (v197) covers it.
+   12) boxes+pieces total line above the drawer send button,
+      no amount for anyone.
+   13) card image tap opens the existing showcase/lightbox;
+      small «🔍 كبس للتكبير» badge, camera button untouched.
+   14) below-minimum warning inside the drawer line before
+      sending; the send-time confirm stays as final guard.
+   No name/price/hidden/gate change; cart value still hidden
+   from customers everywhere and kept for rep. === */
+(function synergyV358() {
+  try {
+    if (window.__synergyV358) return;
+    window.__synergyV358 = true;
+    var style = document.createElement('style');
+    style.id = 'synergyV358Style';
+    style.textContent =
+      'html body.customer-mode #synergyShareBtn,' +
+      'html body.customer-mode .synergy-end-share,' +
+      'html body.customer-mode .synergy-footer-share,' +
+      'html body.customer-mode .synergy-cart-company-subtotal' +
+      '{display:none !important}' +
+      '#quickCartItemsList .synergy-cart-company-subtotal{' +
+      'font-size:.8rem;font-weight:900;color:var(--success,#059669);' +
+      'white-space:nowrap;direction:ltr;unicode-bidi:embed}' +
+      '#quickCartDrawer .synergy-cart-line-delete{' +
+      'min-height:34px;padding:4px 12px;border-radius:99px;' +
+      'font-size:.78rem;font-weight:900;cursor:pointer}' +
+      '#quickCartDrawer .synergy-below-min{margin-top:6px;' +
+      'background:rgba(245,158,11,.14);border:1px solid ' +
+      'rgba(245,158,11,.55);color:var(--warning,#b45309);' +
+      'border-radius:10px;padding:6px 9px;font-size:.78rem;' +
+      'font-weight:800;line-height:1.5}' +
+      '#quickCartDrawer .synergy-cart-boxes-total{' +
+      'text-align:center;font-size:.92rem;font-weight:900;' +
+      'color:var(--text-secondary,#475569);padding:2px 4px}' +
+      '.card-hero-image-stage:has(img.product-hero-img)::after{' +
+      'content:"🔍 كبس للتكبير";position:absolute;bottom:6px;' +
+      'inset-inline-start:6px;z-index:5;pointer-events:none;' +
+      'background:rgba(15,23,42,.72);color:#fff;font-size:.68rem;' +
+      'font-weight:800;padding:2px 9px;border-radius:99px}' +
+      'img.product-hero-img{cursor:zoom-in}';
+    (document.head || document.documentElement).appendChild(style);
+
+    function isRep() {
+      try {
+        return typeof isCustomerMode !== 'undefined' &&
+          isCustomerMode === false;
+      } catch (_) { return false; }
+    }
+    function products() {
+      try {
+        return (typeof currentProducts !== 'undefined' &&
+          Array.isArray(currentProducts)) ? currentProducts : [];
+      } catch (_) { return []; }
+    }
+    function plural(n, one, two, many) {
+      return n === 1 ? one : n === 2 ? two : n + ' ' + many;
+    }
+
+    /* 1+2) share sub-text follows mode; log search label. */
+    function syncChrome() {
+      try {
+        var sub = document.querySelector(
+          '#synergyCatalogEnd .synergy-end-sub');
+        if (sub) {
+          var want = isRep()
+            ? 'ما لقيت اللي بدك ياه؟ تصفّح الشركات، ' +
+              'أو شارك الموقع مع زبون تاني.'
+            : 'ما لقيت اللي بدك ياه؟ تصفّح الشركات.';
+          if (sub.textContent !== want) sub.textContent = want;
+        }
+        var search = document.getElementById(
+          'orderHistorySearchInput');
+        if (search &&
+            search.placeholder !== 'دوّر باسم الزبون…') {
+          search.placeholder = 'دوّر باسم الزبون…';
+          search.setAttribute('aria-label', 'بحث بسجل الطلبات');
+        }
+      } catch (_) {}
+    }
+    var chromeQueued = false;
+    function queueChrome() {
+      if (chromeQueued) return;
+      chromeQueued = true;
+      window.setTimeout(function () {
+        chromeQueued = false; syncChrome();
+      }, 250);
+    }
+    try {
+      new MutationObserver(queueChrome).observe(
+        document.documentElement,
+        { childList: true, subtree: true,
+          attributes: true, attributeFilter: ['class'] });
+    } catch (_) {}
+    syncChrome();
+
+    /* 13) card image tap -> existing showcase/lightbox. The
+       camera button is a sibling, never the img, so rep
+       upload stays independent; reorder mode is untouched. */
+    document.addEventListener('click', function (e) {
+      try {
+        var img = e.target && e.target.closest
+          ? e.target.closest('img.product-hero-img') : null;
+        if (!img || !img.id ||
+            img.id.indexOf('hero-img-') !== 0) return;
+        var card = img.closest('.product-card');
+        if (card && card.querySelector(
+            '.reorder-place-here-btn,.reorder-bar')) return;
+        if (typeof openProductShowcase !== 'function') return;
+        e.preventDefault();
+        openProductShowcase(img.id.slice('hero-img-'.length));
+      } catch (_) {}
+    });
+
+    /* 3+5+12+14) drawer post-process after v351 grouping. */
+    function rowProduct(row, byId) {
+      var id = '';
+      var img = row.querySelector('img[id^="drawer-img-"]');
+      if (img) id = img.id.slice('drawer-img-'.length);
+      if (!id) {
+        var btn = row.querySelector('[onclick*="modifyQty"]');
+        var m = btn && String(btn.getAttribute('onclick') || '')
+          .match(/modifyQty\('([^']+)'/);
+        if (m) id = m[1];
+      }
+      return byId[String(id)] || null;
+    }
+    function enhanceDrawer() {
+      var drawer = document.getElementById('quickCartDrawer');
+      var list = document.getElementById('quickCartItemsList');
+      if (!drawer || !list) return;
+      var byId = {};
+      products().forEach(function (p) { byId[String(p.id)] = p; });
+      var rows = Array.prototype.slice.call(
+        list.querySelectorAll(':scope > .drawer-item-row'));
+      var totalBoxes = 0, totalRem = 0, brandTotals = {};
+      rows.forEach(function (row) {
+        var p = rowProduct(row, byId);
+        if (!p) return;
+        var totals = (typeof getProductOrderTotals === 'function')
+          ? getProductOrderTotals(p)
+          : { lineUSD: 0, boxes: 0, remPieces: p.orderedQty || 0 };
+        totalBoxes += totals.boxes || 0;
+        totalRem += totals.remPieces || 0;
+        var brand = String(p.brand || p.category || '').trim() ||
+          'أخرى';
+        brandTotals[brand] =
+          (brandTotals[brand] || 0) + (totals.lineUSD || 0);
+
+        /* 5) delete whole line; undo snapshot via the
+           btn-reset-item-qty capture listener (v197). */
+        var controls = row.querySelector('.drawer-item-controls');
+        if (controls &&
+            !controls.querySelector('.synergy-cart-line-delete')) {
+          var del = document.createElement('button');
+          del.type = 'button';
+          del.className =
+            'btn-reset-item-qty synergy-cart-line-delete';
+          del.textContent = '🗑 حذف';
+          del.setAttribute('aria-label', 'حذف المادة من السلة');
+          del.addEventListener('click', function () {
+            try {
+              p.orderedQty = 0;
+              p.flavorQuantities = {};
+              if (typeof saveOrders === 'function') saveOrders();
+              if (typeof renderCatalog === 'function') {
+                renderCatalog();
+              }
+              if (typeof updateHubTotals === 'function') {
+                updateHubTotals();
+              }
+              if (typeof renderQuickCartDrawer === 'function') {
+                renderQuickCartDrawer();
+              }
+            } catch (_) {}
+          });
+          controls.appendChild(del);
+        }
+
+        /* 14) below-minimum warning inside the line. */
+        var min = Number(p.minSaleQty) || 1;
+        var qty = Number(p.orderedQty) || 0;
+        var details = row.querySelector('.drawer-item-details');
+        if (details && min > 1 && qty > 0 && qty < min &&
+            !details.querySelector('.synergy-below-min')) {
+          var warn = document.createElement('div');
+          warn.className = 'synergy-below-min';
+          warn.textContent = '⚠️ تحت الحد الأدنى: طلبت ' + qty +
+            ' والحد الأدنى ' + (p.minSaleNote || min) +
+            ' — زيدها أو احذفها';
+          details.appendChild(warn);
+        }
+      });
+
+      /* 3) company subtotal, rep only. */
+      if (isRep() &&
+          typeof formatUSD === 'function') {
+        list.querySelectorAll(':scope > .synergy-cart-company')
+          .forEach(function (head) {
+            if (head.querySelector(
+                '.synergy-cart-company-subtotal')) return;
+            var nameEl = head.querySelector('span');
+            var brand = nameEl ? nameEl.textContent.trim() : '';
+            if (!(brand in brandTotals)) return;
+            var sub = document.createElement('span');
+            sub.className = 'synergy-cart-company-subtotal';
+            sub.textContent = formatUSD(brandTotals[brand]);
+            var count = head.querySelector(
+              '.synergy-cart-company-count');
+            if (count && count.nextSibling) {
+              head.insertBefore(sub, count.nextSibling);
+            } else { head.appendChild(sub); }
+          });
+      }
+
+      /* 12) boxes + pieces total above the send button. */
+      var footer = drawer.querySelector('.bottom-sheet-footer');
+      if (!footer) return;
+      var line = footer.querySelector('.synergy-cart-boxes-total');
+      if (!rows.length) { if (line) line.remove(); return; }
+      if (!line) {
+        line = document.createElement('div');
+        line.className = 'synergy-cart-boxes-total';
+        var primary = footer.querySelector('.synergy-cart-primary');
+        var anchor = primary;
+        while (anchor && anchor.parentElement !== footer) {
+          anchor = anchor.parentElement;
+        }
+        if (anchor) footer.insertBefore(line, anchor);
+        else footer.appendChild(line);
+      }
+      var text = '📦 المجموع: ' + (totalBoxes > 0
+        ? plural(totalBoxes, 'علبة واحدة', 'علبتين', 'علب') +
+          (totalRem > 0
+            ? ' + ' + plural(totalRem, 'قطعة واحدة',
+                'قطعتين', 'قطع')
+            : '')
+        : plural(totalRem, 'قطعة واحدة', 'قطعتين', 'قطع'));
+      if (line.textContent !== text) line.textContent = text;
+    }
+    var tries = 0;
+    var boot = function () {
+      var orig = window.renderQuickCartDrawer;
+      if (typeof orig !== 'function') {
+        if (++tries < 40) setTimeout(boot, 500);
+        return;
+      }
+      if (orig.__synergyV358) return;
+      var wrapped = function () {
+        var out = orig.apply(this, arguments);
+        try { enhanceDrawer(); } catch (_) {}
+        return out;
+      };
+      wrapped.__synergyV358 = true;
+      window.renderQuickCartDrawer = wrapped;
+      try { enhanceDrawer(); } catch (_) {}
+    };
+    boot();
+  } catch (_) { /* never break the storefront */ }
+})();
+/* === v358 batch end === */
