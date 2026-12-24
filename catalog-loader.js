@@ -152,6 +152,14 @@
       'html.synergy-hide-usd body #mainCartFloatingBar #hubTotalSYP{display:inline !important;font-size:.98rem !important;font-weight:900 !important;color:#34d399 !important}' +
       'html.synergy-hide-usd body #quickCartDrawer #drawerTotalSYP{display:inline !important}' +
       'body.customer-mode #mainRateBar{display:none !important}' +
+      /* v340 owner 2026-12-24 («اخفي قيمة السلة خليا لبعد ما
+         يبعت طلبية», confirmed customer-only, rep keeps it):
+         cart value hidden from customers in the floating bar and
+         the cart drawer; it still appears in the WhatsApp order
+         text after sending. Critical CSS here + same rule in
+         supabase-sync.src.js so no total flashes before sync. */
+      'html body.customer-mode #mainCartFloatingBar #hubTotalUSD,html body.customer-mode #mainCartFloatingBar #hubTotalSYP{display:none !important}' +
+      'html body.customer-mode #quickCartDrawer .synergy-cart-total,html body.customer-mode #quickCartDrawer #drawerTotalUSD,html body.customer-mode #quickCartDrawer #drawerTotalSYP{display:none !important}' +
       'html.synergy-hide-usd #quickCartDrawer .drawer-item-sub > span:not(.synergy-cart-line-syp){display:none !important}' +
       /* v248 owner: search box deleted for everyone («مالو
          استخدام», chose عند الكل). Critical CSS stops the
@@ -188,7 +196,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v339';
+  var BUILD = 'synergy-sw-v340';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.

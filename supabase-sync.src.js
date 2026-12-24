@@ -14843,6 +14843,14 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       'html.synergy-hide-usd body #mainCartFloatingBar #hubTotalSYP{display:inline !important;font-size:.98rem !important;font-weight:900 !important;color:#34d399 !important}' +
       'html.synergy-hide-usd body #quickCartDrawer #drawerTotalSYP{display:inline !important;font-size:1.3rem !important;font-weight:900 !important;color:var(--success) !important}' +
       'body.customer-mode #mainRateBar{display:none !important}' +
+      /* v340 owner: cart value hidden from customers only
+         (bar + drawer), rep keeps totals, WhatsApp order text
+         still carries the total after sending. Same rule in
+         catalog-loader.js critical CSS (no flash). Placed after
+         hide-USD rules so a customer device with hide-USD on
+         does not leak the SYP total instead. */
+      'html body.customer-mode #mainCartFloatingBar #hubTotalUSD,html body.customer-mode #mainCartFloatingBar #hubTotalSYP{display:none !important}' +
+      'html body.customer-mode #quickCartDrawer .synergy-cart-total,html body.customer-mode #quickCartDrawer #drawerTotalUSD,html body.customer-mode #quickCartDrawer #drawerTotalSYP{display:none !important}' +
       'html.synergy-hide-usd #quickCartDrawer .drawer-item-sub > span:not(.synergy-cart-line-syp){display:none !important}' +
       'html.synergy-hide-usd #quickCartDrawer .synergy-cart-line-syp{display:inline !important;font-size:.95rem !important;font-weight:900 !important;color:var(--success) !important}' +
       '#synergyHideUsdBtn{flex:0 0 auto;min-height:38px;padding:8px 12px;border-radius:999px;border:1.5px solid #cbd5e1;background:#fff;color:#0f172a;font:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap}' +

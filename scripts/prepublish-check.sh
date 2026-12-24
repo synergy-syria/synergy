@@ -60,6 +60,11 @@ if (normOrderName339('🌐 زبون بدون اسم') !== 'زبون بدون ا�
 if (!bad) console.log('OK v339 dashboard test-name samples');
 process.exit(bad);
 EOF
+# v340: cart value hidden from customers only (bar + drawer),
+# in critical CSS and sync source; rep totals untouched.
+for f in catalog-loader.js supabase-sync.src.js; do
+  grep -q "body.customer-mode #mainCartFloatingBar #hubTotalUSD" "$f" && grep -q "body.customer-mode #quickCartDrawer .synergy-cart-total" "$f" && echo "OK v340 customer cart-total hidden in $f" || { echo "FAIL v340 customer cart-total rule missing in $f"; fail=1; }
+done
 sync=$(wc -c < supabase-sync.js); echo "supabase-sync.js=$sync"
 [ "$sync" -lt 600000 ] || { echo "FAIL built sync unexpectedly large"; fail=1; }
 [ "$fail" -eq 0 ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAILED"; exit 1; }
