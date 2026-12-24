@@ -15335,7 +15335,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   } catch (_) { /* never break the storefront */ }
 })();
 
-/* === order-log redesign v342 (owner 2026-12-24 «زبطلي شكل
+/* === order-log redesign v342/v343 (owner 2026-12-24 «زبطلي شكل
    السجل» + «تعلم من نت», preview approved «نفذ شكل السجل
    هاد»): compact summary chips first, one primary line per
    order card, status pill, done + ⋯ on one row, no repeated
@@ -15379,7 +15379,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       R + ' .history-totals-banner{background:transparent !important;border:0 !important;padding:4px 0 !important;margin:2px 0 !important;font-size:.9rem !important}',
       R + ' .synergy-done-big{flex:1 1 auto !important;order:90 !important;width:auto !important;display:flex !important;align-items:center !important;justify-content:center !important;min-height:52px !important;margin:8px 0 0 !important;border-radius:12px !important;background:#16a34a !important;color:#fff !important;border:0 !important;font-size:1.05rem !important;font-weight:900 !important}',
       R + ' .synergy-more-one{flex:0 0 56px !important;order:91 !important;width:56px !important;display:flex !important;align-items:center !important;justify-content:center !important;min-height:52px !important;margin:8px 0 0 !important;border-radius:12px !important;font-size:1.15rem !important;font-weight:900 !important;opacity:1 !important}',
-      R + ' .synergy-extra-btn{order:92 !important}'
+      R + ' .history-actions-row{display:contents !important}',
+      R + ' .synergy-extra-btn{order:92 !important;flex:1 1 30% !important;min-height:44px !important;margin-top:8px !important}'
     ].join('\n');
     (document.head || document.documentElement).appendChild(st);
     function tidy() {
@@ -15391,8 +15392,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         if (window.__synergyModalBusy &&
             window.__synergyModalBusy()) return;
         var t = modal.querySelector('#orderHistoryModalMainTitle');
-        if (t && t.textContent !== '📜 سجل الطلبات') {
-          t.textContent = '📜 سجل الطلبات';
+        if (t && t.textContent !== 'سجل الطلبات') {
+          t.textContent = 'سجل الطلبات';
         }
         var tab = modal.querySelector('#histTabBtnActive span');
         if (tab && tab.textContent !== '⏳ قيد الانتظار') {
