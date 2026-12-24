@@ -15334,3 +15334,86 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     } catch (_) {}
   } catch (_) { /* never break the storefront */ }
 })();
+
+/* === order-log redesign v342 (owner 2026-12-24 «زبطلي شكل
+   السجل» + «تعلم من نت», preview approved «نفذ شكل السجل
+   هاد»): compact summary chips first, one primary line per
+   order card, status pill, done + ⋯ on one row, no repeated
+   title/time/exchange line, modal capped at phone width on
+   wide screens too. Rep log only; data/actions untouched. */
+(function () {
+  try {
+    if (document.getElementById('synergyLogV342Style')) return;
+    var R = 'html body:not(.customer-mode) #orderHistoryModal';
+    var st = document.createElement('style');
+    st.id = 'synergyLogV342Style';
+    st.textContent = [
+      R + ' .modal-box{display:flex !important;flex-direction:column !important;width:min(560px,96vw) !important;max-width:min(560px,96vw) !important;max-height:94dvh !important;border-radius:22px !important;padding:14px !important;box-sizing:border-box !important}',
+      R + ' .modal-top{order:1 !important;margin-bottom:8px !important}',
+      R + ' #orderHistoryModalMainTitle{font-size:1.15rem !important;font-weight:900 !important;white-space:nowrap !important}',
+      R + ' .synergy-log-summary{order:2 !important;background:transparent !important;color:inherit !important;box-shadow:none !important;padding:0 !important;margin:2px 0 8px !important}',
+      R + ' .synergy-log-summary>b,' + R + ' .synergy-log-summary .cloud,' + R + ' .synergy-log-summary .synergy-log-more{display:none !important}',
+      R + ' .synergy-log-summary .nums{display:grid !important;grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:8px !important;margin:0 !important;overflow:visible !important}',
+      R + ' .synergy-log-summary .num{min-width:0 !important;border-radius:14px !important;padding:9px 4px !important;text-align:center !important;background:rgba(5,150,105,.10) !important;border:1px solid rgba(5,150,105,.30) !important}',
+      R + ' .synergy-log-summary .num:nth-child(2){background:rgba(100,116,139,.10) !important;border-color:rgba(100,116,139,.30) !important}',
+      R + ' .synergy-log-summary .num:nth-child(3){background:rgba(234,88,12,.10) !important;border-color:rgba(234,88,12,.35) !important}',
+      R + ' .synergy-log-summary .num b{display:block !important;font-size:1.12rem !important;line-height:1.25 !important}',
+      R + ' .synergy-log-summary .num span{display:block !important;font-size:.76rem !important;opacity:.85 !important}',
+      R + ' .synergy-log-summary .synergy-daily-top{font-size:.84rem !important;line-height:1.7 !important;margin-top:8px !important;text-align:center !important}',
+      R + ' .synergy-log-summary .acts{display:flex !important;gap:8px !important;margin-top:8px !important}',
+      R + ' .synergy-log-summary .acts button,' + R + ' .synergy-log-summary .acts a{flex:1 !important;justify-content:center !important;min-height:44px !important;background:transparent !important;color:inherit !important;border:1px solid rgba(100,116,139,.4) !important;border-radius:12px !important}',
+      R + ' .synergy-prep{order:3 !important;margin:0 0 8px !important}',
+      R + ' .synergy-prep-btn{min-height:44px !important;background:transparent !important;color:inherit !important;border:1px solid rgba(100,116,139,.4) !important;border-radius:12px !important}',
+      R + ' .modal-body-content{order:4 !important;padding:0 !important;overflow-y:auto !important;min-height:0 !important}',
+      R + ' .modal-bottom{order:5 !important}',
+      R + ' .history-tabs-switcher{display:flex !important;gap:4px !important;background:rgba(100,116,139,.14) !important;border:0 !important;border-radius:999px !important;padding:4px !important;margin:0 0 8px !important}',
+      R + ' .history-tab-btn{flex:1 !important;min-height:46px !important;border-radius:999px !important;font-weight:900 !important}',
+      R + ' #orderHistorySearchInput{width:100% !important;min-height:48px !important;border-radius:12px !important;font-size:1rem !important;box-sizing:border-box !important}',
+      R + ' .synergy-log-hint{display:none !important}',
+      R + ' .history-day-group{border:0 !important;background:transparent !important;margin-bottom:8px !important;overflow:visible !important}',
+      R + ' .history-day-header{background:rgba(5,150,105,.10) !important;border:0 !important;border-radius:12px !important;padding:9px 12px !important;font-weight:900 !important}',
+      R + ' .history-card{display:flex !important;flex-wrap:wrap !important;gap:0 8px !important;background:var(--bg-card) !important;border:1px solid var(--border-color) !important;border-inline-start:4px solid #f97316 !important;border-radius:16px !important;padding:12px !important;margin:8px 0 !important;box-sizing:border-box !important}',
+      R + ' .history-card>*{flex:1 1 100% !important;min-width:0 !important}',
+      R + ' .history-order-title{font-size:1rem !important;font-weight:900 !important}',
+      R + ' .history-order-date{display:none !important}',
+      R + ' .history-totals-banner{background:transparent !important;border:0 !important;padding:4px 0 !important;margin:2px 0 !important;font-size:.9rem !important}',
+      R + ' .synergy-done-big{flex:1 1 auto !important;order:90 !important;width:auto !important;display:flex !important;align-items:center !important;justify-content:center !important;min-height:52px !important;margin:8px 0 0 !important;border-radius:12px !important;background:#16a34a !important;color:#fff !important;border:0 !important;font-size:1.05rem !important;font-weight:900 !important}',
+      R + ' .synergy-more-one{flex:0 0 56px !important;order:91 !important;width:56px !important;display:flex !important;align-items:center !important;justify-content:center !important;min-height:52px !important;margin:8px 0 0 !important;border-radius:12px !important;font-size:1.15rem !important;font-weight:900 !important;opacity:1 !important}',
+      R + ' .synergy-extra-btn{order:92 !important}'
+    ].join('\n');
+    (document.head || document.documentElement).appendChild(st);
+    function tidy() {
+      try {
+        if (typeof isCustomerMode === 'undefined' ||
+            isCustomerMode !== false) return;
+        var modal = document.getElementById('orderHistoryModal');
+        if (!modal || !modal.classList.contains('active')) return;
+        if (window.__synergyModalBusy &&
+            window.__synergyModalBusy()) return;
+        var t = modal.querySelector('#orderHistoryModalMainTitle');
+        if (t && t.textContent !== '📜 سجل الطلبات') {
+          t.textContent = '📜 سجل الطلبات';
+        }
+        var tab = modal.querySelector('#histTabBtnActive span');
+        if (tab && tab.textContent !== '⏳ قيد الانتظار') {
+          tab.textContent = '⏳ قيد الانتظار';
+        }
+        modal.querySelectorAll('.synergy-more-one').forEach(
+          function (b) {
+            if (b.textContent !== '⋯') b.textContent = '⋯';
+          });
+      } catch (_) {}
+    }
+    var queued = false;
+    function queue() {
+      if (queued) return; queued = true;
+      window.setTimeout(function () { queued = false; tidy(); }, 120);
+    }
+    try {
+      new MutationObserver(queue).observe(document.documentElement,
+        { childList: true, subtree: true });
+    } catch (_) {}
+    tidy();
+  } catch (_) { /* never break the storefront */ }
+})();
+/* === order-log redesign v342 end === */
