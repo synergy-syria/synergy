@@ -10430,12 +10430,24 @@
       var p = Date.parse((o && o.createdAt) || '');
       return p > 0 ? p : 0;
     }
+    function normOrderName339(name) {
+      /* v339: live names carry a source prefix («🌐 طلب #321»),
+         so strip emoji/symbols and collapse spaces before any
+         comparison; letters, digits and # survive. */
+      return String(name || '')
+        .replace(/[^\p{L}\p{N}#\s]/gu, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase();
+    }
     function isTestOrder338(o) {
-      /* v338: the two confirmed name-autocomplete test orders
-         (2026-12-24) stay in the log itself, but never count
-         in the daily dashboard, its totals or its top list. */
-      return /^طلب\s+#32[13](\s|\(|$)/.test(
-        String((o && o.name) || '').trim());
+      /* v338/v339: the two confirmed name-autocomplete test
+         orders (2026-12-24) stay in the log itself, but never
+         count in the daily dashboard, its totals or top list.
+         v339 matches on the normalised name: the live prefix
+         «🌐 » defeated the v338 literal match. */
+      return /^طلب\s+#32[13](\s|$)/.test(
+        normOrderName339(o && o.name));
     }
     function todayOrders() {
       var list = [];
@@ -10448,11 +10460,28 @@
       /* Dedupe by id (keep the completed copy): a duplicated
          local row must not double-count orders or totals. */
       var byId = {};
+      /* v339: an anonymous companion row saved with a test
+         (same total, same minute) is that test's duplicate,
+         not a sale. Anonymous orders in general still count;
+         only a total+minute match with an excluded test drops. */
+      var testKeys339 = {};
+      list.forEach(function (o) {
+        var ts = o && orderTs(o);
+        if (!o || !ts || ts < cutoff ||
+            damascusDay(ts) !== today) return;
+        if (isTestOrder338(o)) {
+          testKeys339[(Number(o.totalUSD) || 0).toFixed(2) +
+            '|' + Math.floor(ts / 60000)] = true;
+        }
+      });
       list.forEach(function (o) {
         var ts = o && orderTs(o);
         if (!o || !ts || ts < cutoff ||
             damascusDay(ts) !== today ||
             isTestOrder338(o)) return;
+        if (normOrderName339(o.name) === 'زبون بدون اسم' &&
+            testKeys339[(Number(o.totalUSD) || 0).toFixed(2) +
+              '|' + Math.floor(ts / 60000)]) return;
         var id = String(o.id != null ? o.id : orderTs(o));
         if (!byId[id] || (o.isCompleted && !byId[id].isCompleted)) {
           byId[id] = o;
@@ -10465,7 +10494,7 @@
       var byKey = {};
       Object.keys(byId).forEach(function (id) {
         var o = byId[id];
-        var key = String(o.name || '').trim().toLowerCase() +
+        var key = normOrderName339(o.name) +
           '|' + (Number(o.totalUSD) || 0).toFixed(2) +
           '|' + Math.floor(orderTs(o) / 60000);
         if (!byKey[key] ||

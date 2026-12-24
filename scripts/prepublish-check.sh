@@ -30,6 +30,36 @@ if command -v npx >/dev/null 2>&1; then
   fi
   rm -f "$tmp"
 fi
+# v339: live dashboard samples — prefixed test names must be
+# excluded, the anonymous companion is not itself a test name,
+# and a real customer name must never match.
+node <<'EOF' || fail=1
+const fs = require('fs');
+const src = fs.readFileSync('supabase-sync.src.js', 'utf8');
+const grab = (name) => {
+  const m = src.match(new RegExp('function ' + name + '[\\s\\S]*?\\n    }'));
+  if (!m) { console.error('FAIL missing ' + name); process.exit(1); }
+  return m[0];
+};
+eval(grab('normOrderName339'));
+eval(grab('isTestOrder338'));
+const cases = [
+  ['🌐 طلب #321', true], ['🌐 طلب #321', true],
+  ['طلب #321', true], ['🌐 طلب #323', true],
+  ['🌐 زبون بدون اسم', false], ['أسامة', false],
+  ['طلب #322', false]
+];
+let bad = 0;
+for (const [name, want] of cases) {
+  const got = isTestOrder338({ name });
+  if (got !== want) { console.error('FAIL test-name', name, got, want); bad = 1; }
+}
+if (normOrderName339('🌐 زبون بدون اسم') !== 'زبون بدون اسم') {
+  console.error('FAIL anonymous normalisation'); bad = 1;
+}
+if (!bad) console.log('OK v339 dashboard test-name samples');
+process.exit(bad);
+EOF
 sync=$(wc -c < supabase-sync.js); echo "supabase-sync.js=$sync"
 [ "$sync" -lt 600000 ] || { echo "FAIL built sync unexpectedly large"; fail=1; }
 [ "$fail" -eq 0 ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAILED"; exit 1; }
