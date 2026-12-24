@@ -10469,7 +10469,14 @@
       var lines = ['📒 سجل طلبات سينرجي — اليوم ' + damascusDay(Date.now()),
         'الطلبات: ' + orders.length + ' (تم الطلب: ' + done.length + ')',
         'مجموع تم الطلب: $' + t.usd.toFixed(2) + ' | ' +
-          Math.round(t.syp).toLocaleString('en-US') + ' ل.س', ''];
+          Math.round(t.syp).toLocaleString('en-US') + ' ل.س'];
+      try {
+        var unsent337 = window.__synergyUnsentOrders &&
+          window.__synergyUnsentOrders.count
+          ? window.__synergyUnsentOrders.count() || 0 : 0;
+        lines.push('طلبات ما انبعتت: ' + unsent337);
+      } catch (_) {}
+      lines.push('');
       orders.forEach(function (o, i) {
         lines.push((i + 1) + '. ' + String(o.name || 'زبون') +
           ' — $' + (Number(o.totalUSD) || 0).toFixed(2) +
@@ -10489,8 +10496,19 @@
       __list.forEach(function (o) {
         if (o && o.isCompleted) { __done++; __sum += Number(o.totalUSD) || 0; }
       });
+      /* v337 daily rep dashboard: unsent-queue count (v332
+         counter, same device) joins the signature so the box
+         refreshes when a queued order lands or sticks. */
+      var __unsent = 0;
+      try {
+        if (window.__synergyUnsentOrders &&
+            window.__synergyUnsentOrders.count) {
+          __unsent = window.__synergyUnsentOrders.count() || 0;
+        }
+      } catch (_) {}
       var __sig = __list.length + '|' + __done + '|' +
-        __sum.toFixed(2) + '|' + damascusDay(Date.now());
+        __sum.toFixed(2) + '|' + __unsent + '|' +
+        damascusDay(Date.now());
       var __box0 = host.querySelector(':scope > .synergy-log-summary');
       if (__box0 && __box0.__sig57 === __sig) return;
       var orders = todayOrders();
@@ -10509,12 +10527,40 @@
         : t.syp >= 1e3
           ? (t.syp / 1e3).toFixed(1) + ' ألف ل.س'
           : Math.round(t.syp).toLocaleString('en-US') + ' ل.س';
-      var html = '<b style="font-size:1.05rem">اليوم: ' +
+      /* v337: biggest orders today (rep only, local history,
+         names escaped) + unsent count beside the totals. */
+      var esc337 = function (s) {
+        return String(s == null ? '' : s)
+          .replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;',
+              '"': '&quot;', "'": '&#39;' }[c];
+          });
+      };
+      var top337 = orders.slice().sort(function (a, b) {
+        return (Number(b.totalUSD) || 0) -
+          (Number(a.totalUSD) || 0);
+      }).slice(0, 3).filter(function (o) {
+        return (Number(o.totalUSD) || 0) > 0;
+      });
+      var topHtml337 = top337.length
+        ? '<div class="synergy-daily-top" style="margin-top:8px;' +
+          'font-size:.85rem;line-height:1.7">🏆 أكبر طلبات اليوم: ' +
+          top337.map(function (o) {
+            return esc337(String(o.name || 'زبون').trim() ||
+              'زبون') + ' $' +
+              (Number(o.totalUSD) || 0).toFixed(2);
+          }).join(' · ') + '</div>'
+        : '';
+      var html = '<b style="font-size:1.05rem">📊 لوحة اليوم: ' +
         orders.length + ' طلبات · تم الطلب ' + done.length + '</b>' +
         '<div class="nums">' +
-        '<div class="num"><b>$' + t.usd.toFixed(2) + '</b><span>مجموع تم الطلب</span></div>' +
+        '<div class="num"><b>$' + t.usd.toFixed(2) + '</b><span>مبيعات اليوم (تم الطلب)</span></div>' +
         '<div class="num"><b>' + sypShort + '</b><span>بالليرة</span></div>' +
-        '</div><div class="cloud">☁️ السجل بينحفظ وبينزامن بالسحابة لحاله</div>' +
+        '<div class="num"><b>' +
+        (__unsent ? '⚠️ ' + __unsent : '✅ 0') +
+        '</b><span>طلبات ما انبعتت</span></div>' +
+        '</div>' + topHtml337 +
+        '<div class="cloud">☁️ السجل بينحفظ وبينزامن بالسحابة لحاله</div>' +
         '<div class="acts"><button type="button" class="synergy-log-copy">📋 انسخ الأرقام</button>' +
         '<a class="synergy-log-wa" target="_blank" rel="noopener">💬 ابعت واتساب</a></div>';
       box.__sig57 = __sig;
@@ -10613,6 +10659,21 @@
       };
     }
     function scan() {
+      /* v337: daily dashboard is rep-only. In customer mode
+         (or before rep mode is proven) never render it, and
+         remove any box a mode switch left behind. */
+      var rep337 = false;
+      try {
+        rep337 = typeof isCustomerMode !== 'undefined' &&
+          isCustomerMode === false &&
+          !(document.body &&
+            document.body.classList.contains('customer-mode'));
+      } catch (_) {}
+      if (!rep337) {
+        document.querySelectorAll('.synergy-log-summary')
+          .forEach(function (box) { box.remove(); });
+        return;
+      }
       if (window.__synergyModalBusy()) return;
       var modal = document.getElementById('orderHistoryModal');
       if (modal && modal.classList.contains('active')) {
