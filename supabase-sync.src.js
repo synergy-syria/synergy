@@ -12196,7 +12196,25 @@
                  big green sticky full-width button, bold label
                  «إرسال الطلب واتساب» + WhatsApp icon. */
               btn.classList.add('synergy-cart-primary');
-              btn.setAttribute('aria-label', 'إرسال الطلبية واتساب');
+              /* v352: unify with the name-modal send button
+                 (v351) — drawer send also shows the actual item
+                 count, both modes, never an amount (customer
+                 total stays hidden, rep total stays in place). */
+              var sendN = drawer.querySelectorAll(
+                '.drawer-item-row').length;
+              try {
+                if (typeof currentProducts !== 'undefined' &&
+                    Array.isArray(currentProducts)) {
+                  sendN = currentProducts.filter(function (p) {
+                    return p.orderedQty > 0 && !p.isHidden;
+                  }).length;
+                }
+              } catch (_) {}
+              var sendLabel = 'إرسال الطلبية واتساب' + (sendN
+                ? ' (' + (sendN === 1 ? 'مادة واحدة'
+                  : sendN === 2 ? 'مادتين' : sendN + ' مواد') + ')'
+                : '');
+              btn.setAttribute('aria-label', sendLabel);
               if (t.indexOf('إرسال الطلبية') === -1 ||
                   !btn.querySelector('svg')) {
                 btn.innerHTML =
@@ -12220,8 +12238,10 @@
                   '26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 ' +
                   '1.47-.6 1.68-1.18.21-.58.21-1.07.14-1.18-.06-.1-' +
                   '.22-.16-.47-.28z"/></svg>' +
-                  '<span>إرسال الطلبية واتساب</span>';
+                  '<span></span>';
               }
+              var sendSpan = btn.querySelector('span');
+              if (sendSpan) setText(sendSpan, sendLabel);
               if (btn.parentElement) {
                 btn.parentElement.style.margin = '0';
               }
@@ -13177,11 +13197,24 @@
 
     /* Toast also when the price column itself is tapped to add
        (piece/box). v350: both modes — rep sees it too, harmless,
-       and it never carries an amount. */
+       and it never carries an amount.
+       v352 root fix: the card «+» stepper (modifyQty +1) never
+       showed it — only price columns and the big add button did.
+       Every card add/increase now confirms: big add, piece/box
+       price, and card +. Drawer −/+ stays silent: the drawer is
+       open and the row quantity itself is the feedback, a toast
+       above the bar would sit behind/under the sheet. */
     document.addEventListener('click', function (event) {
-      var col = event.target.closest &&
-        event.target.closest('.price-col-unit,.price-col-box');
+      if (!event.target.closest) return;
+      var col = event.target.closest('.price-col-unit,.price-col-box');
       var card = col && col.closest('.product-card');
+      if (!card) {
+        var plus = event.target.closest('.btn-stepper');
+        if (plus && (plus.textContent || '').trim() === '+' &&
+            !plus.closest('#quickCartDrawer')) {
+          card = plus.closest('.product-card');
+        }
+      }
       if (card) {
         showAdded(card);
         setTimeout(scan, 60);
