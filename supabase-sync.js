@@ -326,9 +326,13 @@
     } catch (_) { return []; }
   }
   function writeSheetQueue(queue) {
+    /* v334: never slice(-50) — that silently dropped the oldest
+       unsent orders. The queue only shrinks on confirmed delivery
+       (below), so its size is bounded by real failures. */
     try {
-      window.localStorage.setItem(SHEET_QUEUE_KEY, JSON.stringify(queue.slice(-50)));
-    } catch (_) {}
+      window.localStorage.setItem(SHEET_QUEUE_KEY, JSON.stringify(queue));
+      return true;
+    } catch (_) { return false; }
   }
   function sheetPayload(row) {
     return {
@@ -351,6 +355,22 @@
       keepalive: true
     }).then(() => true);
   }
+  /* v334: a no-cors response is opaque — it proves the request
+     left, not that the Sheet saved it. So an entry is NOT deleted
+     on the first opaque success (that was a false success). It is
+     marked, then re-sent once on a later flush (>=60s on; the
+     endpoint dedupes by id) and only then removed. Two separate
+     deliveries minutes apart make silent loss practically
+     impossible, and the daily Sheet-vs-Supabase reconciliation
+     catches anything still missing. */
+  function markSheetOpaque(id) {
+    const q = readSheetQueue();
+    const entry = q.find(p => p.id === id);
+    if (!entry) return;
+    entry._opaqueTries = (Number(entry._opaqueTries) || 0) + 1;
+    entry._opaqueAt = Date.now();
+    writeSheetQueue(q);
+  }
   let sheetFlushInFlight = false;
   async function flushSheetQueue() {
     if (sheetFlushInFlight || !navigator.onLine) return;
@@ -360,8 +380,19 @@
     try {
       const remaining = [];
       for (const payload of queue) {
-        try { await postSheetOrder(payload); }
-        catch (_) { remaining.push(payload); }
+        const tries = Number(payload._opaqueTries) || 0;
+        const age = Date.now() - (Number(payload._opaqueAt) || 0);
+        try {
+          await postSheetOrder(payload);
+          if (tries >= 1 && age >= 60000) {
+            /* second independent delivery: confirmed enough */
+          } else {
+            payload._opaqueTries = tries + 1;
+            payload._opaqueAt = Date.now();
+            remaining.push(payload);
+            window.setTimeout(flushSheetQueue, 65000);
+          }
+        } catch (_) { remaining.push(payload); }
       }
       const known = new Set(queue.map(p => p.id));
       const arrived = readSheetQueue().filter(p => !known.has(p.id));
@@ -378,7 +409,9 @@
         writeSheetQueue(queue);
       }
       postSheetOrder(payload).then(() => {
-        writeSheetQueue(readSheetQueue().filter(q => q.id !== payload.id));
+        /* opaque success only: mark, keep queued, confirm later */
+        markSheetOpaque(payload.id);
+        window.setTimeout(flushSheetQueue, 65000);
       }).catch(() => { /* stays queued for online/pageshow flush */ });
     } catch (_) { /* never break ordering */ }
   }
@@ -428,9 +461,11 @@
     } catch (_) { return []; }
   }
   function writeOrderQueue(queue) {
+    /* v334: no slice(-50) silent drop of unsent orders. */
     try {
-      window.localStorage.setItem(ORDER_QUEUE_KEY, JSON.stringify(queue.slice(-50)));
-    } catch (_) {}
+      window.localStorage.setItem(ORDER_QUEUE_KEY, JSON.stringify(queue));
+      return true;
+    } catch (_) { return false; }
   }
   function postStorefrontOrder(row) {
     return fetch(SB_URL + '/rest/v1/orders', {
@@ -638,7 +673,14 @@
     function unsentCount() {
       const ids = new Set();
       readOrderQueue().forEach(r => { if (r && r.id) ids.add(String(r.id)); });
-      readSheetQueue().forEach(p => { if (p && p.id) ids.add(String(p.id)); });
+      readSheetQueue().forEach(p => {
+        if (!p || !p.id) return;
+        /* v334: an entry opaque-sent moments ago is awaiting its
+           confirmation re-send, not lost — only count it if it is
+           still stuck 5+ minutes later. */
+        const age = Date.now() - (Number(p._opaqueAt) || 0);
+        if (!p._opaqueAt || age > 5 * 60 * 1000) ids.add(String(p.id));
+      });
       return ids.size;
     }
     function repMode() {
