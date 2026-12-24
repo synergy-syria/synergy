@@ -32,7 +32,16 @@
     var _pl = document.createElement('link');
     _pl.rel = 'preload';
     _pl.as = 'script';
-    _pl.href = './supabase-sync.js';
+    /* v331: the publish step versions the sync tag (?v=<sha>) but
+       this preload had no query, so the browser downloaded the
+       ~724KB layer twice on update opens. Reuse this loader's
+       own ?v= so preload and tag are one request. */
+    var _q = '';
+    try {
+      var _cs = document.currentScript;
+      if (_cs && _cs.src) _q = new URL(_cs.src).search || '';
+    } catch (e2) {}
+    _pl.href = './supabase-sync.js' + _q;
     document.head.appendChild(_pl);
   } catch (e) {}
   /* v278: the static Cairo head stylesheet was deleted from
@@ -179,7 +188,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v330';
+  var BUILD = 'synergy-sw-v331';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
