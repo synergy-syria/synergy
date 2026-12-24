@@ -15945,6 +15945,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       'html body.customer-mode #synergyShareBtn,' +
       'html body.customer-mode .synergy-end-share,' +
       'html body.customer-mode .synergy-footer-share,' +
+      'html body.customer-mode #synergyQrBtn,' +
       'html body.customer-mode .synergy-cart-company-subtotal' +
       '{display:none !important}' +
       '#quickCartItemsList .synergy-cart-company-subtotal{' +
