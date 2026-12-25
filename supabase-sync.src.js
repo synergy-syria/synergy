@@ -15691,7 +15691,11 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       R + ' .synergy-log-summary .acts button{min-height:34px !important;padding:4px 10px !important;font-size:.8rem !important;background:transparent !important;color:inherit !important;border:1px solid rgba(100,116,139,.4) !important;border-radius:10px !important}',
       R + ' .synergy-prep{order:3 !important;margin:0 0 8px !important;flex:none !important}',
       R + ' .synergy-prep-panel{max-height:16dvh !important;overflow-y:auto !important}',
-      R + ' .synergy-prep-btn{min-height:38px !important;font-size:.88rem !important;background:transparent !important;color:inherit !important;border:1px solid rgba(100,116,139,.4) !important;border-radius:12px !important}',
+      /* v366: old compact layer pinned this button to height:36px
+         + nowrap/ellipsis, squeezing its Arabic label (letters
+         overlapped live). This layer is the single source now:
+         auto height, normal wrap, roomy line-height. */
+      R + ' .synergy-prep-btn{height:auto !important;min-height:38px !important;padding:6px 10px !important;font-size:.88rem !important;line-height:1.6 !important;white-space:normal !important;overflow:visible !important;text-overflow:clip !important;background:transparent !important;color:inherit !important;border:1px solid rgba(100,116,139,.4) !important;border-radius:12px !important}',
       /* v364: body basis 0 so it takes only the leftover;
          summary/prep flex:none at their caps (v363 let flex
          shrink crush the summary to a 25px strip). */
