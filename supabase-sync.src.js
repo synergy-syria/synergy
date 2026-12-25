@@ -14199,20 +14199,22 @@
          green frame, never colour alone. Segmented strip
          rules deleted at root; same rules in catalog-loader
          critical CSS (first paint). */
-      '.price-badge-block{display:grid !important;grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;gap:4px !important;padding:4px !important;margin-bottom:8px !important;border-radius:16px !important;background:#eef4ee !important;border:1px solid #dde8dd !important;align-items:stretch !important}' +
-      '.price-col-unit,.price-col-box{position:relative !important;display:flex !important;flex-direction:column !important;justify-content:center !important;align-items:center !important;text-align:center !important;min-height:52px !important;padding:6px 2px 5px !important;max-width:100% !important;border:1px solid transparent !important;border-radius:12px !important;background:transparent !important;color:#7d8b7f !important;cursor:pointer !important;min-width:0 !important;box-shadow:none !important;transition:background .15s ease,box-shadow .15s ease !important}' +
+      '.price-badge-block{display:grid !important;grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;gap:8px !important;padding:0 !important;margin-bottom:8px !important;border-radius:0 !important;background:transparent !important;border:none !important;align-items:stretch !important}' +
+      '.price-col-unit,.price-col-box{position:relative !important;display:flex !important;flex-direction:column !important;justify-content:center !important;align-items:center !important;text-align:center !important;min-height:58px !important;padding:7px 3px 6px !important;max-width:100% !important;border:2px solid #d7dee8 !important;border-radius:14px !important;background:#ffffff !important;color:#0f172a !important;cursor:pointer !important;min-width:0 !important;box-shadow:none !important;transition:background .15s ease,box-shadow .15s ease !important}' +
       '.price-col-unit::before,.price-col-box::before{content:none !important;display:none !important}' +
-      '.price-col-unit.active-unit-col,.price-col-box.active-unit-col{background:#ffffff !important;border-color:#cde6d2 !important;color:#15803d !important;box-shadow:0 2px 8px rgba(20,83,45,.14) !important}' +
+      '.price-col-unit.active-unit-col,.price-col-box.active-unit-col{background:#14532d !important;border-color:#14532d !important;color:#ffffff !important;box-shadow:0 4px 12px rgba(20,83,45,.28) !important}' +
       '.price-col-unit.active-unit-col::before,.price-col-box.active-unit-col::before{content:none !important;display:none !important}' +
-      '.price-col-unit .price-small-label,.price-col-box .box-small-label{font-size:9.5px !important;font-weight:800 !important;letter-spacing:.04em !important;line-height:1.25 !important;color:inherit !important;text-align:center !important;max-width:100% !important;white-space:nowrap !important}' +
+      '.price-col-unit .price-small-label,.price-col-box .box-small-label{font-size:10px !important;font-weight:800 !important;letter-spacing:.02em !important;line-height:1.25 !important;color:#7c8aa0 !important;text-align:center !important;max-width:100% !important;white-space:nowrap !important}' +
       '.price-col-box .box-header-top{display:flex !important;align-items:center !important;justify-content:center !important;gap:4px !important;width:100% !important;margin:0 !important}' +
-      '.price-col-unit .price-usd-val,.price-col-box .box-usd-val{color:#0f172a !important;font-size:clamp(12.5px,3.6vw,15.5px) !important;font-weight:900 !important;line-height:1.25 !important;letter-spacing:-.02em !important;font-variant-numeric:tabular-nums !important;white-space:nowrap !important;text-align:center !important;max-width:100% !important}' +
-      '.price-col-unit .price-syp-val,.price-col-box .box-syp-val{color:#0f172a !important;font-weight:900 !important;font-size:clamp(12.5px,3.6vw,15.5px) !important;line-height:1.25 !important;letter-spacing:-.02em !important;font-variant-numeric:tabular-nums !important;white-space:nowrap !important;text-align:center !important;max-width:100% !important}' +
-      'body.dark-theme .price-badge-block{background:#1c2620 !important;border-color:#2e3d33 !important}body.dark-theme .price-col-unit,body.dark-theme .price-col-box{background:transparent !important;border-color:transparent !important;color:#9db3a2 !important;box-shadow:none !important}' +
+      '.price-col-unit .price-usd-val,.price-col-box .box-usd-val{color:inherit !important;font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif !important;font-size:clamp(11px,3vw,13.5px) !important;font-weight:800 !important;line-height:1.3 !important;letter-spacing:0 !important;font-variant-numeric:tabular-nums !important;white-space:nowrap !important;text-align:center !important;max-width:100% !important}' +
+      '.price-col-unit .price-syp-val,.price-col-box .box-syp-val{color:inherit !important;font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif !important;font-weight:800 !important;font-size:clamp(11px,3vw,13.5px) !important;line-height:1.3 !important;letter-spacing:0 !important;font-variant-numeric:tabular-nums !important;white-space:nowrap !important;text-align:center !important;max-width:100% !important}' +
+      'body.dark-theme .price-badge-block{background:transparent !important;border:none !important}body.dark-theme .price-col-unit,body.dark-theme .price-col-box{background:#1e293b !important;border-color:#334155 !important;color:#f8fafc !important;box-shadow:none !important}' +
       'body.dark-theme .price-col-unit::before,body.dark-theme .price-col-box::before{border-color:#64748b !important}' +
-      'body.dark-theme .price-col-unit.active-unit-col,body.dark-theme .price-col-box.active-unit-col{background:#2a3d2f !important;border-color:#3f6b4a !important;color:#8fe3a8 !important;box-shadow:0 2px 8px rgba(0,0,0,.35) !important}' +
+      'body.dark-theme .price-col-unit.active-unit-col,body.dark-theme .price-col-box.active-unit-col{background:#166534 !important;border-color:#22c55e !important;color:#ffffff !important;box-shadow:0 2px 8px rgba(0,0,0,.35) !important}' +
       'body.dark-theme .price-col-unit.active-unit-col::before,body.dark-theme .price-col-box.active-unit-col::before{content:none !important;display:none !important}' +
-      'body.dark-theme .price-col-unit .price-usd-val,body.dark-theme .price-col-box .box-usd-val,body.dark-theme .price-col-unit .price-syp-val,body.dark-theme .price-col-box .box-syp-val{color:#ffffff !important}' +
+      'body.dark-theme .price-col-unit .price-usd-val,body.dark-theme .price-col-box .box-usd-val,body.dark-theme .price-col-unit .price-syp-val,body.dark-theme .price-col-box .box-syp-val{color:inherit !important}' +
+      '.price-col-unit.active-unit-col .price-small-label,.price-col-box.active-unit-col .box-small-label{color:#a7f3d0 !important}' +
+      '.price-col-box.active-unit-col .synergy-box-syp380{color:#bbf7d0 !important}' +
       /* v197 root fix: panel values as CSS variables, not inline
          styles on each card. Reset/re-render creates fresh cards
          with no inline styles, and the signature-gated apply()
@@ -20496,8 +20498,9 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       '#synergyResumeBar380 .x380{background:none;border:none;' +
       'font-size:1.15rem;color:var(--text-secondary,#475569);' +
       'cursor:pointer;padding:6px;font-family:inherit}' +
-      '.synergy-box-syp380{display:block;font-size:clamp(9.5px,2.7vw,11px);' +
-      'font-weight:700;color:#16a34a;letter-spacing:-.02em;margin-top:1px;' +
+      '.synergy-box-syp380{display:block;font-size:clamp(8.5px,2.4vw,10px);' +
+      'font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;' +
+      'font-weight:700;color:#16a34a;letter-spacing:0;margin-top:1px;' +
       'line-height:1.25;font-variant-numeric:tabular-nums;' +
       'max-width:100%;white-space:nowrap;text-align:center}' +
       'body.dark-theme .synergy-box-syp380{color:#6ee7b7}' +

@@ -132,14 +132,15 @@ grep -q "grid-template-columns:minmax(0,1fr) minmax(0,1fr)" catalog-loader.js &&
 # re-ensure both actions every pass (flag never trusted),
 # and the share guard must observe documentElement + settle.
 grep -q "ensureActs396" supabase-sync.src.js && grep -q "existingRow" supabase-sync.src.js && ! grep -q "if (!card || card.__synergyOc392) return;" supabase-sync.src.js && grep -q "queueSync396" supabase-sync.src.js && grep -q "document.documentElement, {" supabase-sync.src.js && echo "OK v396 folded-card actions re-ensured + share guard wide root" || { echo "FAIL v396 ensure-acts/share-guard missing"; fail=1; }
-# v402 owner «زبطلي شكل الاسعار ببطاقة مادة»: one unified
-# segmented price strip (preview 1 spirit): pale-green track,
-# transparent cells, selected cell white lifted pill, no radio,
-# one nowrap line at calculated clamp, minmax(0,1fr) columns.
+# v405 owner «الاسعااااااار مو زاااابطة» + «جرب غير خط» +
+# «جرب صغر»: two separate bordered price cards (segmented
+# strip v402 gone), selected solid dark-green/white, smaller
+# rounded system numeric font (no webfont load), one nowrap
+# line, minmax(0,1fr) columns, loader+sync one source.
 for f in catalog-loader.js supabase-sync.src.js; do
-  grep -q "background:#eef4ee" "$f" && grep -q "border-radius:16px" "$f" && grep -q "clamp(12.5px,3.6vw,15.5px)" "$f" && grep -q "background:#ffffff !important;border-color:#cde6d2" "$f" && ! grep -q "background:#eaf7ee" "$f" && ! grep -q "padding:7px 2px 6px" "$f" || { echo "FAIL v402 segmented price strip missing in $f"; fail=1; }
+  grep -q "background:#14532d !important;border-color:#14532d" "$f" && grep -q "clamp(11px,3vw,13.5px)" "$f" && grep -q "ui-rounded" "$f" && grep -q "border:2px solid #d7dee8" "$f" && ! grep -q "background:#eef4ee" "$f" && ! grep -q "clamp(12.5px,3.6vw,15.5px)" "$f" || { echo "FAIL v405 price cards/font missing in $f"; fail=1; }
 done
-grep -q "synergy-box-syp380{display:block;font-size:clamp(9.5px,2.7vw,11px)" supabase-sync.src.js && echo "OK v402 segmented price strip, one line, no overflow" || { echo "FAIL v402 box-SYP shape"; fail=1; }
+grep -q "synergy-box-syp380{display:block;font-size:clamp(8.5px,2.4vw,10px)" supabase-sync.src.js && grep -q "synergy-sw-v405" catalog-loader.js && grep -q "synergy-sw-v405" sw.js && echo "OK v405 separate price cards, smaller rounded numeric font, one line" || { echo "FAIL v405 box-SYP/version"; fail=1; }
 # v399 root fix: v58 declutter layer classified the folded
 # «تم ✓» button as .synergy-extra-btn{display:none} after
 # rowify (WhatsApp is an anchor, stayed visible) — live on
@@ -148,12 +149,12 @@ grep -q "synergy-box-syp380{display:block;font-size:clamp(9.5px,2.7vw,11px)" sup
 # v400 owner «فلترة سعر علبة الغي ماعجبني»: box-price band
 # filter (67 chips, 72 counts, 73 reset) removed at the root;
 # no band row/logic/hide class anywhere, box-SYP 68 stays.
-! grep -q "synergyBandRow380" supabase-sync.src.js catalog-loader.js && ! grep -q "synergy-band-hide380" supabase-sync.src.js catalog-loader.js && ! grep -q "synergy-band-chip380" supabase-sync.src.js && ! grep -q "synergy-band-reset390" supabase-sync.src.js && ! grep -q "__synergyBandCount380" supabase-sync.src.js && ! grep -q "BAND_LABELS390" supabase-sync.src.js && grep -q "synergy-box-syp380" supabase-sync.src.js && grep -q "synergy-sw-v404" catalog-loader.js && grep -q "synergy-sw-v404" sw.js && echo "OK v400 box-price band filter removed, box-SYP stays" || { echo "FAIL v400 band filter back or box-SYP gone"; fail=1; }
+! grep -q "synergyBandRow380" supabase-sync.src.js catalog-loader.js && ! grep -q "synergy-band-hide380" supabase-sync.src.js catalog-loader.js && ! grep -q "synergy-band-chip380" supabase-sync.src.js && ! grep -q "synergy-band-reset390" supabase-sync.src.js && ! grep -q "__synergyBandCount380" supabase-sync.src.js && ! grep -q "BAND_LABELS390" supabase-sync.src.js && grep -q "synergy-box-syp380" supabase-sync.src.js && grep -q "synergy-box-syp380" supabase-sync.src.js && echo "OK v400 box-price band filter removed, box-SYP stays" || { echo "FAIL v400 band filter back or box-SYP gone"; fail=1; }
 # v404 owner «نفذ» previews 76-79: clear-filters beside count
 # (company/quick filter only), rep confirm-to-customer with
 # ready text (no auto-send, hidden without number), prep
 # copy-per-company, today-orders-by-company dashboard line.
-grep -q "synergyClearFilters404" supabase-sync.src.js && grep -q "امسح الفلترة" supabase-sync.src.js && grep -q "تأكيد للزبون" supabase-sync.src.js && grep -q "synergy-prep-copy-company404" supabase-sync.src.js && grep -q "طلبات اليوم حسب الشركة" supabase-sync.src.js && grep -q "synergy-sw-v404" catalog-loader.js && grep -q "synergy-sw-v404" sw.js && echo "OK v404 previews 76-79" || { echo "FAIL v404 batch missing"; fail=1; }
+grep -q "synergyClearFilters404" supabase-sync.src.js && grep -q "امسح الفلترة" supabase-sync.src.js && grep -q "تأكيد للزبون" supabase-sync.src.js && grep -q "synergy-prep-copy-company404" supabase-sync.src.js && grep -q "طلبات اليوم حسب الشركة" supabase-sync.src.js && echo "OK v404 previews 76-79" || { echo "FAIL v404 batch missing"; fail=1; }
 sync=$(wc -c < supabase-sync.js); echo "supabase-sync.js=$sync"
 [ "$sync" -lt 600000 ] || { echo "FAIL built sync unexpectedly large"; fail=1; }
 [ "$fail" -eq 0 ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAILED"; exit 1; }
