@@ -132,18 +132,19 @@
          green frame, never colour alone. Segmented strip
          rules deleted at root. Same rules in supabase-sync
          v135 block (first paint here). */
-      _g + '.price-badge-block{display:grid !important;grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;gap:7px !important;padding:0 !important;margin-bottom:8px !important;border-radius:0 !important;background:transparent !important;border:none !important;align-items:stretch !important}' +
-      _g + '.price-col-unit,' + _g + '.price-col-box{position:relative !important;display:flex !important;flex-direction:column !important;justify-content:center !important;align-items:center !important;text-align:center !important;min-height:56px !important;padding:7px 2px 6px !important;max-width:100% !important;border:1px solid #e6eee6 !important;border-radius:14px !important;background:#ffffff !important;color:#7d8b7f !important;cursor:pointer !important;min-width:0 !important;box-shadow:0 3px 10px rgba(20,83,45,.08) !important}' +
+      _g + '.price-badge-block{display:grid !important;grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;gap:4px !important;padding:4px !important;margin-bottom:8px !important;border-radius:16px !important;background:#eef4ee !important;border:1px solid #dde8dd !important;align-items:stretch !important}' +
+      _g + '.price-col-unit,' + _g + '.price-col-box{position:relative !important;display:flex !important;flex-direction:column !important;justify-content:center !important;align-items:center !important;text-align:center !important;min-height:52px !important;padding:6px 2px 5px !important;max-width:100% !important;border:1px solid transparent !important;border-radius:12px !important;background:transparent !important;color:#7d8b7f !important;cursor:pointer !important;min-width:0 !important;box-shadow:none !important;transition:background .15s ease,box-shadow .15s ease !important}' +
       _g + '.price-col-unit::before,' + _g + '.price-col-box::before{content:none !important;display:none !important}' +
-      _g + '.price-col-unit.active-unit-col,' + _g + '.price-col-box.active-unit-col{background:#eaf7ee !important;border-color:#9fd8ae !important;color:#14532d !important;box-shadow:0 4px 12px rgba(22,163,74,.16) !important}' +
+      _g + '.price-col-unit.active-unit-col,' + _g + '.price-col-box.active-unit-col{background:#ffffff !important;border-color:#cde6d2 !important;color:#15803d !important;box-shadow:0 2px 8px rgba(20,83,45,.14) !important}' +
       _g + '.price-col-unit.active-unit-col::before,' + _g + '.price-col-box.active-unit-col::before{content:none !important;display:none !important}' +
-      _g + '.price-col-unit .price-small-label,' + _g + '.price-col-box .box-small-label{font-size:10px !important;font-weight:700 !important;line-height:1.25 !important;color:inherit !important;text-align:center !important;max-width:100% !important;white-space:nowrap !important}' +
+      _g + '.price-col-unit .price-small-label,' + _g + '.price-col-box .box-small-label{font-size:9.5px !important;font-weight:800 !important;letter-spacing:.04em !important;line-height:1.25 !important;color:inherit !important;text-align:center !important;max-width:100% !important;white-space:nowrap !important}' +
       _g + '.price-col-box .box-header-top{display:flex !important;align-items:center !important;justify-content:center !important;gap:4px !important;width:100% !important;margin:0 !important}' +
       _g + '.price-col-unit .price-usd-val,' + _g + '.price-col-box .box-usd-val{color:#0f172a !important;font-size:clamp(12.5px,3.6vw,15.5px) !important;font-weight:900 !important;line-height:1.25 !important;letter-spacing:-.02em !important;font-variant-numeric:tabular-nums !important;white-space:nowrap !important;text-align:center !important;max-width:100% !important}' +
       _g + '.price-col-unit .price-syp-val,' + _g + '.price-col-box .box-syp-val{color:#0f172a !important;font-weight:900 !important;font-size:clamp(12.5px,3.6vw,15.5px) !important;line-height:1.25 !important;letter-spacing:-.02em !important;font-variant-numeric:tabular-nums !important;white-space:nowrap !important;text-align:center !important;max-width:100% !important}' +
-      'body.dark-theme ' + _g + '.price-col-unit,body.dark-theme ' + _g + '.price-col-box{background:#232e25 !important;border-color:#35443a !important;color:#9db3a2 !important;box-shadow:none !important}' +
+      'body.dark-theme ' + _g + '.price-badge-block{background:#1c2620 !important;border-color:#2e3d33 !important}' +
+      'body.dark-theme ' + _g + '.price-col-unit,body.dark-theme ' + _g + '.price-col-box{background:transparent !important;border-color:transparent !important;color:#9db3a2 !important;box-shadow:none !important}' +
       'body.dark-theme ' + _g + '.price-col-unit::before,body.dark-theme ' + _g + '.price-col-box::before{border-color:#64748b !important}' +
-      'body.dark-theme ' + _g + '.price-col-unit.active-unit-col,body.dark-theme ' + _g + '.price-col-box.active-unit-col{background:#1d3a26 !important;border-color:#2f6b41 !important;color:#8fe3a8 !important;box-shadow:none !important}' +
+      'body.dark-theme ' + _g + '.price-col-unit.active-unit-col,body.dark-theme ' + _g + '.price-col-box.active-unit-col{background:#2a3d2f !important;border-color:#3f6b4a !important;color:#8fe3a8 !important;box-shadow:0 2px 8px rgba(0,0,0,.35) !important}' +
       'body.dark-theme ' + _g + '.price-col-unit.active-unit-col::before,body.dark-theme ' + _g + '.price-col-box.active-unit-col::before{content:none !important;display:none !important}' +
       'body.dark-theme ' + _g + '.price-col-unit .price-usd-val,body.dark-theme ' + _g + '.price-col-box .box-usd-val,body.dark-theme ' + _g + '.price-col-unit .price-syp-val,body.dark-theme ' + _g + '.price-col-box .box-syp-val{color:#ffffff !important}' +
       _g + '.product-card .card-pack-badge,' + _g + '.product-card .min-sale-badge{font-size:var(--syn-card-pack,10px) !important}' +
@@ -237,7 +238,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v401';
+  var BUILD = 'synergy-sw-v402';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
