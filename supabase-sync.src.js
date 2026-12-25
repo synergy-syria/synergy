@@ -13744,6 +13744,10 @@
       }
       var nameModal = null, nameInput = null, nameError = null;
       var nameConfirmBtn = null, pendingNameCb = null;
+      /* v444: one modal, two purposes. Change-name must never
+         look like sending: its confirm saves only, and the
+         order-only cross-sell/note/total stay out of it. */
+      var nameChange444 = false;
       var sendGuardUntil = 0;
       function ensureNameModal() {
         if (nameModal) return nameModal;
@@ -13962,6 +13966,20 @@
          this total refreshes; doSendTidyText re-reads
          currentProducts, so additions are sent. */
       function renderNameTotal() {
+        if (nameChange444) {
+          try {
+            var b444 = document.getElementById(
+              'synergyCustomerNameConfirm');
+            if (b444) b444.textContent = 'حفظ الاسم';
+            var t444 = document.getElementById(
+              'synergyCustomerNameTotal');
+            if (t444) {
+              t444.textContent = '';
+              t444.style.display = 'none';
+            }
+          } catch (_) {}
+          return;
+        }
         /* v351 (owner chose preview 2): send button shows the
            item count, never an amount — «إرسال الطلبية واتساب
            (5 مواد)». Refreshes here because cross-sell adds
@@ -14017,11 +14035,34 @@
         ensureNameModal();
         if (nameModal.classList.contains('active')) return;
         pendingNameCb = cb;
+        nameChange444 = !!force443;
+        nameModal.classList.toggle(
+          'name-change444', nameChange444);
         try {
           var _t443 = document.getElementById(
             'synergyCustomerNameTitle');
           if (_t443) _t443.textContent = force443
             ? 'تغيير الاسم' : 'شو اسمك؟';
+          var _hint444 = document.getElementById(
+            'synergyCustomerNameHint');
+          if (_hint444) _hint444.textContent = force443
+            ? 'بينحفظ على جهازك للطلبيات الجاية.'
+            : 'اكتب اسمك أو اسم المحل، منشان تنحفظ الطلبية باسمك.';
+          if (nameError) nameError.textContent = force443
+            ? '✍️ اكتب الاسم قبل الحفظ'
+            : '✍️ اكتب الاسم قبل الإرسال';
+          if (nameConfirmBtn) nameConfirmBtn.textContent = force443
+            ? 'حفظ الاسم' : 'إرسال الطلبية واتساب';
+          var _cross444 = document.getElementById(
+            'synergyCustomerNameCrossSell');
+          if (_cross444) {
+            _cross444.style.display = force443 ? 'none' : '';
+            if (force443) _cross444.innerHTML = '';
+          }
+          var _note444 = document.getElementById(
+            'synergyCustomerNoteInput359');
+          if (_note444) _note444.style.display = force443
+            ? 'none' : '';
         } catch (_) {}
         nameInput.value = savedName();
         nameError.style.display = 'none';
@@ -14029,7 +14070,8 @@
         nameModal.classList.add('active');
         if (nameModal._syncViewport) nameModal._syncViewport();
         try {
-          if (typeof renderCrossSellStrip === 'function') {
+          if (!force443 &&
+              typeof renderCrossSellStrip === 'function') {
             renderCrossSellStrip(
               document.getElementById('synergyCustomerNameCrossSell'),
               renderNameTotal);
@@ -17573,7 +17615,15 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     /* ---------- 15) optional note in «شو اسمك؟» */
     function syncNoteInput() {
       var box = document.getElementById('synergyCustomerNameBox');
-      if (!box || box.querySelector('#synergyCustomerNoteInput359')) {
+      if (!box) return;
+      var oldNote444 = box.querySelector(
+        '#synergyCustomerNoteInput359');
+      if (oldNote444) {
+        var modal444 = document.getElementById(
+          'synergyCustomerNameModal');
+        oldNote444.style.display = modal444 &&
+          modal444.classList.contains('name-change444')
+          ? 'none' : '';
         return;
       }
       var input = document.createElement('input');
@@ -17584,6 +17634,12 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       input.placeholder =
         'ملاحظة للطلبية؟ مثال: بدي ياها الخميس، بلا تبديل نكهة';
       input.setAttribute('aria-label', 'ملاحظة اختيارية للطلبية');
+      var m444 = document.getElementById(
+        'synergyCustomerNameModal');
+      if (m444 && m444.classList.contains(
+            'name-change444')) {
+        input.style.display = 'none';
+      }
       input.addEventListener('keydown', function (ev) {
         if (ev.key === 'Enter') {
           ev.preventDefault();
@@ -17601,6 +17657,9 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       if (modal && !modal.__note359) {
         modal.__note359 = true;
         modal.addEventListener('click', function (ev) {
+          if (modal.classList.contains('name-change444')) {
+            return;
+          }
           if (ev.target && ev.target.id ===
               'synergyCustomerNameConfirm') {
             var el = document.getElementById(
