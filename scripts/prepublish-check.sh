@@ -140,7 +140,14 @@ grep -q "ensureActs396" supabase-sync.src.js && grep -q "existingRow" supabase-s
 for f in catalog-loader.js supabase-sync.src.js; do
   grep -q "background:#14532d !important;border-color:#14532d" "$f" && grep -q "clamp(11px,3vw,13.5px)" "$f" && grep -q "ui-rounded" "$f" && grep -q "border:2px solid #d7dee8" "$f" && ! grep -q "background:#eef4ee" "$f" && ! grep -q "clamp(12.5px,3.6vw,15.5px)" "$f" || { echo "FAIL v405 price cards/font missing in $f"; fail=1; }
 done
-grep -q "synergy-box-syp380{display:block;font-size:clamp(8.5px,2.4vw,10px)" supabase-sync.src.js && grep -q "synergy-sw-v406" catalog-loader.js && grep -q "synergy-sw-v406" sw.js && echo "OK v405 separate price cards, smaller rounded numeric font, one line" || { echo "FAIL v405 box-SYP/version"; fail=1; }
+grep -q "synergy-box-syp380{display:block;font-size:clamp(8.5px,2.4vw,10px)" supabase-sync.src.js && grep -q "synergy-sw-v407" catalog-loader.js && grep -q "synergy-sw-v407" sw.js && echo "OK v405 separate price cards, smaller rounded numeric font, one line" || { echo "FAIL v405 box-SYP/version"; fail=1; }
+# v407 owner «وعرض الخط مدري غمقو»: price numerals heavier
+# (font-weight 900, box-SYP line 800) at the same smaller size,
+# SYP line stays under the number, loader+sync one source.
+for f in catalog-loader.js supabase-sync.src.js; do
+  [ "$(grep -c "clamp(11px,3vw,13.5px) !important;font-weight:900\|font-weight:900 !important;font-size:clamp(11px,3vw,13.5px)" "$f")" = "2" ] || { echo "FAIL v407 price weight 900 in $f"; fail=1; }
+done
+grep -q "font-weight:800;color:#16a34a;letter-spacing:0;margin-top:1px" supabase-sync.src.js && echo "OK v407 price numerals heavier 900, box-SYP 800 under number" || { echo "FAIL v407 box-SYP weight"; fail=1; }
 # v406 root fix: cart-bar send label read «إرسال فاتورة HD»
 # in customer mode live on v405 (v202 debounced label writer
 # starved on page mutations). Single fail-closed owner:

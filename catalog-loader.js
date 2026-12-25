@@ -139,8 +139,8 @@
       _g + '.price-col-unit.active-unit-col::before,' + _g + '.price-col-box.active-unit-col::before{content:none !important;display:none !important}' +
       _g + '.price-col-unit .price-small-label,' + _g + '.price-col-box .box-small-label{font-size:10px !important;font-weight:800 !important;letter-spacing:.02em !important;line-height:1.25 !important;color:#7c8aa0 !important;text-align:center !important;max-width:100% !important;white-space:nowrap !important}' +
       _g + '.price-col-box .box-header-top{display:flex !important;align-items:center !important;justify-content:center !important;gap:4px !important;width:100% !important;margin:0 !important}' +
-      _g + '.price-col-unit .price-usd-val,' + _g + '.price-col-box .box-usd-val{color:inherit !important;font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif !important;font-size:clamp(11px,3vw,13.5px) !important;font-weight:800 !important;line-height:1.3 !important;letter-spacing:0 !important;font-variant-numeric:tabular-nums !important;white-space:nowrap !important;text-align:center !important;max-width:100% !important}' +
-      _g + '.price-col-unit .price-syp-val,' + _g + '.price-col-box .box-syp-val{color:inherit !important;font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif !important;font-weight:800 !important;font-size:clamp(11px,3vw,13.5px) !important;line-height:1.3 !important;letter-spacing:0 !important;font-variant-numeric:tabular-nums !important;white-space:nowrap !important;text-align:center !important;max-width:100% !important}' +
+      _g + '.price-col-unit .price-usd-val,' + _g + '.price-col-box .box-usd-val{color:inherit !important;font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif !important;font-size:clamp(11px,3vw,13.5px) !important;font-weight:900 !important;line-height:1.3 !important;letter-spacing:0 !important;font-variant-numeric:tabular-nums !important;white-space:nowrap !important;text-align:center !important;max-width:100% !important}' +
+      _g + '.price-col-unit .price-syp-val,' + _g + '.price-col-box .box-syp-val{color:inherit !important;font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif !important;font-weight:900 !important;font-size:clamp(11px,3vw,13.5px) !important;line-height:1.3 !important;letter-spacing:0 !important;font-variant-numeric:tabular-nums !important;white-space:nowrap !important;text-align:center !important;max-width:100% !important}' +
       'body.dark-theme ' + _g + '.price-badge-block{background:transparent !important;border:none !important}' +
       'body.dark-theme ' + _g + '.price-col-unit,body.dark-theme ' + _g + '.price-col-box{background:#1e293b !important;border-color:#334155 !important;color:#f8fafc !important;box-shadow:none !important}' +
       'body.dark-theme ' + _g + '.price-col-unit::before,body.dark-theme ' + _g + '.price-col-box::before{border-color:#64748b !important}' +
@@ -240,7 +240,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v406';
+  var BUILD = 'synergy-sw-v407';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
