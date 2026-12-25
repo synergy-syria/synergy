@@ -20605,14 +20605,15 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       var lineY = offset + barH + 10;
       var gRect = g.getBoundingClientRect();
       if (gRect.top > lineY) { hide(); return; }
-      if (gRect.bottom < lineY) {
-        /* Past the grid (footer): the pill lives in this bar,
-           so the dock stays up as the return-to-companies
-           control instead of vanishing with the company info. */
-        bar.style.top = offset + 'px';
-        bar.classList.add('show380');
-        return;
-      }
+      /* v408 root fix: past the grid (footer / instant jump to
+         the bottom) the old branch kept the dock up but left
+         the previous company/position text stale (live v407:
+         bar still read ETI at the very bottom). Fall through
+         to the same card scan instead: every card top is above
+         the line there, so `current` resolves to the last card
+         and the text updates from the one source. The dock
+         still stays up via show380 below. */
+      var pastGrid408 = gRect.bottom < lineY;
       var current = null, firstBelow = null;
       g.querySelectorAll(
         '.product-card[id^="card-p-"]')
@@ -20625,7 +20626,13 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           }
         });
       var card = current || firstBelow;
-      if (!card) { hide(); return; }
+      if (!card) {
+        if (pastGrid408) {
+          bar.style.top = offset + 'px';
+          bar.classList.add('show380');
+        } else { hide(); }
+        return;
+      }
       var id = card.id.slice('card-p-'.length);
       var p = position380(filtered(), id);
       if (!p) { hide(); return; }
