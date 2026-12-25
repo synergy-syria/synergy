@@ -834,7 +834,15 @@
           .min-sale-badge{font-size:0.62rem !important;padding:2px 6px !important;line-height:1.25 !important;border-radius:6px !important}
           body.dark-theme .price-syp-val,body.dark-theme .box-syp-val{color:#cbd5e1 !important}
           body:not(.dark-theme) .price-syp-val,body:not(.dark-theme) .box-syp-val{color:#334155 !important}
-          body.customer-mode .customer-welcome-strip{margin:6px 10px 4px;padding:8px 12px;font-size:0.84rem}
+          /* v367: welcome strip clipped at the left edge in customer
+             mode — flex row never wrapped and the second span is
+             inline nowrap, so the pair overflowed the strip.
+             This layer owns the strip geometry: wrap, shrinkable
+             children, second span may wrap. */
+          body.customer-mode .customer-welcome-strip{margin:6px 10px 4px;padding:8px 12px;font-size:0.84rem;flex-wrap:wrap}
+          body.customer-mode .customer-welcome-strip>span{min-width:0}
+          body.customer-mode .customer-welcome-strip>span:first-child{flex:1 1 220px}
+          body.customer-mode .customer-welcome-strip>span:last-child{white-space:normal !important}
           .company-tab{min-height:40px}
           body.synergy-overlay-open .floating-quick-top-pill,body.synergy-overlay-open #mainCartFloatingBar{opacity:0 !important;pointer-events:none !important;transform:translateY(14px) !important}body.synergy-overlay-open{overflow:hidden !important}.app-header,.cart-floating-bar{backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
           #mainCartFloatingBar{transition:transform 0.25s ease,opacity 0.2s ease}
@@ -15679,12 +15687,17 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       R + ' .modal-top{order:1 !important;margin-bottom:2px !important;flex:none !important}',
       R + ' #orderHistoryModalMainTitle{font-size:1.15rem !important;font-weight:900 !important;white-space:nowrap !important}',
       /* one-line header, no boxes */
+      /* v367: summary flex row never wrapped, so the 100%-basis
+         dashboard hosts (dash359/dash361) squeezed beside the
+         title and dash361 lines were not visibly rendered.
+         flex-wrap here is the single source; hosts keep their
+         order/basis and the 22dvh internal scroll stays. */
       /* v363: dashboard lines (v359/v361/v362) grow this header
          unbounded outside the scrolling body, squeezing the
          order rows to a 65px strip (0px with prep open) on a
          short viewport. Cap it and scroll inside; rows keep
          a guaranteed visible area below. */
-      R + ' .synergy-log-summary{order:2 !important;background:transparent !important;color:inherit !important;box-shadow:none !important;padding:0 !important;margin:0 0 6px !important;display:flex !important;align-items:center !important;gap:8px !important;flex:none !important;max-height:22dvh !important;overflow-y:auto !important}',
+      R + ' .synergy-log-summary{order:2 !important;background:transparent !important;color:inherit !important;box-shadow:none !important;padding:0 !important;margin:0 0 6px !important;display:flex !important;flex-wrap:wrap !important;align-items:center !important;gap:8px !important;flex:none !important;max-height:22dvh !important;overflow-y:auto !important}',
       R + ' .synergy-log-summary .nums,' + R + ' .synergy-log-summary .cloud,' + R + ' .synergy-log-summary .synergy-daily-top,' + R + ' .synergy-log-summary .synergy-log-more,' + R + ' .synergy-log-summary .synergy-log-wa{display:none !important}',
       R + ' .synergy-log-summary>b{flex:1 !important;min-width:0 !important;font-size:.86rem !important;font-weight:800 !important;opacity:.85 !important;white-space:normal !important;line-height:1.5 !important}',
       R + ' .synergy-log-summary .acts{display:flex !important;margin:0 !important;flex:none !important}',
