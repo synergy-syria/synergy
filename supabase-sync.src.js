@@ -13712,11 +13712,21 @@
         return String(v || '').replace(/\s+/g, ' ').trim().slice(0, 120);
       }
       function savedName() {
+        /* v445 root fix: meta.name is shared with the rep's
+           current order. While a saved order is being edited
+           (editingId set) that name is the rep order label
+           («طلب #322 …»), never the customer's saved name —
+           live v444 customer drawer showed it on the
+           change-name button and a send would have skipped
+           «شو اسمك؟» and saved under the order label. */
         try {
           var meta = JSON.parse(localStorage.getItem(NAME_META_KEY) || 'null');
+          if (meta && meta.editingId) return '';
           if (meta && typeof meta.name === 'string') return cleanName(meta.name);
         } catch (_) {}
         try {
+          if (typeof currentEditingHistoryOrderId !== 'undefined' &&
+              currentEditingHistoryOrderId) return '';
           if (typeof currentOrderName !== 'undefined') {
             return cleanName(currentOrderName);
           }
@@ -15547,7 +15557,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          hide-USD rules so a customer device with hide-USD on
          does not leak the SYP total instead. */
       'html body.customer-mode #mainCartFloatingBar #hubTotalUSD,html body.customer-mode #mainCartFloatingBar #hubTotalSYP,html body.customer-mode #mainCartFloatingBar #floatingOrderNameLabel{display:none !important}' +
-      'html body.customer-mode #quickCartDrawer .synergy-cart-total,html body.customer-mode #quickCartDrawer #drawerTotalUSD,html body.customer-mode #quickCartDrawer #drawerTotalSYP{display:none !important}' +
+      'html body.customer-mode #quickCartDrawer .synergy-cart-total,html body.customer-mode #quickCartDrawer #drawerTotalUSD,html body.customer-mode #quickCartDrawer #drawerTotalSYP,html body.customer-mode #activeOrderEditIndicator{display:none !important}' +
       /* v341: per-line totals in the drawer also hidden from
          customers (one line = whole cart value; lines sum to
          it). Unit/box prices in the line stay, as on the card. */
