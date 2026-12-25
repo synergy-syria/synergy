@@ -20320,7 +20320,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       '#synergyCompanyBar380{position:fixed;left:0;right:0;top:0;' +
       'z-index:90;pointer-events:none;display:flex;' +
       'justify-content:space-between;align-items:center;gap:10px;' +
-      'padding:7px 14px 7px 152px;background:var(--bg-card,#fff);' +
+      'padding:7px 14px;background:var(--bg-card,#fff);' +
       'color:var(--text-primary,#0f172a);' +
       'border-bottom:2px solid #059669;' +
       'box-shadow:0 4px 14px rgba(0,0,0,.12);font-size:.9rem;' +
@@ -20331,7 +20331,16 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       '#synergyCompanyBar380 .pos380{font-weight:800;' +
       'color:#059669;white-space:nowrap;font-size:.82rem}' +
       '@media (max-width:480px){#synergyCompanyBar380{' +
-      'padding-left:136px;font-size:.84rem}}' +
+      'font-size:.84rem}}' +
+      /* v384: the floating companies pill and this bar are
+         both fixed at the top; the pill used to sit over the
+         bar's top-left edge live (padding only kept the text
+         clear). One owner: while the bar shows, the pill
+         moves below it (JS sets the bar bottom), and the bar
+         keeps normal padding so long company names fit. */
+      'body.synergy-company-bar-on .floating-quick-top-pill{' +
+      'top:calc(var(--synergy-company-bar-bottom,44px) + 8px)' +
+      ' !important}' +
       '#synergyResumeBar380{display:flex;align-items:center;gap:8px;' +
       'margin:8px 12px 2px;padding:10px 12px;border-radius:14px;' +
       'background:rgba(5,150,105,.12);' +
@@ -20603,6 +20612,10 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       var g = grid();
       var hide = function () {
         bar.classList.remove('show380');
+        if (document.body) {
+          document.body.classList.remove(
+            'synergy-company-bar-on');
+        }
       };
       if (!g || overlayOpen()) { hide(); return; }
       var offset = headerOffset();
@@ -20641,6 +20654,12 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         posEl.textContent = posText;
       }
       bar.classList.add('show380');
+      if (document.body) {
+        document.body.style.setProperty(
+          '--synergy-company-bar-bottom',
+          (offset + bar.offsetHeight) + 'px');
+        document.body.classList.add('synergy-company-bar-on');
+      }
       /* 17: remember a deep spot (id + brand only, local).
          Save on deep scroll whatever the in-view index is
          (a chosen-company view restarts indices); whether

@@ -88,6 +88,9 @@ grep -q "v381: only the catalog shell itself" sw.js && echo "OK v381 shell-page 
 # display:flex !important rule, and the result count
 # must follow the active band.
 grep -q "#productsGrid .product-card.synergy-band-hide380" supabase-sync.src.js && grep -q "__synergyBandCount380" supabase-sync.src.js && echo "OK v382 band filter hides + count" || { echo "FAIL v382 band filter fix missing"; fail=1; }
+# v384: companies pill moves below the company bar, bar
+# keeps normal padding (no pill-width left padding).
+grep -q "synergy-company-bar-on" supabase-sync.src.js && ! grep -q "padding:7px 14px 7px 152px" supabase-sync.src.js && echo "OK v384 pill below company bar" || { echo "FAIL v384 pill/bar overlap fix missing"; fail=1; }
 sync=$(wc -c < supabase-sync.js); echo "supabase-sync.js=$sync"
 [ "$sync" -lt 600000 ] || { echo "FAIL built sync unexpectedly large"; fail=1; }
 [ "$fail" -eq 0 ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAILED"; exit 1; }
