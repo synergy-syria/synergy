@@ -15997,6 +15997,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          on the modal, dark flips the variables only; no
          per-surface dark overrides to lose a specificity
          war. Name/amount inherit --syn-log-text. */
+      /* v439: template .modal-overlay backdrop blur(8px) full-screen behind the scrolling log = repaint jank on the owner's phone; log overlay keeps its solid dim, no blur */
+      R + '{backdrop-filter:none !important;-webkit-backdrop-filter:none !important}',
       R + '{--syn-log-card:#ffffff;--syn-log-text:#0f172a;--syn-log-modal:#e9eef2}',
       'html body.dark-theme:not(.customer-mode) #orderHistoryModal{--syn-log-card:#1e293b;--syn-log-text:#f8fafc;--syn-log-modal:#0f172a}',
       /* v365: explicit height — with rows body basis 0 (v364)
@@ -17976,7 +17978,10 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     }
     function queue() {
       if (timer) return;
-      timer = setTimeout(function () { timer = null; sync(); }, 350);
+      /* v439: never scan/write mid log-scroll (v56 busy flag) */
+      var wait371 = (window.__synergyModalBusy &&
+        window.__synergyModalBusy()) ? 750 : 350;
+      timer = setTimeout(function () { timer = null; sync(); }, wait371);
     }
     try {
       new MutationObserver(queue).observe(document.documentElement, {
@@ -22160,9 +22165,11 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     try {
       new MutationObserver(function () {
         if (timer) return;
+        var wait416 = (window.__synergyModalBusy &&
+          window.__synergyModalBusy()) ? 750 : 250;
         timer = setTimeout(function () {
           timer = null; sync();
-        }, 250);
+        }, wait416);
       }).observe(document.documentElement, {
         childList: true, subtree: true, attributes: true,
         attributeFilter: ['class']
@@ -23101,20 +23108,32 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     }
     var clean = clean435();
     var today = day435(Date.now());
+    /* v439 root speed: this ran on EVERY page mutation and
+       scanned all ~320 log cards + all ~189 catalog cards
+       each time, even with the log closed / catalog covered.
+       Scan only the surface actually on screen. */
+    var modal435 = document.getElementById('orderHistoryModal');
+    var logOpen435 = !!(modal435 &&
+      modal435.classList.contains('active'));
     try { syncDashboard435(clean, today); } catch (_) {}
-    try { syncLogCards435(clean); } catch (_) {}
-    try { syncPrep435(clean, today); } catch (_) {}
+    if (logOpen435) {
+      try { syncLogCards435(clean); } catch (_) {}
+      try { syncPrep435(clean, today); } catch (_) {}
+    } else {
+      try { syncCards435(clean, today); } catch (_) {}
+    }
     try { syncCart435(); } catch (_) {}
-    try { syncCards435(clean, today); } catch (_) {}
   }
   var queued435 = false;
   function queue435() {
     if (queued435) return;
     queued435 = true;
+    var wait435 = (window.__synergyModalBusy &&
+      window.__synergyModalBusy()) ? 750 : 250;
     setTimeout(function () {
       queued435 = false;
       apply435();
-    }, 250);
+    }, wait435);
   }
   try {
     new MutationObserver(queue435).observe(
