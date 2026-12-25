@@ -37,6 +37,19 @@
     catch (_) { v = 0; }
     return (isFinite(v) && v > 0) ? v : RATE_DEFAULT;
   };
+  /* v424: ONE SYP conversion for every aggregate surface
+     (board headline + line 69, log banner, company rows,
+     search summary). Live v423: board read 1,232,532 while
+     the log read 1,232,584 for the same 2 orders/$84.42 —
+     the board converted the USD total at the current rate,
+     the log summed each order's stored totalSYP (line-rounded
+     at creation). Aggregates now convert the scope's USD
+     total once; stored per-order totalSYP stays on the order
+     card itself, untouched. */
+  window.__synergySypFromUsd424 = function (usd) {
+    return Math.round((Number(usd) || 0) *
+      window.__synergyRateValue());
+  };
   window.__synergySetRateDisplay = function (value) {
     var v = Number(value);
     if (!isFinite(v) || v <= 0) return;
@@ -10609,14 +10622,13 @@
       return Object.keys(byKey).map(function (k) { return byKey[k]; });
     }
     function totals(orders) {
-      var usd = 0, syp = 0;
+      var usd = 0;
       orders.forEach(function (o) {
-        var u = Number(o.totalUSD) || 0;
-        var s = Number(o.totalSYP) || 0;
-        if (!s && u) s = u * (Number(o.exchangeRate) || RATE_DEFAULT);
-        usd += u; syp += s;
+        usd += Number(o.totalUSD) || 0;
       });
-      return { usd: usd, syp: syp };
+      /* v424 one conversion (see __synergySypFromUsd424) */
+      return { usd: usd,
+        syp: window.__synergySypFromUsd424(usd) };
     }
     function summaryText() {
       var orders = todayOrders();
@@ -16458,9 +16470,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       var sumUSD = orders.reduce(function (s, o) {
         return s + (Number(o.totalUSD) || 0);
       }, 0);
-      var sumSYP = orders.reduce(function (s, o) {
-        return s + (Number(o.totalSYP) || 0);
-      }, 0);
+      /* v424 one conversion, not stored per-order sums */
+      var sumSYP = window.__synergySypFromUsd424(sumUSD);
       var countText = typeof formatOrderCountArabic ===
           'function'
         ? formatOrderCountArabic(orders.length)
@@ -16492,6 +16503,12 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           typeof computeCompanySalesBreakdown === 'function' &&
           typeof buildCompanyBreakdownRowsHtml === 'function') {
         var companies = computeCompanySalesBreakdown(orders);
+        /* v424: company SYP converts its USD once, same
+           owner as the banner, so rows reconcile with it */
+        companies.forEach(function (c) {
+          c.totalSYP =
+            window.__synergySypFromUsd424(c.totalUSD);
+        });
         var open = false;
         try { open = !!isOverallCompanyStatsOpen; } catch (_) {}
         var label = companies.length + ' ' +
@@ -20494,7 +20511,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       if (todays.length && todayUSD > 0 && rate > 0) {
         push(69, '💵 مبيعات اليوم بالليرة ' +
           '(على سعر الصرف الحالي): ≈ ' +
-          Math.round(todayUSD * rate)
+          window.__synergySypFromUsd424(todayUSD)
             .toLocaleString('en-US') + '\nل.س');
       }
 
@@ -20857,6 +20874,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           (hits.length
             ? plural(hits.length, 'طلبية وحدة', 'طلبيتين',
                 'طلبية') + ' · المجموع $' + sum.toFixed(2) +
+              ' · ≈ ' + window.__synergySypFromUsd424(sum)
+                .toLocaleString('en-US') + '\nل.س' +
               ' · آخرها ' + lastLabel
             : 'ما في طلبيات مطابقة')
       };
