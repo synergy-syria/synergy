@@ -12759,11 +12759,45 @@
     function day(ts){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Damascus',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(ts));}catch(_){return new Date(ts).toDateString();}}
     function ts(o){var t=Number(o&&o.timestamp);if(t>0)return t;var m=String((o&&o.id)||'').match(/^ord_(\d{13})/);return m?Number(m[1]):(Date.parse((o&&o.createdAt)||'')||0);}
     function aggregate(list,now){
+      /* v361 #26/#27: rows carry brand + box size (from the
+         order line, else the live catalog by id/name) and are
+         grouped by company in the site's fixed company order
+         (first appearance in currentProducts); quantity order
+         stays inside each company. */
       var today=day(now||Date.now()),byId={},map={},orders=0;
+      var prods=[];try{if(typeof currentProducts!=='undefined'&&Array.isArray(currentProducts))prods=currentProducts;}catch(_){}
+      var prodById={},prodByName={},brandRank={};
+      prods.forEach(function(p){if(!p)return;prodById[String(p.id)]=p;
+        var pn=String(p.name||'').trim();if(pn&&!prodByName[pn])prodByName[pn]=p;
+        var b=String(p.brand||p.category||'').trim();if(b&&!(b in brandRank))brandRank[b]=Object.keys(brandRank).length;});
       (list||[]).forEach(function(o){if(!o||!o.isCompleted)return;var t=ts(o);if(!t||day(t)!==today)return;var id=String(o.id!=null?o.id:t);if(byId[id])return;byId[id]=1;orders++;
-        (Array.isArray(o.items)?o.items:[]).forEach(function(i){var q=Number(i&&(i.orderedQty!=null?i.orderedQty:i.qty))||0;var n=String((i&&i.name)||'').trim();if(!n||q<=0)return;map[n]=(map[n]||0)+q;});});
-      var rows=Object.keys(map).map(function(n){return{name:n,qty:map[n]};}).sort(function(a,b){return b.qty-a.qty||a.name.localeCompare(b.name,'ar');});
+        (Array.isArray(o.items)?o.items:[]).forEach(function(i){var q=Number(i&&(i.orderedQty!=null?i.orderedQty:i.qty))||0;var n=String((i&&i.name)||'').trim();if(!n||q<=0)return;
+          var p=(i&&i.id!=null&&prodById[String(i.id)])||prodByName[n]||null;
+          var brand=String((i&&i.brand)||(p&&(p.brand||p.category))||'').trim()||'أخرى';
+          var boxQty=Number(i&&(i.boxQty||i.customBoxQty||i.piecesBox))||0;
+          if(!boxQty&&p){try{if(typeof getBoxInfo==='function')boxQty=Number(getBoxInfo(p).qty)||0;}catch(_){}}
+          if(!boxQty&&p)boxQty=Number(p.customBoxQty)||Number(p.piecesBox)||0;
+          if(!map[n])map[n]={name:n,qty:0,brand:brand,boxQty:boxQty};
+          map[n].qty+=q;if(!map[n].boxQty&&boxQty)map[n].boxQty=boxQty;});});
+      var rows=Object.keys(map).map(function(n){return map[n];}).sort(function(a,b){
+        var ra=(a.brand in brandRank)?brandRank[a.brand]:999,rb=(b.brand in brandRank)?brandRank[b.brand]:999;
+        return ra-rb||a.brand.localeCompare(b.brand,'ar')||b.qty-a.qty||a.name.localeCompare(b.name,'ar');});
       return{orders:orders,rows:rows,pieces:rows.reduce(function(s,r){return s+r.qty;},0)};
+    }
+    function prepQtyText(r){
+      /* v361 #26: «3 علب + 2 قطعة» from the pack size;
+         unknown pack keeps the plain piece count. */
+      var q=Number(r.qty)||0,b=Number(r.boxQty)||0;
+      if(!(b>1))return '× '+q;
+      var boxes=Math.floor(q/b),rem=q-boxes*b;
+      var pl=function(n,one,two,many){return n===1?one:n===2?two:n+' '+many;};
+      if(!boxes)return pl(rem,'قطعة واحدة','قطعتين','قطع');
+      return pl(boxes,'علبة واحدة','علبتين','علب')+(rem?' + '+pl(rem,'قطعة واحدة','قطعتين','قطع'):'');
+    }
+    function prepGroups(rows){
+      var groups=[],byBrand={};
+      (rows||[]).forEach(function(r){if(!byBrand[r.brand]){byBrand[r.brand]={brand:r.brand,rows:[]};groups.push(byBrand[r.brand]);}byBrand[r.brand].rows.push(r);});
+      return groups;
     }
     function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
     function apply(){
@@ -12781,15 +12815,23 @@
         var sum=host.querySelector(':scope > .synergy-log-summary');
         if(sum&&sum.nextSibling)host.insertBefore(box,sum.nextSibling);else host.insertBefore(box,host.firstChild);writes++;}
       var open=box.__open59?'block':'none';
+      var groups=prepGroups(agg.rows),num=0;
+      var rowsHtml=groups.map(function(g){
+        return '<div style="font-weight:900;margin:8px 0 2px">🏭 '+esc(g.brand)+' ('+g.rows.length+')</div>'+
+          g.rows.map(function(r){num++;return '<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 2px;border-bottom:1px solid rgba(148,163,184,.25)"><span>'+num+'. '+esc(r.name)+'</span><b style="white-space:nowrap">'+esc(prepQtyText(r))+'</b></div>';}).join('');
+      }).join('');
       var html='<button type="button" class="synergy-prep-btn" style="width:100%;min-height:48px;border:0;border-radius:12px;background:#0f766e;color:#fff;font:inherit;font-weight:900;cursor:pointer">🧺 قائمة التحضير — تم الطلب اليوم ('+agg.orders+' طلب · '+agg.rows.length+' صنف)</button>'+
         '<div class="synergy-prep-panel" style="display:'+open+';background:rgba(15,118,110,.12);border-radius:12px;padding:10px;margin-top:6px">'+
-        (agg.rows.length?agg.rows.map(function(r,i){return '<div style="display:flex;justify-content:space-between;padding:5px 2px;border-bottom:1px solid rgba(148,163,184,.25)"><span>'+(i+1)+'. '+esc(r.name)+'</span><b>× '+r.qty+'</b></div>';}).join(''):'<div>لا طلبات خالصة اليوم بعد</div>')+
+        (agg.rows.length?rowsHtml:'<div>لا طلبات خالصة اليوم بعد</div>')+
         '<button type="button" class="synergy-prep-copy" style="width:100%;min-height:44px;margin-top:8px;border:0;border-radius:12px;background:#fff;color:#065f46;font:inherit;font-weight:900;cursor:pointer">📋 انسخ قائمة التحضير</button></div>';
       box.__sig59=sig;
       if(box.__html59!==html){box.__html59=html;box.innerHTML=html;writes++;
         box.querySelector('.synergy-prep-btn').addEventListener('click',function(){box.__open59=!box.__open59;box.__sig59=null;apply();});
         box.querySelector('.synergy-prep-copy').addEventListener('click',function(){
-          var txt='🧺 قائمة تحضير سينرجي — '+day(Date.now())+'\n'+agg.rows.map(function(r,i){return (i+1)+'. '+r.name+' × '+r.qty;}).join('\n');
+          var n2=0,lines=[];
+          prepGroups(agg.rows).forEach(function(g){lines.push('🏭 '+g.brand+' ('+g.rows.length+')');
+            g.rows.forEach(function(r){n2++;lines.push(n2+'. '+r.name+' — '+prepQtyText(r));});});
+          var txt='🧺 قائمة تحضير سينرجي — '+day(Date.now())+'\n'+lines.join('\n');
           if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt);
           try{if(typeof showToast==='function')showToast('📋 اننسخت قائمة التحضير');}catch(_){}
         });}
@@ -12797,7 +12839,7 @@
     }
     var q=false;function queue(){if(q)return;q=true;window.setTimeout(function(){q=false;apply();},120);}
     try{new MutationObserver(queue).observe(document.documentElement,{childList:true,subtree:true});}catch(_){}
-    window.__synergyPrep={apply:apply,aggregate:aggregate};
+    window.__synergyPrep={apply:apply,aggregate:aggregate,qtyText:prepQtyText,groups:prepGroups};
   }catch(_){}
 })();
 /* === route prep list v59 end === */
@@ -16375,6 +16417,11 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         return orderTs(a) - orderTs(b);
       });
     }
+    /* v361 reuses this one cleaned view (single source). */
+    window.__synergyCleanOrders359 = cleanOrders;
+    window.__synergyOrderTs359 = orderTs;
+    window.__synergyDamascusDay359 = damascusDay;
+    window.__synergyNormName359 = normName;
     function namedKey(o) {
       var k = normName(o && o.name);
       return (!k || k === 'زبون بدون اسم') ? '' : k;
@@ -16902,3 +16949,599 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   } catch (_) { /* never break the storefront */ }
 })();
 /* === v359 batch end === */
+
+/* === v361 owner «كمل» batch 3 (previews 7,8,9,18,25,26,
+   27,31,32; #26/#27 prep boxes+company groups are in the
+   v59 prep list above, its one source):
+   7) pending-order age badge in the rep log, red from a
+      previous day.
+   8) day headers (day · count · total) above the log rows
+      in DOM order — no reorder, search/status untouched;
+      counts cover the rendered (searched) cards of each
+      pending/done segment.
+   9) average order today vs yesterday, 18) top company
+      today, 25) top item today — rep dashboard lines,
+      deduped/test-free via the v359 cleaned view.
+   31) complete-the-box hint + one-tap top-up in the cart
+      drawer line, no amount for anyone.
+   32) customer lifetime total badge under the name in the
+      rep log, deduped/test-free.
+   No name/price/hidden/gate change; cart value still hidden
+   from customers everywhere and kept for rep. === */
+(function synergyV361() {
+  try {
+    if (window.__synergyV361) return;
+    window.__synergyV361 = true;
+    var style = document.createElement('style');
+    style.id = 'synergyV361Style';
+    style.textContent =
+      'html body.customer-mode .synergy-log-badge361,' +
+      'html body.customer-mode .synergy-dash361,' +
+      'html body.customer-mode .synergy-day-head361' +
+      '{display:none !important}' +
+      '#orderHistoryModal .synergy-log-badge361{display:inline-block;' +
+      'margin-top:4px;margin-inline-end:4px;' +
+      'background:rgba(5,150,105,.13);color:#065f46;' +
+      'border:1px solid rgba(5,150,105,.4);border-radius:999px;' +
+      'padding:2px 9px;font-size:.72rem;font-weight:900;' +
+      'line-height:1.4;white-space:normal}' +
+      '#orderHistoryModal .synergy-age361{' +
+      'background:rgba(245,158,11,.16);color:#92400e;' +
+      'border-color:rgba(245,158,11,.5)}' +
+      '#orderHistoryModal .synergy-age361.old{' +
+      'background:rgba(220,38,38,.14);color:#b91c1c;' +
+      'border-color:rgba(220,38,38,.55)}' +
+      'body.dark-theme #orderHistoryModal .synergy-log-badge361' +
+      '{color:#6ee7b7}' +
+      'body.dark-theme #orderHistoryModal .synergy-age361' +
+      '{color:#fcd34d}' +
+      'body.dark-theme #orderHistoryModal .synergy-age361.old' +
+      '{color:#fca5a5}' +
+      '#orderHistoryModal .synergy-day-head361{' +
+      'font-size:.82rem;font-weight:900;opacity:.85;' +
+      'padding:14px 4px 2px}' +
+      '#orderHistoryModal .synergy-dash361{flex:1 1 100%;order:4;' +
+      'display:flex;flex-direction:column;gap:6px;margin-top:6px}' +
+      '#orderHistoryModal .synergy-dash361 .line{border-radius:12px;' +
+      'padding:8px 11px;font-size:.86rem;font-weight:900;' +
+      'line-height:1.5;background:rgba(5,150,105,.13);' +
+      'color:#065f46;border:1px solid rgba(5,150,105,.4)}' +
+      'body.dark-theme #orderHistoryModal .synergy-dash361 .line' +
+      '{color:#6ee7b7}' +
+      '#quickCartDrawer .synergy-complete-box{margin-top:6px;' +
+      'display:flex;align-items:center;gap:8px;flex-wrap:wrap;' +
+      'background:rgba(5,150,105,.12);' +
+      'border:1px solid rgba(5,150,105,.45);border-radius:10px;' +
+      'padding:6px 9px;font-size:.8rem;font-weight:800;' +
+      'color:#065f46;line-height:1.5}' +
+      'body.dark-theme #quickCartDrawer .synergy-complete-box' +
+      '{color:#6ee7b7}' +
+      '#quickCartDrawer .synergy-complete-box button{' +
+      'min-height:36px;padding:4px 14px;border:0;' +
+      'border-radius:99px;background:#059669;color:#fff;' +
+      'font:inherit;font-size:.8rem;font-weight:900;cursor:pointer}';
+    (document.head || document.documentElement).appendChild(style);
+
+    function isRep() {
+      try {
+        return typeof isCustomerMode !== 'undefined' &&
+          isCustomerMode === false &&
+          !(document.body &&
+            document.body.classList.contains('customer-mode'));
+      } catch (_) { return false; }
+    }
+    function products() {
+      try {
+        return (typeof currentProducts !== 'undefined' &&
+          Array.isArray(currentProducts)) ? currentProducts : [];
+      } catch (_) { return []; }
+    }
+    function plural(n, one, two, many) {
+      return n === 1 ? one : n === 2 ? two : n + ' ' + many;
+    }
+    function cleanOrders() {
+      return (typeof window.__synergyCleanOrders359 === 'function')
+        ? window.__synergyCleanOrders359() : [];
+    }
+    function orderTs(o) {
+      return (typeof window.__synergyOrderTs359 === 'function')
+        ? window.__synergyOrderTs359(o) : 0;
+    }
+    function damascusDay(ts) {
+      return (typeof window.__synergyDamascusDay359 === 'function')
+        ? window.__synergyDamascusDay359(ts)
+        : new Date(ts).toDateString();
+    }
+    function normName(name) {
+      return (typeof window.__synergyNormName359 === 'function')
+        ? window.__synergyNormName359(name)
+        : String(name || '').trim().toLowerCase();
+    }
+    function namedKey(o) {
+      var k = normName(o && o.name);
+      return (!k || k === 'زبون بدون اسم') ? '' : k;
+    }
+    function isTest(o) {
+      return /^طلب\s+#32[13](\s|$)/.test(normName(o && o.name));
+    }
+    function rawOrders() {
+      try {
+        return (typeof ordersHistoryList !== 'undefined' &&
+          Array.isArray(ordersHistoryList))
+          ? ordersHistoryList : [];
+      } catch (_) { return []; }
+    }
+    function dayDiff(dayA, dayB) {
+      return Math.round((Date.parse(dayA + 'T00:00:00Z') -
+        Date.parse(dayB + 'T00:00:00Z')) / 86400000);
+    }
+    function dayLabel(day, today) {
+      var d = dayDiff(today, day);
+      if (d === 0) return 'اليوم';
+      if (d === 1) return 'مبارح';
+      return day;
+    }
+
+    /* ---------- 31) complete the box in the drawer line */
+    function enhanceDrawer361() {
+      var list = document.getElementById('quickCartItemsList');
+      if (!list) return;
+      var byId = {};
+      products().forEach(function (p) { byId[String(p.id)] = p; });
+      list.querySelectorAll(':scope > .drawer-item-row')
+        .forEach(function (row) {
+          var id = '';
+          var img = row.querySelector('img[id^="drawer-img-"]');
+          if (img) id = img.id.slice('drawer-img-'.length);
+          if (!id) {
+            var btn = row.querySelector('[onclick*="modifyQty"]');
+            var m = btn &&
+              String(btn.getAttribute('onclick') || '')
+                .match(/modifyQty\('([^']+)'/);
+            if (m) id = m[1];
+          }
+          var p = byId[String(id)];
+          var details = row.querySelector('.drawer-item-details');
+          if (!p || !details) return;
+          var boxQty = 0;
+          try {
+            if (typeof getBoxInfo === 'function') {
+              boxQty = Number(getBoxInfo(p).qty) || 0;
+            }
+          } catch (_) {}
+          if (!boxQty) {
+            boxQty = Number(p.customBoxQty) ||
+              Number(p.piecesBox) || 0;
+          }
+          var qty = Number(p.orderedQty) || 0;
+          var rem = boxQty > 1 ? qty % boxQty : 0;
+          var missing = rem > 0 ? boxQty - rem : 0;
+          /* near a full box only: missing a third or less */
+          var show = missing > 0 && missing * 3 <= boxQty;
+          var el = details.querySelector('.synergy-complete-box');
+          if (!show) { if (el) el.remove(); return; }
+          if (!el) {
+            el = document.createElement('div');
+            el.className = 'synergy-complete-box';
+            var span = document.createElement('span');
+            var add = document.createElement('button');
+            add.type = 'button';
+            add.addEventListener('click', function () {
+              var n = Number(el.__missing361) || 0;
+              if (!(n > 0)) return;
+              try {
+                if (typeof snapToMinOrAdd === 'function') {
+                  snapToMinOrAdd(p.id, n);
+                } else {
+                  p.orderedQty = (Number(p.orderedQty) || 0) + n;
+                  if (typeof saveOrders === 'function') {
+                    saveOrders();
+                  }
+                  if (typeof renderCatalog === 'function') {
+                    renderCatalog();
+                  }
+                  if (typeof updateHubTotals === 'function') {
+                    updateHubTotals();
+                  }
+                }
+                if (typeof renderQuickCartDrawer === 'function') {
+                  renderQuickCartDrawer();
+                }
+              } catch (_) {}
+            });
+            el.appendChild(span);
+            el.appendChild(add);
+            details.appendChild(el);
+          }
+          el.__missing361 = missing;
+          var text = '📦 زيد ' +
+            plural(missing, 'قطعة وحدة', 'قطعتين', 'قطع') +
+            ' وبيكمل صندوق';
+          var spanEl = el.querySelector('span');
+          if (spanEl && spanEl.textContent !== text) {
+            spanEl.textContent = text;
+          }
+          var btnEl = el.querySelector('button');
+          var btnText = '+' + missing;
+          if (btnEl && btnEl.textContent !== btnText) {
+            btnEl.textContent = btnText;
+            btnEl.setAttribute('aria-label',
+              'زيد ' + missing + ' ليكمل الصندوق');
+          }
+        });
+    }
+    var drawerTries = 0;
+    (function wrapDrawer() {
+      var orig = window.renderQuickCartDrawer;
+      if (typeof orig !== 'function') {
+        if (++drawerTries < 40) setTimeout(wrapDrawer, 500);
+        return;
+      }
+      if (orig.__synergyV361) return;
+      var wrapped = function () {
+        var out = orig.apply(this, arguments);
+        try { enhanceDrawer361(); } catch (_) {}
+        return out;
+      };
+      wrapped.__synergyV361 = true;
+      window.renderQuickCartDrawer = wrapped;
+      try { enhanceDrawer361(); } catch (_) {}
+    })();
+
+    /* ---------- 9+18+25) dashboard lines, rep only */
+    function syncDashboard361(clean) {
+      var boxes = document.querySelectorAll('.synergy-log-summary');
+      if (!isRep()) {
+        boxes.forEach(function (box) {
+          var old = box.querySelector('.synergy-dash361');
+          if (old) old.remove();
+        });
+        return;
+      }
+      if (!boxes.length) return;
+      var today = damascusDay(Date.now());
+      var todays = [], yesterdays = [];
+      clean.forEach(function (o) {
+        var d = damascusDay(orderTs(o));
+        if (d === today) todays.push(o);
+        else if (dayDiff(today, d) === 1) yesterdays.push(o);
+      });
+      var lines = [];
+      if (todays.length) {
+        var sum = function (arr) {
+          return arr.reduce(function (s, o) {
+            return s + (Number(o.totalUSD) || 0);
+          }, 0);
+        };
+        var avgToday = sum(todays) / todays.length;
+        var avgText = '🧾 متوسط الطلب اليوم: $' +
+          avgToday.toFixed(2);
+        if (yesterdays.length) {
+          var avgY = sum(yesterdays) / yesterdays.length;
+          var diff = avgToday - avgY;
+          avgText += ' · أمس $' + avgY.toFixed(2) +
+            (Math.abs(diff) < 0.005
+              ? ' · نفس أمس'
+              : ' · اليوم ' + (diff > 0 ? 'أكتر' : 'أقل') +
+                ' بـ$' + Math.abs(diff).toFixed(2));
+        }
+        lines.push(avgText);
+
+        /* item/company aggregates from today's lines; brand
+           and box size from the line, else the live catalog. */
+        var byId = {}, byName = {};
+        products().forEach(function (p) {
+          if (!p) return;
+          byId[String(p.id)] = p;
+          var n = String(p.name || '').trim();
+          if (n && !byName[n]) byName[n] = p;
+        });
+        var compAgg = {}, itemAgg = {};
+        todays.forEach(function (o) {
+          var seenComp = {}, seenItem = {};
+          (Array.isArray(o.items) ? o.items : [])
+            .forEach(function (i) {
+              var q = Number(i &&
+                (i.orderedQty != null ? i.orderedQty : i.qty)) || 0;
+              var name = String((i && i.name) || '').trim();
+              if (!name || q <= 0) return;
+              var p = (i && i.id != null &&
+                  byId[String(i.id)]) || byName[name] || null;
+              var brand = String((i && i.brand) ||
+                (p && (p.brand || p.category)) || '').trim() ||
+                'أخرى';
+              var boxQty = Number(i &&
+                (i.boxQty || i.customBoxQty || i.piecesBox)) || 0;
+              if (!boxQty && p) {
+                try {
+                  if (typeof getBoxInfo === 'function') {
+                    boxQty = Number(getBoxInfo(p).qty) || 0;
+                  }
+                } catch (_) {}
+              }
+              if (!boxQty && p) {
+                boxQty = Number(p.customBoxQty) ||
+                  Number(p.piecesBox) || 0;
+              }
+              if (!compAgg[brand]) {
+                compAgg[brand] = { brand: brand, pieces: 0,
+                  boxes: 0, orders: 0 };
+              }
+              compAgg[brand].pieces += q;
+              if (boxQty > 1) {
+                compAgg[brand].boxes += q / boxQty;
+              }
+              if (!seenComp[brand]) {
+                seenComp[brand] = 1;
+                compAgg[brand].orders++;
+              }
+              if (!itemAgg[name]) {
+                itemAgg[name] = { name: name, qty: 0, orders: 0 };
+              }
+              itemAgg[name].qty += q;
+              if (!seenItem[name]) {
+                seenItem[name] = 1;
+                itemAgg[name].orders++;
+              }
+            });
+        });
+        var topComp = Object.keys(compAgg).map(function (k) {
+          return compAgg[k];
+        }).sort(function (a, b) {
+          return b.pieces - a.pieces ||
+            a.brand.localeCompare(b.brand, 'ar');
+        })[0];
+        if (topComp) {
+          var boxesText = topComp.boxes > 0
+            ? ' — ' + (Math.round(topComp.boxes * 10) / 10) +
+              ' علبة'
+            : ' — ' + topComp.pieces + ' قطعة';
+          lines.push('🏆 أكتر شركة اليوم: ' + topComp.brand +
+            boxesText + ' من ' +
+            plural(topComp.orders, 'طلب واحد', 'طلبين', 'طلبات'));
+        }
+        var topItem = Object.keys(itemAgg).map(function (k) {
+          return itemAgg[k];
+        }).sort(function (a, b) {
+          return b.qty - a.qty ||
+            a.name.localeCompare(b.name, 'ar');
+        })[0];
+        if (topItem) {
+          lines.push('🔥 أكتر مادة اليوم: ' + topItem.name +
+            ' × ' + topItem.qty + ' — من ' +
+            plural(topItem.orders, 'طلب واحد', 'طلبين', 'طلبات'));
+        }
+      }
+      boxes.forEach(function (box) {
+        var host = box.querySelector('.synergy-dash361');
+        if (!lines.length) { if (host) host.remove(); return; }
+        if (!host) {
+          host = document.createElement('div');
+          host.className = 'synergy-dash361';
+          box.appendChild(host);
+        }
+        var sig = lines.join('|');
+        if (host.__sig361 === sig) return;
+        host.__sig361 = sig;
+        host.innerHTML = '';
+        lines.forEach(function (text) {
+          var div = document.createElement('div');
+          div.className = 'line';
+          div.textContent = text;
+          host.appendChild(div);
+        });
+      });
+    }
+
+    /* ---------- 7+8+32) log badges + day headers, rep only */
+    function ageText(order, today) {
+      var ts = orderTs(order);
+      if (!ts || order.isCompleted) return null;
+      var day = damascusDay(ts);
+      var d = dayDiff(today, day);
+      if (d >= 2) {
+        return { text: '⏳ من ' +
+          plural(d, 'يوم', 'يومين', 'أيام'), old: true };
+      }
+      if (d === 1) return { text: '⏳ من مبارح', old: true };
+      var mins = Math.max(0, Math.floor((Date.now() - ts) / 60000));
+      if (mins < 60) {
+        return { text: '⏳ من ' +
+          (mins <= 1 ? 'دقيقة' : mins + ' دقيقة'), old: false };
+      }
+      var hours = Math.floor(mins / 60);
+      return { text: '⏳ من ' +
+        plural(hours, 'ساعة', 'ساعتين', 'ساعات'), old: false };
+    }
+    var lastLogSig361 = '';
+    function syncLog361(clean) {
+      var modal = document.getElementById('orderHistoryModal');
+      if (!modal || !modal.classList.contains('active')) return;
+      if (!isRep()) return;
+      if (window.__synergyModalBusy &&
+          window.__synergyModalBusy()) return;
+      var list = document.getElementById(
+        'orderHistoryListContainer');
+      if (!list) return;
+      var cards = Array.prototype.slice.call(
+        list.querySelectorAll('.history-card'));
+      var search = document.getElementById(
+        'orderHistorySearchInput');
+      var today = damascusDay(Date.now());
+      var sig = clean.length + '|' + cards.length + '|' +
+        (search ? search.value : '') + '|' +
+        Math.floor(Date.now() / 60000) + '|' +
+        (clean.length ? orderTs(clean[clean.length - 1]) : 0);
+      var allDone = cards.length > 0;
+      cards.forEach(function (card) {
+        if (!card.__v361done) allDone = false;
+      });
+      if (sig === lastLogSig361 && allDone) return;
+
+      var byId = {};
+      rawOrders().forEach(function (o) {
+        if (o && o.id != null) byId[String(o.id)] = o;
+      });
+      var cleanById = {};
+      clean.forEach(function (o) {
+        if (o && o.id != null) cleanById[String(o.id)] = o;
+      });
+      /* 32) lifetime totals per named customer */
+      var lifetime = {};
+      clean.forEach(function (o) {
+        var k = namedKey(o);
+        if (!k) return;
+        if (!lifetime[k]) lifetime[k] = { sum: 0, count: 0 };
+        lifetime[k].sum += Number(o.totalUSD) || 0;
+        lifetime[k].count++;
+      });
+
+      function cardOrder(card) {
+        var onclicks = [];
+        card.querySelectorAll('[onclick]').forEach(function (el) {
+          onclicks.push(el.getAttribute('onclick') || '');
+        });
+        var cands = onclicks.join(' ')
+          .match(/'([^']{3,90})'/g) || [];
+        for (var i = 0; i < cands.length; i++) {
+          var id = cands[i].slice(1, -1);
+          if (byId[id]) return byId[id];
+        }
+        return null;
+      }
+
+      var entries = cards.map(function (card) {
+        var order = cardOrder(card);
+        var cleanOrder = order
+          ? (cleanById[String(order.id)] || order) : null;
+        return { card: card, order: cleanOrder,
+          doneSeg: !!card.closest('.synergy-wa-done-wrap'),
+          visible: !card.classList
+            .contains('synergy-card-hidden57') };
+      });
+
+      /* 7+32 badges under the name */
+      entries.forEach(function (e) {
+        e.card.__v361done = true;
+        var row = e.card.querySelector('.synergy-wa-row');
+        var main = row && row.querySelector('.synergy-wa-main');
+        if (!main || !e.order) return;
+        var age = isTest(e.order) ? null : ageText(e.order, today);
+        var ageEl = main.querySelector('.synergy-age361');
+        if (age) {
+          if (!ageEl) {
+            ageEl = document.createElement('span');
+            ageEl.className =
+              'synergy-log-badge361 synergy-age361';
+            main.appendChild(ageEl);
+          }
+          ageEl.classList.toggle('old', !!age.old);
+          if (ageEl.textContent !== age.text) {
+            ageEl.textContent = age.text;
+          }
+        } else if (ageEl) { ageEl.remove(); }
+
+        var k = namedKey(e.order);
+        var life = (!isTest(e.order) && k) ? lifetime[k] : null;
+        var lifeEl = main.querySelector('.synergy-life361');
+        if (life && life.count > 0) {
+          var lifeText = '💰 مجموع طلباته بالسجل: $' +
+            life.sum.toFixed(2) + ' من ' +
+            plural(life.count, 'طلب واحد', 'طلبين', 'طلبات');
+          if (!lifeEl) {
+            lifeEl = document.createElement('span');
+            lifeEl.className =
+              'synergy-log-badge361 synergy-life361';
+            main.appendChild(lifeEl);
+          }
+          if (lifeEl.textContent !== lifeText) {
+            lifeEl.textContent = lifeText;
+          }
+        } else if (lifeEl) { lifeEl.remove(); }
+      });
+
+      /* 8) day headers in DOM order, per pending/done
+         segment; no card moves, search/status untouched.
+         Counts cover every rendered card of the segment-day
+         (pagination-hidden included), header sits above the
+         first visible card of that segment-day. */
+      var segments = {};
+      entries.forEach(function (e) {
+        if (!e.order) return;
+        var day = damascusDay(orderTs(e.order));
+        var key = (e.doneSeg ? 'done' : 'pending') + '|' + day;
+        if (!segments[key]) {
+          segments[key] = { day: day, count: 0, sum: 0,
+            firstVisible: null };
+        }
+        segments[key].count++;
+        segments[key].sum += Number(e.order.totalUSD) || 0;
+        if (e.visible && !segments[key].firstVisible) {
+          segments[key].firstVisible = e.card;
+        }
+      });
+      var wanted = {};
+      Object.keys(segments).forEach(function (key) {
+        var seg = segments[key];
+        if (!seg.firstVisible) return;
+        wanted[key] = '📅 ' + dayLabel(seg.day, today) +
+          (dayDiff(today, seg.day) > 1 ? '' : ' ' + seg.day) +
+          ' — ' + plural(seg.count, 'طلب واحد', 'طلبين',
+            'طلبات') + ' · $' + seg.sum.toFixed(2);
+      });
+      list.querySelectorAll('.synergy-day-head361')
+        .forEach(function (head) {
+          var key = head.__dayKey361;
+          var anchor = key && segments[key] &&
+            segments[key].firstVisible;
+          if (!key || !(key in wanted) || !anchor ||
+              head.nextElementSibling !== anchor) {
+            head.remove();
+          }
+        });
+      Object.keys(wanted).forEach(function (key) {
+        var anchor = segments[key].firstVisible;
+        var prev = anchor.previousElementSibling;
+        var head = (prev && prev.classList &&
+            prev.classList.contains('synergy-day-head361') &&
+            prev.__dayKey361 === key) ? prev : null;
+        if (!head) {
+          head = document.createElement('div');
+          head.className = 'synergy-day-head361';
+          head.__dayKey361 = key;
+          anchor.parentNode.insertBefore(head, anchor);
+        }
+        if (head.textContent !== wanted[key]) {
+          head.textContent = wanted[key];
+        }
+      });
+      lastLogSig361 = sig;
+    }
+
+    var timer = null;
+    function sync() {
+      try {
+        var modal = document.getElementById('orderHistoryModal');
+        var summary = document.querySelector('.synergy-log-summary');
+        if ((modal && modal.classList.contains('active')) ||
+            summary) {
+          var clean = cleanOrders();
+          syncDashboard361(clean);
+          syncLog361(clean);
+        }
+      } catch (_) {}
+    }
+    function queue() {
+      if (timer) return;
+      timer = setTimeout(function () { timer = null; sync(); }, 350);
+    }
+    try {
+      new MutationObserver(queue).observe(document.documentElement, {
+        childList: true, subtree: true, attributes: true,
+        attributeFilter: ['class']
+      });
+    } catch (_) {}
+    sync();
+  } catch (_) { /* never break the storefront */ }
+})();
+/* === v361 batch end === */
