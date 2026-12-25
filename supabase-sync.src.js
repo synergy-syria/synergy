@@ -20024,3 +20024,172 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   } catch (_) { /* never break the storefront */ }
 })();
 /* === v378 dashboard batch end === */
+
+/* === v379 preview 70 (owner «فعل كل الاقتراحات» batch,
+   arrived after v378 pushed): log-search total, rep only.
+   While searching the order log, one line under the search
+   box: matching orders count + total + latest, from the
+   v359 cleaned source (fingerprint dedupe, tests out),
+   same match as the template filter (customer name, item
+   name or brand) and same period filter, so the total
+   reconciles with the rows shown. Clearing the search
+   hides it. No order/price/hidden/gate change. === */
+(function synergyV379() {
+  try {
+    if (window.__synergyV379) return;
+    window.__synergyV379 = true;
+
+    /*379-compute-start*/
+    function searchTotal379(clean, query, now, period) {
+      var q = String(query || '').trim().toLowerCase();
+      if (!q) return null;
+      var dayFmt = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Damascus', year: 'numeric',
+        month: '2-digit', day: '2-digit' });
+      function day(ts) { return dayFmt.format(new Date(ts)); }
+      function tsOf(o) {
+        var t = Number(o && o.timestamp);
+        if (t > 0) return t;
+        var m = String((o && o.id) || '')
+          .match(/^ord_(\d{13})/);
+        if (m) return Number(m[1]);
+        var p = Date.parse((o && o.createdAt) || '');
+        return p > 0 ? p : 0;
+      }
+      var today = day(now);
+      var hits = (Array.isArray(clean) ? clean : [])
+        .filter(function (o) {
+          if (!o || !(tsOf(o) > 0)) return false;
+          var d = day(tsOf(o));
+          if (period === 'today' && d !== today) return false;
+          if (period === 'this_month' &&
+              d.slice(0, 7) !== today.slice(0, 7)) return false;
+          if (String(o.name || '').toLowerCase()
+              .indexOf(q) !== -1) return true;
+          return (Array.isArray(o.items) ? o.items : [])
+            .some(function (i) {
+              return String((i && i.name) || '')
+                  .toLowerCase().indexOf(q) !== -1 ||
+                String((i && i.brand) || '')
+                  .toLowerCase().indexOf(q) !== -1;
+            });
+        })
+        .sort(function (a, b) { return tsOf(a) - tsOf(b); });
+      var sum = hits.reduce(function (s, o) {
+        return s + (Number(o.totalUSD) || 0);
+      }, 0);
+      var lastLabel = '';
+      if (hits.length) {
+        var lastDay = day(tsOf(hits[hits.length - 1]));
+        var gap = Math.round(
+          (Date.parse(today + 'T00:00:00Z') -
+            Date.parse(lastDay + 'T00:00:00Z')) / 86400000);
+        lastLabel = gap <= 0 ? 'اليوم'
+          : gap === 1 ? 'مبارح'
+          : gap === 2 ? 'قبل يومين'
+          : 'قبل ' + gap + ' يوم';
+      }
+      var plural = function (n, one, two, many) {
+        return n === 1 ? one : n === 2 ? two : n + ' ' + many;
+      };
+      return {
+        count: hits.length, sum: sum, lastLabel: lastLabel,
+        text: '🔍 نتائج «' + String(query).trim() + '»: ' +
+          (hits.length
+            ? plural(hits.length, 'طلبية وحدة', 'طلبيتين',
+                'طلبية') + ' · المجموع $' + sum.toFixed(2) +
+              ' · آخرها ' + lastLabel
+            : 'ما في طلبيات مطابقة')
+      };
+    }
+    /*379-compute-end*/
+
+    var style = document.createElement('style');
+    style.id = 'synergyV379Style';
+    style.textContent =
+      'html body.customer-mode .synergy-search-total379' +
+      '{display:none !important}' +
+      '#orderHistoryModal .synergy-search-total379{' +
+      'border-radius:12px;padding:8px 11px;margin:0 0 8px;' +
+      'font-size:.86rem;font-weight:900;line-height:1.6;' +
+      'background:rgba(5,150,105,.13);color:#065f46;' +
+      'border:1px solid rgba(5,150,105,.4)}' +
+      'body.dark-theme #orderHistoryModal ' +
+      '.synergy-search-total379{color:#6ee7b7}';
+    (document.head || document.documentElement)
+      .appendChild(style);
+
+    function isRep() {
+      try {
+        return typeof isCustomerMode !== 'undefined' &&
+          isCustomerMode === false &&
+          !(document.body &&
+            document.body.classList.contains('customer-mode'));
+      } catch (_) { return false; }
+    }
+    function syncSearchTotal() {
+      var modal = document.getElementById('orderHistoryModal');
+      var input = document.getElementById(
+        'orderHistorySearchInput');
+      var old = modal
+        ? modal.querySelector('.synergy-search-total379')
+        : null;
+      if (!modal || !input || !isRep() ||
+          !modal.classList.contains('active')) {
+        if (old && !isRep()) old.remove();
+        return;
+      }
+      var clean = (typeof window.__synergyCleanOrders359 ===
+          'function')
+        ? window.__synergyCleanOrders359() : [];
+      var period = 'all';
+      try {
+        if (typeof orderHistoryPeriodFilter !== 'undefined') {
+          period = String(orderHistoryPeriodFilter || 'all');
+        }
+      } catch (_) {}
+      var res = searchTotal379(clean, input.value,
+        Date.now(), period);
+      if (!res) { if (old) old.remove(); return; }
+      var el = old;
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'synergy-search-total379';
+        var anchor = input.parentNode;
+        if (anchor && anchor.parentNode) {
+          anchor.parentNode.insertBefore(el,
+            anchor.nextSibling);
+        } else {
+          input.parentNode.insertBefore(el, input.nextSibling);
+        }
+      }
+      if (el.textContent !== res.text) {
+        el.textContent = res.text;
+      }
+    }
+    document.addEventListener('input', function (ev) {
+      if (ev.target &&
+          ev.target.id === 'orderHistorySearchInput') {
+        syncSearchTotal();
+      }
+    }, true);
+    var timer = null;
+    function queue() {
+      if (timer) return;
+      timer = setTimeout(function () {
+        timer = null;
+        try { syncSearchTotal(); } catch (_) {}
+      }, 350);
+    }
+    try {
+      new MutationObserver(queue).observe(
+        document.documentElement, {
+          childList: true, subtree: true, attributes: true,
+          attributeFilter: ['class']
+        });
+    } catch (_) {}
+    syncSearchTotal();
+    window.__synergySearchTotal379 = searchTotal379;
+  } catch (_) { /* never break the storefront */ }
+})();
+/* === v379 log-search total end === */

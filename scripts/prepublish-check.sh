@@ -75,6 +75,8 @@ grep -q "synergyShareGuard377" supabase-sync.src.js && grep -q "body.customer-mo
 # 63/65/66/69 present, collapsed board hides it, and the
 # deleted preview-raf preview stays deleted (owner order).
 grep -q "synergyV378" supabase-sync.src.js && grep -q "synergy-dash378" supabase-sync.src.js && [ ! -e preview-raf ] && ! grep -q "preview-raf" .github/workflows/pages.yml && echo "OK v378 dashboard + preview-raf deleted" || { echo "FAIL v378 dashboard missing or preview-raf back"; fail=1; }
+# v379: preview 70 log-search total present, rep only.
+grep -q "synergyV379" supabase-sync.src.js && grep -q "synergy-search-total379" supabase-sync.src.js && echo "OK v379 log-search total" || { echo "FAIL v379 log-search total missing"; fail=1; }
 sync=$(wc -c < supabase-sync.js); echo "supabase-sync.js=$sync"
 [ "$sync" -lt 600000 ] || { echo "FAIL built sync unexpectedly large"; fail=1; }
 [ "$fail" -eq 0 ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAILED"; exit 1; }
