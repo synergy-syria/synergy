@@ -17885,6 +17885,13 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         var cleanOrder = order
           ? (cleanById[String(order.id)] || order) : null;
         return { card: card, order: cleanOrder,
+          /* v415: a card whose order the cleaned source
+             collapsed (anonymous companion / test) stays
+             visible in the log but must not count in the
+             day header, or header and board disagree
+             (live v414: header 3/$135.41 vs board 2/$84.42) */
+          counted: !!(order &&
+            cleanById[String(order.id)]),
           doneSeg: !!card.closest('.synergy-oc-done-wrap392'),
           visible: !card.classList
             .contains('synergy-card-hidden57') };
@@ -17944,8 +17951,10 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           segments[key] = { day: day, count: 0, sum: 0,
             firstVisible: null };
         }
-        segments[key].count++;
-        segments[key].sum += Number(e.order.totalUSD) || 0;
+        if (e.counted) {
+          segments[key].count++;
+          segments[key].sum += Number(e.order.totalUSD) || 0;
+        }
         if (e.visible && !segments[key].firstVisible) {
           segments[key].firstVisible = e.card;
         }
