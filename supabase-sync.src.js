@@ -17954,7 +17954,11 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       '#orderHistoryListContainer.synergy-oldfilter370 ' +
       '.synergy-wa-done-wrap,' +
       '#orderHistoryListContainer.synergy-oldfilter370 ' +
-      '.synergy-day-head361{display:none !important}' +
+      '.synergy-day-head361,' +
+      '#orderHistoryListContainer.synergy-todayfilter390 ' +
+      '.synergy-day-head361,' +
+      '#orderHistoryListContainer.synergy-todayfilter390 ' +
+      '.synergy-wa-sep{display:none !important}' +
       '#orderHistoryListContainer .synergy-sort370-hide{display:none !important}';
     (document.head || document.documentElement).appendChild(style);
 
@@ -18054,7 +18058,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       return { byId: byId, cleanById: cleanById };
     }
 
-    var sortAmount = false, oldFilter = false, healthOpen = false;
+    var sortAmount = false, oldFilter = false, todayFilter = false,
+      healthOpen = false;
 
     /* ---------- 40) open an order from a dashboard chip */
     function openOrder(id, name, retry) {
@@ -18065,7 +18070,10 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       for (var i = 0; i < cards.length; i++) {
         var o = cardOrder(cards[i], m.byId);
         if (o && String(o.id) === String(id)) {
-          if (oldFilter) { oldFilter = false; syncTools(); }
+          if (oldFilter || todayFilter) {
+            oldFilter = false; todayFilter = false;
+            syncTools(); applySortFilter();
+          }
           cards[i].classList.remove('synergy-hidden370');
           cards[i].classList.remove('synergy-card-hidden57');
           cards[i].classList.add('synergy-expanded');
@@ -18285,9 +18293,13 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         return;
       }
       var today = damascusDay(Date.now());
-      var oldCount = oldPendingCount(clean || cleanOrders(),
-        today);
+      var cleanList = clean || cleanOrders();
+      var oldCount = oldPendingCount(cleanList, today);
+      var todayCount = cleanList.filter(function (o) {
+        return damascusDay(orderTs(o)) === today;
+      }).length;
       if (!oldCount && oldFilter) oldFilter = false;
+      if (!todayCount && todayFilter) todayFilter = false;
       if (!tools) {
         tools = document.createElement('div');
         tools.className = 'synergy-log-tools370';
@@ -18304,10 +18316,23 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         oldBtn.className = 'synergy-old370';
         oldBtn.addEventListener('click', function () {
           oldFilter = !oldFilter;
+          if (oldFilter) todayFilter = false;
+          syncTools();
+          applySortFilter();
+        });
+        /* 75 «اليوم بس» chip, same toolbar, composes with
+           search + company filter (their hiding is separate) */
+        var todayBtn = document.createElement('button');
+        todayBtn.type = 'button';
+        todayBtn.className = 'synergy-today390';
+        todayBtn.addEventListener('click', function () {
+          todayFilter = !todayFilter;
+          if (todayFilter) oldFilter = false;
           syncTools();
           applySortFilter();
         });
         tools.appendChild(sortBtn);
+        tools.appendChild(todayBtn);
         tools.appendChild(oldBtn);
       }
       /* sit after the prep box, before the scrolling body */
@@ -18334,6 +18359,16 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       if (ob.textContent !== obText) ob.textContent = obText;
       ob.classList.toggle('on', oldFilter);
       ob.style.display = (oldCount || oldFilter) ? '' : 'none';
+      var tb = tools.querySelector('.synergy-today390');
+      if (tb) {
+        var tbText = todayFilter
+          ? 'الكل — رجّع كل الطلبات'
+          : '📅 اليوم بس (' + todayCount + ')';
+        if (tb.textContent !== tbText) tb.textContent = tbText;
+        tb.classList.toggle('on', todayFilter);
+        tb.style.display =
+          (todayCount || todayFilter) ? '' : 'none';
+      }
     }
 
     function restoreSort(list) {
@@ -18379,12 +18414,19 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           done: !!card.closest('.synergy-wa-done-wrap') ||
             !!(o && o.isCompleted) };
       });
-      /* 64 old-pending filter */
+      /* 64 old-pending + 75 today-only filters (exclusive) */
       list.classList.toggle('synergy-oldfilter370', oldFilter);
+      list.classList.toggle('synergy-todayfilter390',
+        todayFilter);
       entries.forEach(function (e) {
-        var match = !oldFilter || (e.order &&
-          !e.order.isCompleted &&
-          dayDiff(today, damascusDay(orderTs(e.order))) >= 1);
+        var match = true;
+        if (oldFilter) {
+          match = !!(e.order && !e.order.isCompleted &&
+            dayDiff(today, damascusDay(orderTs(e.order))) >= 1);
+        } else if (todayFilter) {
+          match = !!(e.order &&
+            damascusDay(orderTs(e.order)) === today);
+        }
         e.card.classList.toggle('synergy-hidden370', !match);
       });
       /* 56 biggest amount first, pending then done */
@@ -19808,6 +19850,18 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           ' ل.س على سعر الصرف الحالي');
       }
 
+      /* 71 today's orders carrying a customer note, so a
+         delivery/swap note is not lost before prep (rep only,
+         expanded board; hides when none) */
+      var noted = todays.filter(function (o) {
+        return String(o.notes || o._syncNotes || '').trim();
+      });
+      if (noted.length) {
+        push(71, '📝 طلبات اليوم اللي فيها ملاحظة: ' +
+          noted.length + ' — ' +
+          capNames(noted.map(disp), 6));
+      }
+
       return lines;
     }
     /*378-compute-end*/
@@ -20304,6 +20358,11 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       '.synergy-band-empty380{grid-column:1/-1;text-align:center;' +
       'padding:34px 18px;color:var(--text-muted,#94a3b8);' +
       'font-weight:800;line-height:1.8}' +
+      '.synergy-band-reset390{display:block;margin:12px auto 0;' +
+      'background:#0f766e;color:#fff;border:none;' +
+      'border-radius:999px;padding:11px 26px;font-size:1rem;' +
+      'font-weight:900;cursor:pointer;font-family:inherit;' +
+      'min-height:44px}' +
       '#synergyCompanyBar380{position:fixed;left:0;right:0;top:0;' +
       'z-index:90;pointer-events:none;display:flex;' +
       'justify-content:space-between;align-items:center;gap:10px;' +
@@ -20423,11 +20482,29 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       });
       tabs.parentNode.insertBefore(row, tabs.nextSibling);
     }
+    var BAND_LABELS390 = { all: 'الكل',
+      under5: 'علبة تحت $5', '5to10': '$5–$10',
+      over10: '💎 فوق $10' };
     function syncChips() {
+      /* 72 counts from the page's own filtered list (company
+         + quick filters), so each chip count matches the
+         cards shown after tapping it; empty band shows 0 */
+      var list = filtered();
+      var counts = { all: list.length, under5: 0,
+        '5to10': 0, over10: 0 };
+      list.forEach(function (prod) {
+        var b = band380(boxUSD(prod));
+        if (counts[b] != null) counts[b]++;
+      });
       document.querySelectorAll('[data-band380]')
         .forEach(function (btn) {
-          btn.classList.toggle('active',
-            btn.getAttribute('data-band380') === band);
+          var key = btn.getAttribute('data-band380');
+          btn.classList.toggle('active', key === band);
+          var text = (BAND_LABELS390[key] || key) +
+            ' · ' + (counts[key] || 0);
+          if (btn.textContent !== text) {
+            btn.textContent = text;
+          }
         });
     }
     function setBand(next) {
@@ -20496,12 +20573,26 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       var empty = g.querySelector('.synergy-band-empty380');
       var wantEmpty = band !== 'all' && list.length > 0 &&
         eff.length === 0;
+      if (wantEmpty && empty &&
+          !empty.querySelector('.synergy-band-reset390')) {
+        empty.remove(); empty = null;
+      }
       if (wantEmpty && !empty) {
         empty = document.createElement('div');
         empty.className = 'synergy-band-empty380';
-        empty.textContent =
-          '📦 ما في مواد بسعر العلبة هاد ضمن الفلتر الحالي — ' +
-          'جرّب «الكل» أو شركة تانية';
+        var msg = document.createElement('div');
+        msg.textContent =
+          '📦 ما في مواد بسعر العلبة هاد ضمن الفلتر الحالي';
+        empty.appendChild(msg);
+        /* 73 one tap back to «الكل», company stays chosen */
+        var reset = document.createElement('button');
+        reset.type = 'button';
+        reset.className = 'synergy-band-reset390';
+        reset.textContent = 'رجّع الكل';
+        reset.addEventListener('click', function () {
+          setBand('all');
+        });
+        empty.appendChild(reset);
         g.appendChild(empty);
       } else if (!wantEmpty && empty) {
         empty.remove();
