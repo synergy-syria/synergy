@@ -150,7 +150,7 @@
       _g + '.price-col-unit.active-unit-col .price-small-label,' + _g + '.price-col-box.active-unit-col .box-small-label{color:#a7f3d0 !important}' +
       _g + '.price-col-box.active-unit-col .synergy-box-syp380{color:#bbf7d0 !important}' +
       _g + '.product-card .card-pack-badge,' + _g + '.product-card .min-sale-badge{font-size:var(--syn-card-pack,10px) !important}' +
-      '.synergy-syp-badge{position:absolute;top:8px;inset-inline-end:8px;z-index:5;background:rgba(15,23,42,.88);color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border:1px solid rgba(255,255,255,.85);border-radius:999px;box-shadow:0 0 8px rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.3);pointer-events:none;transform-origin:center;animation:synergySypBadgePulse 1.8s ease-in-out infinite}@keyframes synergySypBadgePulse{0%,100%{transform:scale(1);box-shadow:0 0 8px rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.3)}50%{transform:scale(1.12);box-shadow:0 0 16px rgba(255,255,255,.75),0 3px 10px rgba(0,0,0,.35)}}@media (prefers-reduced-motion:reduce){.synergy-syp-badge{animation:none}}@media (min-width:600px){.synergy-syp-badge{top:10px;inset-inline-end:10px;font-size:15px;line-height:1.25;padding:5px 12px;white-space:nowrap;max-width:calc(100% - 20px)}}' +
+      '.synergy-syp-badge{position:absolute;top:8px;inset-inline-end:8px;z-index:5;background:rgba(15,23,42,.88);color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border:1px solid rgba(255,255,255,.85);border-radius:14px;white-space:pre-line;text-align:center;line-height:1.25;max-width:calc(100% - 16px);box-shadow:0 0 8px rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.3);pointer-events:none;transform-origin:center;animation:synergySypBadgePulse 1.8s ease-in-out infinite}@keyframes synergySypBadgePulse{0%,100%{transform:scale(1);box-shadow:0 0 8px rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.3)}50%{transform:scale(1.12);box-shadow:0 0 16px rgba(255,255,255,.75),0 3px 10px rgba(0,0,0,.35)}}@media (prefers-reduced-motion:reduce){.synergy-syp-badge{animation:none}}@media (min-width:600px){.synergy-syp-badge{top:10px;inset-inline-end:10px;font-size:15px;line-height:1.25;padding:5px 12px;white-space:pre-line;max-width:calc(100% - 20px)}}' +
       'html.synergy-hide-usd body .catalog-grid .product-card .price-usd-val,html.synergy-hide-usd body .catalog-grid .product-card .box-usd-val{display:none !important}' +
       'html.synergy-hide-usd body .catalog-grid .product-card .price-col-unit .price-syp-val,html.synergy-hide-usd body .catalog-grid .product-card .price-col-box .box-syp-val{display:block !important}' +
       'html.synergy-hide-usd .lightbox-price-banner .price-usd-val,html.synergy-hide-usd .lightbox-price-banner .box-usd-val,html.synergy-hide-usd body .product-card .usd-inline,html.synergy-hide-usd body .lightbox-price-banner .usd-inline,html.synergy-hide-usd body [id^="card-order-summary-"] .usd-inline{display:none !important}' +
@@ -240,7 +240,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v409';
+  var BUILD = 'synergy-sw-v410';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.

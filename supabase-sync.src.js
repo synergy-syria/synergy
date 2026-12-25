@@ -59,6 +59,19 @@
     } catch (_) {}
     return RATE_DEFAULT;
   };
+  /* v410 owner «لسعتو جنب سعر بالبطاقة»: ONE formatter for
+     every SYP value surface — the «ل.س» abbreviation sits
+     UNDER the number on its own line, never beside it.
+     Card, image balloon, lightbox, selected-qty line, cart
+     bar, drawer, name modal, log and dashboard all pass
+     through here; no second formatter survives. Outer
+     parentheses around a lone value are dropped so the
+     abbreviation line stays clean. Idempotent. */
+  window.__synergySypUnder410 = function (sypText) {
+    var t = String(sypText || '').replace(/\s+/g, ' ').trim();
+    t = t.replace(/^\((.*)\)$/, '$1').trim();
+    return t.replace(/\s*ل\.س$/, '\nل.س');
+  };
   let session = null;
   /* Remembered-device session (localStorage) wins over the
      tab-scoped one. Trusted devices only: anyone holding the
@@ -14190,7 +14203,7 @@
       '.card-hero-image-stage{position:relative !important}' +
       /* v199 owner preferred previous badge: calm pill on image,
          soft background, light border, static soft glow. */
-      '.synergy-syp-badge{position:absolute;top:8px;inset-inline-end:8px;z-index:5;background:rgba(15,23,42,.88);color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border:1px solid rgba(255,255,255,.85);border-radius:999px;box-shadow:0 0 8px rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.3);pointer-events:none;transform-origin:center;animation:synergySypBadgePulse 1.8s ease-in-out infinite}@keyframes synergySypBadgePulse{0%,100%{transform:scale(1);box-shadow:0 0 8px rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.3)}50%{transform:scale(1.12);box-shadow:0 0 16px rgba(255,255,255,.75),0 3px 10px rgba(0,0,0,.35)}}@media (prefers-reduced-motion:reduce){.synergy-syp-badge{animation:none}}@media (min-width:600px){.synergy-syp-badge{top:10px;inset-inline-end:10px;font-size:15px;line-height:1.25;padding:5px 12px;white-space:nowrap;max-width:calc(100% - 20px)}}' +
+      '.synergy-syp-badge{position:absolute;top:8px;inset-inline-end:8px;z-index:5;background:rgba(15,23,42,.88);color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border:1px solid rgba(255,255,255,.85);border-radius:14px;white-space:pre-line;text-align:center;line-height:1.25;max-width:calc(100% - 16px);box-shadow:0 0 8px rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.3);pointer-events:none;transform-origin:center;animation:synergySypBadgePulse 1.8s ease-in-out infinite}@keyframes synergySypBadgePulse{0%,100%{transform:scale(1);box-shadow:0 0 8px rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.3)}50%{transform:scale(1.12);box-shadow:0 0 16px rgba(255,255,255,.75),0 3px 10px rgba(0,0,0,.35)}}@media (prefers-reduced-motion:reduce){.synergy-syp-badge{animation:none}}@media (min-width:600px){.synergy-syp-badge{top:10px;inset-inline-end:10px;font-size:15px;line-height:1.25;padding:5px 12px;white-space:pre-line;max-width:calc(100% - 20px)}}' +
       '.card-hero-image-stage{transition:none !important;overflow:hidden;height:258px !important;max-height:258px !important;min-height:258px !important;aspect-ratio:auto !important}' +
       '.product-hero-img{transition:none !important;animation:none !important;width:100% !important;height:100% !important;object-fit:contain !important}' +
       /* v255 owner chose preview shape 4 «بطاقتان براديو»
@@ -14331,6 +14344,10 @@
         var img = card.querySelector('.card-hero-image-stage');
         var syp = card.querySelector('.price-col-unit .price-syp-val');
         var txt = syp && syp.textContent.trim();
+        /* v410: balloon text through the one formatter, so
+           «ل.س» lands under the number here too. */
+        if (txt && window.__synergySypUnder410)
+          txt = window.__synergySypUnder410(txt);
         if (!txt) {
           /* New template: badge is in the stage, no SYP span.
              Recompute from USD x current rate on rate change. */
@@ -14344,6 +14361,8 @@
         if (img && txt) {
           var badge = img.querySelector('.synergy-syp-badge');
           if (!badge) { badge = document.createElement('span'); badge.className = 'synergy-syp-badge'; img.appendChild(badge); }
+          if (window.__synergySypUnder410)
+            txt = window.__synergySypUnder410(txt);
           if (badge.textContent !== txt) badge.textContent = txt;
         }
       });
@@ -19972,10 +19991,10 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          the orders' stored rates) */
       var todayUSD = sumUSD(todays);
       if (todays.length && todayUSD > 0 && rate > 0) {
-        push(69, '💵 مبيعات اليوم بالليرة: ≈ ' +
+        push(69, '💵 مبيعات اليوم بالليرة ' +
+          '(على سعر الصرف الحالي): ≈ ' +
           Math.round(todayUSD * rate)
-            .toLocaleString('en-US') +
-          ' ل.س على سعر الصرف الحالي');
+            .toLocaleString('en-US') + '\nل.س');
       }
 
       /* 71 today's orders carrying a customer note, so a
@@ -20003,6 +20022,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       'order:7;display:flex;flex-direction:column;gap:6px;' +
       'margin-top:6px}' +
       '#orderHistoryModal .synergy-dash378 .line{' +
+      'white-space:pre-line;' +
       'border-radius:12px;padding:8px 11px;font-size:.86rem;' +
       'font-weight:900;line-height:1.6;text-align:right;' +
       'width:100%;box-sizing:border-box;font-family:inherit;' +
@@ -20430,16 +20450,10 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       if (!p) return false;
       return p.index >= 3;
     }
-    /* v409 owner «لسعتو جنب سعر بالبطاقة»: the «ل.س»
-       abbreviation itself sits UNDER the number on its own
-       line, never beside it. One formatter for card box
-       line, hide-USD card values and lightbox values. */
-    function sypUnder409(sypText) {
-      var t = String(sypText || '').replace(/\s+/g, ' ').trim();
-      return t.replace(/\s*ل\.س$/, '\nل.س');
-    }
+    /* v410: the one formatter lives at file top
+       (__synergySypUnder410); no local copy here. */
     function boxSypText380(sypText) {
-      var t = sypUnder409(sypText);
+      var t = window.__synergySypUnder410(sypText);
       return t ? '≈ ' + t : '';
     }
     /*380-compute-end*/
@@ -20529,7 +20543,45 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     }
 
     /* --- 68: box SYP line under box USD --- */
+    /* v410: every other SYP value surface through the one
+       formatter — balloon badge, selected-qty line (card +
+       lightbox), cart bar, drawer total + lines, name-modal
+       total, dashboard headline, rep log rows. Leaf elements
+       only; a container's SYP child span is rewritten, its
+       USD sibling untouched. Idempotent, write-on-change. */
+    function sypUnder410Sweep() {
+      var fmt = window.__synergySypUnder410;
+      var rewrite = function (el, block) {
+        if (!el || el.children.length) return;
+        if (!/ل\.س/.test(el.textContent || '')) return;
+        var want = fmt(el.textContent);
+        if (!want || el.textContent === want) return;
+        el.style.whiteSpace = 'pre-line';
+        if (!block) {
+          el.style.display = 'inline-block';
+          el.style.textAlign = 'center';
+          el.style.verticalAlign = 'top';
+        }
+        el.textContent = want;
+      };
+      document.querySelectorAll(
+        '.synergy-syp-badge,.card-total-price-highlight,' +
+        '.drawer-item-sub span,#hubTotalSYP,#drawerTotalSYP,' +
+        '#synergyCustomerNameTotal,' +
+        '.synergy-log-summary .num b')
+        .forEach(function (el) {
+          if (el.children.length) {
+            Array.prototype.forEach.call(el.children,
+              function (ch) { rewrite(ch, false); });
+          } else rewrite(el, false);
+        });
+      document.querySelectorAll('#synergyRepOrdersList > div,' +
+        '#invoicePaperPreview td div,' +
+        '#invoicePaperPreview .inv-totals-box div')
+        .forEach(function (el) { rewrite(el, true); });
+    }
     function applyBoxSyp() {
+      sypUnder410Sweep();
       /* v409: lightbox SYP values same rule — abbreviation
          under the number (template rewrites on open/rate,
          observer reapplies). */
@@ -20537,7 +20589,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         '.lightbox-price-banner .price-syp-val,' +
         '.lightbox-price-banner .box-syp-val')
         .forEach(function (el) {
-          var want = sypUnder409(el.textContent);
+          var want = window.__synergySypUnder410(el.textContent);
           if (want && el.textContent !== want) {
             el.style.whiteSpace = 'pre-line';
             el.textContent = want;
@@ -20551,7 +20603,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         '.product-card .price-syp-val,' +
         '.product-card .box-syp-val')
         .forEach(function (el) {
-          var want = sypUnder409(el.textContent);
+          var want = window.__synergySypUnder410(el.textContent);
           if (want && el.textContent !== want) {
             el.textContent = want;
           }

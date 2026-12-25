@@ -140,7 +140,7 @@ grep -q "ensureActs396" supabase-sync.src.js && grep -q "existingRow" supabase-s
 for f in catalog-loader.js supabase-sync.src.js; do
   grep -q "background:#14532d !important;border-color:#14532d" "$f" && grep -q "clamp(11px,3vw,13.5px)" "$f" && grep -q "ui-rounded" "$f" && grep -q "border:2px solid #d7dee8" "$f" && ! grep -q "background:#eef4ee" "$f" && ! grep -q "clamp(12.5px,3.6vw,15.5px)" "$f" || { echo "FAIL v405 price cards/font missing in $f"; fail=1; }
 done
-grep -q "synergy-box-syp380{display:block;font-size:clamp(8.5px,2.4vw,10px)" supabase-sync.src.js && grep -q "synergy-sw-v409" catalog-loader.js && grep -q "synergy-sw-v409" sw.js && echo "OK v405 separate price cards, smaller rounded numeric font, one line" || { echo "FAIL v405 box-SYP/version"; fail=1; }
+grep -q "synergy-box-syp380{display:block;font-size:clamp(8.5px,2.4vw,10px)" supabase-sync.src.js && grep -q "synergy-sw-v410" catalog-loader.js && grep -q "synergy-sw-v410" sw.js && echo "OK v405 separate price cards, smaller rounded numeric font, one line" || { echo "FAIL v405 box-SYP/version"; fail=1; }
 # v407 owner «وعرض الخط مدري غمقو»: price numerals heavier
 # (font-weight 900, box-SYP line 800) at the same smaller size,
 # SYP line stays under the number, loader+sync one source.
@@ -172,10 +172,13 @@ grep -q "synergySendLabel406" supabase-sync.src.js && grep -q "wa-btn-label\">إ
 # ready text (no auto-send, hidden without number), prep
 # copy-per-company, today-orders-by-company dashboard line.
 grep -q "synergyClearFilters404" supabase-sync.src.js && grep -q "امسح الفلترة" supabase-sync.src.js && grep -q "تأكيد للزبون" supabase-sync.src.js && grep -q "synergy-prep-copy-company404" supabase-sync.src.js && grep -q "طلبات اليوم حسب الشركة" supabase-sync.src.js && echo "OK v404 previews 76-79" || { echo "FAIL v404 batch missing"; fail=1; }
-# v409 owner «لسعتو جنب سعر بالبطاقة»: «ل.س» abbreviation
-# under the number on its own line (card box line, hide-USD
-# card values, lightbox), one formatter sypUnder409.
-grep -q "sypUnder409" supabase-sync.src.js && grep -q "white-space:pre-line;text-align:center" supabase-sync.src.js && grep -q "white-space:pre-line !important" supabase-sync.src.js && grep -q "white-space:pre-line !important" catalog-loader.js && echo "OK v409 SYP abbreviation under number" || { echo "FAIL v409 SYP under number"; fail=1; }
+# v410 owner «لسعتو جنب سعر بالبطاقة»: «ل.س» under the
+# number on its own line on EVERY value surface (card,
+# balloon badge, lightbox, selected-qty, cart bar, drawer,
+# name modal, log rows, dashboard, invoice preview), one
+# formatter __synergySypUnder410, no local copy, badge
+# two-line in loader+sync.
+grep -q "__synergySypUnder410" supabase-sync.src.js && ! grep -q "sypUnder409" supabase-sync.src.js && grep -q "sypUnder410Sweep" supabase-sync.src.js && grep -q ".synergy-syp-badge,.card-total-price-highlight" supabase-sync.src.js && grep -q "#hubTotalSYP,#drawerTotalSYP" supabase-sync.src.js && grep -q "border-radius:14px;white-space:pre-line;text-align:center" supabase-sync.src.js && grep -q "border-radius:14px;white-space:pre-line;text-align:center" catalog-loader.js && ! grep -q "synergy-syp-badge{top:10px;inset-inline-end:10px;font-size:15px;line-height:1.25;padding:5px 12px;white-space:nowrap" supabase-sync.src.js catalog-loader.js && echo "OK v410 SYP abbreviation under number everywhere" || { echo "FAIL v410 SYP under number"; fail=1; }
 sync=$(wc -c < supabase-sync.js); echo "supabase-sync.js=$sync"
 [ "$sync" -lt 600000 ] || { echo "FAIL built sync unexpectedly large"; fail=1; }
 [ "$fail" -eq 0 ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAILED"; exit 1; }
