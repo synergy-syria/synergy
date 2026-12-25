@@ -15275,6 +15275,13 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         /* v221: install card must not cover back-to-top. */
         if(visible(install)&&!install.dataset.synergyCoordHidden&&install.offsetHeight)
           wantPx=Math.max(wantPx,96+safe+install.offsetHeight+gap);
+        /* v430: cart bar was never in this stack — its real
+           height (rep totals wrap) rose over the button's
+           fixed bottom:84 and swallowed its clicks live.
+           Lift above the measured cart bar, one owner. */
+        var cartBar430=document.getElementById('mainCartFloatingBar');
+        if(visible(cartBar430)&&!cartBar430.classList.contains('cart-empty')&&cartBar430.offsetHeight&&getComputedStyle(cartBar430).display!=='none')
+          wantPx=Math.max(wantPx,10+safe+cartBar430.offsetHeight+gap);
         var wantTop=wantPx?wantPx+'px':'';
         if(topBtn.style.bottom!==wantTop)topBtn.style.bottom=wantTop;
       }
