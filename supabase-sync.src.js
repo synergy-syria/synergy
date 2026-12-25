@@ -12685,6 +12685,15 @@
           isCustomerMode === false;
       } catch (_) { return false; }
     }
+    /* v420: THE filter-visible predicate for the log list —
+       pager (here), done separator (here) and search summary
+       (v379) all read this one scope. */
+    function filterHidden420(card) {
+      return card.classList.contains('syn-search416-hide') ||
+        card.classList.contains('synergy-hidden370') ||
+        card.classList.contains('synergy-hidden371');
+    }
+    window.__synergyLogFilterHidden420 = filterHidden420;
     function apply() {
       if (!repMode()) return;
       var modal = document.getElementById('orderHistoryModal');
@@ -12695,28 +12704,72 @@
       var search = document.getElementById('orderHistorySearchInput');
       var tab = modal.querySelector('.history-tab-btn.active,' +
         '.history-tab-btn[aria-selected="true"]');
-      var sig = cards.length + '|' +
+      /* v420 root fix: pagination scope is the FILTER-VISIBLE
+         cards only. Live v419 search «322» narrowed the list
+         to 1 card while the summary counted 4 and «عرض المزيد
+         (293)» / «تم الطلب (320)» stayed unfiltered: this
+         pager counted every card in DOM order, so matching
+         completed cards (appended after all pending) sat past
+         the 30 limit and never showed. One scope now: cards
+         no filter hides (search 416, chips 370/371); the
+         pager, the remaining count and the done separator
+         all derive from that same set. */
+      var visible420 = [];
+      cards.forEach(function (card) {
+        if (!filterHidden420(card)) visible420.push(card);
+      });
+      var sig = cards.length + '|' + visible420.length + '|' +
         (search ? search.value : '') + '|' +
         (tab ? tab.textContent.trim() : '');
       if (sig !== lastSig) { lastSig = sig; limit = PAGE; }
       var writes = 0;
+      var rank420 = new Map();
+      visible420.forEach(function (card, i) {
+        rank420.set(card, i);
+      });
       for (var i = 0; i < cards.length; i++) {
-        var hide = i >= limit;
+        var r = rank420.get(cards[i]);
+        var hide = r == null || r >= limit;
         var has = cards[i].classList.contains('synergy-card-hidden57');
         if (hide && !has) { cards[i].classList.add('synergy-card-hidden57'); writes++; }
         else if (!hide && has) { cards[i].classList.remove('synergy-card-hidden57'); writes++; }
       }
-      /* hide day groups whose cards are all beyond the limit */
+      /* hide day groups with no card left visible */
       list.querySelectorAll('.history-day-group').forEach(function (g) {
         var vis = g.querySelector(
-          '.history-card:not(.synergy-card-hidden57)');
+          '.history-card:not(.synergy-card-hidden57)' +
+          ':not(.syn-search416-hide)' +
+          ':not(.synergy-hidden370):not(.synergy-hidden371)');
         var hideG = !vis && g.querySelector('.history-card');
         var hasG = g.classList.contains('synergy-card-hidden57');
         if (hideG && !hasG) { g.classList.add('synergy-card-hidden57'); writes++; }
         else if (!hideG && hasG) { g.classList.remove('synergy-card-hidden57'); writes++; }
       });
+      /* done separator counts the same filter-visible scope */
+      var doneWrap420 = list.querySelector(
+        ':scope > .synergy-oc-done-wrap392');
+      if (doneWrap420) {
+        var doneVisible420 = 0;
+        doneWrap420.querySelectorAll('.history-card')
+          .forEach(function (card) {
+            if (!filterHidden420(card)) doneVisible420++;
+          });
+        var sep420 = doneWrap420.querySelector(
+          '.synergy-oc-sep392');
+        if (sep420) {
+          var sepText420 = '✅ تم الطلب (' +
+            doneVisible420 + ')';
+          if (sep420.textContent !== sepText420) {
+            sep420.textContent = sepText420; writes++;
+          }
+          var sepDisplay420 = doneVisible420 ? '' : 'none';
+          if (sep420.style.display !== sepDisplay420) {
+            sep420.style.display = sepDisplay420; writes++;
+          }
+        }
+      }
       var btn = list.querySelector(':scope > .synergy-log-more-cards');
-      var remaining = cards.length - limit;
+      var remaining = visible420.length - limit;
       if (remaining > 0) {
         if (!btn) {
           btn = document.createElement('button');
@@ -12738,8 +12791,12 @@
       window.setTimeout(function () { queued = false; apply(); }, 60);
     }
     try {
+      /* v420: chip toggles only flip classes, so watch class
+         too or the pager scope goes stale (apply is a no-op
+         write-wise once settled, so no loop). */
       new MutationObserver(queue).observe(document.documentElement,
-        { childList: true, subtree: true });
+        { childList: true, subtree: true, attributes: true,
+          attributeFilter: ['class'] });
     } catch (_) {}
     window.__synergyLogSpeed = { apply: apply, page: PAGE };
   } catch (_) {}
@@ -20405,8 +20462,12 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       if (String(o.name || '').toLowerCase()
           .indexOf(q) !== -1) return true;
       var qNum = q.replace(/^#/, '');
+      /* v420: order number lives in the name («طلب #322»,
+         matched above); id substring matched any timestamp id
+         containing the digits, inflating hits (live «322»
+         counted 4). Id matches exactly only. */
       if (qNum && String(o.id == null ? '' : o.id)
-          .toLowerCase().indexOf(qNum) !== -1) return true;
+          .toLowerCase() === qNum) return true;
       var core = function (s) {
         return String(s || '').replace(/[^0-9]/g, '')
           .replace(/^00963/, '').replace(/^963/, '')
@@ -20508,6 +20569,66 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
             document.body.classList.contains('customer-mode'));
       } catch (_) { return false; }
     }
+    /* v420 root fix: summary scope = the list's own
+       filter-visible cards (search + pending/today/company
+       chips + period render), mapped to the cleaned source
+       so twins/tests collapse in the count while their rows
+       stay displayed (v414/v415). Before, summary counted
+       clean+search+period only, a different scope from the
+       list (live «322»: summary 4/$601.78, visible 1).
+       Pagination-hidden cards still count: «عرض المزيد»
+       remaining is the same set minus the page limit. */
+    function visibleScopeTotal420(clean, query, now) {
+      var list = document.getElementById(
+        'orderHistoryListContainer');
+      var filterHidden =
+        window.__synergyLogFilterHidden420;
+      if (!list || typeof filterHidden !== 'function') {
+        return null;
+      }
+      var cards = list.querySelectorAll('.history-card');
+      if (!cards.length) return null;
+      var raw = [];
+      try {
+        raw = (typeof ordersHistoryList !== 'undefined' &&
+          Array.isArray(ordersHistoryList))
+          ? ordersHistoryList : [];
+      } catch (_) {}
+      var byId = {}, cleanById = {};
+      raw.forEach(function (o) {
+        if (o && o.id != null) byId[String(o.id)] = o;
+      });
+      clean.forEach(function (o) {
+        if (o && o.id != null) cleanById[String(o.id)] = o;
+      });
+      var seen = {}, hits = [];
+      cards.forEach(function (card) {
+        if (filterHidden(card)) return;
+        var onclicks = [];
+        card.querySelectorAll('[onclick]').forEach(
+          function (el) {
+            onclicks.push(el.getAttribute('onclick') || '');
+          });
+        var cands = onclicks.join(' ')
+          .match(/'([^']{3,90})'/g) || [];
+        for (var i = 0; i < cands.length; i++) {
+          var id = cands[i].slice(1, -1);
+          if (!byId[id]) continue;
+          var o = cleanById[id];
+          if (o && !seen[id]) {
+            seen[id] = true;
+            hits.push(o);
+          }
+          break;
+        }
+      });
+      /* reuse the one formatter/counter over the visible set:
+         every hit is already in scope, so match-all query
+         trick is avoided by filtering with the real matcher
+         inside searchTotal379 via a period of 'all' and the
+         hits as the clean list. */
+      return searchTotal379(hits, query, now, 'all');
+    }
     function syncSearchTotal() {
       var modal = document.getElementById('orderHistoryModal');
       var input = document.getElementById(
@@ -20529,8 +20650,10 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           period = String(orderHistoryPeriodFilter || 'all');
         }
       } catch (_) {}
-      var res = searchTotal379(clean, input.value,
-        Date.now(), period);
+      var res = visibleScopeTotal420(clean, input.value,
+        Date.now()) ||
+        searchTotal379(clean, input.value,
+          Date.now(), period);
       if (!res) { if (old) old.remove(); return; }
       var el = old;
       if (!el) {
@@ -21438,14 +21561,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
                 '.history-card:not(.syn-search416-hide)');
               g.classList.toggle('syn-search416-hide', !any);
             });
-          var wrap = list.querySelector(
-            ':scope > .synergy-oc-done-wrap392');
-          if (wrap) {
-            var anyDone = wrap.querySelector(
-              '.history-card:not(.syn-search416-hide)');
-            var sep = wrap.querySelector('.synergy-oc-sep392');
-            if (sep) sep.style.display = anyDone ? '' : 'none';
-          }
+          /* v420: done separator count/display is owned by
+             the v57 pager scope sync, not here — one writer. */
         }
         return out;
       };
