@@ -94,6 +94,9 @@ grep -q "product-card:not(.synergy-band-hide380){display:flex" catalog-loader.js
 # offset var, no reserved padding, no below-bar placement
 # over cards/quantity (v384/v387 coordinate patches gone).
 grep -q "bar.appendChild(pill)" supabase-sync.src.js && grep -q "#synergyCompanyBar380 .floating-quick-top-pill" supabase-sync.src.js && ! grep -q "synergy-company-bar-top" supabase-sync.src.js && ! grep -q "synergy-company-bar-bottom" supabase-sync.src.js && ! grep -q "synergy-company-bar-on" supabase-sync.src.js && echo "OK v388 pill adopted into company bar" || { echo "FAIL v388 pill adoption missing or coordinate patch back"; fail=1; }
+# v389: back-to-top shows only while scrolling up + idle
+# fade, never permanently covering a card quantity button.
+grep -q "scrollingUp" supabase-sync.src.js && grep -q "synergy-sw-v389" catalog-loader.js && grep -q "synergy-sw-v389" sw.js && echo "OK v389 back-to-top scroll-up only" || { echo "FAIL v389 back-to-top guard missing"; fail=1; }
 sync=$(wc -c < supabase-sync.js); echo "supabase-sync.js=$sync"
 [ "$sync" -lt 600000 ] || { echo "FAIL built sync unexpectedly large"; fail=1; }
 [ "$fail" -eq 0 ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAILED"; exit 1; }

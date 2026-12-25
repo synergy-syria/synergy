@@ -7840,11 +7840,29 @@
         window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
       });
       document.body.appendChild(btn);
+      /* v389 root fix: a permanently-floating button always
+         covers some card's quantity button at some scroll
+         position (seen live over the minus button). It now
+         exists only while scrolling UP deep in the catalog
+         (the moment returning to top is wanted) and fades
+         after 1.4s idle, so at rest nothing covers a card. */
       let ticking = false;
+      let lastY = window.scrollY || 0;
+      let idleTimer = 0;
       function update() {
         ticking = false;
-        btn.classList.toggle('synergy-top-show',
-          (window.scrollY || 0) > 600);
+        const y = window.scrollY || 0;
+        const scrollingUp = y < lastY - 4;
+        lastY = y;
+        if (y > 600 && scrollingUp) {
+          btn.classList.add('synergy-top-show');
+          clearTimeout(idleTimer);
+          idleTimer = setTimeout(() =>
+            btn.classList.remove('synergy-top-show'), 1400);
+        } else if (y <= 600) {
+          clearTimeout(idleTimer);
+          btn.classList.remove('synergy-top-show');
+        }
       }
       window.addEventListener('scroll', () => {
         if (!ticking) {
