@@ -74,6 +74,11 @@ grep -q "synergyLogV392Style" supabase-sync.src.js && grep -q "synergy-oc-amt392
 # hiding of share surfaces anywhere — a surface without the
 # guard, or a CSS-hiding rule coming back, fails the build.
 grep -q "synergyShareGuard386" supabase-sync.src.js && grep -q "removeChild(el)" supabase-sync.src.js && ! grep -q "customer-mode #synergyShareBtn" supabase-sync.src.js catalog-loader.js && ! grep -q "customer-mode .synergy-footer-share" supabase-sync.src.js catalog-loader.js && ! grep -q "customer-mode .synergy-end-share" supabase-sync.src.js catalog-loader.js && ! grep -q "customer-mode #synergyQr" supabase-sync.src.js catalog-loader.js && echo "OK v386 share guard DOM ownership, no CSS hiding" || { echo "FAIL v386 share guard missing or CSS hiding back"; fail=1; }
+# v403: footer/end share surfaces are created ONLY by the
+# share guard in rep mode (ensureShare403); their old
+# unconditional creators must never come back — exactly one
+# creation site per surface, inside the guard.
+[ "$(grep -c "className = 'synergy-footer-share'" supabase-sync.src.js)" = "1" ] && [ "$(grep -c "className = 'synergy-end-share'" supabase-sync.src.js)" = "1" ] && grep -q "ensureShare403" supabase-sync.src.js && echo "OK v403 footer/end share single-owner creation" || { echo "FAIL v403 share creator back or guard ensure missing"; fail=1; }
 # v378: dashboard batch 34/35/38/39/41/44/51/52/55/58/59/62/
 # 63/65/66/69 present, collapsed board hides it, and the
 # deleted preview-raf preview stays deleted (owner order).
@@ -143,7 +148,7 @@ grep -q "synergy-box-syp380{display:block;font-size:clamp(9.5px,2.7vw,11px)" sup
 # v400 owner «فلترة سعر علبة الغي ماعجبني»: box-price band
 # filter (67 chips, 72 counts, 73 reset) removed at the root;
 # no band row/logic/hide class anywhere, box-SYP 68 stays.
-! grep -q "synergyBandRow380" supabase-sync.src.js catalog-loader.js && ! grep -q "synergy-band-hide380" supabase-sync.src.js catalog-loader.js && ! grep -q "synergy-band-chip380" supabase-sync.src.js && ! grep -q "synergy-band-reset390" supabase-sync.src.js && ! grep -q "__synergyBandCount380" supabase-sync.src.js && ! grep -q "BAND_LABELS390" supabase-sync.src.js && grep -q "synergy-box-syp380" supabase-sync.src.js && grep -q "synergy-sw-v402" catalog-loader.js && grep -q "synergy-sw-v402" sw.js && echo "OK v400 box-price band filter removed, box-SYP stays" || { echo "FAIL v400 band filter back or box-SYP gone"; fail=1; }
+! grep -q "synergyBandRow380" supabase-sync.src.js catalog-loader.js && ! grep -q "synergy-band-hide380" supabase-sync.src.js catalog-loader.js && ! grep -q "synergy-band-chip380" supabase-sync.src.js && ! grep -q "synergy-band-reset390" supabase-sync.src.js && ! grep -q "__synergyBandCount380" supabase-sync.src.js && ! grep -q "BAND_LABELS390" supabase-sync.src.js && grep -q "synergy-box-syp380" supabase-sync.src.js && grep -q "synergy-sw-v403" catalog-loader.js && grep -q "synergy-sw-v403" sw.js && echo "OK v400 box-price band filter removed, box-SYP stays" || { echo "FAIL v400 band filter back or box-SYP gone"; fail=1; }
 sync=$(wc -c < supabase-sync.js); echo "supabase-sync.js=$sync"
 [ "$sync" -lt 600000 ] || { echo "FAIL built sync unexpectedly large"; fail=1; }
 [ "$fail" -eq 0 ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAILED"; exit 1; }

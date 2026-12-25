@@ -8610,8 +8610,7 @@
         box.appendChild(title);
         const sub = document.createElement('div');
         sub.className = 'synergy-end-sub';
-        sub.textContent = 'ما لقيت اللي بدك ياه؟ تصفّح الشركات، ' +
-          'أو شارك الموقع مع زبون تاني.';
+        sub.textContent = 'ما لقيت اللي بدك ياه؟ تصفّح الشركات.';
         box.appendChild(sub);
         const actions = document.createElement('div');
         actions.className = 'synergy-end-actions';
@@ -8626,28 +8625,11 @@
           } catch (_) {}
         });
         actions.appendChild(companiesBtn);
-        const shareBtn = document.createElement('button');
-        shareBtn.type = 'button';
-        shareBtn.className = 'synergy-end-share'; /* v358 rep-only */
-        shareBtn.textContent = '📤 شارك الموقع';
-        shareBtn.addEventListener('click', () => {
-          try {
-            const existing =
-              document.getElementById('synergyShareBtn');
-            if (existing) { existing.click(); return; }
-            const url = window.location.href.split('#')[0];
-            if (navigator.share) {
-              navigator.share({
-                title: 'سينرجي للتوزيع', url
-              }).catch(() => {});
-            } else if (navigator.clipboard) {
-              navigator.clipboard.writeText(url).then(() => {
-                sub.textContent = '✅ اننسخ رابط الموقع';
-              }).catch(() => {});
-            }
-          } catch (_) {}
-        });
-        actions.appendChild(shareBtn);
+        /* v403: the end share surface is created ONLY by the
+           share guard, only in rep mode (single owner). This
+           creator used to add it unconditionally and the guard
+           detached/restored it — two owners, and it kept
+           showing for customers live. */
         box.appendChild(actions);
         grid.parentElement.insertBefore(box, grid.nextSibling);
         try { if (window.__synergyShareGuard386) window.__synergyShareGuard386.sync(); } catch (_) {}
@@ -9425,22 +9407,8 @@
         if (card.querySelector('.sc-actions')) return true;
         var row = document.createElement('div');
         row.className = 'sc-actions';
-        var share = document.createElement('button');
-        share.type = 'button';
-        share.className = 'synergy-footer-share'; /* v358 rep-only */
-        share.textContent = '🔗 شارك الكتالوج';
-        share.setAttribute('aria-label', 'مشاركة الكتالوج');
-        share.addEventListener('click', function () {
-          var url = window.location.origin + window.location.pathname;
-          var data = { title: 'سينرجي للتوزيع', text: 'كتالوج سينرجي للتوزيع — للطلبات واتساب', url: url };
-          if (navigator.share) {
-            navigator.share(data).catch(function () {});
-          } else if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(url).then(function () {
-              if (typeof showToast === 'function') showToast('🔗 انتسخ رابط الكتالوج');
-            }).catch(function () {});
-          }
-        });
+        /* v403: footer share surface is created ONLY by the
+           share guard, only in rep mode (single owner). */
         var top = document.createElement('button');
         top.type = 'button';
         top.textContent = '⬆️ ارجع لفوق';
@@ -9450,7 +9418,6 @@
             window.matchMedia('(prefers-reduced-motion: reduce)').matches;
           window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
         });
-        row.appendChild(share);
         row.appendChild(top);
         card.appendChild(row);
         try { if (window.__synergyShareGuard386) window.__synergyShareGuard386.sync(); } catch (_) {}
@@ -19361,9 +19328,43 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       });
       detached = keep;
     }
+    /* v403 root fix: footer/end share kept showing for
+       customers live on v401 although this guard detaches
+       every surface — their creators added them
+       unconditionally on retry intervals and this guard
+       detached/restored them, so ownership was split and a
+       recreated surface could sit attached in customer mode.
+       Single owner now: the creators no longer add these
+       surfaces at all; this guard creates them ONLY in rep
+       mode (ensureShare403) and detaches them for customers.
+       Fail-closed: no rep proof, no surface ever created. */
+    function ensureShare403() {
+      try {
+        var row = document.querySelector(
+          '#synergyContact .sc-actions');
+        if (row && !row.querySelector('.synergy-footer-share')) {
+          var share = document.createElement('button');
+          share.type = 'button';
+          share.className = 'synergy-footer-share';
+          share.textContent = '🔗 شارك الكتالوج';
+          share.setAttribute('aria-label', 'مشاركة الكتالوج');
+          row.insertBefore(share, row.firstChild);
+        }
+        var actions = document.querySelector(
+          '#synergyCatalogEnd .synergy-end-actions');
+        if (actions &&
+            !actions.querySelector('.synergy-end-share')) {
+          var end = document.createElement('button');
+          end.type = 'button';
+          end.className = 'synergy-end-share';
+          end.textContent = '📤 شارك الموقع';
+          actions.appendChild(end);
+        }
+      } catch (_) {}
+    }
     function sync() {
       try {
-        if (isRep()) { restore(); return; }
+        if (isRep()) { restore(); ensureShare403(); return; }
         var overlay =
           document.getElementById('synergyQrOverlay');
         if (overlay) overlay.classList.remove('active');
