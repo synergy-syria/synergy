@@ -863,9 +863,11 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
                     </div>
                 </div>
                 <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:8px;">
+                    <!-- v406: customer label statically; HD only via
+                         the single send-label owner in proven rep mode. -->
                     <button type="button" class="btn-inv-share btn-inv-wa" style="width:100%; padding:12px 14px; font-size:0.95rem; font-weight:900; background:linear-gradient(135deg, #25D366, #128C7E); color:#ffffff; border:none; border-radius:12px; box-shadow:0 4px 12px rgba(37, 211, 102, 0.35); display:flex; align-items:center; justify-content:center; gap:8px;" onclick="shareCurrentOrderInvoiceImageWhatsApp()">
-                        <span>🖼️</span>
-                        <span>إرسال الفاتورة صورة HD واتساب</span>
+                        <span>💬</span>
+                        <span>إرسال الطلبية واتساب</span>
                     </button>
                     <div style="display:flex; gap:8px;">
                         <button type="button" class="btn-action-base btn-neutral" style="flex:1; justify-content:center; padding:9px 10px; font-weight:800;" onclick="sendOrderDirectlyToWhatsApp()">💬 إرسال نص واتساب</button>
@@ -968,9 +970,12 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
                     </div>
                 </div>
             </div>
-            <button type="button" class="cart-fab-wa-always" id="btnCartSendAlways" onclick="event.stopPropagation(); shareCurrentOrderInvoiceImageWhatsApp();" title="إرسال الفاتورة كصورة HD مباشرة عبر واتساب">
-                <span>🖼️</span>
-                <span class="wa-btn-label">إرسال فاتورة HD</span>
+            <!-- v406: static label is the CUSTOMER one (fail-closed);
+                 the single send-label owner in supabase-sync swaps
+                 it to HD only in proven rep mode. -->
+            <button type="button" class="cart-fab-wa-always" id="btnCartSendAlways" onclick="event.stopPropagation(); shareCurrentOrderInvoiceImageWhatsApp();" title="إرسال الطلبية واتساب" aria-label="إرسال الطلبية واتساب">
+                <span>💬</span>
+                <span class="wa-btn-label">إرسال الطلبية واتساب</span>
             </button>
             <button type="button" class="cart-fab-more-btn" id="btnToggleCartTray" onclick="event.stopPropagation(); toggleFloatingCartActions();" aria-label="خيارات إضافية للسلة" aria-expanded="false" title="حفظ / تصفير / تفاصيل">
                 <span class="cart-more-chevron">▲</span>

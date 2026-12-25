@@ -140,7 +140,14 @@ grep -q "ensureActs396" supabase-sync.src.js && grep -q "existingRow" supabase-s
 for f in catalog-loader.js supabase-sync.src.js; do
   grep -q "background:#14532d !important;border-color:#14532d" "$f" && grep -q "clamp(11px,3vw,13.5px)" "$f" && grep -q "ui-rounded" "$f" && grep -q "border:2px solid #d7dee8" "$f" && ! grep -q "background:#eef4ee" "$f" && ! grep -q "clamp(12.5px,3.6vw,15.5px)" "$f" || { echo "FAIL v405 price cards/font missing in $f"; fail=1; }
 done
-grep -q "synergy-box-syp380{display:block;font-size:clamp(8.5px,2.4vw,10px)" supabase-sync.src.js && grep -q "synergy-sw-v405" catalog-loader.js && grep -q "synergy-sw-v405" sw.js && echo "OK v405 separate price cards, smaller rounded numeric font, one line" || { echo "FAIL v405 box-SYP/version"; fail=1; }
+grep -q "synergy-box-syp380{display:block;font-size:clamp(8.5px,2.4vw,10px)" supabase-sync.src.js && grep -q "synergy-sw-v406" catalog-loader.js && grep -q "synergy-sw-v406" sw.js && echo "OK v405 separate price cards, smaller rounded numeric font, one line" || { echo "FAIL v405 box-SYP/version"; fail=1; }
+# v406 root fix: cart-bar send label read «إرسال فاتورة HD»
+# in customer mode live on v405 (v202 debounced label writer
+# starved on page mutations). Single fail-closed owner:
+# static HTML label is the customer one, HD written only in
+# proven rep mode, no dataset-captured second source, and
+# the old v202 label writer must never return.
+grep -q "synergySendLabel406" supabase-sync.src.js && grep -q "wa-btn-label\">إرسال الطلبية واتساب" index.html && ! grep -q "wa-btn-label\">إرسال فاتورة HD" index.html && ! grep -q "repLabel" supabase-sync.src.js && [ "$(grep -c "إرسال فاتورة HD" supabase-sync.src.js)" = "1" ] && echo "OK v406 send-label single owner, customer static, HD rep-only" || { echo "FAIL v406 send-label owner/static/old writer"; fail=1; }
 # v399 root fix: v58 declutter layer classified the folded
 # «تم ✓» button as .synergy-extra-btn{display:none} after
 # rowify (WhatsApp is an anchor, stayed visible) — live on

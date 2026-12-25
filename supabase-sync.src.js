@@ -14954,8 +14954,11 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   }catch(_){}
 }catch(_){}})();
 
-/* v202: published USD rate reaches customers; send-button label
-   follows mode; image filters are rep-only. */
+/* v202: published USD rate reaches customers; image filters
+   are rep-only. (Send-button label moved to the single v406
+   owner at the end of this file — this debounced tick starved
+   on a constantly-mutating page, so the HD label stayed up
+   for customers live on v405.) */
 (function(){try{
   if(window.__synergyV202)return;window.__synergyV202=true;
   window.__synergyApplyPublishedRate=function(rate,version){
@@ -14985,17 +14988,6 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   function tick(){
     try{
       var cust=document.body.classList.contains('customer-mode');
-      document.querySelectorAll('.btn-inv-wa span:last-child,.wa-btn-label').forEach(function(el){
-        if(!el.dataset.repLabel)el.dataset.repLabel=el.textContent;
-        var want=cust?'إرسال الطلبية واتساب':el.dataset.repLabel;
-        if(el.textContent!==want)el.textContent=want;
-      });
-      var icon=document.querySelector('.btn-inv-wa span:first-child');
-      if(icon){if(!icon.dataset.repLabel)icon.dataset.repLabel=icon.textContent;
-        var wi=cust?'💬':icon.dataset.repLabel;
-        if(icon.textContent!==wi)icon.textContent=wi;}
-      var fab=document.getElementById('btnCartSendAlways');
-      if(fab)fab.title=cust?'إرسال الطلبية واتساب':'إرسال الفاتورة كصورة HD مباشرة عبر واتساب';
       if(cust){
         /* v234: once per customer-mode entry; calling
            setQuickFilter (full renderCatalog) on every debounced
@@ -20812,3 +20804,94 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   } catch (_) { /* never break the storefront */ }
 })();
 /* === v380 customer batch end === */
+
+/* === v406 send-label owner start === */
+/* v406 root fix: cart-bar send button read «🖼️ إرسال فاتورة
+   HD» in customer mode live on v405. Owner rule: customers
+   send a WhatsApp TEXT order; HD invoice is rep-only. The
+   old v202 writer owned the label from a 300ms-debounced
+   MutationObserver tick that every page mutation reset, so
+   on a constantly-mutating page it starved and never swapped
+   the visible text (and it captured the rep text into
+   dataset on first sight, a second fragile source). Single
+   owner now, fail-closed: the static HTML label is the
+   customer one, and this module writes the HD label ONLY in
+   proven rep mode (isCustomerMode===false, no customer-mode
+   class, rep login in rep mode when present — same proof as
+   the v386 share guard). Sync is immediate on mutation (no
+   debounce to starve) plus a settle pass; writes only on
+   difference, so its own writes cannot loop. Mode toggles
+   update the label in the same tick. */
+(function synergySendLabel406() {
+  try {
+    if (window.__synergySendLabel406) return;
+    function isRep() {
+      try {
+        if (typeof isCustomerMode === 'undefined' ||
+            isCustomerMode !== false) return false;
+        if (!document.body ||
+            document.body.classList.contains('customer-mode')) {
+          return false;
+        }
+        var rl = window.__synergyRepLogin;
+        if (rl && typeof rl.isRepMode === 'function' &&
+            !rl.isRepMode()) return false;
+        return true;
+      } catch (_) { return false; }
+    }
+    function setText(el, want) {
+      if (el && el.textContent !== want) el.textContent = want;
+    }
+    function sync() {
+      try {
+        var rep = isRep();
+        var icon = rep ? '🖼️' : '💬';
+        var bar = document.getElementById('btnCartSendAlways');
+        if (bar) {
+          setText(bar.querySelector('.wa-btn-label'),
+            rep ? 'إرسال فاتورة HD' : 'إرسال الطلبية واتساب');
+          setText(bar.querySelector('span:first-child'), icon);
+          var title = rep
+            ? 'إرسال الفاتورة كصورة HD مباشرة عبر واتساب'
+            : 'إرسال الطلبية واتساب';
+          if (bar.title !== title) bar.title = title;
+          if (bar.getAttribute('aria-label') !== title) {
+            bar.setAttribute('aria-label', title);
+          }
+        }
+        var drawerBtn = document.querySelector(
+          '#quickCartDrawer .btn-inv-wa');
+        if (drawerBtn) {
+          setText(drawerBtn.querySelector('span:last-child'),
+            rep ? 'إرسال الفاتورة صورة HD واتساب'
+                : 'إرسال الطلبية واتساب');
+          setText(drawerBtn.querySelector('span:first-child'),
+            icon);
+        }
+      } catch (_) {}
+    }
+    var settleTimer = null;
+    function queueSync406() {
+      sync();
+      if (settleTimer) return;
+      settleTimer = setTimeout(function () {
+        settleTimer = null; sync();
+      }, 60);
+    }
+    try {
+      new MutationObserver(queueSync406).observe(
+        document.documentElement, {
+          childList: true, subtree: true,
+          attributes: true, attributeFilter: ['class']
+        });
+    } catch (_) {}
+    try {
+      document.addEventListener(
+        'visibilitychange', queueSync406);
+      window.addEventListener('focus', queueSync406);
+    } catch (_) {}
+    sync();
+    window.__synergySendLabel406 = { sync: sync, isRep: isRep };
+  } catch (_) { /* never break the storefront */ }
+})();
+/* === v406 send-label owner end === */
