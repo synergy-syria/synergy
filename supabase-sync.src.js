@@ -10472,6 +10472,20 @@
         normOrderName339(o && o.name));
     }
     function todayOrders() {
+      /* v372: one cleaned source for every dashboard line —
+         the v359 cleaned view (id + content-fingerprint dedupe,
+         tests/anonymous companions out) filtered to today.
+         The local copy below is only a pre-v359 fallback. */
+      try {
+        if (typeof window.__synergyCleanOrders359 ===
+            'function') {
+          var today359 = damascusDay(Date.now());
+          return window.__synergyCleanOrders359()
+            .filter(function (o) {
+              return damascusDay(orderTs(o)) === today359;
+            });
+        }
+      } catch (_) {}
       var list = [];
       try {
         if (typeof ordersHistoryList !== 'undefined' &&
@@ -16502,43 +16516,89 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     /* Dedupe like the daily dashboard (v338/v339): by id, then
        name+total+minute, keeping a completed copy; the two
        confirmed test orders and their anonymous companion
-       never count. Log rows themselves are untouched. */
+       never count. Log rows themselves are untouched.
+       v372: synced copies of one order can land under fresh
+       ids minutes/hours apart (seen live 2026-12-25: one
+       33.43 order counted 10x in the dashboard), so the
+       minute key missed them. Copies now also collapse on a
+       content fingerprint (name + total + item ids/names and
+       quantities) within 12 hours; a genuine identical repeat
+       after that window still counts, and log rows (with the
+       #57 possible-duplicate badge for same-amount repeats
+       with different items) are untouched. */
     function cleanOrders() {
-      var list = rawOrders(), testKeys = {};
+      var list = rawOrders(), testKeys = {}, testPrints = [];
+      function itemsPrint(o) {
+        var items = Array.isArray(o && o.items) ? o.items : [];
+        var parts = [];
+        items.forEach(function (i) {
+          if (!i) return;
+          var q = Number(i.orderedQty != null
+            ? i.orderedQty : i.qty) || 0;
+          if (q <= 0) return;
+          parts.push(String(i.id != null ? i.id
+            : normName(i.name)) + ':' + q);
+        });
+        return parts.sort().join(',');
+      }
+      function printOf(o) {
+        var items = itemsPrint(o);
+        if (!items) return '';
+        return normName(o.name) + '|' +
+          (Number(o.totalUSD) || 0).toFixed(2) + '|' + items;
+      }
       list.forEach(function (o) {
         var ts = o && orderTs(o);
         if (!o || !ts || !isTest(o)) return;
         testKeys[(Number(o.totalUSD) || 0).toFixed(2) + '|' +
           Math.floor(ts / 60000)] = true;
+        var p = itemsPrint(o);
+        if (p) testPrints.push({ ts: ts,
+          total: (Number(o.totalUSD) || 0).toFixed(2), items: p });
       });
       var byId = {};
       list.forEach(function (o) {
         var ts = o && orderTs(o);
         if (!o || !ts || isTest(o)) return;
         if (normName(o.name) === 'زبون بدون اسم' &&
-            testKeys[(Number(o.totalUSD) || 0).toFixed(2) + '|' +
-              Math.floor(ts / 60000)]) return;
+            (testKeys[(Number(o.totalUSD) || 0).toFixed(2) + '|' +
+              Math.floor(ts / 60000)] ||
+             testPrints.some(function (t) {
+               return t.total ===
+                   (Number(o.totalUSD) || 0).toFixed(2) &&
+                 t.items === itemsPrint(o) &&
+                 Math.abs(ts - t.ts) <= 12 * 3600000;
+             }))) return;
         var id = String(o.id != null ? o.id : ts);
         if (!byId[id] || (o.isCompleted && !byId[id].isCompleted)) {
           byId[id] = o;
         }
       });
-      var byKey = {};
-      Object.keys(byId).forEach(function (id) {
-        var o = byId[id];
-        var key = normName(o.name) + '|' +
+      var sorted = Object.keys(byId).map(function (id) {
+        return byId[id];
+      }).sort(function (a, b) { return orderTs(a) - orderTs(b); });
+      var kept = [], clusters = {};
+      sorted.forEach(function (o) {
+        var ts = orderTs(o);
+        var print = printOf(o);
+        var key = print || (normName(o.name) + '|' +
           (Number(o.totalUSD) || 0).toFixed(2) + '|' +
-          Math.floor(orderTs(o) / 60000);
-        if (!byKey[key] ||
-            (o.isCompleted && !byKey[key].isCompleted)) {
-          byKey[key] = o;
+          Math.floor(ts / 60000));
+        var cluster = clusters[key];
+        var windowMs = print ? 12 * 3600000 : 60000;
+        if (cluster && ts - cluster.lastTs <= windowMs) {
+          cluster.lastTs = ts;
+          if (o.isCompleted && !cluster.order.isCompleted) {
+            kept[cluster.index] = o;
+            cluster.order = o;
+          }
+          return;
         }
+        clusters[key] = { lastTs: ts, order: o,
+          index: kept.length };
+        kept.push(o);
       });
-      return Object.keys(byKey).map(function (k) {
-        return byKey[k];
-      }).sort(function (a, b) {
-        return orderTs(a) - orderTs(b);
-      });
+      return kept;
     }
     /* v361 reuses this one cleaned view (single source). */
     window.__synergyCleanOrders359 = cleanOrders;
@@ -16825,11 +16885,14 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           ' بقيمة $' + pendingUSD.toFixed(2) });
       }
       if (newCount) {
+        var newList = Object.keys(newNames).map(function (k) {
+          return newNames[k];
+        });
         lines.push({ cls: 'newcust', text:
           '🌱 زبائن جدد اليوم: ' + newCount + ' — ' +
-          Object.keys(newNames).slice(0, 2).map(function (k) {
-            return newNames[k];
-          }).join('، ') +
+          newList.slice(0, 3).join('، ') +
+          (newList.length > 3
+            ? ' وغيرهم ' + (newList.length - 3) : '') +
           ' (أول طلبية إلهم بالسجل)' });
       }
       var byCustomer = {};
