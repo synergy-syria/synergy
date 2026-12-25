@@ -16233,10 +16233,6 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     var style = document.createElement('style');
     style.id = 'synergyV358Style';
     style.textContent =
-      'html body.customer-mode #synergyShareBtn,' +
-      'html body.customer-mode .synergy-end-share,' +
-      'html body.customer-mode .synergy-footer-share,' +
-      'html body.customer-mode #synergyQrBtn,' +
       'html body.customer-mode .synergy-cart-company-subtotal' +
       '{display:none !important}' +
       '#quickCartItemsList .synergy-cart-company-subtotal{' +
@@ -19267,35 +19263,27 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
 })();
 /* === v371 batch end === */
 
-/* === v377 share guard start === */
-/* v377 root fix: share/QR surfaces were created unconditionally
-   by several independent modules (header share, header QR +
-   modal, end-of-catalog share, footer share, rep-panel share)
-   and hidden from customers by CSS alone, while the footer
-   handler shared the stopped plain link even for the rep.
-   One guard now owns every surface: fail-closed unless rep
-   mode is positively on, customer clicks are blocked at
-   capture, and rep footer/end taps route through the header
-   share control (one-session link), never the plain link. */
-(function synergyShareGuard377() {
+/* === v386 share guard start === */
+/* v386 root fix (owner «اي شي متداخل انهي من الجذر» /
+   «مابدي ترقيع»): share/QR surfaces were created
+   unconditionally by independent modules and merely hidden
+   from customers by layered CSS + a late guard, so a footer
+   surface could still show in customer mode (v385 live).
+   One guard now OWNS every surface in the DOM: fail-closed
+   unless rep mode is positively on, surfaces are DETACHED
+   from the document for customers (nothing to show, tap or
+   focus — no CSS hiding anywhere) and re-inserted at their
+   original spot for the rep. Rep footer/end taps route
+   through the header share control (one-session link),
+   never the stopped plain link. */
+(function synergyShareGuard386() {
   try {
-    if (window.__synergyShareGuard377) return;
+    if (window.__synergyShareGuard386) return;
     var SURFACES = '#synergyShareBtn,#synergyQrBtn,' +
       '.synergy-end-share,.synergy-footer-share,' +
-      '#synergyRepShare,#synergyRepShareRow';
-    var style = document.createElement('style');
-    style.id = 'synergyShareGuard377Style';
-    style.textContent =
-      'html body.customer-mode #synergyShareBtn,' +
-      'html body.customer-mode #synergyQrBtn,' +
-      'html body.customer-mode .synergy-end-share,' +
-      'html body.customer-mode .synergy-footer-share,' +
-      'html body.customer-mode #synergyRepShare,' +
-      'html body.customer-mode #synergyRepShareRow,' +
-      'html body.customer-mode #synergyQrOverlay' +
-      '{display:none !important}';
-    (document.head || document.documentElement)
-      .appendChild(style);
+      '#synergyRepShare,#synergyRepShareRow,' +
+      '#synergyQrOverlay';
+    var detached = [];
     function isRep() {
       try {
         return typeof isCustomerMode !== 'undefined' &&
@@ -19303,43 +19291,35 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           !document.body.classList.contains('customer-mode');
       } catch (_) { return false; }
     }
+    function detach(el) {
+      if (!el || !el.parentNode) return;
+      detached.push({ el: el, parent: el.parentNode,
+        next: el.nextSibling });
+      el.parentNode.removeChild(el);
+    }
+    function restore() {
+      var keep = [];
+      detached.forEach(function (rec) {
+        try {
+          if (!rec.parent || !rec.parent.isConnected) {
+            keep.push(rec); return;
+          }
+          if (rec.next && rec.next.parentNode === rec.parent) {
+            rec.parent.insertBefore(rec.el, rec.next);
+          } else {
+            rec.parent.appendChild(rec.el);
+          }
+        } catch (_) { keep.push(rec); }
+      });
+      detached = keep;
+    }
     function sync() {
       try {
-        var rep = isRep();
-        document.querySelectorAll(SURFACES).forEach(
-          function (el) {
-            if (rep) {
-              if (el.hidden) el.hidden = false;
-              if (el.style &&
-                  el.style.getPropertyValue('display') ===
-                    'none' &&
-                  el.dataset.shareGuard377) {
-                el.style.removeProperty('display');
-              }
-              el.removeAttribute('aria-hidden');
-              if (el.dataset.shareGuard377 &&
-                  'disabled' in el) el.disabled = false;
-              delete el.dataset.shareGuard377;
-            } else {
-              el.dataset.shareGuard377 = '1';
-              el.hidden = true;
-              if (el.style) {
-                el.style.setProperty(
-                  'display', 'none', 'important');
-              }
-              el.setAttribute('aria-hidden', 'true');
-              if ('disabled' in el) el.disabled = true;
-            }
-          });
-        if (!rep) {
-          var overlay =
-            document.getElementById('synergyQrOverlay');
-          if (overlay) {
-            overlay.classList.remove('active');
-            overlay.style.setProperty(
-              'display', 'none', 'important');
-          }
-        }
+        if (isRep()) { restore(); return; }
+        var overlay =
+          document.getElementById('synergyQrOverlay');
+        if (overlay) overlay.classList.remove('active');
+        document.querySelectorAll(SURFACES).forEach(detach);
       } catch (_) {}
     }
     document.addEventListener('click', function (e) {
@@ -19365,24 +19345,17 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         }
       } catch (_) {}
     }, true);
-    var timer = null;
-    function queue() {
-      if (timer) return;
-      timer = setTimeout(function () {
-        timer = null; sync();
-      }, 50);
-    }
     try {
-      new MutationObserver(queue).observe(document.body, {
+      new MutationObserver(sync).observe(document.body, {
         childList: true, subtree: true,
         attributes: true, attributeFilter: ['class']
       });
     } catch (_) {}
     sync();
-    window.__synergyShareGuard377 = { sync: sync, isRep: isRep };
+    window.__synergyShareGuard386 = { sync: sync, isRep: isRep };
   } catch (_) { /* never break the storefront */ }
 })();
-/* === v377 share guard end === */
+/* === v386 share guard end === */
 
 /* === v378 owner «فعل كل الاقتراحات» 2026-12-25: pending
    daily-dashboard previews 34,35,38,39,41,44,51,52,55,58,

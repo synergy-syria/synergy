@@ -67,10 +67,11 @@ for f in catalog-loader.js supabase-sync.src.js; do
 done
 # v345: WhatsApp-list order log guard present, v342 card shape gone.
 grep -q "synergyLogV345Style" supabase-sync.src.js && ! grep -q "synergyLogV342Style" supabase-sync.src.js && echo "OK v345 WhatsApp-list log guard" || { echo "FAIL v345 log guard missing or v342 back"; fail=1; }
-# v377: one share guard owns every share/QR surface; customer
-# mode hides header/footer/end/rep-panel share + QR overlay in
-# critical CSS and sync source, rep footer/end route via header.
-grep -q "synergyShareGuard377" supabase-sync.src.js && grep -q "body.customer-mode #synergyQrOverlay" catalog-loader.js && grep -q "body.customer-mode .synergy-footer-share" catalog-loader.js && echo "OK v377 share guard" || { echo "FAIL v377 share guard missing"; fail=1; }
+# v386: one share guard OWNS every share/QR surface in the
+# DOM (detached for customers, restored for rep); no CSS
+# hiding of share surfaces anywhere — a surface without the
+# guard, or a CSS-hiding rule coming back, fails the build.
+grep -q "synergyShareGuard386" supabase-sync.src.js && grep -q "removeChild(el)" supabase-sync.src.js && ! grep -q "customer-mode #synergyShareBtn" supabase-sync.src.js catalog-loader.js && ! grep -q "customer-mode .synergy-footer-share" supabase-sync.src.js catalog-loader.js && ! grep -q "customer-mode .synergy-end-share" supabase-sync.src.js catalog-loader.js && ! grep -q "customer-mode #synergyQr" supabase-sync.src.js catalog-loader.js && echo "OK v386 share guard DOM ownership, no CSS hiding" || { echo "FAIL v386 share guard missing or CSS hiding back"; fail=1; }
 # v378: dashboard batch 34/35/38/39/41/44/51/52/55/58/59/62/
 # 63/65/66/69 present, collapsed board hides it, and the
 # deleted preview-raf preview stays deleted (owner order).
