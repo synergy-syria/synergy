@@ -98,7 +98,7 @@ grep -q "product-card:not(.synergy-band-hide380){display:flex" catalog-loader.js
 grep -q "bar.appendChild(pill)" supabase-sync.src.js && grep -q "#synergyCompanyBar380 .floating-quick-top-pill" supabase-sync.src.js && ! grep -q "synergy-company-bar-top" supabase-sync.src.js && ! grep -q "synergy-company-bar-bottom" supabase-sync.src.js && ! grep -q "synergy-company-bar-on" supabase-sync.src.js && echo "OK v388 pill adopted into company bar" || { echo "FAIL v388 pill adoption missing or coordinate patch back"; fail=1; }
 # v389: back-to-top shows only while scrolling up + idle
 # fade, never permanently covering a card quantity button.
-grep -q "scrollingUp" supabase-sync.src.js && grep -q "synergy-sw-v392" catalog-loader.js && grep -q "synergy-sw-v392" sw.js && echo "OK v389 back-to-top scroll-up only (v392 build)" || { echo "FAIL v389 back-to-top guard missing"; fail=1; }
+grep -q "scrollingUp" supabase-sync.src.js && grep -q "synergy-sw-v393" catalog-loader.js && grep -q "synergy-sw-v393" sw.js && echo "OK v389 back-to-top scroll-up only (v393 build)" || { echo "FAIL v389 back-to-top guard missing"; fail=1; }
 # v390 owner «المناسب» batch 71/72/73/75 (74 left as repeat):
 # notes-today dashboard line, band chip counts, empty-band
 # reset button, today-only log chip.
@@ -109,6 +109,10 @@ grep -q "طلبات اليوم اللي فيها ملاحظة" supabase-sync.src
 # exclude all three hide classes, and the v370 sync must
 # re-apply todayFilter after a list re-render.
 grep -q "history-card:not(.synergy-hidden370):not(.synergy-hidden371):not(.synergy-card-hidden57){display:block" supabase-sync.src.js && grep -q "sortAmount || oldFilter || todayFilter" supabase-sync.src.js && ! grep -q "R + ' .history-card{display:block" supabase-sync.src.js && echo "OK v391 log display excludes filtered cards + today re-apply" || { echo "FAIL v391 log filter display/re-apply missing"; fail=1; }
+# v393: folded amount card itself carries واتساب + تم ✓
+# (owner 👍 preview 2); WA anchor is rendered by rowify
+# (one source), v359 only fills its href, never removes it.
+grep -q "synergy-oc-wa393" supabase-sync.src.js && grep -q "synergy-oc-nophone393" supabase-sync.src.js && ! grep -q "else if (link) { link.remove(); }" supabase-sync.src.js && echo "OK v393 folded-card واتساب/تم actions" || { echo "FAIL v393 folded-card actions missing"; fail=1; }
 sync=$(wc -c < supabase-sync.js); echo "supabase-sync.js=$sync"
 [ "$sync" -lt 600000 ] || { echo "FAIL built sync unexpectedly large"; fail=1; }
 [ "$fail" -eq 0 ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAILED"; exit 1; }

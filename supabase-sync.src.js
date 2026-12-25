@@ -15948,9 +15948,10 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       R + ' .synergy-oc-amt392{flex:none !important;font-size:1.65rem !important;font-weight:900 !important;line-height:1.15 !important;white-space:nowrap !important;font-variant-numeric:tabular-nums !important;direction:ltr !important;unicode-bidi:embed !important}',
       R + ' .synergy-oc-foot392{display:flex !important;justify-content:space-between !important;align-items:center !important;gap:10px !important;margin-top:12px !important;flex-wrap:wrap !important}',
       R + ' .synergy-oc-items392{font-size:.9rem !important;opacity:.85 !important}',
-      R + ' .synergy-oc-acts392{display:flex !important;align-items:center !important;gap:8px !important;flex:none !important}',
-      R + ' .synergy-oc-done392{min-height:44px !important;padding:10px 22px !important;border:0 !important;border-radius:12px !important;background:#14532d !important;color:#fff !important;font:inherit !important;font-size:.95rem !important;font-weight:900 !important;cursor:pointer !important}',
-      R + ' .synergy-oc-acts392 .synergy-wa-customer{min-height:44px !important;padding:10px 14px !important;border-radius:12px !important;background:#e2f4e7 !important;color:#146c37 !important;font-weight:900 !important;align-items:center !important}',
+      R + ' .synergy-oc-acts392{display:flex !important;align-items:center !important;gap:8px !important;flex:none !important;margin-inline-start:auto !important}',
+      R + ' .synergy-oc-done392{min-height:48px !important;padding:10px 22px !important;border:0 !important;border-radius:12px !important;background:#14532d !important;color:#fff !important;font:inherit !important;font-size:.95rem !important;font-weight:900 !important;cursor:pointer !important}',
+      R + ' .synergy-oc-acts392 .synergy-wa-customer{display:inline-flex !important;min-height:48px !important;padding:10px 16px !important;border-radius:12px !important;background:#e2f4e7 !important;color:#146c37 !important;font-weight:900 !important;align-items:center !important;text-decoration:none !important;cursor:pointer !important}',
+      R + ' .synergy-oc-acts392 .synergy-wa-customer.synergy-oc-nophone393{opacity:.45 !important;cursor:default !important}',
       /* original card body = expanded details only */
       R + ' .history-card:not(.synergy-expanded)>:not(.synergy-oc392){display:none !important}',
       R + ' .history-card.synergy-expanded .history-card-top,' + R + ' .history-card.synergy-expanded .history-totals-banner{display:none !important}',
@@ -16017,6 +16018,9 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
             esc(species ? species + ' مواد' : '') +
           '</span>' +
           '<span class="synergy-oc-acts392">' +
+            '<a class="synergy-wa-customer synergy-oc-wa393"' +
+            ' target="_blank" rel="noopener noreferrer">' +
+            'واتساب</a>' +
             (done ? '' :
               '<button type="button" ' +
               'class="synergy-oc-done392">تم ✓</button>') +
@@ -16025,6 +16029,21 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       row.addEventListener('click', function () {
         card.classList.toggle('synergy-expanded');
       });
+      var waBtn = row.querySelector('.synergy-oc-wa393');
+      if (waBtn) {
+        var pm = (card.textContent || '').match(
+          /(?:00963|\+963|963|0)(9\d{8})\b/);
+        if (pm) waBtn.setAttribute('href',
+          'https://wa.me/963' + pm[1]);
+        else {
+          waBtn.classList.add('synergy-oc-nophone393');
+          waBtn.setAttribute('aria-disabled', 'true');
+        }
+        waBtn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          if (!waBtn.getAttribute('href')) ev.preventDefault();
+        });
+      }
       var doneBtn = row.querySelector('.synergy-oc-done392');
       if (doneBtn && moveBtn) {
         doneBtn.addEventListener('click', function (ev) {
@@ -17235,9 +17254,18 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           if (link.getAttribute('href') !== href) {
             link.setAttribute('href', href);
           }
-          var label = '💬 ' + phone.label;
-          if (link.textContent !== label) link.textContent = label;
-        } else if (link) { link.remove(); }
+          if (link.textContent !== 'واتساب') {
+            link.textContent = 'واتساب';
+          }
+          link.classList.remove('synergy-oc-nophone393');
+          link.removeAttribute('aria-disabled');
+        } else if (link && !link.getAttribute('href')) {
+          link.classList.add('synergy-oc-nophone393');
+          link.setAttribute('aria-disabled', 'true');
+          if (link.textContent !== 'واتساب') {
+            link.textContent = 'واتساب';
+          }
+        }
       });
       lastLogSig = sig;
     }
