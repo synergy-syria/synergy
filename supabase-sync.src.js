@@ -918,7 +918,7 @@
              dark slate on green, low contrast live in lightbox;
              the two rules above must not paint over the selected
              column's white text. */
-          .active-unit-col .price-syp-val,.active-unit-col .box-syp-val{color:#ffffff !important}
+          body .price-col-unit.active-unit-col .price-syp-val,body .price-col-box.active-unit-col .box-syp-val{color:#ffffff !important}
           /* v367: welcome strip clipped at the left edge in customer
              mode — flex row never wrapped and the second span is
              inline nowrap, so the pair overflowed the strip.
