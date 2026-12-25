@@ -89,9 +89,10 @@ grep -q "v381: only the catalog shell itself" sw.js && echo "OK v381 shell-page 
 # only in loader critical CSS excluded when band-hidden,
 # no duplicate in sync, no id-anchored specificity patch.
 grep -q "product-card:not(.synergy-band-hide380){display:flex" catalog-loader.js && grep -q "'.synergy-band-hide380{display:none !important}'" supabase-sync.src.js && ! grep -q "#productsGrid .product-card.synergy-band-hide380" supabase-sync.src.js && ! grep -q "'.catalog-grid .product-card{display:flex" supabase-sync.src.js && grep -q "__synergyBandCount380" supabase-sync.src.js && echo "OK v385 single-source band hide" || { echo "FAIL v385 single-source band hide missing"; fail=1; }
-# v384: companies pill moves below the company bar, bar
-# keeps normal padding (no pill-width left padding).
-grep -q "synergy-company-bar-on" supabase-sync.src.js && ! grep -q "padding:7px 14px 7px 152px" supabase-sync.src.js && echo "OK v384 pill below company bar" || { echo "FAIL v384 pill/bar overlap fix missing"; fail=1; }
+# v387: companies pill lives inside the company bar strip
+# (bar-top var + reserved left padding), never below it
+# over the cards (v384 below-bar placement covered quantity).
+grep -q "synergy-company-bar-top" supabase-sync.src.js && ! grep -q "synergy-company-bar-bottom" supabase-sync.src.js && echo "OK v387 pill inside company bar" || { echo "FAIL v387 pill/bar overlap fix missing"; fail=1; }
 sync=$(wc -c < supabase-sync.js); echo "supabase-sync.js=$sync"
 [ "$sync" -lt 600000 ] || { echo "FAIL built sync unexpectedly large"; fail=1; }
 [ "$fail" -eq 0 ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAILED"; exit 1; }

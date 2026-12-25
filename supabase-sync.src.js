@@ -20301,15 +20301,20 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       'color:#059669;white-space:nowrap;font-size:.82rem}' +
       '@media (max-width:480px){#synergyCompanyBar380{' +
       'font-size:.84rem}}' +
-      /* v384: the floating companies pill and this bar are
-         both fixed at the top; the pill used to sit over the
-         bar's top-left edge live (padding only kept the text
-         clear). One owner: while the bar shows, the pill
-         moves below it (JS sets the bar bottom), and the bar
-         keeps normal padding so long company names fit. */
+      /* v387 root fix: the floating companies pill used to
+         hang below this bar (v384), so deep in the catalog it
+         floated over the first card row and covered part of
+         the quantity/unit area. One owner: while the bar
+         shows, the pill lives INSIDE the bar strip (JS sets
+         the bar top; the bar reserves left padding for it),
+         so it never covers a card. */
       'body.synergy-company-bar-on .floating-quick-top-pill{' +
-      'top:calc(var(--synergy-company-bar-bottom,44px) + 8px)' +
+      'top:calc(var(--synergy-company-bar-top,0px) + 5px)' +
       ' !important}' +
+      'body.synergy-company-bar-on #synergyCompanyBar380{' +
+      'padding-left:132px}' +
+      '@media (max-width:640px){body.synergy-company-bar-on ' +
+      '#synergyCompanyBar380{padding-left:112px}}' +
       '#synergyResumeBar380{display:flex;align-items:center;gap:8px;' +
       'margin:8px 12px 2px;padding:10px 12px;border-radius:14px;' +
       'background:rgba(5,150,105,.12);' +
@@ -20625,8 +20630,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       bar.classList.add('show380');
       if (document.body) {
         document.body.style.setProperty(
-          '--synergy-company-bar-bottom',
-          (offset + bar.offsetHeight) + 'px');
+          '--synergy-company-bar-top', offset + 'px');
         document.body.classList.add('synergy-company-bar-on');
       }
       /* 17: remember a deep spot (id + brand only, local).
