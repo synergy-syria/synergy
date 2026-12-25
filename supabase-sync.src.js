@@ -7925,15 +7925,6 @@
             count = currentFilteredItems.length;
           }
         } catch (_) { count = null; }
-        /* v382: an active box-price band narrows the count too,
-           so «عرض X مادة» matches the cards actually shown. */
-        try {
-          if (count !== null &&
-              typeof window.__synergyBandCount380 === 'function') {
-            const bandCount = window.__synergyBandCount380();
-            if (typeof bandCount === 'number') count = bandCount;
-          }
-        } catch (_) {}
         const loading = !!document.getElementById('initialBrowserHintBox');
         const text = (!loading && count !== null)
           ? window.__synergyCountLabel(count) : '';
@@ -14161,19 +14152,19 @@
          green frame, never colour alone. Segmented strip
          rules deleted at root; same rules in catalog-loader
          critical CSS (first paint). */
-      '.price-badge-block{display:grid !important;grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;gap:8px !important;padding:0 !important;margin-bottom:8px !important;border-radius:0 !important;background:transparent !important;border:none !important;align-items:stretch !important}' +
-      '.price-col-unit,.price-col-box{position:relative !important;display:flex !important;flex-direction:column !important;justify-content:center !important;align-items:center !important;text-align:center !important;min-height:56px !important;padding:6px 20px 6px 6px !important;max-width:100% !important;border:1.5px solid #cbd5e1 !important;border-radius:12px !important;background:#ffffff !important;color:#475569 !important;cursor:pointer !important;min-width:0 !important;box-shadow:none !important}' +
-      '.price-col-unit::before,.price-col-box::before{content:"" !important;position:absolute !important;top:7px !important;inset-inline-start:7px !important;width:15px !important;height:15px !important;border-radius:50% !important;border:2px solid #94a3b8 !important;background:transparent !important;box-sizing:border-box !important}' +
-      '.price-col-unit.active-unit-col,.price-col-box.active-unit-col{background:#f0fdf4 !important;border-color:#059669 !important;color:#065f46 !important;box-shadow:inset 0 0 0 1.5px #059669 !important}' +
-      '.price-col-unit.active-unit-col::before,.price-col-box.active-unit-col::before{border-color:#059669 !important;background:radial-gradient(circle,#059669 0 4px,transparent 5px) !important}' +
-      '.price-col-unit .price-small-label,.price-col-box .box-small-label{font-size:.72rem !important;font-weight:800 !important;line-height:1.25 !important;color:inherit !important;text-align:center !important;max-width:100% !important;white-space:nowrap !important}' +
+      '.price-badge-block{display:grid !important;grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;gap:7px !important;padding:0 !important;margin-bottom:8px !important;border-radius:0 !important;background:transparent !important;border:none !important;align-items:stretch !important}' +
+      '.price-col-unit,.price-col-box{position:relative !important;display:flex !important;flex-direction:column !important;justify-content:center !important;align-items:center !important;text-align:center !important;min-height:56px !important;padding:7px 2px 6px !important;max-width:100% !important;border:1px solid #e6eee6 !important;border-radius:14px !important;background:#ffffff !important;color:#7d8b7f !important;cursor:pointer !important;min-width:0 !important;box-shadow:0 3px 10px rgba(20,83,45,.08) !important}' +
+      '.price-col-unit::before,.price-col-box::before{content:none !important;display:none !important}' +
+      '.price-col-unit.active-unit-col,.price-col-box.active-unit-col{background:#eaf7ee !important;border-color:#9fd8ae !important;color:#14532d !important;box-shadow:0 4px 12px rgba(22,163,74,.16) !important}' +
+      '.price-col-unit.active-unit-col::before,.price-col-box.active-unit-col::before{content:none !important;display:none !important}' +
+      '.price-col-unit .price-small-label,.price-col-box .box-small-label{font-size:10px !important;font-weight:700 !important;line-height:1.25 !important;color:inherit !important;text-align:center !important;max-width:100% !important;white-space:nowrap !important}' +
       '.price-col-box .box-header-top{display:flex !important;align-items:center !important;justify-content:center !important;gap:4px !important;width:100% !important;margin:0 !important}' +
-      '.price-col-unit .price-usd-val,.price-col-box .box-usd-val{color:#0f172a !important;font-size:clamp(12px,4.2vw,var(--syn-card-price,17px)) !important;font-weight:900 !important;line-height:1.15 !important;letter-spacing:0 !important;white-space:nowrap !important;text-align:center !important;max-width:100% !important}' +
-      '.price-col-unit .price-syp-val,.price-col-box .box-syp-val{color:#0f172a !important;font-weight:900 !important;font-size:clamp(11px,3.6vw,var(--syn-card-price,17px)) !important;line-height:1.15 !important;letter-spacing:0 !important;white-space:nowrap !important;text-align:center !important;max-width:100% !important}' +
-      'body.dark-theme .price-col-unit,body.dark-theme .price-col-box{background:#1e293b !important;border-color:#475569 !important;color:#cbd5e1 !important}' +
+      '.price-col-unit .price-usd-val,.price-col-box .box-usd-val{color:#0f172a !important;font-size:clamp(12.5px,3.6vw,15.5px) !important;font-weight:900 !important;line-height:1.25 !important;letter-spacing:-.02em !important;font-variant-numeric:tabular-nums !important;white-space:nowrap !important;text-align:center !important;max-width:100% !important}' +
+      '.price-col-unit .price-syp-val,.price-col-box .box-syp-val{color:#0f172a !important;font-weight:900 !important;font-size:clamp(12.5px,3.6vw,15.5px) !important;line-height:1.25 !important;letter-spacing:-.02em !important;font-variant-numeric:tabular-nums !important;white-space:nowrap !important;text-align:center !important;max-width:100% !important}' +
+      'body.dark-theme .price-col-unit,body.dark-theme .price-col-box{background:#232e25 !important;border-color:#35443a !important;color:#9db3a2 !important;box-shadow:none !important}' +
       'body.dark-theme .price-col-unit::before,body.dark-theme .price-col-box::before{border-color:#64748b !important}' +
-      'body.dark-theme .price-col-unit.active-unit-col,body.dark-theme .price-col-box.active-unit-col{background:#052e22 !important;border-color:#22c55e !important;color:#bbf7d0 !important;box-shadow:inset 0 0 0 1.5px #22c55e !important}' +
-      'body.dark-theme .price-col-unit.active-unit-col::before,body.dark-theme .price-col-box.active-unit-col::before{border-color:#22c55e !important;background:radial-gradient(circle,#22c55e 0 4px,transparent 5px) !important}' +
+      'body.dark-theme .price-col-unit.active-unit-col,body.dark-theme .price-col-box.active-unit-col{background:#1d3a26 !important;border-color:#2f6b41 !important;color:#8fe3a8 !important;box-shadow:none !important}' +
+      'body.dark-theme .price-col-unit.active-unit-col::before,body.dark-theme .price-col-box.active-unit-col::before{content:none !important;display:none !important}' +
       'body.dark-theme .price-col-unit .price-usd-val,body.dark-theme .price-col-box .box-usd-val,body.dark-theme .price-col-unit .price-syp-val,body.dark-theme .price-col-box .box-syp-val{color:#ffffff !important}' +
       /* v197 root fix: panel values as CSS variables, not inline
          styles on each card. Reset/re-render creates fresh cards
@@ -14616,7 +14607,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   if(window.__synergyV196)return;window.__synergyV196=true;
   var st=document.createElement('style');
   st.textContent=
-    /* v385: card display:flex lives ONLY in loader critical CSS, excluded when band-hidden; no duplicate here. */
+    /* card display:flex lives ONLY in loader critical CSS; no duplicate here. */
     '.catalog-grid .product-card>.card-name-block{order:-1 !important;position:static !important;display:block !important;flex:0 0 auto !important;width:100% !important;box-sizing:border-box !important;margin:0 !important;padding:8px 8px 6px !important;text-align:center !important;z-index:auto !important;transform:none !important}'+
     '.catalog-grid .product-card .card-name-block .card-title{display:block !important;margin:0 !important;padding:0 !important;text-align:center !important;text-wrap:balance;font-family:"Noto Naskh Arabic","Traditional Arabic","Amiri",serif !important;font-size:calc(var(--syn-card-title,10px)*1.5) !important;font-weight:600 !important;line-height:1.5 !important;letter-spacing:0 !important;color:#0f172a !important;overflow:visible !important}'+
     '.catalog-grid .product-card .card-name-block .card-subtitle{display:block !important;margin:0 0 1px !important;padding:0 !important;text-align:center !important;font-size:calc(var(--syn-card-title,10px)*0.92) !important;font-weight:500 !important;line-height:1.35 !important;color:#64748b !important}'+
@@ -20279,13 +20270,9 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
    bar offers «كنت عند [شركة] — كمّل من هنيك؟», tap-only
    navigation, × hides and clears, never auto-scrolls,
    never shows with no saved spot or a near-top spot.
-   67 box-price band chips (الكل / تحت $5 / $5–$10 /
-   فوق $10) in their own row after the company tabs (the
-   quick-filter row is rep-only, hidden from customers):
-   an independent dimension over the page's own filtered
-   list, so company tab + quick filter + sort keep working;
-   non-matching cards hide, divider counts reconcile to the
-   band, empty band says so. No name/price/hidden change.
+   67/72/73 box-price band chips + counts + empty reset
+   REMOVED v400, owner «فلترة سعر علبة الغي ماعجبني»:
+   no band row, no band hiding; full filtered list shows.
    68 «≈ … ل.س» line under the box USD on the card, copied
    from the card's own box-SYP value (same number hide-USD
    mode shows, current rate), hidden while hide-USD is on
@@ -20301,16 +20288,6 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     window.__synergyV380 = true;
 
     /*380-compute-start*/
-    function band380(boxUSD) {
-      var v = Math.round((Number(boxUSD) || 0) * 100) / 100;
-      if (!(v > 0)) return 'none';
-      if (v < 5) return 'under5';
-      if (v <= 10) return '5to10';
-      return 'over10';
-    }
-    function bandMatch380(band, boxUSD) {
-      return band === 'all' || band380(boxUSD) === band;
-    }
     function position380(items, id) {
       var list = Array.isArray(items) ? items : [];
       var idx = -1;
@@ -20340,15 +20317,9 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       var t = String(sypText || '').trim();
       return t ? '≈ ' + t : '';
     }
-    function countLabel380(n) {
-      return n === 1 ? 'صنف واحد'
-        : (n === 2 ? 'صنفان'
-          : n + ' ' + (n <= 10 ? 'أصناف' : 'صنف'));
-    }
     /*380-compute-end*/
 
     var RESUME_KEY = 'synergy_resume_pos_v1';
-    var band = 'all';
     var applying = false;
     var resumeDecided = false;
     var resumeReadyAt = 0;
@@ -20357,32 +20328,6 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     var style = document.createElement('style');
     style.id = 'synergyV380Style';
     style.textContent =
-      /* v385 root fix, owner «مابدي ترقيع»: ONE governing
-         hide rule. Card display:flex exists only in loader
-         critical CSS as :not(.synergy-band-hide380), so
-         showing and hiding never fight; no id anchor, no
-         specificity arms race (v382/v383 layers removed). */
-      '.synergy-band-hide380{display:none !important}' +
-      '#synergyBandRow380{display:flex;gap:6px;align-items:center;' +
-      'overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none}' +
-      '#synergyBandRow380::-webkit-scrollbar{display:none}' +
-      '.synergy-band-label380{font-size:.78rem;font-weight:900;' +
-      'color:var(--text-secondary,#475569);white-space:nowrap}' +
-      '.synergy-band-chip380{white-space:nowrap;min-height:38px;' +
-      'background:var(--bg-card,#fff);border:1.5px solid ' +
-      'var(--border-color,#e2e8f0);color:var(--text-secondary,#475569);' +
-      'padding:8px 14px;border-radius:16px;font-size:.8rem;' +
-      'font-weight:800;cursor:pointer;font-family:inherit}' +
-      '.synergy-band-chip380.active{background:#0f766e;' +
-      'border-color:#0f766e;color:#fff}' +
-      '.synergy-band-empty380{grid-column:1/-1;text-align:center;' +
-      'padding:34px 18px;color:var(--text-muted,#94a3b8);' +
-      'font-weight:800;line-height:1.8}' +
-      '.synergy-band-reset390{display:block;margin:12px auto 0;' +
-      'background:#0f766e;color:#fff;border:none;' +
-      'border-radius:999px;padding:11px 26px;font-size:1rem;' +
-      'font-weight:900;cursor:pointer;font-family:inherit;' +
-      'min-height:44px}' +
       '#synergyCompanyBar380{position:fixed;left:0;right:0;top:0;' +
       'z-index:90;pointer-events:none;display:flex;' +
       'justify-content:space-between;align-items:center;gap:10px;' +
@@ -20428,8 +20373,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       '#synergyResumeBar380 .x380{background:none;border:none;' +
       'font-size:1.15rem;color:var(--text-secondary,#475569);' +
       'cursor:pointer;padding:6px;font-family:inherit}' +
-      '.synergy-box-syp380{display:block;font-size:.68rem;' +
-      'font-weight:800;color:#059669;margin-top:1px;' +
+      '.synergy-box-syp380{display:block;font-size:clamp(9.5px,2.7vw,11px);' +
+      'font-weight:700;color:#16a34a;letter-spacing:-.02em;margin-top:1px;' +
       'line-height:1.25;font-variant-numeric:tabular-nums;' +
       'max-width:100%;white-space:nowrap;text-align:center}' +
       'body.dark-theme .synergy-box-syp380{color:#6ee7b7}' +
@@ -20453,202 +20398,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           ? currentFilteredItems : [];
       } catch (_) { return []; }
     }
-    function boxUSD(p) {
-      try {
-        if (typeof getBoxInfo === 'function') {
-          return Number(getBoxInfo(p).boxUSD) || 0;
-        }
-      } catch (_) {}
-      return 0;
-    }
-    function effective() {
-      var list = filtered();
-      if (band === 'all') return list;
-      return list.filter(function (p) {
-        return bandMatch380(band, boxUSD(p));
-      });
-    }
     function grid() {
       return document.getElementById('productsGrid');
-    }
-
-    /* --- 67: band chips row --- */
-    function ensureChips() {
-      if (document.getElementById('synergyBandRow380')) return;
-      var tabs = document.getElementById('companyTabsBar');
-      if (!tabs || !tabs.parentNode) return;
-      var row = document.createElement('div');
-      row.id = 'synergyBandRow380';
-      row.setAttribute('aria-label', 'فلترة حسب سعر العلبة');
-      var label = document.createElement('span');
-      label.className = 'synergy-band-label380';
-      label.textContent = '💵 سعر العلبة:';
-      row.appendChild(label);
-      [['all', 'الكل'], ['under5', 'علبة تحت $5'],
-       ['5to10', '$5–$10'], ['over10', '💎 فوق $10']]
-        .forEach(function (pair) {
-          var btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'synergy-band-chip380' +
-            (pair[0] === band ? ' active' : '');
-          btn.setAttribute('data-band380', pair[0]);
-          btn.textContent = pair[1];
-          row.appendChild(btn);
-        });
-      row.addEventListener('click', function (ev) {
-        var btn = ev.target.closest &&
-          ev.target.closest('[data-band380]');
-        if (!btn) return;
-        setBand(btn.getAttribute('data-band380'));
-      });
-      tabs.parentNode.insertBefore(row, tabs.nextSibling);
-    }
-    var BAND_LABELS390 = { all: 'الكل',
-      under5: 'علبة تحت $5', '5to10': '$5–$10',
-      over10: '💎 فوق $10' };
-    function syncChips() {
-      /* 72 counts from the page's own filtered list (company
-         + quick filters), so each chip count matches the
-         cards shown after tapping it; empty band shows 0 */
-      var list = filtered();
-      var counts = { all: list.length, under5: 0,
-        '5to10': 0, over10: 0 };
-      list.forEach(function (prod) {
-        var b = band380(boxUSD(prod));
-        if (counts[b] != null) counts[b]++;
-      });
-      document.querySelectorAll('[data-band380]')
-        .forEach(function (btn) {
-          var key = btn.getAttribute('data-band380');
-          btn.classList.toggle('active', key === band);
-          var text = (BAND_LABELS390[key] || key) +
-            ' · ' + (counts[key] || 0);
-          if (btn.textContent !== text) {
-            btn.textContent = text;
-          }
-        });
-    }
-    function setBand(next) {
-      band = next || 'all';
-      syncChips();
-      apply();
-      try {
-        if (window.__synergyResultCount) {
-          window.__synergyResultCount.update();
-        }
-      } catch (_) {}
-    }
-    window.__synergyBandCount380 = function () {
-      return band === 'all' ? null : effective().length;
-    };
-
-    /* --- 67: apply band over the page's filtered list --- */
-    function applyBand() {
-      var g = grid();
-      if (!g) return;
-      var list = filtered();
-      var eff = effective();
-      var effIds = {};
-      eff.forEach(function (p) { effIds[String(p.id)] = true; });
-      var brandCounts = {};
-      eff.forEach(function (p) {
-        var b = p.brand || 'عام';
-        brandCounts[b] = (brandCounts[b] || 0) + 1;
-      });
-      var visibleRendered = 0;
-      g.querySelectorAll('.product-card[id^="card-p-"]')
-        .forEach(function (card) {
-          var id = card.id.slice('card-p-'.length);
-          var hide = band !== 'all' && !effIds[id];
-          if (card.classList.contains('synergy-band-hide380') !== hide) {
-            card.classList.toggle('synergy-band-hide380', hide);
-          }
-          if (!hide) visibleRendered++;
-        });
-      g.querySelectorAll('.company-section-divider')
-        .forEach(function (div) {
-          var nameEl = div.querySelector('.company-divider-name');
-          var countEl = div.querySelector('.company-divider-count');
-          var name = nameEl ? nameEl.textContent.trim() : '';
-          if (countEl && !countEl.dataset.orig380) {
-            countEl.dataset.orig380 = countEl.textContent;
-          }
-          var hide = false;
-          if (band !== 'all') {
-            var n = brandCounts[name] || 0;
-            hide = n === 0;
-            if (countEl && !hide) {
-              var label = countLabel380(n);
-              if (countEl.textContent !== label) {
-                countEl.textContent = label;
-              }
-            }
-          } else if (countEl && countEl.dataset.orig380 &&
-              countEl.textContent !== countEl.dataset.orig380) {
-            countEl.textContent = countEl.dataset.orig380;
-          }
-          if (div.classList.contains('synergy-band-hide380') !== hide) {
-            div.classList.toggle('synergy-band-hide380', hide);
-          }
-        });
-      var empty = g.querySelector('.synergy-band-empty380');
-      var wantEmpty = band !== 'all' && list.length > 0 &&
-        eff.length === 0;
-      if (wantEmpty && empty &&
-          !empty.querySelector('.synergy-band-reset390')) {
-        empty.remove(); empty = null;
-      }
-      if (wantEmpty && !empty) {
-        empty = document.createElement('div');
-        empty.className = 'synergy-band-empty380';
-        var msg = document.createElement('div');
-        msg.textContent =
-          '📦 ما في مواد بسعر العلبة هاد ضمن الفلتر الحالي';
-        empty.appendChild(msg);
-        /* 73 one tap back to «الكل», company stays chosen */
-        var reset = document.createElement('button');
-        reset.type = 'button';
-        reset.className = 'synergy-band-reset390';
-        reset.textContent = 'رجّع الكل';
-        reset.addEventListener('click', function () {
-          setBand('all');
-        });
-        empty.appendChild(reset);
-        g.appendChild(empty);
-      } else if (!wantEmpty && empty) {
-        empty.remove();
-      }
-      /* Band matches may sit in unrendered chunks: pull chunks
-         until a match is on screen (or the list ends), so the
-         customer never faces a blank grid that only fills by
-         scrolling through hidden cards. */
-      if (band !== 'all' && eff.length > 0 &&
-          visibleRendered === 0) {
-        try {
-          var guard = 0;
-          while (guard++ < 30 &&
-              typeof catalogRenderState !== 'undefined' &&
-              catalogRenderState &&
-              catalogRenderState.renderedCount <
-                catalogRenderState.items.length &&
-              typeof renderNextCatalogChunk === 'function') {
-            renderNextCatalogChunk(24);
-            var anyVisible = false;
-            g.querySelectorAll('.product-card[id^="card-p-"]')
-              .forEach(function (card) {
-                var id = card.id.slice('card-p-'.length);
-                var hide = !effIds[id];
-                if (card.classList
-                    .contains('synergy-band-hide380') !== hide) {
-                  card.classList.toggle(
-                    'synergy-band-hide380', hide);
-                }
-                if (!hide) anyVisible = true;
-              });
-            if (anyVisible) break;
-          }
-        } catch (_) {}
-      }
     }
 
     /* --- 68: box SYP line under box USD --- */
@@ -20746,7 +20497,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       }
       var current = null, firstBelow = null;
       g.querySelectorAll(
-        '.product-card[id^="card-p-"]:not(.synergy-band-hide380)')
+        '.product-card[id^="card-p-"]')
         .forEach(function (card) {
           var r = card.getBoundingClientRect();
           if (r.height === 0) return;
@@ -20758,8 +20509,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       var card = current || firstBelow;
       if (!card) { hide(); return; }
       var id = card.id.slice('card-p-'.length);
-      var eff = effective();
-      var p = position380(eff, id);
+      var p = position380(filtered(), id);
       if (!p) { hide(); return; }
       bar.style.top = offset + 'px';
       var brandEl = bar.querySelector('.brand380');
@@ -20854,7 +20604,6 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     }
     function resumeTo(saved, brand) {
       try {
-        if (band !== 'all') setBand('all');
         var tabBtn = null, allBtn = null;
         document.querySelectorAll('button.company-tab')
           .forEach(function (btn) {
@@ -20894,9 +20643,6 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       if (applying) return;
       applying = true;
       try {
-        ensureChips();
-        syncChips();
-        applyBand();
         applyBoxSyp();
         updateCompanyBar();
         maybeResume();
@@ -20934,10 +20680,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     setTimeout(apply, 900);
     setTimeout(apply, 2200);
     window.__synergyV380 = {
-      band380: band380, bandMatch380: bandMatch380,
       position380: position380, resumeShow380: resumeShow380,
-      boxSypText380: boxSypText380, setBand: setBand,
-      getBand: function () { return band; }
+      boxSypText380: boxSypText380
     };
   } catch (_) { /* never break the storefront */ }
 })();

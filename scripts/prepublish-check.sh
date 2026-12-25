@@ -80,17 +80,13 @@ grep -q "synergyShareGuard386" supabase-sync.src.js && grep -q "removeChild(el)"
 grep -q "synergyV378" supabase-sync.src.js && grep -q "synergy-dash378" supabase-sync.src.js && [ ! -e preview-raf ] && ! grep -q "preview-raf" .github/workflows/pages.yml && echo "OK v378 dashboard + preview-raf deleted" || { echo "FAIL v378 dashboard missing or preview-raf back"; fail=1; }
 # v379: preview 70 log-search total present, rep only.
 grep -q "synergyV379" supabase-sync.src.js && grep -q "synergy-search-total379" supabase-sync.src.js && echo "OK v379 log-search total" || { echo "FAIL v379 log-search total missing"; fail=1; }
-# v380: customer batch 10/17/67/68 present; box-SYP line
-# hides with hide-USD, band chips + company/resume bars own
+# v380: customer batch 10/17/68 present (67 removed v400);
+# box-SYP line hides with hide-USD, company/resume bars own
 # their ids, no cart-total or phone surface added.
-grep -q "synergyV380" supabase-sync.src.js && grep -q "synergyBandRow380" supabase-sync.src.js && grep -q "synergyCompanyBar380" supabase-sync.src.js && grep -q "synergyResumeBar380" supabase-sync.src.js && grep -q "html.synergy-hide-usd .synergy-box-syp380" supabase-sync.src.js && echo "OK v380 customer batch 10/17/67/68" || { echo "FAIL v380 customer batch missing"; fail=1; }
+grep -q "synergyV380" supabase-sync.src.js && grep -q "synergyCompanyBar380" supabase-sync.src.js && grep -q "synergyResumeBar380" supabase-sync.src.js && grep -q "html.synergy-hide-usd .synergy-box-syp380" supabase-sync.src.js && echo "OK v380 customer batch 10/17/68" || { echo "FAIL v380 customer batch missing"; fail=1; }
 # v381: only scope root/index is the shell page; other
 # navigations (deleted preview-raf/) reach network as-is.
 grep -q "v381: only the catalog shell itself" sw.js && echo "OK v381 shell-page scope" || { echo "FAIL v381 shell-page scope missing"; fail=1; }
-# v385: ONE governing band-hide rule; card display:flex
-# only in loader critical CSS excluded when band-hidden,
-# no duplicate in sync, no id-anchored specificity patch.
-grep -q "product-card:not(.synergy-band-hide380){display:flex" catalog-loader.js && grep -q "'.synergy-band-hide380{display:none !important}'" supabase-sync.src.js && ! grep -q "#productsGrid .product-card.synergy-band-hide380" supabase-sync.src.js && ! grep -q "'.catalog-grid .product-card{display:flex" supabase-sync.src.js && grep -q "__synergyBandCount380" supabase-sync.src.js && echo "OK v385 single-source band hide" || { echo "FAIL v385 single-source band hide missing"; fail=1; }
 # v388: companies pill is ADOPTED into the company bar as a
 # flex child (layout ownership, one top-zone owner) — no
 # offset var, no reserved padding, no below-bar placement
@@ -98,11 +94,10 @@ grep -q "product-card:not(.synergy-band-hide380){display:flex" catalog-loader.js
 grep -q "bar.appendChild(pill)" supabase-sync.src.js && grep -q "#synergyCompanyBar380 .floating-quick-top-pill" supabase-sync.src.js && ! grep -q "synergy-company-bar-top" supabase-sync.src.js && ! grep -q "synergy-company-bar-bottom" supabase-sync.src.js && ! grep -q "synergy-company-bar-on" supabase-sync.src.js && echo "OK v388 pill adopted into company bar" || { echo "FAIL v388 pill adoption missing or coordinate patch back"; fail=1; }
 # v389: back-to-top shows only while scrolling up + idle
 # fade, never permanently covering a card quantity button.
-grep -q "scrollingUp" supabase-sync.src.js && grep -q "synergy-sw-v399" catalog-loader.js && grep -q "synergy-sw-v399" sw.js && echo "OK v389 back-to-top scroll-up only (v399 build)" || { echo "FAIL v389 back-to-top guard missing"; fail=1; }
-# v390 owner «المناسب» batch 71/72/73/75 (74 left as repeat):
-# notes-today dashboard line, band chip counts, empty-band
-# reset button, today-only log chip.
-grep -q "طلبات اليوم اللي فيها ملاحظة" supabase-sync.src.js && grep -q "BAND_LABELS390" supabase-sync.src.js && grep -q "synergy-band-reset390" supabase-sync.src.js && grep -q "synergy-today390" supabase-sync.src.js && grep -q "synergy-todayfilter390" supabase-sync.src.js && echo "OK v390 batch 71/72/73/75" || { echo "FAIL v390 batch missing"; fail=1; }
+grep -q "scrollingUp" supabase-sync.src.js && echo "OK v389 back-to-top scroll-up only" || { echo "FAIL v389 back-to-top guard missing"; fail=1; }
+# v390 owner «المناسب» batch 71/75 (72/73 removed v400):
+# notes-today dashboard line, today-only log chip.
+grep -q "طلبات اليوم اللي فيها ملاحظة" supabase-sync.src.js && grep -q "synergy-today390" supabase-sync.src.js && grep -q "synergy-todayfilter390" supabase-sync.src.js && echo "OK v390 batch 71/75" || { echo "FAIL v390 batch missing"; fail=1; }
 # v391 root fix «اليوم بس» not filtering live on v390: the
 # v345 row display rule out-specified every log hide rule, so
 # filtered cards stayed visible. The one display source must
@@ -132,20 +127,23 @@ grep -q "grid-template-columns:minmax(0,1fr) minmax(0,1fr)" catalog-loader.js &&
 # re-ensure both actions every pass (flag never trusted),
 # and the share guard must observe documentElement + settle.
 grep -q "ensureActs396" supabase-sync.src.js && grep -q "existingRow" supabase-sync.src.js && ! grep -q "if (!card || card.__synergyOc392) return;" supabase-sync.src.js && grep -q "queueSync396" supabase-sync.src.js && grep -q "document.documentElement, {" supabase-sync.src.js && echo "OK v396 folded-card actions re-ensured + share guard wide root" || { echo "FAIL v396 ensure-acts/share-guard missing"; fail=1; }
-# v398 owner «متل ما كان»: price-box shape restored to
-# pre-v395 exactly (padding 6/20/6/6, 15px radio, original
-# clamp sizes, box-SYP .68rem); only invisible anti-overflow
-# stays: minmax(0,1fr) columns, max-width:100%, nowrap so a
-# price never breaks two lines or overflows when cart grows.
+# v401 owner «مو زابطة» + «لاقي شكل جديد»: soft price boxes
+# (preview 2): symmetric padding, no radio circle, soft shadow,
+# selected green tint, one nowrap line at calculated clamp,
+# minmax(0,1fr) columns so long numbers never overflow.
 for f in catalog-loader.js supabase-sync.src.js; do
-  grep -q "padding:6px 20px 6px 6px" "$f" && grep -q "width:15px" "$f" && grep -q "clamp(12px,4.2vw" "$f" && grep -q "clamp(11px,3.6vw" "$f" && ! grep -q "clamp(10px,3.1vw,15px)" "$f" && ! grep -q "padding-inline-start:22px" "$f" || { echo "FAIL v398 pre-v395 price shape missing in $f"; fail=1; }
+  grep -q "padding:7px 2px 6px" "$f" && grep -q "border-radius:14px" "$f" && grep -q "clamp(12.5px,3.6vw,15.5px)" "$f" && grep -q "background:#eaf7ee" "$f" && ! grep -q "padding:6px 20px 6px 6px" "$f" && ! grep -q "radial-gradient(circle,#059669" "$f" || { echo "FAIL v401 soft price boxes missing in $f"; fail=1; }
 done
-grep -q "synergy-box-syp380{display:block;font-size:.68rem" supabase-sync.src.js && ! grep -q "clamp(.58rem,2.9vw,.66rem)" supabase-sync.src.js && echo "OK v398 price shape as it was, one line, no overflow" || { echo "FAIL v398 box-SYP shape"; fail=1; }
+grep -q "synergy-box-syp380{display:block;font-size:clamp(9.5px,2.7vw,11px)" supabase-sync.src.js && echo "OK v401 soft price boxes, one line, no overflow" || { echo "FAIL v401 box-SYP shape"; fail=1; }
 # v399 root fix: v58 declutter layer classified the folded
 # «تم ✓» button as .synergy-extra-btn{display:none} after
 # rowify (WhatsApp is an anchor, stayed visible) — live on
 # v393-v398. Layer removed; it must never return.
 ! grep -q "__synergyV58" supabase-sync.src.js && ! grep -q "synergy-extra-btn{" supabase-sync.src.js && ! grep -q "synergy-more-one" supabase-sync.src.js && grep -q "ensureActs396" supabase-sync.src.js && echo "OK v399 v58 declutter layer gone, folded تم cannot be hidden" || { echo "FAIL v399 v58 layer back"; fail=1; }
+# v400 owner «فلترة سعر علبة الغي ماعجبني»: box-price band
+# filter (67 chips, 72 counts, 73 reset) removed at the root;
+# no band row/logic/hide class anywhere, box-SYP 68 stays.
+! grep -q "synergyBandRow380" supabase-sync.src.js catalog-loader.js && ! grep -q "synergy-band-hide380" supabase-sync.src.js catalog-loader.js && ! grep -q "synergy-band-chip380" supabase-sync.src.js && ! grep -q "synergy-band-reset390" supabase-sync.src.js && ! grep -q "__synergyBandCount380" supabase-sync.src.js && ! grep -q "BAND_LABELS390" supabase-sync.src.js && grep -q "synergy-box-syp380" supabase-sync.src.js && grep -q "synergy-sw-v401" catalog-loader.js && grep -q "synergy-sw-v401" sw.js && echo "OK v400 box-price band filter removed, box-SYP stays" || { echo "FAIL v400 band filter back or box-SYP gone"; fail=1; }
 sync=$(wc -c < supabase-sync.js); echo "supabase-sync.js=$sync"
 [ "$sync" -lt 600000 ] || { echo "FAIL built sync unexpectedly large"; fail=1; }
 [ "$fail" -eq 0 ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAILED"; exit 1; }
