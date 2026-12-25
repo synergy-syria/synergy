@@ -15949,9 +15949,10 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       R + ' .synergy-oc-foot392{display:flex !important;justify-content:space-between !important;align-items:center !important;gap:10px !important;margin-top:12px !important;flex-wrap:wrap !important}',
       R + ' .synergy-oc-items392{font-size:.9rem !important;opacity:.85 !important}',
       R + ' .synergy-oc-acts392{display:flex !important;align-items:center !important;gap:8px !important;flex:none !important;margin-inline-start:auto !important}',
-      R + ' .synergy-oc-done392{min-height:48px !important;padding:10px 22px !important;border:0 !important;border-radius:12px !important;background:#14532d !important;color:#fff !important;font:inherit !important;font-size:.95rem !important;font-weight:900 !important;cursor:pointer !important}',
-      R + ' .synergy-oc-acts392 .synergy-wa-customer{display:inline-flex !important;min-height:48px !important;padding:10px 16px !important;border-radius:12px !important;background:#e2f4e7 !important;color:#146c37 !important;font-weight:900 !important;align-items:center !important;text-decoration:none !important;cursor:pointer !important}',
+      R + ' .synergy-oc-done392{min-height:48px !important;min-width:96px !important;padding:10px 22px !important;border:0 !important;border-radius:12px !important;background:#14532d !important;color:#fff !important;font:inherit !important;font-size:.95rem !important;font-weight:900 !important;cursor:pointer !important}',
+      R + ' .synergy-oc-acts392 .synergy-wa-customer{display:inline-flex !important;min-height:48px !important;min-width:96px !important;justify-content:center !important;font-size:.95rem !important;padding:10px 16px !important;border-radius:12px !important;background:#e2f4e7 !important;color:#146c37 !important;font-weight:900 !important;align-items:center !important;text-decoration:none !important;cursor:pointer !important}',
       R + ' .synergy-oc-acts392 .synergy-wa-customer.synergy-oc-nophone393{opacity:.45 !important;cursor:default !important}',
+      R + ' .synergy-oc-done392.synergy-oc-done-off394{opacity:.45 !important;cursor:default !important}',
       /* original card body = expanded details only */
       R + ' .history-card:not(.synergy-expanded)>:not(.synergy-oc392){display:none !important}',
       R + ' .history-card.synergy-expanded .history-card-top,' + R + ' .history-card.synergy-expanded .history-totals-banner{display:none !important}',
@@ -16021,9 +16022,9 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
             '<a class="synergy-wa-customer synergy-oc-wa393"' +
             ' target="_blank" rel="noopener noreferrer">' +
             'واتساب</a>' +
-            (done ? '' :
-              '<button type="button" ' +
-              'class="synergy-oc-done392">تم ✓</button>') +
+            '<button type="button" class="synergy-oc-done392' +
+            (done ? ' synergy-oc-done-off394" disabled' : '"') +
+            '>تم ✓</button>' +
           '</span>' +
         '</span>';
       row.addEventListener('click', function () {
@@ -16045,10 +16046,11 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         });
       }
       var doneBtn = row.querySelector('.synergy-oc-done392');
-      if (doneBtn && moveBtn) {
+      if (doneBtn) {
         doneBtn.addEventListener('click', function (ev) {
           ev.stopPropagation();
-          moveBtn.click();
+          var mb = card.querySelector('.move-to-completed');
+          if (mb) mb.click();
         });
       }
       card.insertBefore(row, card.firstChild);
@@ -16591,12 +16593,6 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       'padding:2px 9px;font-size:.72rem;font-weight:900;line-height:1.4;' +
       'white-space:normal}' +
       'body.dark-theme #orderHistoryModal .synergy-log-badge359{color:#fcd34d}' +
-      '#orderHistoryModal .synergy-wa-customer{display:inline-flex;' +
-      'align-items:center;gap:4px;background:rgba(22,163,74,.14);' +
-      'color:#15803d;border:1px solid rgba(22,163,74,.45);' +
-      'border-radius:999px;padding:4px 10px;font-size:.76rem;' +
-      'font-weight:900;text-decoration:none;direction:ltr;' +
-      'unicode-bidi:embed;white-space:nowrap;min-height:32px}' +
       'body.dark-theme #orderHistoryModal .synergy-wa-customer{color:#4ade80}' +
       '#orderHistoryModal .synergy-log-summary{flex-wrap:wrap !important}' +
       '#orderHistoryModal .synergy-dash359{flex:1 1 100%;order:3;' +
