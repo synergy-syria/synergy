@@ -15936,8 +15936,16 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       R + ' .history-day-header{display:none !important}',
       R + ' .history-day-body{padding:0 !important}',
       R + ' .synergy-wa-sep{font-size:.8rem !important;font-weight:900 !important;opacity:.65 !important;padding:14px 4px 2px !important}',
-      /* the row */
-      R + ' .history-card{display:block !important;background:transparent !important;border:0 !important;border-bottom:1px solid var(--border-color) !important;border-radius:0 !important;box-shadow:none !important;padding:0 !important;margin:0 !important;box-sizing:border-box !important}',
+      /* the row. v391 root fix: this display rule (R =
+         html body:not(.customer-mode) #orderHistoryModal)
+         out-specified every log-filter hide rule
+         (.synergy-hidden370 today/old, .synergy-hidden371
+         company, .synergy-card-hidden57 pagination), so
+         «اليوم بس» toggled its label live on v390 while
+         old cards stayed visible. The one display source
+         now excludes filtered-out cards outright — they
+         never take the row display, no specificity war. */
+      R + ' .history-card:not(.synergy-hidden370):not(.synergy-hidden371):not(.synergy-card-hidden57){display:block !important;background:transparent !important;border:0 !important;border-bottom:1px solid var(--border-color) !important;border-radius:0 !important;box-shadow:none !important;padding:0 !important;margin:0 !important;box-sizing:border-box !important}',
       R + ' .synergy-wa-row{display:flex !important;align-items:center !important;gap:10px !important;width:100% !important;min-height:62px !important;padding:10px 2px !important;background:transparent !important;border:0 !important;color:inherit !important;font:inherit !important;text-align:right !important;cursor:pointer !important;box-sizing:border-box !important}',
       R + ' .synergy-wa-av{flex:none !important;width:42px !important;height:42px !important;border-radius:50% !important;background:#059669 !important;color:#fff !important;display:flex !important;align-items:center !important;justify-content:center !important;font-size:1.05rem !important;font-weight:900 !important}',
       R + ' .synergy-wa-main{flex:1 !important;min-width:0 !important;display:block !important}',
@@ -18566,7 +18574,14 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           if (modal && modal.classList.contains('active') &&
               isRep()) {
             syncLog370(clean);
-            if (sortAmount || oldFilter) applySortFilter();
+            /* v391: todayFilter was missing here, so a list
+               re-render (search/company/merge) rebuilt cards
+               without the hide class and nothing re-applied
+               «اليوم بس» — same single filter source as
+               sort + old-pending now. */
+            if (sortAmount || oldFilter || todayFilter) {
+              applySortFilter();
+            }
           }
         }
       } catch (_) {}
