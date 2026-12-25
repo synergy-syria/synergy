@@ -87,7 +87,7 @@ grep -q "v381: only the catalog shell itself" sw.js && echo "OK v381 shell-page 
 # v382: band-hide rule must out-specify the card
 # display:flex !important rule, and the result count
 # must follow the active band.
-grep -q "product-card.synergy-band-hide380" supabase-sync.src.js && grep -q "__synergyBandCount380" supabase-sync.src.js && echo "OK v382 band filter hides + count" || { echo "FAIL v382 band filter fix missing"; fail=1; }
+grep -q "#productsGrid .product-card.synergy-band-hide380" supabase-sync.src.js && grep -q "__synergyBandCount380" supabase-sync.src.js && echo "OK v382 band filter hides + count" || { echo "FAIL v382 band filter fix missing"; fail=1; }
 sync=$(wc -c < supabase-sync.js); echo "supabase-sync.js=$sync"
 [ "$sync" -lt 600000 ] || { echo "FAIL built sync unexpectedly large"; fail=1; }
 [ "$fail" -eq 0 ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAILED"; exit 1; }

@@ -20292,12 +20292,15 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     var style = document.createElement('style');
     style.id = 'synergyV380Style';
     style.textContent =
-      /* v382: .catalog-grid .product-card{display:flex
-         !important} (0,2,0) beat the lone band-hide class
-         (0,1,0), so band chips highlighted but hid nothing
-         live. The hide rule must out-specify the card rule. */
-      '.catalog-grid .product-card.synergy-band-hide380,' +
-      '.catalog-grid .company-section-divider' +
+      /* v382/v383: card display:flex !important rules beat
+         the band-hide class live — first the lone class
+         (0,1,0) vs .catalog-grid .product-card (0,2,0), then
+         (0,3,0) vs the loader critical rule
+         .catalog-grid:not(.list-view):not(.xl-feed-view)
+         .product-card (0,4,0). Anchor on the grid id (1,2,0)
+         so no class-only card rule can out-specify hiding. */
+      '#productsGrid .product-card.synergy-band-hide380,' +
+      '#productsGrid .company-section-divider' +
       '.synergy-band-hide380{display:none !important}' +
       '#synergyBandRow380{display:flex;gap:6px;align-items:center;' +
       'overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none}' +
