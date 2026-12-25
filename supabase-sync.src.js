@@ -914,6 +914,11 @@
           .min-sale-badge{font-size:0.62rem !important;padding:2px 6px !important;line-height:1.25 !important;border-radius:6px !important}
           body.dark-theme .price-syp-val,body.dark-theme .box-syp-val{color:#cbd5e1 !important}
           body:not(.dark-theme) .price-syp-val,body:not(.dark-theme) .box-syp-val{color:#334155 !important}
+          /* v433: selected (dark-green) price column SYP line was
+             dark slate on green, low contrast live in lightbox;
+             the two rules above must not paint over the selected
+             column's white text. */
+          .active-unit-col .price-syp-val,.active-unit-col .box-syp-val{color:#ffffff !important}
           /* v367: welcome strip clipped at the left edge in customer
              mode — flex row never wrapped and the second span is
              inline nowrap, so the pair overflowed the strip.
