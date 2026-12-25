@@ -13600,10 +13600,33 @@
           /* v330 owner 2026-12-24 «بدي تكملة اسما الزبائن
              اوتوماتيك بنافذة الحفظ»: name suggestions under
              the input, from this device's order history only. */
-          '#synergyCustomerNameSuggest{flex:0 0 auto;display:none;flex-wrap:wrap;gap:6px;margin-top:6px}' +
+          /* v413 owner voice: «بس عم يكتب اسمه عم يختفي زر
+             الارسال». Root: every row flex:none in a scrolling
+             box; typing 2+ chars adds the v330 suggest row
+             (wrap = up to 2 rows) on top of the v359 note row
+             added after v289 sized the sheet, so content
+             outgrew the keyboard-height visual viewport and
+             the send row fell below the box fold. The compact
+             @media (max-height:560px) never fired: it reads
+             the LAYOUT viewport, which the keyboard does not
+             shrink. Fix at the source: suggest is ONE
+             horizontal row (never grows the sheet), the
+             buttons row is sticky to the box bottom so it is
+             always visible/tappable, and short mode is driven
+             by the VISUAL viewport height class. */
+          '#synergyCustomerNameSuggest{flex:0 0 auto;display:none;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;gap:6px;margin-top:6px;padding-bottom:2px;scrollbar-width:none}' +
+          '#synergyCustomerNameSuggest::-webkit-scrollbar{display:none}' +
+          '#synergyCustomerNameSuggest button{flex:0 0 auto}' +
           '#synergyCustomerNameSuggest.active{display:flex}' +
           '#synergyCustomerNameSuggest button{min-height:38px;border-radius:999px;border:1.5px solid var(--border-color,#cbd5e1);background:var(--bg-body,#f8fafc);color:var(--text-primary,#0f172a);font:inherit;font-size:.9rem;font-weight:800;padding:6px 12px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
-          '@media (max-height:560px){#synergyCustomerNameHint{display:none}#synergyCustomerNameTitle{font-size:.92rem}#synergyCustomerNameInput{min-height:40px;padding:6px 10px}#synergyCustomerNameBtns{margin-top:5px;flex-wrap:nowrap}#synergyCustomerNameBtns button{min-height:40px;padding:7px 8px;font-size:.9rem;white-space:nowrap}#synergyCustomerNameTotal{margin-top:4px!important;font-size:.88rem!important}}' +
+          '#synergyCustomerNameModal.synergy-name-short413 #synergyCustomerNameHint{display:none}' +
+          '#synergyCustomerNameModal.synergy-name-short413 #synergyCustomerNameTitle{font-size:.92rem}' +
+          '#synergyCustomerNameModal.synergy-name-short413 #synergyCustomerNameInput{min-height:40px;padding:6px 10px}' +
+          '#synergyCustomerNameModal.synergy-name-short413 #synergyCustomerNoteInput359{min-height:38px;padding:6px 10px;margin-top:6px}' +
+          '#synergyCustomerNameModal.synergy-name-short413 #synergyCustomerNameSuggest button{min-height:34px;padding:4px 10px}' +
+          '#synergyCustomerNameModal.synergy-name-short413 #synergyCustomerNameBtns{margin-top:5px;flex-wrap:nowrap}' +
+          '#synergyCustomerNameModal.synergy-name-short413 #synergyCustomerNameBtns button{min-height:42px;padding:7px 8px;font-size:.9rem;white-space:nowrap}' +
+          '#synergyCustomerNameModal.synergy-name-short413 #synergyCustomerNameTotal{margin-top:4px!important;font-size:.88rem!important}' +
           '@keyframes synergyNameUp{from{transform:translateY(26px);opacity:.4}to{transform:none;opacity:1}}' +
           '@media (min-width:641px){#synergyCustomerNameModal{align-items:center}}' +
           '#synergyCustomerNameTitle{font-size:1rem;font-weight:900;margin:0}' +
@@ -13611,7 +13634,7 @@
           '#synergyCustomerNameInput{width:100%;min-height:44px;box-sizing:border-box;border-radius:12px;border:1.5px solid var(--border-color,#cbd5e1);background:var(--bg-body,#f8fafc);color:var(--text-primary,#0f172a);padding:8px 12px;font:inherit;font-size:16px;font-weight:800}' +
           '#synergyCustomerNameError{display:none;margin-top:8px;font-size:.85rem;font-weight:900;color:#dc2626}' +
           'body.dark-theme #synergyCustomerNameError{color:#fca5a5}' +
-          '#synergyCustomerNameBtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:7px}' +
+          '#synergyCustomerNameBtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:7px;position:sticky;bottom:0;z-index:3;background:var(--bg-card,#fff);padding:6px 0 2px}' +
           '#synergyCustomerNameBtns button{flex:1 1 130px;min-height:44px;border-radius:12px;font:inherit;font-weight:900;cursor:pointer;padding:10px 12px}' +
           '#synergyCustomerNameCancel{border:1.5px solid var(--border-color,#cbd5e1);background:transparent;color:var(--text-primary,#0f172a)}' +
           '#synergyCustomerNameConfirm{border:1.5px solid #16a34a;background:#16a34a;color:#fff}' +
@@ -13648,6 +13671,10 @@
                 '--synergy-name-vv-h', vv.height + 'px');
               nameModal.style.setProperty(
                 '--synergy-name-vv-top', vv.offsetTop + 'px');
+              /* v413: compact rows keyed to the visual
+                 viewport (keyboard), not layout max-height. */
+              nameModal.classList.toggle(
+                'synergy-name-short413', vv.height < 560);
             }
           } catch (_) {}
         }
