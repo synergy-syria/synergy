@@ -1238,7 +1238,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
 
                 <div class="history-search-bar">
                     <span style="position:absolute; right:10px; top:50%; transform:translateY(-50%); color:var(--text-muted); pointer-events:none;">🔍</span>
-                    <input type="text" id="orderHistorySearchInput" class="history-search-input" placeholder="ابحث باسم الطلب أو الزبون أو الصنف..." oninput="renderOrderHistoryList()">
+                    <input type="text" id="orderHistorySearchInput" class="history-search-input" placeholder="ابحث باسم الزبون أو المادة أو رقم الطلبية أو الهاتف..." oninput="renderOrderHistoryList()">
                 </div>
 
                 <div id="orderHistoryListContainer"></div>
@@ -7951,7 +7951,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
                 const matchName = (ord.name || '').toLowerCase().includes(query);
                 const matchDate = (ord.createdAt || '').toLowerCase().includes(query) || formatHistoryDayLabel(getHistoryOrderDayKey(ord)).toLowerCase().includes(query);
                 const matchItem = (ord.items || []).some(it => (it.name || '').toLowerCase().includes(query) || resolveHistoryItemBrand(it).toLowerCase().includes(query));
-                return matchName || matchDate || matchItem;
+                return matchName || matchDate || matchItem || historyOrderExtraMatch416(ord, query);
             });
 
             if (!filtered.length) {
@@ -8023,6 +8023,22 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
             showToast(`📤 تم تصدير ${filtered.length} طلبية كملف إكسل (CSV)`);
         }
 
+        /* v416 previews 84+93: log search also matches the
+           order number/id and the customer phone (last 4
+           digits enough; 09… and 963… forms normalised). */
+        function historyOrderExtraMatch416(ord, query) {
+            const q = String(query || '').trim().toLowerCase();
+            if (!q || !ord) return false;
+            const qNum = q.replace(/^#/, '');
+            if (qNum && String(ord.id == null ? '' : ord.id).toLowerCase().includes(qNum)) return true;
+            const core = s => String(s || '').replace(/[^\d]/g, '')
+                .replace(/^00963/, '').replace(/^963/, '').replace(/^0/, '');
+            const qDigits = core(q);
+            if (qDigits.length < 4) return false;
+            const phone = core(ord._syncPhone || ord.phone || ord.customer_phone || '');
+            return !!phone && phone.includes(qDigits);
+        }
+
         function renderOrderHistoryList() {
             const container = document.getElementById('orderHistoryListContainer');
             if (!container) return;
@@ -8087,7 +8103,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
                 const matchName = (ord.name || '').toLowerCase().includes(query);
                 const matchDate = (ord.createdAt || '').toLowerCase().includes(query) || formatHistoryDayLabel(getHistoryOrderDayKey(ord)).toLowerCase().includes(query);
                 const matchItem = (ord.items || []).some(it => (it.name || '').toLowerCase().includes(query) || resolveHistoryItemBrand(it).toLowerCase().includes(query));
-                return matchName || matchDate || matchItem;
+                return matchName || matchDate || matchItem || historyOrderExtraMatch416(ord, query);
             });
 
             if (filtered.length === 0) {

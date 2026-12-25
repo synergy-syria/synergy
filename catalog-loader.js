@@ -185,6 +185,8 @@
       'html.synergy-hide-usd body:not(.customer-mode) #mainCartFloatingBar .cart-prices-box{max-width:none !important;overflow:visible !important}' +
       'html.synergy-hide-usd body:not(.customer-mode) #mainCartFloatingBar .cart-meta-row{display:flex !important;flex-direction:column !important;align-items:center !important;gap:0 !important;max-width:none !important;overflow:visible !important}' +
       'html.synergy-hide-usd body #quickCartDrawer #drawerTotalSYP{display:inline !important}' +
+      /* v416 preview 115: rep drawer shows cart total in SYP beside USD (existing #drawerTotalSYP, «ل.س» under number via v410 sweep); customer rule below still hides it. Same rule in sync. */
+      'html body:not(.customer-mode) #quickCartDrawer #drawerTotalSYP{display:inline-block !important;white-space:pre-line !important;text-align:center;font-weight:900;color:var(--success);margin-inline-start:8px;line-height:1.2}' +
       'body.customer-mode #mainRateBar{display:none !important}' +
       /* v340 owner 2026-12-24 («اخفي قيمة السلة خليا لبعد ما
          يبعت طلبية», confirmed customer-only, rep keeps it):
@@ -259,7 +261,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v415';
+  var BUILD = 'synergy-sw-v416';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.

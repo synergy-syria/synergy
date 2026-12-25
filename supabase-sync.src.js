@@ -18124,7 +18124,11 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       '#orderHistoryListContainer.synergy-todayfilter390 ' +
       '.synergy-day-head361,' +
       '#orderHistoryListContainer.synergy-todayfilter390 ' +
-      '.synergy-oc-sep392{display:none !important}' +
+      '.synergy-oc-sep392,' +
+      '#orderHistoryListContainer.synergy-pendingfilter416 ' +
+      '.synergy-oc-done-wrap392,' +
+      '#orderHistoryListContainer.synergy-pendingfilter416 ' +
+      '.synergy-day-head361{display:none !important}' +
       '#orderHistoryListContainer .synergy-sort370-hide{display:none !important}';
     (document.head || document.documentElement).appendChild(style);
 
@@ -18225,6 +18229,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     }
 
     var sortAmount = false, oldFilter = false, todayFilter = false,
+      pendingFilter416 = false,
       healthOpen = false;
 
     /* ---------- 40) open an order from a dashboard chip */
@@ -18236,8 +18241,9 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       for (var i = 0; i < cards.length; i++) {
         var o = cardOrder(cards[i], m.byId);
         if (o && String(o.id) === String(id)) {
-          if (oldFilter || todayFilter) {
+          if (oldFilter || todayFilter || pendingFilter416) {
             oldFilter = false; todayFilter = false;
+            pendingFilter416 = false;
             syncTools(); applySortFilter();
           }
           cards[i].classList.remove('synergy-hidden370');
@@ -18466,6 +18472,13 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       }).length;
       if (!oldCount && oldFilter) oldFilter = false;
       if (!todayCount && todayFilter) todayFilter = false;
+      /* v416 preview 95: pending-only chip, same toolbar */
+      var pendingCount416 = cleanList.filter(function (o) {
+        return !o.isCompleted;
+      }).length;
+      if (!pendingCount416 && pendingFilter416) {
+        pendingFilter416 = false;
+      }
       if (!tools) {
         tools = document.createElement('div');
         tools.className = 'synergy-log-tools370';
@@ -18497,7 +18510,16 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           syncTools();
           applySortFilter();
         });
+        var pendingBtn416 = document.createElement('button');
+        pendingBtn416.type = 'button';
+        pendingBtn416.className = 'synergy-pending416';
+        pendingBtn416.addEventListener('click', function () {
+          pendingFilter416 = !pendingFilter416;
+          syncTools();
+          applySortFilter();
+        });
         tools.appendChild(sortBtn);
+        tools.appendChild(pendingBtn416);
         tools.appendChild(todayBtn);
         tools.appendChild(oldBtn);
       }
@@ -18525,6 +18547,18 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       if (ob.textContent !== obText) ob.textContent = obText;
       ob.classList.toggle('on', oldFilter);
       ob.style.display = (oldCount || oldFilter) ? '' : 'none';
+      var pb416 = tools.querySelector('.synergy-pending416');
+      if (pb416) {
+        var pbText416 = pendingFilter416
+          ? 'الكل — رجّع كل الطلبات'
+          : '⏳ المعلّقة بس (' + pendingCount416 + ')';
+        if (pb416.textContent !== pbText416) {
+          pb416.textContent = pbText416;
+        }
+        pb416.classList.toggle('on', pendingFilter416);
+        pb416.style.display =
+          (pendingCount416 || pendingFilter416) ? '' : 'none';
+      }
       var tb = tools.querySelector('.synergy-today390');
       if (tb) {
         var tbText = todayFilter
@@ -18584,12 +18618,18 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       list.classList.toggle('synergy-oldfilter370', oldFilter);
       list.classList.toggle('synergy-todayfilter390',
         todayFilter);
+      list.classList.toggle('synergy-pendingfilter416',
+        pendingFilter416);
       entries.forEach(function (e) {
         var match = true;
-        if (oldFilter) {
+        if (pendingFilter416) {
+          match = !!(e.order && !e.order.isCompleted);
+        }
+        if (match && oldFilter) {
           match = !!(e.order && !e.order.isCompleted &&
             dayDiff(today, damascusDay(orderTs(e.order))) >= 1);
-        } else if (todayFilter) {
+        }
+        if (match && todayFilter) {
           match = !!(e.order &&
             damascusDay(orderTs(e.order)) === today);
         }
@@ -18737,7 +18777,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
                without the hide class and nothing re-applied
                «اليوم بس» — same single filter source as
                sort + old-pending now. */
-            if (sortAmount || oldFilter || todayFilter) {
+            if (sortAmount || oldFilter || todayFilter ||
+                pendingFilter416) {
               applySortFilter();
             }
           }
@@ -20092,6 +20133,25 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           capNames(noted.map(disp), 6));
       }
 
+      /* 100 (v416) today's genuinely anonymous orders
+         (cleaned source already collapsed the anonymous
+         twin of a named order, v414): name it before prep
+         so it does not get lost; tap opens it in the log. */
+      var anonToday416 = todays.filter(function (o) {
+        return !namedKey(o);
+      });
+      if (anonToday416.length) {
+        var anonFirst416 = anonToday416[0];
+        push(100, '⚠️ طلبية اليوم بلا اسم: ' +
+          plural(anonToday416.length, 'وحدة', 'تنتين',
+            'طلبات') + ' — ' +
+          money(sumUSD(anonToday416)) + ' (' +
+          timeFmt.format(new Date(tsOf(anonFirst416))) +
+          ') · كبسة بتفتحها بالسجل',
+          { orderId: String(anonFirst416.id),
+            orderName: disp(anonFirst416) });
+      }
+
       return lines;
     }
     /*378-compute-end*/
@@ -20113,6 +20173,11 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       'border:1px solid rgba(5,150,105,.4)}' +
       'body.dark-theme #orderHistoryModal .synergy-dash378 ' +
       '.line{color:#6ee7b7}' +
+      '#orderHistoryModal .synergy-dash378 .line-100{' +
+      'background:rgba(245,158,11,.16);color:#92400e;' +
+      'border-color:rgba(245,158,11,.55)}' +
+      'body.dark-theme #orderHistoryModal .synergy-dash378 ' +
+      '.line-100{color:#fcd34d}' +
       '#orderHistoryModal .synergy-dash378 button.line{' +
       'cursor:pointer}' +
       '#orderHistoryModal .synergy-chip378{display:inline-block;' +
@@ -20351,6 +20416,27 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
               d.slice(0, 7) !== today.slice(0, 7)) return false;
           if (String(o.name || '').toLowerCase()
               .indexOf(q) !== -1) return true;
+          /* v416 previews 84+93: same extra match as the
+             template filter (order number/id, phone last
+             digits) so the total reconciles with rows. */
+          var qNum416 = q.replace(/^#/, '');
+          if (qNum416 && String(o.id == null ? '' : o.id)
+              .toLowerCase().indexOf(qNum416) !== -1) {
+            return true;
+          }
+          var core416 = function (s) {
+            return String(s || '').replace(/[^\d]/g, '')
+              .replace(/^00963/, '').replace(/^963/, '')
+              .replace(/^0/, '');
+          };
+          var qDig416 = core416(q);
+          if (qDig416.length >= 4) {
+            var ph416 = core416(o._syncPhone || o.phone ||
+              o.customer_phone || '');
+            if (ph416 && ph416.indexOf(qDig416) !== -1) {
+              return true;
+            }
+          }
           return (Array.isArray(o.items) ? o.items : [])
             .some(function (i) {
               return String((i && i.name) || '')
@@ -21069,3 +21155,241 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   } catch (_) { /* never break the storefront */ }
 })();
 /* === v406 send-label owner end === */
+
+/* === v416 owner «خلص ساوي المناسب» batch 80+82+84+85+
+   90+93+95+97+100+115 (84/93 in template filter + v379
+   total, 95 in v370 toolbar, 100 in v378 dashboard —
+   existing single sources). Here: 80 copy cart (rep),
+   82 card company tap filters, 85 hidden-in-cart warn
+   (rep), 90 20+ boxes warn, 97 restore order to cart
+   (rep, add/replace choice), 115 drawer SYP total
+   (rep, existing #drawerTotalSYP). Duplicates skipped:
+   89 المختارة tab, 91 drawer tap jumps already, 98
+   نسخ in details, 96/114 in dashboard 63/62. === */
+(function synergyV416() {
+  try {
+    if (window.__synergyV416) return;
+    window.__synergyV416 = true;
+    var st = document.createElement('style');
+    st.id = 'synergyV416Style';
+    st.textContent =
+      '.product-card .card-subtitle{cursor:pointer}' +
+      '.product-card .card-subtitle::after{content:" ›";font-weight:900;opacity:.75}' +
+      'html body:not(.customer-mode) #quickCartDrawer #drawerTotalSYP{display:inline-block !important;white-space:pre-line !important;text-align:center;font-weight:900;color:var(--success);margin-inline-start:8px;line-height:1.2}' +
+      '#quickCartDrawer .syn-warn416{margin:8px 16px 0;padding:9px 12px;border-radius:12px;background:rgba(245,158,11,.16);color:#92400e;border:1px solid rgba(245,158,11,.55);font-size:.85rem;font-weight:900;line-height:1.6;white-space:pre-line}' +
+      'body.dark-theme #quickCartDrawer .syn-warn416{color:#fcd34d}' +
+      '#quickCartDrawer .syn-copy416{width:100%;min-height:46px;border-radius:14px;border:1px solid rgba(100,116,139,.45);background:transparent;color:inherit;font:inherit;font-weight:900;cursor:pointer}' +
+      'html body.customer-mode #quickCartDrawer .syn-copy416{display:none !important}';
+    (document.head || document.documentElement).appendChild(st);
+    function isRep() {
+      return !!(window.__synergySendLabel406 &&
+        window.__synergySendLabel406.isRep());
+    }
+    function products() {
+      try {
+        return Array.isArray(currentProducts)
+          ? currentProducts : [];
+      } catch (_) { return []; }
+    }
+    function cartItems416() {
+      var rep = isRep();
+      return products().filter(function (p) {
+        return p && p.orderedQty > 0 && (rep || !p.isHidden);
+      });
+    }
+    /* 82 company tap */
+    document.addEventListener('click', function (ev) {
+      try {
+        var sub = ev.target.closest &&
+          ev.target.closest('.product-card .card-subtitle');
+        if (!sub) return;
+        var card = sub.closest('.product-card');
+        var id = card.id.replace(/^card-p-/, '');
+        var p = products().filter(function (x) {
+          return String(x.id) === id;
+        })[0];
+        var brand = p && String(p.brand || '').trim();
+        if (!brand || brand === 'عام' ||
+            (typeof activeCompanyTab !== 'undefined' &&
+             activeCompanyTab === brand)) return;
+        ev.preventDefault(); ev.stopPropagation();
+        var tab = null;
+        document.querySelectorAll('.company-tab').forEach(
+          function (b) {
+            var m = String(b.getAttribute('onclick') || '')
+              .match(/selectCompanyTab\('([^']*)'/);
+            if (m && m[1] === brand) tab = b;
+          });
+        selectCompanyTab(brand, tab);
+        setTimeout(function () {
+          var f = document.querySelector(
+            '.catalog-grid .product-card');
+          if (f) f.scrollIntoView({ block: 'start' });
+        }, 80);
+      } catch (_) {}
+    }, true);
+    /* 80+85+90 drawer */
+    function syncDrawer416() {
+      var drawer = document.getElementById('quickCartDrawer');
+      if (!drawer) return;
+      var rep = isRep(), items = cartItems416(), warns = [];
+      if (rep) {
+        var hid = items.filter(function (p) {
+          return p.isHidden;
+        });
+        if (hid.length) warns.push(
+          '⚠️ بالسلة مادة مخفية عن الزبائن: ' +
+          hid.map(function (p) { return p.name; }).join(' · ') +
+          ' — انتبه قبل الإرسال/التحضير.');
+      }
+      items.forEach(function (p) {
+        var bq = getBoxInfo(p).qty || 1;
+        var boxes = bq > 1 ? Math.floor(p.orderedQty / bq) : 0;
+        if (boxes >= 20) warns.push(
+          '⚠️ كمية كبيرة — تأكد منها؟ ' + p.name +
+          ' × ' + boxes + ' علبة');
+      });
+      var w = drawer.querySelector('.syn-warn416');
+      if (!warns.length) { if (w) w.remove(); }
+      else {
+        if (!w) {
+          w = document.createElement('div');
+          w.className = 'syn-warn416';
+          var list = document.getElementById(
+            'quickCartItemsList');
+          list.parentNode.insertBefore(w, list);
+        }
+        var wt = warns.join('\n');
+        if (w.textContent !== wt) w.textContent = wt;
+      }
+      var btn = drawer.querySelector('.syn-copy416');
+      if (!rep || !items.length) {
+        if (btn) btn.remove();
+        return;
+      }
+      if (btn) return;
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'syn-copy416';
+      btn.textContent = '📋 نسخ السلة';
+      btn.addEventListener('click', function () {
+        var total = 0, lines = ['طلبية جديدة'];
+        cartItems416().forEach(function (p) {
+          var usd = getProductOrderTotals(p).lineUSD || 0;
+          total += usd;
+          var bq = getBoxInfo(p).qty || 1;
+          var q = p.orderedQty, boxes = Math.floor(q / bq);
+          var qt = bq > 1 && boxes
+            ? boxes + ' علبة' +
+              (q % bq ? ' + ' + (q % bq) + ' قطعة' : '')
+            : q + ' قطعة';
+          lines.push(p.name + ' × ' + qt +
+            ' — $' + usd.toFixed(2));
+        });
+        lines.push('المجموع: $' + total.toFixed(2));
+        var text = lines.join('\n');
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(text).then(
+            function () { showToast('📋 اننسخت السلة'); },
+            function () { copyTextFallback(text); });
+        } else copyTextFallback(text);
+      });
+      var tot = drawer.querySelector('.synergy-cart-total');
+      if (tot) tot.parentNode.insertBefore(btn, tot.nextSibling);
+    }
+    /* 97 restore order to cart */
+    function applyRestore(order, replace) {
+      var byId = {};
+      products().forEach(function (p) {
+        byId[String(p.id)] = p;
+        if (replace) {
+          p.orderedQty = 0; p.flavorQuantities = {};
+        }
+      });
+      var added = 0, skipped = 0;
+      (order.items || []).forEach(function (i) {
+        var q = Number(i.orderedQty != null
+          ? i.orderedQty : i.qty) || 0;
+        var p = byId[String(i.id)];
+        if (!p || q <= 0) { skipped++; return; }
+        p.orderedQty = (p.orderedQty || 0) + q;
+        if (i.flavorQuantities) {
+          p.flavorQuantities = p.flavorQuantities || {};
+          Object.keys(i.flavorQuantities).forEach(
+            function (f) {
+              p.flavorQuantities[f] =
+                (p.flavorQuantities[f] || 0) +
+                (Number(i.flavorQuantities[f]) || 0);
+            });
+        }
+        added++;
+      });
+      ['saveOrders', 'renderCatalog', 'updateHubTotals',
+       'renderQuickCartDrawer'].forEach(function (fn) {
+        try { window[fn](); } catch (_) {}
+      });
+      showToast('↩ رجعت الطلبية للسلة (' + added + ' مواد)' +
+        (skipped ? ' — تخطّيت ' + skipped + ' مو موجودة' : ''));
+    }
+    function syncRestore416() {
+      var modal = document.getElementById('orderHistoryModal');
+      if (!modal || !modal.classList.contains('active') ||
+          !isRep()) return;
+      var byId = {};
+      (typeof ordersHistoryList !== 'undefined'
+        ? ordersHistoryList : []).forEach(function (o) {
+        if (o && o.id != null) byId[String(o.id)] = o;
+      });
+      modal.querySelectorAll('.history-card').forEach(
+        function (card) {
+          var acts = card.querySelector('.history-actions-row');
+          if (!acts ||
+              acts.querySelector('.syn-restore416')) return;
+          var order = null;
+          card.querySelectorAll('[onclick]').forEach(
+            function (el) {
+              var m = String(el.getAttribute('onclick') || '')
+                .match(/copySingleHistoryOrder\('([^']+)'\)/);
+              if (m && byId[m[1]]) order = byId[m[1]];
+            });
+          if (!order) return;
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'btn-hist-act syn-restore416';
+          b.textContent = '↩ رجّعها للسلة';
+          b.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            if (!cartItems416().length) {
+              applyRestore(order, false);
+            } else if (confirm(
+              'السلة فيها مواد — أضيف الطلبية فوقها؟\n' +
+              'موافق = إضافة · إلغاء = خيار الاستبدال')) {
+              applyRestore(order, false);
+            } else if (confirm(
+              'أستبدل السلة الحالية بالطلبية؟')) {
+              applyRestore(order, true);
+            }
+          });
+          acts.appendChild(b);
+        });
+    }
+    var timer = null;
+    function sync() {
+      try { syncDrawer416(); syncRestore416(); } catch (_) {}
+    }
+    try {
+      new MutationObserver(function () {
+        if (timer) return;
+        timer = setTimeout(function () {
+          timer = null; sync();
+        }, 250);
+      }).observe(document.documentElement, {
+        childList: true, subtree: true, attributes: true,
+        attributeFilter: ['class']
+      });
+    } catch (_) {}
+    sync();
+    window.__synergyV416 = { sync: sync };
+  } catch (_) { /* never break the storefront */ }
+})();
+/* === v416 batch end === */
