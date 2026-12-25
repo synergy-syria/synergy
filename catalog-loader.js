@@ -264,7 +264,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v442';
+  var BUILD = 'synergy-sw-v443';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -363,7 +363,37 @@
        coming back, or reopening burns it on that device and the
        stop page returns. Token stripped from the URL on
        activation. Static site, no server: burn is per device. */
+    /* v443 owner 2026-12-25 «الكل»: share link stays alive
+       on the SAME device across refresh/close/reopen, no
+       time expiry; it burns only on another device (server
+       device claim, SQL v443) or after the order is sent
+       (claim cleared + nonce burned locally). The claimed
+       token lives on this device only. */
+    var _shareClaimKey = 'synergy_share_claim_v443';
+    var _deviceId = '';
+    try {
+      _deviceId = window.localStorage.getItem(
+        'synergy_device_id_v443') || '';
+      if (!_deviceId) {
+        _deviceId = Math.random().toString(36).slice(2) +
+          Date.now().toString(36);
+        window.localStorage.setItem(
+          'synergy_device_id_v443', _deviceId);
+      }
+    } catch (e) {}
+    var _deviceHash = 5381;
+    for (var _di = 0; _di < _deviceId.length; _di++) {
+      _deviceHash = (((_deviceHash * 33) ^
+        _deviceId.charCodeAt(_di)) >>> 0);
+    }
+    window.__synergyDeviceHash443 = _deviceHash.toString(36);
     var _shareTok = _stopParams.get('share') || '';
+    if (!_shareTok) {
+      try {
+        _shareTok = window.localStorage.getItem(
+          _shareClaimKey) || '';
+      } catch (e) {}
+    }
     var _shareParts = _shareTok.split('.');
     var _shareLegacy = _shareParts.length === 3;
     var _shareNonce = _shareLegacy ? (_shareParts[1] || '')
@@ -400,9 +430,23 @@
     var _shareOk = !!_shareNonce &&
       (_shareParts.length === 2 || _shareLegacy) &&
       (_shareServerFormat || _shareSig === _shareHash.toString(36)) &&
-      _navType !== 'reload' &&
       !_shareBurned;
-    if (_shareOk) window.__synergyShareToken = _shareTok;
+    if (_shareOk) {
+      /* Device hash rides as token part 3: old server ignores
+         it (sig is part 2), v443 server claims/checks it. */
+      window.__synergyShareToken = _shareTok + '.' +
+        window.__synergyDeviceHash443;
+      try {
+        window.localStorage.setItem(_shareClaimKey, _shareTok);
+      } catch (e) {}
+      window.__synergyBurnShareAfterOrder443 = function () {
+        try {
+          window.localStorage.removeItem(_shareClaimKey);
+          window.localStorage.setItem(_shareBurnKey, '1');
+        } catch (e) {}
+        window.__synergyShareToken = null;
+      };
+    }
     if (_shareOk) {
       _shareOkOuter = true;
       try {
@@ -647,10 +691,6 @@
       if (!_versionChecked) { _unlockPending = true; return; }
       _unlockPending = false;
       _siteUnlocked = true;
-      if (_shareOk) {
-        try { window.localStorage.setItem(_shareBurnKey, '1'); }
-        catch (e) {}
-      }
       window.__synergyAdminLoginRequired = false;
       if (_repWatchdog) {
         clearTimeout(_repWatchdog);

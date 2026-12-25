@@ -14007,11 +14007,22 @@
             ? formatSYP(Math.round(syp)) : formatUSD(usd));
         } catch (_) { el.textContent = ''; }
       }
-      function askCustomerName(cb) {
+      function askCustomerName(cb, force443) {
         if (Date.now() < sendGuardUntil) return;
+        /* v443 owner «الكل»: name saved on this device is
+           not asked again; order saves under it. Changing it
+           stays one tap in the cart drawer (button below). */
+        var _saved443 = savedName();
+        if (_saved443 && !force443) { cb(_saved443); return; }
         ensureNameModal();
         if (nameModal.classList.contains('active')) return;
         pendingNameCb = cb;
+        try {
+          var _t443 = document.getElementById(
+            'synergyCustomerNameTitle');
+          if (_t443) _t443.textContent = force443
+            ? 'تغيير الاسم' : 'شو اسمك؟';
+        } catch (_) {}
         nameInput.value = savedName();
         nameError.style.display = 'none';
         if (nameModal._renderSuggest) nameModal._renderSuggest();
@@ -14038,6 +14049,43 @@
           });
         }, 80);
       }
+      /* v443: change saved name anytime from cart drawer. */
+      window.__synergyChangeCustomerName443 = function () {
+        askCustomerName(function (name) {
+          rememberName(name);
+          if (typeof showToast === 'function') {
+            showToast('✅ انحفظ اسمك: ' + name);
+          }
+        }, true);
+      };
+      setInterval(function () {
+        try {
+          if (!document.body.classList.contains(
+                'customer-mode')) return;
+          var footer = document.querySelector(
+            '#quickCartDrawer .bottom-sheet-footer');
+          if (!footer) return;
+          var btn = document.getElementById(
+            'synergyChangeName443');
+          var nm = savedName();
+          if (!nm) { if (btn) btn.remove(); return; }
+          if (!btn) {
+            btn = document.createElement('button');
+            btn.type = 'button';
+            btn.id = 'synergyChangeName443';
+            btn.style.cssText = 'display:block;width:100%;' +
+              'margin:0 0 8px;padding:10px;border-radius:12px;' +
+              'border:1.5px solid #cbd5e1;background:transparent;' +
+              'font:inherit;font-weight:800;cursor:pointer';
+            btn.addEventListener('click', function () {
+              window.__synergyChangeCustomerName443();
+            });
+            footer.insertBefore(btn, footer.firstChild);
+          }
+          var label = '👤 الاسم: ' + nm + ' — تغيير الاسم';
+          if (btn.textContent !== label) btn.textContent = label;
+        } catch (_) {}
+      }, 900);
       /* v87: tidy order text, one item per two lines so Arabic
          names and USD prices do not scramble in WhatsApp bidi. */
       function sendTidyText() {
@@ -14162,6 +14210,12 @@
         try {
           if (typeof window.__synergyCaptureOrder === 'function') {
             window.__synergyCaptureOrder(orderTitle);
+          }
+        } catch (_) {}
+        /* v443: share link burns after the order is sent. */
+        try {
+          if (window.__synergyBurnShareAfterOrder443) {
+            window.__synergyBurnShareAfterOrder443();
           }
         } catch (_) {}
         /* v244 owner: send goes straight out, cart is not
