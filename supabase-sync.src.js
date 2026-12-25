@@ -16380,7 +16380,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
        the one cleaned source (v359) — same scope as the
        v420 search summary, day header and today board.
        Twin/test rows stay displayed, collapse in count. */
-    function logTotalScope423(modal, compTab) {
+    function logTotalScope423(modal, compTab, cardsIn) {
       var list = document.getElementById(
         'orderHistoryListContainer');
       var filterHidden =
@@ -16389,7 +16389,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       if (!list || typeof filterHidden !== 'function') {
         return null;
       }
-      var cards = list.querySelectorAll('.history-card');
+      var cards = cardsIn ||
+        list.querySelectorAll('.history-card');
       if (!cards.length) return [];
       var raw = [];
       try {
@@ -16420,7 +16421,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           mapped++;
           var o = cleanById[id];
           if (o && !seen[id] &&
-              Boolean(o.isCompleted) === compTab) {
+              (compTab == null ||
+               Boolean(o.isCompleted) === compTab)) {
             seen[id] = true;
             orders.push(o);
           }
@@ -16538,7 +16540,95 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           compBox.style.display = wantComp;
         }
       }
+      /* v425 root fix: the per-day «إحصاءات الشركات لهذا
+         اليوم» expansion was the one company surface the
+         template still computed itself, from the RAW day
+         orders (groupHistoryOrdersByDay over the filtered
+         raw list, stored lineSYP) — so today it summed
+         the «بدون اسم» twin's $50.99 a second time and
+         read higher than the cleaned banner/board, while
+         the overall box above already reconciled. Same
+         one owner + one scope now: each day box derives
+         from its own group's filter-visible cards mapped
+         to the cleaned v359 source (twin rows stay
+         displayed, collapse in the sum), SYP via the one
+         v424 conversion. Toggle/open state preserved. */
+      if (typeof computeCompanySalesBreakdown ===
+            'function' &&
+          typeof buildCompanyBreakdownRowsHtml ===
+            'function') {
+        modal.querySelectorAll('.history-day-companies')
+          .forEach(function (dayBox) {
+            var group = dayBox.closest(
+              '.history-day-group');
+            if (!group) return;
+            var btn = dayBox.querySelector(
+              '.history-company-toggle-btn');
+            var onclick = btn
+              ? String(btn.getAttribute('onclick') || '')
+              : '';
+            var km = onclick.match(
+              /toggleDayCompanyStats\('([^']*)'\)/);
+            if (!km) return;
+            var dayOrders = logTotalScope423(modal, null,
+              group.querySelectorAll('.history-card'));
+            if (!dayOrders) return;
+            var dayCompanies =
+              computeCompanySalesBreakdown(dayOrders);
+            dayCompanies.forEach(function (c) {
+              c.totalSYP =
+                window.__synergySypFromUsd424(c.totalUSD);
+            });
+            var dayOpen = !!(btn &&
+              btn.classList.contains('is-open'));
+            var dayLabel = dayCompanies.length + ' ' +
+              (dayCompanies.length === 1 ? 'شركة'
+                : dayCompanies.length === 2
+                  ? 'شركتان' : 'شركات');
+            var dayHtml = dayOrders.length &&
+                dayCompanies.length
+              ? '<button type="button" ' +
+                'class="history-company-toggle-btn' +
+                (dayOpen ? ' is-open' : '') + '" ' +
+                'onclick="toggleDayCompanyStats(\'' +
+                km[1] + '\')">' +
+                '<span>🏢 إحصاءات الشركات لهذا اليوم' +
+                '</span>' +
+                '<span style="display:flex;' +
+                'align-items:center;gap:6px;">' +
+                '<span class="toggle-pill">' + dayLabel +
+                '</span><span>' +
+                (dayOpen ? '▴' : '▾') +
+                '</span></span></button>' +
+                (dayOpen
+                  ? '<div class="history-company-list">' +
+                    buildCompanyBreakdownRowsHtml(
+                      dayCompanies) + '</div>'
+                  : '')
+              : '';
+            if (dayBox.innerHTML !== dayHtml) {
+              dayBox.innerHTML = dayHtml;
+            }
+            var wantDay = dayHtml ? '' : 'none';
+            if (dayBox.style.display !== wantDay) {
+              dayBox.style.display = wantDay;
+            }
+          });
+      }
     }
+    /* v425: the v416 render wrap calls this right after
+       every template render (search-hide applied), so the
+       raw day-company writer never survives a render —
+       same one owner as the tidy pass after mergeDone. */
+    window.__synergyLogTotals425 = function () {
+      try {
+        if (typeof isCustomerMode === 'undefined' ||
+            isCustomerMode !== false) return;
+        var modal = document.getElementById(
+          'orderHistoryModal');
+        if (modal) ensureLogTotal423(modal);
+      } catch (_) {}
+    };
     function tidy() {
       try {
         if (merging) return;
@@ -21890,10 +21980,21 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         var input = document.getElementById(
           'orderHistorySearchInput');
         var q = input ? input.value.trim().toLowerCase() : '';
-        if (!q) return render423(this, arguments);
+        /* v425: totals/day-company owner runs right after
+           each render so no raw writer survives it */
+        var finish425 = function (out) {
+          if (typeof window.__synergyLogTotals425 ===
+              'function') {
+            window.__synergyLogTotals425();
+          }
+          return out;
+        };
+        if (!q) {
+          return finish425(render423(this, arguments));
+        }
         var match = window.__synergyLogSearchMatch419;
         if (typeof match !== 'function') {
-          return render423(this, arguments);
+          return finish425(render423(this, arguments));
         }
         var orders = (typeof ordersHistoryList !== 'undefined'
           ? ordersHistoryList : []);
@@ -21929,7 +22030,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           /* v420: done separator count/display is owned by
              the v57 pager scope sync, not here — one writer. */
         }
-        return out;
+        return finish425(out);
       };
       wrapped.__syn416 = true;
       window.renderOrderHistoryList = wrapped;
