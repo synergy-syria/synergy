@@ -98,7 +98,7 @@ grep -q "product-card:not(.synergy-band-hide380){display:flex" catalog-loader.js
 grep -q "bar.appendChild(pill)" supabase-sync.src.js && grep -q "#synergyCompanyBar380 .floating-quick-top-pill" supabase-sync.src.js && ! grep -q "synergy-company-bar-top" supabase-sync.src.js && ! grep -q "synergy-company-bar-bottom" supabase-sync.src.js && ! grep -q "synergy-company-bar-on" supabase-sync.src.js && echo "OK v388 pill adopted into company bar" || { echo "FAIL v388 pill adoption missing or coordinate patch back"; fail=1; }
 # v389: back-to-top shows only while scrolling up + idle
 # fade, never permanently covering a card quantity button.
-grep -q "scrollingUp" supabase-sync.src.js && grep -q "synergy-sw-v394" catalog-loader.js && grep -q "synergy-sw-v394" sw.js && echo "OK v389 back-to-top scroll-up only (v394 build)" || { echo "FAIL v389 back-to-top guard missing"; fail=1; }
+grep -q "scrollingUp" supabase-sync.src.js && grep -q "synergy-sw-v395" catalog-loader.js && grep -q "synergy-sw-v395" sw.js && echo "OK v389 back-to-top scroll-up only (v395 build)" || { echo "FAIL v389 back-to-top guard missing"; fail=1; }
 # v390 owner «المناسب» batch 71/72/73/75 (74 left as repeat):
 # notes-today dashboard line, band chip counts, empty-band
 # reset button, today-only log chip.
@@ -120,6 +120,13 @@ grep -q "synergy-oc-wa393" supabase-sync.src.js && grep -q "synergy-oc-nophone39
 # One source: rowify always renders تم (disabled+dim when
 # already done) and the card-acts rule owns WA size.
 grep -q "synergy-oc-done-off394" supabase-sync.src.js && grep -q "min-width:96px" supabase-sync.src.js && ! grep -Fq "(done ? '' :" supabase-sync.src.js && ! grep -q "synergy-wa-customer{display:inline-flex;" supabase-sync.src.js && echo "OK v394 folded card always carries big واتساب + تم" || { echo "FAIL v394 folded-card actions conditional/small again"; fail=1; }
+# v395 owner «الاسعار كان ماعم تسع بمربعا» + «اول شي بس
+# يكبر رقم بالسلة»: long price/qty/cart numbers fit their
+# box on a narrow phone. Price columns minmax(0,1fr) in BOTH
+# loader critical CSS and sync (same source), SYP wraps,
+# cart bar/drawer totals shrink+wrap, no flex:none nowrap
+# total pushing the pill off-screen.
+grep -q "grid-template-columns:minmax(0,1fr) minmax(0,1fr)" catalog-loader.js && grep -q "grid-template-columns:minmax(0,1fr) minmax(0,1fr)" supabase-sync.src.js && grep -q "overflow-wrap:anywhere" catalog-loader.js && grep -q "synergy-box-syp380{display:block" supabase-sync.src.js && ! grep -q "#hubTotalUSD{display:inline !important;flex:none" supabase-sync.src.js && ! grep -q "#hubTotalUSD{display:inline !important;flex:none" catalog-loader.js && echo "OK v395 long numbers fit price/cart boxes" || { echo "FAIL v395 long-number fit missing"; fail=1; }
 sync=$(wc -c < supabase-sync.js); echo "supabase-sync.js=$sync"
 [ "$sync" -lt 600000 ] || { echo "FAIL built sync unexpectedly large"; fail=1; }
 [ "$fail" -eq 0 ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAILED"; exit 1; }
