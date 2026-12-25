@@ -22114,3 +22114,355 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   } catch (_) { /* never break the storefront */ }
 })();
 /* === v416 batch end === */
+
+/* === v427: today-summary card + remaining raw count/total
+   surfaces, one cleaned owner ===
+   Live v426: board + day-company rows reconciled cleaned
+   today 2 orders/$84.42/1,232,532 SYP, but the log's
+   «ملخص مبيعات اليوم» card read 3 invoices/$135.41/
+   1,977,038 SYP. Root: the template's
+   computeTodaySalesMetrics summed RAW ordersHistoryList
+   (the «بدون اسم» $50.99 twin counted again) and stored
+   per-order totalSYP — the one aggregate the v423-v426
+   owner never owned. Audit of the rest of log/board:
+   board lines, chips, prep, search summary, banner and
+   company boxes already derive from the cleaned v359
+   source; still raw were the tab/header badges + log
+   subtitle (updateOrderHistoryBadges), «نسخ السجل»
+   (copyAllOrdersHistorySummary) and CSV export
+   (exportFilteredOrderHistoryCSV), all template
+   functions over the raw list + stored SYP. They are
+   replaced/wrapped here, once, so every count/total
+   surface derives from the one cleaned source with the
+   one v424 conversion and v426 row split. Twin/test
+   rows stay displayed in the list and collapse in every
+   count; pager/done-separator keep counting visible
+   rows (they describe the list itself), and the clear-
+   all confirm keeps the raw row count it will delete. */
+(function () {
+  'use strict';
+  function clean427() {
+    return (typeof window.__synergyCleanOrders359 ===
+      'function') ? window.__synergyCleanOrders359() : null;
+  }
+  function ts427(o) {
+    return (typeof window.__synergyOrderTs359 ===
+      'function') ? window.__synergyOrderTs359(o) : 0;
+  }
+  function day427(ts) {
+    return (typeof window.__synergyDamascusDay359 ===
+      'function') ? window.__synergyDamascusDay359(ts)
+      : new Date(ts).toDateString();
+  }
+  function syp427(usd) {
+    return window.__synergySypFromUsd424(usd);
+  }
+  function split427(partsUsd, totalSyp) {
+    return window.__synergySypSplit426(partsUsd, totalSyp);
+  }
+  function sumUsd427(orders) {
+    return orders.reduce(function (s, o) {
+      return s + (Number(o.totalUSD) || 0);
+    }, 0);
+  }
+  function companies427(orders, totalSyp) {
+    var companies =
+      computeCompanySalesBreakdown(orders);
+    var rows = split427(
+      companies.map(function (c) { return c.totalUSD; }),
+      totalSyp);
+    companies.forEach(function (c, i) {
+      c.totalSYP = rows[i];
+    });
+    return companies;
+  }
+  function install427() {
+    if (window.__synergyV427) return true;
+    if (!clean427() ||
+        typeof window.__synergySypFromUsd424 !==
+          'function' ||
+        typeof window.__synergySypSplit426 !==
+          'function' ||
+        typeof computeTodaySalesMetrics !== 'function' ||
+        typeof updateOrderHistoryBadges !== 'function' ||
+        typeof copyAllOrdersHistorySummary !==
+          'function' ||
+        typeof exportFilteredOrderHistoryCSV !==
+          'function' ||
+        typeof computeCompanySalesBreakdown !==
+          'function' ||
+        typeof groupHistoryOrdersByDay !== 'function') {
+      return false;
+    }
+    window.__synergyV427 = true;
+
+    /* «ملخص مبيعات اليوم» box + its copy button both read
+       this one metrics function: cleaned today (Damascus),
+       SYP converted once — same numbers as board/banner. */
+    window.computeTodaySalesMetrics = function () {
+      var today = day427(Date.now());
+      var orders = clean427().filter(function (o) {
+        return day427(ts427(o)) === today;
+      });
+      var totalUSD = sumUsd427(orders);
+      var completed = orders.filter(function (o) {
+        return Boolean(o.isCompleted);
+      }).length;
+      return {
+        count: orders.length,
+        completedCount: completed,
+        activeCount: orders.length - completed,
+        totalSYP: syp427(totalUSD),
+        totalUSD: totalUSD,
+        totalBoxes: orders.reduce(function (s, o) {
+          return s + (Number(o.totalFullBoxes) || 0);
+        }, 0),
+        totalPieces: orders.reduce(function (s, o) {
+          return s + (Number(o.totalPieces) || 0);
+        }, 0),
+        orders: orders
+      };
+    };
+
+    /* Badges + subtitle: template counts raw rows (twin and
+       tests included); overwrite with cleaned counts after
+       its own pass (best-sellers / done-selected stay its). */
+    var origBadges427 = window.updateOrderHistoryBadges;
+    window.updateOrderHistoryBadges = function () {
+      var out = origBadges427.apply(this, arguments);
+      try {
+        var clean = clean427();
+        var active = clean.filter(function (o) {
+          return !o.isCompleted;
+        }).length;
+        var done = clean.length - active;
+        ['headerOrderHistoryBadge',
+         'drawerHistoryCountBadge', 'tabHistoryCount',
+         'chipHistoryCountBadge',
+         'histTabActiveBadge'].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) el.innerText = active;
+        });
+        ['headerCompletedOrdersBadge',
+         'tabCompletedOrdersCount',
+         'histTabCompletedBadge'].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) el.innerText = done;
+        });
+        var sub = document.getElementById(
+          'orderHistorySubtitle');
+        if (sub) {
+          sub.innerText = active + ' في السجل الحالي • ' +
+            done + ' في قائمة تم الطلب';
+        }
+      } catch (_) {}
+      return out;
+    };
+
+    /* «نسخ السجل الحالي/تم الطلب»: cleaned tab scope,
+       totals converted once, company/day rows split. */
+    window.copyAllOrdersHistorySummary = function () {
+      var isComp = false;
+      try {
+        isComp = activeOrderHistoryTab === 'completed';
+      } catch (_) {}
+      var orders = clean427().filter(function (o) {
+        return Boolean(o.isCompleted) === isComp;
+      });
+      var label = isComp
+        ? 'قائمة تم الطلب' : 'السجل الحالي';
+      if (!orders.length) {
+        showToast('⚠️ ' + label + ' فارغة حالياً');
+        return;
+      }
+      var totalUSD = sumUsd427(orders);
+      var totalSYP = syp427(totalUSD);
+      var lines = [];
+      lines.push('📜 ملخص ' + label + ' (' +
+        formatOrderCountArabic(orders.length) + ')');
+      lines.push('💰 الإجمالي الكلي: ' +
+        formatUSD(totalUSD) + ' (' +
+        formatSYP(totalSYP) + ')');
+      var overall = companies427(orders, totalSYP);
+      if (overall.length) {
+        lines.push('🏢 إجمالي مبيعات كل شركة:');
+        overall.forEach(function (c) {
+          lines.push('  • ' + c.brand + ': ' +
+            formatUSD(c.totalUSD) + ' (' +
+            formatSYP(c.totalSYP) + ') — ' +
+            formatCompanyQtyText(c));
+        });
+      }
+      groupHistoryOrdersByDay(orders)
+        .forEach(function (group) {
+          var gSyp = syp427(group.totalUSD);
+          lines.push('');
+          lines.push('==============================');
+          lines.push('📅 ' + group.label + ' (' +
+            formatOrderCountArabic(group.orders.length) +
+            ') — ' + formatUSD(group.totalUSD) + ' (' +
+            formatSYP(gSyp) + ')');
+          var gCompanies =
+            companies427(group.orders, gSyp);
+          if (gCompanies.length) {
+            lines.push('🏢 مبيعات الشركات في هذا اليوم:');
+            gCompanies.forEach(function (c) {
+              lines.push('  • ' + c.brand + ': ' +
+                formatUSD(c.totalUSD) + ' (' +
+                formatSYP(c.totalSYP) + ') — ' +
+                formatCompanyQtyText(c));
+            });
+          }
+          group.orders.forEach(function (ord, idx) {
+            lines.push('');
+            lines.push('--- [طلب ' + (idx + 1) + ' من ' +
+              group.orders.length + '] ---');
+            lines.push(formatHistoryOrderSummaryText(ord));
+          });
+        });
+      var text = lines.join('\n');
+      if (navigator.clipboard &&
+          navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text)
+          .then(function () {
+            showToast('📋 تم نسخ جميع طلبات ' + label +
+              ' (' + orders.length + ') إلى الحافظة');
+          })
+          .catch(function () { copyTextFallback(text); });
+      } else {
+        copyTextFallback(text);
+      }
+    };
+
+    /* CSV export: same cleaned tab+period+search scope as
+       the list/banner; line SYP splits each invoice's one
+       converted total so rows sum to it exactly. */
+    window.exportFilteredOrderHistoryCSV =
+      async function () {
+        var isComp = false, period = 'all';
+        try {
+          isComp = activeOrderHistoryTab === 'completed';
+        } catch (_) {}
+        try {
+          period = String(orderHistoryPeriodFilter ||
+            'all');
+        } catch (_) {}
+        var today = day427(Date.now());
+        var orders = clean427().filter(function (o) {
+          if (Boolean(o.isCompleted) !== isComp) {
+            return false;
+          }
+          if (period === 'today') {
+            return day427(ts427(o)) === today;
+          }
+          if (period === 'this_month') {
+            return day427(ts427(o)).slice(0, 7) ===
+              today.slice(0, 7);
+          }
+          return true;
+        });
+        var input = document.getElementById(
+          'orderHistorySearchInput');
+        var q = input
+          ? input.value.trim().toLowerCase() : '';
+        if (q) {
+          var match = window.__synergyLogSearchMatch419;
+          orders = orders.filter(function (o) {
+            if (typeof match === 'function') {
+              return match(o, q);
+            }
+            return String(o.name || '')
+              .toLowerCase().indexOf(q) > -1;
+          });
+        }
+        if (!orders.length) {
+          showToast(
+            '⚠️ لا توجد طلبيات في القائمة الحالية لتصديرها');
+          return;
+        }
+        var headers = ['التاريخ والوقت',
+          'اسم الزبون / الطلب', 'الحالة', 'الصنف',
+          'الشركة / الماركة', 'الكمية', 'عدد القطع',
+          'سعر القطعة (ل.س)', 'إجمالي الصنف (ل.س)',
+          'إجمالي الصنف ($)', 'إجمالي الفاتورة (ل.س)',
+          'إجمالي الفاتورة ($)'];
+        var rows = [headers.map(csvEscapeCell).join(',')];
+        var rate = window.__synergyRateValue();
+        orders.forEach(function (ord) {
+          var status = ord.isCompleted
+            ? 'تم الطلب' : 'السجل الحالي';
+          var items = Array.isArray(ord.items) &&
+            ord.items.length ? ord.items : [{}];
+          var invSyp = syp427(ord.totalUSD);
+          var lineSyp = split427(items.map(function (it) {
+            return Number(it.lineUSD) || 0;
+          }), invSyp);
+          items.forEach(function (it, idx) {
+            rows.push([
+              ord.createdAt || '', ord.name || '', status,
+              it.name || '', it.brand || '',
+              it.qtyFormatted || (it.orderedQty
+                ? it.orderedQty + ' قطعة' : ''),
+              it.orderedQty || 0,
+              Math.round((Number(it.unitPriceUSD) || 0) *
+                rate),
+              lineSyp[idx] || 0,
+              Number(it.lineUSD || 0).toFixed(2),
+              idx === 0 ? invSyp : '',
+              idx === 0
+                ? Number(ord.totalUSD || 0).toFixed(2) : ''
+            ].map(csvEscapeCell).join(','));
+          });
+        });
+        var blob = new Blob(
+          ['\uFEFF' + rows.join('\r\n')],
+          { type: 'text/csv;charset=utf-8;' });
+        var suffix = period === 'this_month'
+          ? '_هذا_الشهر'
+          : period === 'today' ? '_اليوم' : '';
+        var fileName = 'سجل_طلبات_سينرجي' + suffix +
+          '_' + new Date().toISOString().slice(0, 10) +
+          '.csv';
+        try {
+          var file = new File([blob], fileName,
+            { type: 'text/csv' });
+          if (navigator.canShare &&
+              navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              title: 'سجل طلبات سينرجي للتوزيع',
+              files: [file]
+            });
+            showToast(
+              '✅ تمت مشاركة ملف سجل الطلبات بنجاح');
+            return;
+          }
+        } catch (e) {
+          if (e && e.name === 'AbortError') return;
+        }
+        downloadBlob(blob, fileName);
+        triggerHaptic(22);
+        showToast('📤 تم تصدير ' + orders.length +
+          ' طلبية كملف إكسل (CSV)');
+      };
+
+    /* surfaces already on screen settle on the cleaned
+       numbers without waiting for the next interaction */
+    try { window.updateOrderHistoryBadges(); } catch (_) {}
+    try {
+      if (typeof renderTodaySalesSummaryBox ===
+          'function') {
+        renderTodaySalesSummaryBox();
+      }
+    } catch (_) {}
+    return true;
+  }
+  if (!install427()) {
+    var tries427 = 0;
+    var timer427 = setInterval(function () {
+      if (install427() || ++tries427 > 40) {
+        clearInterval(timer427);
+      }
+    }, 500);
+  }
+})();
+/* === v427 end === */
