@@ -20301,20 +20301,22 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       'color:#059669;white-space:nowrap;font-size:.82rem}' +
       '@media (max-width:480px){#synergyCompanyBar380{' +
       'font-size:.84rem}}' +
-      /* v387 root fix: the floating companies pill used to
-         hang below this bar (v384), so deep in the catalog it
-         floated over the first card row and covered part of
-         the quantity/unit area. One owner: while the bar
-         shows, the pill lives INSIDE the bar strip (JS sets
-         the bar top; the bar reserves left padding for it),
-         so it never covers a card. */
-      'body.synergy-company-bar-on .floating-quick-top-pill{' +
-      'top:calc(var(--synergy-company-bar-top,0px) + 5px)' +
-      ' !important}' +
-      'body.synergy-company-bar-on #synergyCompanyBar380{' +
-      'padding-left:132px}' +
-      '@media (max-width:640px){body.synergy-company-bar-on ' +
-      '#synergyCompanyBar380{padding-left:112px}}' +
+      /* v388 root fix, owner «اي شي متداخل انهي من الجذر» /
+         «مابدي ترقيع»: the companies pill is not positioned
+         near this bar at all — ensureCompanyBar ADOPTS the
+         pill node as a flex child of the bar (one top-zone
+         owner), so its box is inside the bar strip by layout
+         and can never extend over the card grid or a quantity
+         at any scroll depth. No offset var, no reserved
+         padding, no second fixed surface. The bar stays
+         pointer-events:none; only the pill takes taps. */
+      '#synergyCompanyBar380 .brand380{flex:1 1 auto;' +
+      'min-width:0}' +
+      '#synergyCompanyBar380 .floating-quick-top-pill{' +
+      'position:static !important;top:auto !important;' +
+      'left:auto !important;transform:none !important;' +
+      'opacity:1 !important;pointer-events:auto !important;' +
+      'flex:0 0 auto;max-width:46vw}' +
       '#synergyResumeBar380{display:flex;align-items:center;gap:8px;' +
       'margin:8px 12px 2px;padding:10px 12px;border-radius:14px;' +
       'background:rgba(5,150,105,.12);' +
@@ -20551,17 +20553,28 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     /* --- 10: current-company bar + 17: save position --- */
     function ensureCompanyBar() {
       var bar = document.getElementById('synergyCompanyBar380');
-      if (bar) return bar;
-      bar = document.createElement('div');
-      bar.id = 'synergyCompanyBar380';
-      bar.setAttribute('aria-hidden', 'true');
-      var brand = document.createElement('span');
-      brand.className = 'brand380';
-      var pos = document.createElement('span');
-      pos.className = 'pos380';
-      bar.appendChild(brand);
-      bar.appendChild(pos);
-      document.body.appendChild(bar);
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'synergyCompanyBar380';
+        var brand = document.createElement('span');
+        brand.className = 'brand380';
+        brand.setAttribute('aria-hidden', 'true');
+        var pos = document.createElement('span');
+        pos.className = 'pos380';
+        pos.setAttribute('aria-hidden', 'true');
+        bar.appendChild(brand);
+        bar.appendChild(pos);
+        document.body.appendChild(bar);
+      }
+      /* v388: adopt the template's floating pill into the bar
+         (same node, same onclick) — layout, not coordinates,
+         keeps it off the cards. Re-adopt if a re-render ever
+         puts a fresh pill back in the page flow. */
+      var pill = document.querySelector(
+        '.floating-quick-top-pill');
+      if (pill && pill.parentNode !== bar) {
+        bar.appendChild(pill);
+      }
       return bar;
     }
     function headerOffset() {
@@ -20586,18 +20599,20 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       var g = grid();
       var hide = function () {
         bar.classList.remove('show380');
-        if (document.body) {
-          document.body.classList.remove(
-            'synergy-company-bar-on');
-        }
       };
       if (!g || overlayOpen()) { hide(); return; }
       var offset = headerOffset();
       var barH = 36;
       var lineY = offset + barH + 10;
       var gRect = g.getBoundingClientRect();
-      if (gRect.top > lineY || gRect.bottom < lineY) {
-        hide(); return;
+      if (gRect.top > lineY) { hide(); return; }
+      if (gRect.bottom < lineY) {
+        /* Past the grid (footer): the pill lives in this bar,
+           so the dock stays up as the return-to-companies
+           control instead of vanishing with the company info. */
+        bar.style.top = offset + 'px';
+        bar.classList.add('show380');
+        return;
       }
       var current = null, firstBelow = null;
       g.querySelectorAll(
@@ -20628,11 +20643,6 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         posEl.textContent = posText;
       }
       bar.classList.add('show380');
-      if (document.body) {
-        document.body.style.setProperty(
-          '--synergy-company-bar-top', offset + 'px');
-        document.body.classList.add('synergy-company-bar-on');
-      }
       /* 17: remember a deep spot (id + brand only, local).
          Save on deep scroll whatever the in-view index is
          (a chosen-company view restarts indices); whether

@@ -89,10 +89,11 @@ grep -q "v381: only the catalog shell itself" sw.js && echo "OK v381 shell-page 
 # only in loader critical CSS excluded when band-hidden,
 # no duplicate in sync, no id-anchored specificity patch.
 grep -q "product-card:not(.synergy-band-hide380){display:flex" catalog-loader.js && grep -q "'.synergy-band-hide380{display:none !important}'" supabase-sync.src.js && ! grep -q "#productsGrid .product-card.synergy-band-hide380" supabase-sync.src.js && ! grep -q "'.catalog-grid .product-card{display:flex" supabase-sync.src.js && grep -q "__synergyBandCount380" supabase-sync.src.js && echo "OK v385 single-source band hide" || { echo "FAIL v385 single-source band hide missing"; fail=1; }
-# v387: companies pill lives inside the company bar strip
-# (bar-top var + reserved left padding), never below it
-# over the cards (v384 below-bar placement covered quantity).
-grep -q "synergy-company-bar-top" supabase-sync.src.js && ! grep -q "synergy-company-bar-bottom" supabase-sync.src.js && echo "OK v387 pill inside company bar" || { echo "FAIL v387 pill/bar overlap fix missing"; fail=1; }
+# v388: companies pill is ADOPTED into the company bar as a
+# flex child (layout ownership, one top-zone owner) — no
+# offset var, no reserved padding, no below-bar placement
+# over cards/quantity (v384/v387 coordinate patches gone).
+grep -q "bar.appendChild(pill)" supabase-sync.src.js && grep -q "#synergyCompanyBar380 .floating-quick-top-pill" supabase-sync.src.js && ! grep -q "synergy-company-bar-top" supabase-sync.src.js && ! grep -q "synergy-company-bar-bottom" supabase-sync.src.js && ! grep -q "synergy-company-bar-on" supabase-sync.src.js && echo "OK v388 pill adopted into company bar" || { echo "FAIL v388 pill adoption missing or coordinate patch back"; fail=1; }
 sync=$(wc -c < supabase-sync.js); echo "supabase-sync.js=$sync"
 [ "$sync" -lt 600000 ] || { echo "FAIL built sync unexpectedly large"; fail=1; }
 [ "$fail" -eq 0 ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAILED"; exit 1; }
