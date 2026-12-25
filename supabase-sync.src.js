@@ -12020,7 +12020,15 @@
            no centering), so in RTL the glyph sat on the start edge
            and clipped; center it at the one shared layer. */
         '.modal-top .btn-action-base{justify-content:center !important;line-height:1 !important}',
-        '#quickCartDrawer .bottom-sheet-content{padding:8px 16px 12px !important;gap:10px !important;min-height:0 !important}',
+        /* v437 root fix: the generic v241 footer rule
+           (flex:0 1 auto + overflow-y:auto) let the box shrink
+           the footer to ~104px of its ~202px content at
+           1365x647, so «إرسال الطلبية واتساب» was clipped at
+           every footer scroll position (10px sliver at max).
+           The items area is the only shrinking/scrolling part;
+           the footer keeps its natural height (capped only on
+           very short screens, where it scrolls internally). */
+        '#quickCartDrawer .bottom-sheet-content{padding:8px 16px 12px !important;gap:10px !important;flex:1 1 auto !important;min-height:0 !important;overflow-y:auto !important}',
         '#quickCartDrawer .drawer-item-row{background:var(--bg-card) !important;border:1px solid var(--border-color) !important;border-radius:18px !important;padding:12px !important;box-shadow:none !important;align-items:stretch !important;gap:10px !important}',
         '#quickCartDrawer .drawer-item-info{display:flex !important;gap:10px !important;flex:1 1 auto !important;min-width:0 !important;align-items:flex-start !important}',
         '#quickCartDrawer .drawer-item-thumb{width:58px !important;height:58px !important;flex:0 0 58px !important;border-radius:14px !important;border:1px solid var(--border-color) !important;object-fit:contain !important;background:#fff !important;padding:2px !important}',
@@ -12032,7 +12040,8 @@
         '#quickCartDrawer .btn-unit-mode{padding:4px 9px !important;border-radius:99px !important;font-size:.72rem !important}',
         '#quickCartDrawer .drawer-item-controls .btn-stepper{width:36px !important;height:36px !important;min-width:36px !important;border-radius:50% !important;background:var(--bg-card) !important;border:1.5px solid var(--border-color) !important;color:var(--success) !important;font-size:1.15rem !important;box-shadow:none !important}',
         '#quickCartDrawer .drawer-item-controls span{min-width:38px !important;max-width:100% !important;overflow-wrap:anywhere !important;text-align:center !important;font-size:1rem !important;font-weight:900 !important}',
-        '#quickCartDrawer .bottom-sheet-footer{display:flex !important;flex-direction:column !important;gap:10px !important;padding:10px 16px calc(14px + env(safe-area-inset-bottom,0px)) !important;border-top:none !important;background:transparent !important}',
+        '#quickCartDrawer .bottom-sheet-footer{display:flex !important;flex-direction:column !important;flex:0 0 auto !important;max-height:72dvh !important;overflow-y:auto !important;gap:10px !important;padding:10px 16px calc(14px + env(safe-area-inset-bottom,0px)) !important;border-top:none !important;background:transparent !important}',
+        '#quickCartDrawer .bottom-sheet-footer>*{flex:0 0 auto !important}',
         '#quickCartDrawer .synergy-cart-total{display:flex !important;flex-wrap:wrap !important;justify-content:space-between !important;align-items:center !important;gap:10px !important;border:1px solid rgba(22,185,129,.4) !important;background:rgba(22,185,129,.12) !important;border-radius:18px !important;padding:15px 16px !important;margin:0 !important;box-shadow:none !important;font-size:1rem !important;font-weight:900 !important}',
         '#quickCartDrawer #drawerTotalUSD{flex:0 1 auto !important;min-width:0 !important;white-space:nowrap !important;font-size:clamp(.95rem,4.8vw,1.5rem) !important;font-weight:900 !important;color:var(--success) !important;direction:ltr;unicode-bidi:embed}',
         '#quickCartDrawer #drawerTotalSYP{display:none !important}',
