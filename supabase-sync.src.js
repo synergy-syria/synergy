@@ -7521,11 +7521,29 @@
 
     function openQr() {
       if (!overlay) return;
+      /* v442 root fix: this QR encoded the plain stopped
+         link, so a customer scanning it got the white page.
+         QR carries a one-session share link like every other
+         share surface, never the plain link. */
+      const token = window.__synergySpareShareToken || '';
+      if (!token) {
+        if (window.__synergyMintSpareShare) {
+          try { window.__synergyMintSpareShare(); } catch (_) {}
+        }
+        toast('⏳ عم جهّز رابط مؤقت آمن، كبس QR مرة تانية بعد ثانية');
+        return;
+      }
+      window.__synergySpareShareToken = '';
+      if (window.__synergyMintSpareShare) {
+        try { window.__synergyMintSpareShare(); } catch (_) {}
+      }
+      const link = window.location.origin +
+        window.location.pathname + '?share=' + token;
       try {
-        currentQr = encodeQr(siteUrl());
+        currentQr = encodeQr(link);
         drawQr(canvas, currentQr, false);
         const urlEl = document.getElementById('synergyQrUrl');
-        if (urlEl) urlEl.textContent = siteUrl();
+        if (urlEl) urlEl.textContent = link;
       } catch (_) {
         toast('⚠️ ما قدرنا نولّد رمز QR');
         return;
@@ -7579,25 +7597,18 @@
           return await rep.generateShareLink();
         }
       } catch (_) {}
-      const url = siteUrl();
-      if (window.navigator.share) {
-        try {
-          await window.navigator.share({
-            title: SITE_NAME,
-            text: 'كتالوج ' + SITE_NAME + ' — اطلب من الموقع مباشرة',
-            url
-          });
-          return 'shared';
-        } catch (error) {
-          if (error && error.name === 'AbortError') return 'aborted';
-          return copyLink();
-        }
-      }
-      return copyLink();
+      /* v442: plain link is stopped for customers — never
+         share it. No rep session = no share surface. */
+      toast('⏳ سجّل دخول المندوب أول ليجهز رابط مؤقت');
+      return 'rep-login';
     }
     function downloadQr() {
       try {
-        const qr = currentQr || encodeQr(siteUrl());
+        if (!currentQr) {
+        toast('⏳ افتح QR أول ليجهز الرابط المؤقت');
+        return 'failed';
+      }
+      const qr = currentQr;
         const out = document.createElement('canvas');
         drawQr(out, qr, true);
         const link = document.createElement('a');
@@ -7821,23 +7832,10 @@
         rep.openPanel();
         return 'rep-login';
       }
-      const url = siteUrl();
-      if (window.navigator.share) {
-        try {
-          await window.navigator.share({
-            title: SITE_NAME,
-            text: DESCRIPTION,
-            url
-          });
-          return 'shared';
-        } catch (error) {
-          if (error && error.name === 'AbortError') {
-            return 'aborted';
-          }
-          return copyLink();
-        }
-      }
-      return copyLink();
+      /* v442: plain link is stopped for customers — never
+         share it. No rep session = no share surface. */
+      toast('⏳ سجّل دخول المندوب أول ليجهز رابط مؤقت');
+      return 'rep-login';
     }
     try { injectMeta(); } catch (_) {}
     try {
@@ -14584,6 +14582,15 @@
       apply(cfg(), _needBadge);
       var _sb=document.getElementById('bulkReorderBar');
       var _sig=(document.body.classList.contains('customer-mode')?'c':'r')+(document.documentElement.classList.contains('synergy-site-stopped')?'s':'')+document.querySelectorAll('.product-card').length+JSON.stringify(cfg())+window.__synergyRateValue()+((_sb&&_sb.offsetHeight)||0)+((document.getElementById('synergyUndoBar')||{}).offsetHeight||0)+((document.getElementById('synergyStaleCartBar')||{}).offsetHeight||0);
+      /* v442: mode visibility settles BEFORE the signature
+         early-return, so «تعديل البطاقة» can never linger in
+         customer mode after a toggle settles. */
+      var _repNow = !document.body.classList.contains('customer-mode') &&
+        !document.documentElement.classList.contains('synergy-site-stopped');
+      var _bNow = document.getElementById('synergyCardSettingsBtn');
+      var _pNow = document.getElementById('synergyCardSettingsPanel');
+      if (_bNow) _bNow.style.setProperty('display', _repNow ? 'block' : 'none', 'important');
+      if (_pNow && !_repNow) _pNow.style.setProperty('display', 'none', 'important');
       if(_sig===_panelSig)return; _panelSig=_sig;
       /* v335: while the stop/old-version gate blanks the page,
          this button's inline display !important leaked through

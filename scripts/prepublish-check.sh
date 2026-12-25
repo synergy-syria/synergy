@@ -140,7 +140,7 @@ grep -q "ensureActs396" supabase-sync.src.js && grep -q "existingRow" supabase-s
 for f in catalog-loader.js supabase-sync.src.js; do
   grep -q "background:#14532d !important;border-color:#14532d" "$f" && grep -q "clamp(12px,3.4vw,15px)" "$f" && grep -q "ui-rounded" "$f" && grep -q "border:2px solid #d7dee8" "$f" && ! grep -q "background:#eef4ee" "$f" && ! grep -q "clamp(11px,3vw,13.5px)" "$f" && ! grep -q "clamp(12.5px,3.6vw,15.5px)" "$f" || { echo "FAIL v405 price cards/font missing in $f"; fail=1; }
 done
-grep -q "synergy-box-syp380{display:block;font-size:clamp(9px,2.6vw,11px)" supabase-sync.src.js && grep -q "synergy-sw-v441" catalog-loader.js && grep -q "synergy-sw-v441" sw.js && echo "OK v405 separate price cards, smaller rounded numeric font, one line" || { echo "FAIL v405 box-SYP/version"; fail=1; }
+grep -q "synergy-box-syp380{display:block;font-size:clamp(9px,2.6vw,11px)" supabase-sync.src.js && grep -q "synergy-sw-v442" catalog-loader.js && grep -q "synergy-sw-v442" sw.js && echo "OK v405 separate price cards, smaller rounded numeric font, one line" || { echo "FAIL v405 box-SYP/version"; fail=1; }
 # v407 owner «وعرض الخط مدري غمقو»: price numerals heavier
 # (font-weight 900, box-SYP line 800) at the same smaller size,
 # SYP line stays under the number, loader+sync one source.
@@ -193,23 +193,23 @@ grep -q "hubTotalSYP{display:inline-block !important" supabase-sync.src.js && gr
 # flex-shrink under flex-shrink:0 send button. Hide-USD
 # rep meta row is a column, uncapped, unclipped, summary
 # never shrinks; identical rule in loader+sync.
-grep -q "body:not(.customer-mode) #mainCartFloatingBar .cart-meta-row{display:flex !important;flex-direction:column !important" supabase-sync.src.js && grep -q "body:not(.customer-mode) #mainCartFloatingBar .cart-meta-row{display:flex !important;flex-direction:column !important" catalog-loader.js && grep -q "body:not(.customer-mode) #mainCartFloatingBar .cart-summary-col{flex:0 0 auto !important}" supabase-sync.src.js && grep -q "body:not(.customer-mode) #mainCartFloatingBar .cart-summary-col{flex:0 0 auto !important}" catalog-loader.js && grep -q "synergy-sw-v441" catalog-loader.js && grep -q "synergy-sw-v441" sw.js && echo "OK v412 hide-USD cart bar no clip/overlap" || { echo "FAIL v412 cart bar geometry"; fail=1; }
+grep -q "body:not(.customer-mode) #mainCartFloatingBar .cart-meta-row{display:flex !important;flex-direction:column !important" supabase-sync.src.js && grep -q "body:not(.customer-mode) #mainCartFloatingBar .cart-meta-row{display:flex !important;flex-direction:column !important" catalog-loader.js && grep -q "body:not(.customer-mode) #mainCartFloatingBar .cart-summary-col{flex:0 0 auto !important}" supabase-sync.src.js && grep -q "body:not(.customer-mode) #mainCartFloatingBar .cart-summary-col{flex:0 0 auto !important}" catalog-loader.js && grep -q "synergy-sw-v442" catalog-loader.js && grep -q "synergy-sw-v442" sw.js && echo "OK v412 hide-USD cart bar no clip/overlap" || { echo "FAIL v412 cart bar geometry"; fail=1; }
 # v413 owner voice: send button vanished while typing the
 # name — suggest row (v330, wrapped) + note row (v359)
 # outgrew keyboard-height sheet, send fell below fold;
 # compact max-height media read layout viewport so never
 # fired under keyboard. One-row suggest, sticky buttons,
 # short class from visualViewport height.
-grep -q "synergy-name-short413" supabase-sync.src.js && grep -q "#synergyCustomerNameSuggest{flex:0 0 auto;display:none;flex-wrap:nowrap;overflow-x:auto" supabase-sync.src.js && grep -q "#synergyCustomerNameBtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:7px;position:sticky;bottom:0" supabase-sync.src.js && ! grep -q "@media (max-height:560px){#synergyCustomerNameHint" supabase-sync.src.js && grep -q "synergy-sw-v441" catalog-loader.js && grep -q "synergy-sw-v441" sw.js && echo "OK v413 name-window send always visible" || { echo "FAIL v413 name window"; fail=1; }
+grep -q "synergy-name-short413" supabase-sync.src.js && grep -q "#synergyCustomerNameSuggest{flex:0 0 auto;display:none;flex-wrap:nowrap;overflow-x:auto" supabase-sync.src.js && grep -q "#synergyCustomerNameBtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:7px;position:sticky;bottom:0" supabase-sync.src.js && ! grep -q "@media (max-height:560px){#synergyCustomerNameHint" supabase-sync.src.js && grep -q "synergy-sw-v442" catalog-loader.js && grep -q "synergy-sw-v442" sw.js && echo "OK v413 name-window send always visible" || { echo "FAIL v413 name window"; fail=1; }
 # v414: anonymous companion copy of a named order (same
 # total+items within 2 minutes) collapses in the cleaned
 # dashboard source; prep-list title button wraps with
 # line-height/padding instead of crowding glyphs.
-grep -q "namedPrints414" supabase-sync.src.js && grep -q "synergy-prep-btn\" style=\"width:100%;min-height:48px;height:auto;line-height:1.6;padding:10px 12px" supabase-sync.src.js && grep -q "synergy-sw-v441" catalog-loader.js && grep -q "synergy-sw-v441" sw.js && echo "OK v414 anonymous companion dedupe + prep title" || { echo "FAIL v414 dedupe/prep"; fail=1; }
+grep -q "namedPrints414" supabase-sync.src.js && grep -q "synergy-prep-btn\" style=\"width:100%;min-height:48px;height:auto;line-height:1.6;padding:10px 12px" supabase-sync.src.js && grep -q "synergy-sw-v442" catalog-loader.js && grep -q "synergy-sw-v442" sw.js && echo "OK v414 anonymous companion dedupe + prep title" || { echo "FAIL v414 dedupe/prep"; fail=1; }
 # v415: log day header counts only cleaned-source orders,
 # so it reconciles with the today board (v414 left header
 # 3/$135.41 vs board 2/$84.42 on the anonymous companion).
-grep -q "counted: !!(order" supabase-sync.src.js && grep -q "synergy-sw-v441" catalog-loader.js && grep -q "synergy-sw-v441" sw.js && echo "OK v415 day header reconciles with board" || { echo "FAIL v415 day header"; fail=1; }
+grep -q "counted: !!(order" supabase-sync.src.js && grep -q "synergy-sw-v442" catalog-loader.js && grep -q "synergy-sw-v442" sw.js && echo "OK v415 day header reconciles with board" || { echo "FAIL v415 day header"; fail=1; }
 # v416 owner suitable batch 80/82/84/85/90/93/95/97/100/115.
 grep -q "synergyV416" supabase-sync.src.js && grep -q "syn-copy416" supabase-sync.src.js && grep -q "synergy-pending416" supabase-sync.src.js && grep -q "syn-restore416" supabase-sync.src.js && grep -q "anonToday416" supabase-sync.src.js && grep -q "historyOrderExtraMatch416" index.html && grep -q "logSearchMatch419" supabase-sync.src.js && grep -q "body:not(.customer-mode) #quickCartDrawer #drawerTotalSYP" catalog-loader.js && grep -q "body:not(.customer-mode) #quickCartDrawer #drawerTotalSYP" supabase-sync.src.js && echo "OK v416 suitable batch" || { echo "FAIL v416 batch missing"; fail=1; }
 # v419 root fix: log search list never narrowed live v417 -
@@ -231,14 +231,14 @@ grep -q "__synergyLogFilterHidden420" supabase-sync.src.js && grep -q "visibleSc
 # secondary chips/drafts fold behind ⋯ المزيد, an active
 # filter stays visible, clear-filters chip shows when any
 # filter is on. Guard the fold + chip + version.
-grep -q "synergy-clear421" supabase-sync.src.js && grep -q "ensureClear421" supabase-sync.src.js && grep -q ":not(.synergy-tools-open) .modal-box > .synergy-log-tools370 button:not(.synergy-pending416)" supabase-sync.src.js && grep -q ":not(.synergy-tools-open) .modal-box:not(:has(.synergy-companyfilter371)) > .synergy-company-chips371" supabase-sync.src.js && grep -q "synergy-sw-v441" catalog-loader.js && grep -q "synergy-sw-v441" sw.js && echo "OK v421 log declutter, essentials visible, clear-filters chip" || { echo "FAIL v421 log declutter"; fail=1; }
+grep -q "synergy-clear421" supabase-sync.src.js && grep -q "ensureClear421" supabase-sync.src.js && grep -q ":not(.synergy-tools-open) .modal-box > .synergy-log-tools370 button:not(.synergy-pending416)" supabase-sync.src.js && grep -q ":not(.synergy-tools-open) .modal-box:not(:has(.synergy-companyfilter371)) > .synergy-company-chips371" supabase-sync.src.js && grep -q "synergy-sw-v442" catalog-loader.js && grep -q "synergy-sw-v442" sw.js && echo "OK v421 log declutter, essentials visible, clear-filters chip" || { echo "FAIL v421 log declutter"; fail=1; }
 # v422 root fixes after live v421 check: synergy-tools-open
 # lives on the modal (v51), never .modal-box, so folded
 # company/sort/today/old/drafts rows could never unfold;
 # template banner/company totals counted raw orders (twin
 # 3/$135.41 vs cleaned 2/$84.42); flex children min-content
 # clipped cards at the left edge and ⋯ crowded حفظ الحالي.
-grep -q "ensureLogTotal423" supabase-sync.src.js && grep -q ":not(.synergy-tools-open) .modal-box > .synergy-drafts-bar371" supabase-sync.src.js && ! grep -q ".modal-box:not(.synergy-tools-open)" supabase-sync.src.js && grep -q "modal-box>\*{min-width:0" supabase-sync.src.js && grep -q "toolsBtn.parentNode !== actions" supabase-sync.src.js && grep -q "preview 77: no number, no confirm button" supabase-sync.src.js && grep -q "synergy-sw-v441" catalog-loader.js && grep -q "synergy-sw-v441" sw.js && echo "OK v422 log unfold + cleaned totals + containment" || { echo "FAIL v422 log fixes"; fail=1; }
+grep -q "ensureLogTotal423" supabase-sync.src.js && grep -q ":not(.synergy-tools-open) .modal-box > .synergy-drafts-bar371" supabase-sync.src.js && ! grep -q ".modal-box:not(.synergy-tools-open)" supabase-sync.src.js && grep -q "modal-box>\*{min-width:0" supabase-sync.src.js && grep -q "toolsBtn.parentNode !== actions" supabase-sync.src.js && grep -q "preview 77: no number, no confirm button" supabase-sync.src.js && grep -q "synergy-sw-v442" catalog-loader.js && grep -q "synergy-sw-v442" sw.js && echo "OK v422 log unfold + cleaned totals + containment" || { echo "FAIL v422 log fixes"; fail=1; }
 # v423 root fix «إجمالي السجل» raw twin count live on v422:
 # tidy wrote cleaned banner before mergeDone, template renders
 # rewrote it raw, __sig422 cache blocked the rewrite, and the
@@ -248,14 +248,14 @@ grep -q "ensureLogTotal423" supabase-sync.src.js && grep -q ":not(.synergy-tools
 # during render (render423); clear chip first+sticky, never
 # clipped at the tools-row edge. «عالقة من مبارح» hides at
 # count 0 by design (oldCount gate) — kept.
-grep -q "ensureLogTotal423(modal)" supabase-sync.src.js && grep -q "logTotalScope423" supabase-sync.src.js && grep -q "function render423" supabase-sync.src.js && ! grep -q "__sig422" supabase-sync.src.js && ! grep -q "ensureCleanTotal422" supabase-sync.src.js && grep -q "synergy-clear421{position:sticky" supabase-sync.src.js && grep -q "tools.insertBefore(btn, tools.firstChild)" supabase-sync.src.js && grep -q "ob.style.display = (oldCount || oldFilter)" supabase-sync.src.js && grep -q "synergy-sw-v441" catalog-loader.js && grep -q "synergy-sw-v441" sw.js && echo "OK v423 log total one owner/scope + clear chip reachable" || { echo "FAIL v423 log total fixes"; fail=1; }
+grep -q "ensureLogTotal423(modal)" supabase-sync.src.js && grep -q "logTotalScope423" supabase-sync.src.js && grep -q "function render423" supabase-sync.src.js && ! grep -q "__sig422" supabase-sync.src.js && ! grep -q "ensureCleanTotal422" supabase-sync.src.js && grep -q "synergy-clear421{position:sticky" supabase-sync.src.js && grep -q "tools.insertBefore(btn, tools.firstChild)" supabase-sync.src.js && grep -q "ob.style.display = (oldCount || oldFilter)" supabase-sync.src.js && grep -q "synergy-sw-v442" catalog-loader.js && grep -q "synergy-sw-v442" sw.js && echo "OK v423 log total one owner/scope + clear chip reachable" || { echo "FAIL v423 log total fixes"; fail=1; }
 # v424 root fix SYP aggregate mismatch live on v423: board
 # 1,232,532 vs log 1,232,584 for same 2 orders/$84.42 —
 # board converted USD total at current rate, log summed
 # stored per-order totalSYP. One conversion owner
 # __synergySypFromUsd424 for board/log/company/search;
 # stored-sum aggregate must never come back in those owners.
-grep -q "__synergySypFromUsd424" supabase-sync.src.js && [ "$(grep -c "__synergySypFromUsd424" supabase-sync.src.js)" -ge 6 ] && ! grep -q "s + (Number(o.totalSYP)" supabase-sync.src.js && grep -q "synergy-sw-v441" catalog-loader.js && grep -q "synergy-sw-v441" sw.js && echo "OK v424 one SYP conversion for aggregates" || { echo "FAIL v424 SYP conversion"; fail=1; }
+grep -q "__synergySypFromUsd424" supabase-sync.src.js && [ "$(grep -c "__synergySypFromUsd424" supabase-sync.src.js)" -ge 6 ] && ! grep -q "s + (Number(o.totalSYP)" supabase-sync.src.js && grep -q "synergy-sw-v442" catalog-loader.js && grep -q "synergy-sw-v442" sw.js && echo "OK v424 one SYP conversion for aggregates" || { echo "FAIL v424 SYP conversion"; fail=1; }
 # v425 root fix day-company expansion raw twin sum: live
 # v424 banner/board reconciled 2/$84.42/1,232,532 but the
 # per-day «إحصاءات الشركات لهذا اليوم» expansion summed
@@ -264,14 +264,14 @@ grep -q "__synergySypFromUsd424" supabase-sync.src.js && [ "$(grep -c "__synergy
 # now owns day boxes too, from each group's filter-visible
 # cards mapped to the cleaned source, and the v416 render
 # wrap runs that owner right after every render.
-grep -q "__synergyLogTotals425" supabase-sync.src.js && grep -q "history-day-companies" supabase-sync.src.js && grep -q "finish425" supabase-sync.src.js && grep -q "synergy-sw-v441" catalog-loader.js && grep -q "synergy-sw-v441" sw.js && echo "OK v425 day-company stats one cleaned scope" || { echo "FAIL v425 day-company stats"; fail=1; }
+grep -q "__synergyLogTotals425" supabase-sync.src.js && grep -q "history-day-companies" supabase-sync.src.js && grep -q "finish425" supabase-sync.src.js && grep -q "synergy-sw-v442" catalog-loader.js && grep -q "synergy-sw-v442" sw.js && echo "OK v425 day-company stats one cleaned scope" || { echo "FAIL v425 day-company stats"; fail=1; }
 # v426 root fix company-row SYP rounding drift: live v425
 # today rows 521,950+488,122+222,504=1,232,576 vs the one
 # converted scope total 1,232,532 (+44) — each row converted
 # and rounded alone. Rows now split the scope total by
 # largest remainder (__synergySypSplit426) in the one
 # ensureLogTotal423 owner, overall + per-day boxes.
-grep -q "__synergySypSplit426" supabase-sync.src.js && [ "$(grep -c "__synergySypSplit426" supabase-sync.src.js)" -ge 3 ] && ! grep -q "__synergySypFromUsd424(c.totalUSD)" supabase-sync.src.js && grep -q "synergy-sw-v441" catalog-loader.js && grep -q "synergy-sw-v441" sw.js && echo "OK v426 company rows split scope SYP total" || { echo "FAIL v426 SYP split"; fail=1; }
+grep -q "__synergySypSplit426" supabase-sync.src.js && [ "$(grep -c "__synergySypSplit426" supabase-sync.src.js)" -ge 3 ] && ! grep -q "__synergySypFromUsd424(c.totalUSD)" supabase-sync.src.js && grep -q "synergy-sw-v442" catalog-loader.js && grep -q "synergy-sw-v442" sw.js && echo "OK v426 company rows split scope SYP total" || { echo "FAIL v426 SYP split"; fail=1; }
 node <<'EOF' || fail=1
 const fs = require('fs');
 const src = fs.readFileSync('supabase-sync.src.js', 'utf8');
@@ -298,7 +298,7 @@ EOF
 # count/total surfaces (badges/subtitle, copy-all, CSV
 # export) under the same owner. Pager/done separator keep
 # visible-row counts; clear-all confirm keeps raw rows.
-grep -q "__synergyV427" supabase-sync.src.js && grep -q "window.computeTodaySalesMetrics = function" supabase-sync.src.js && grep -q "window.copyAllOrdersHistorySummary = function" supabase-sync.src.js && grep -q "window.exportFilteredOrderHistoryCSV =" supabase-sync.src.js && grep -q "histTabActiveBadge" supabase-sync.src.js && grep -q "synergy-sw-v441" catalog-loader.js && grep -q "synergy-sw-v441" sw.js && echo "OK v427 today summary + badges/copy/export one cleaned owner" || { echo "FAIL v427 cleaned surfaces"; fail=1; }
+grep -q "__synergyV427" supabase-sync.src.js && grep -q "window.computeTodaySalesMetrics = function" supabase-sync.src.js && grep -q "window.copyAllOrdersHistorySummary = function" supabase-sync.src.js && grep -q "window.exportFilteredOrderHistoryCSV =" supabase-sync.src.js && grep -q "histTabActiveBadge" supabase-sync.src.js && grep -q "synergy-sw-v442" catalog-loader.js && grep -q "synergy-sw-v442" sw.js && echo "OK v427 today summary + badges/copy/export one cleaned owner" || { echo "FAIL v427 cleaned surfaces"; fail=1; }
 node <<'EOF' || fail=1
 // v427 sample: cleaned today scope (twin collapsed by the
 // v359 source) converts once to the board's numbers.
@@ -319,7 +319,7 @@ EOF
 # buildCompanyTabs rewrites tabs innerHTML with RAW counts,
 # bypassing the v427 cleaned badge owner. Wrapped once so
 # the cleaned owner rewrites badges synchronously pre-paint.
-grep -q "__synergyV428" supabase-sync.src.js && grep -q "window.buildCompanyTabs = function" supabase-sync.src.js && grep -q "__syn428" supabase-sync.src.js && grep -q "synergy-sw-v441" catalog-loader.js && grep -q "synergy-sw-v441" sw.js && echo "OK v428 sidebar badge cleaned from first render" || { echo "FAIL v428 sidebar badge"; fail=1; }
+grep -q "__synergyV428" supabase-sync.src.js && grep -q "window.buildCompanyTabs = function" supabase-sync.src.js && grep -q "__syn428" supabase-sync.src.js && grep -q "synergy-sw-v442" catalog-loader.js && grep -q "synergy-sw-v442" sw.js && echo "OK v428 sidebar badge cleaned from first render" || { echo "FAIL v428 sidebar badge"; fail=1; }
 node <<'EOF' || fail=1
 // v428 sample: raw tab rebuild writes 3, cleaned owner
 // rewrites 2 in the same task before paint.
@@ -343,7 +343,7 @@ EOF
 # switcher .on stayed on «لوحة اليوم». board392 is now
 # the one pane source; syncPane429 derives highlight +
 # title from it on click, tidy and close.
-grep -q "syncPane429" supabase-sync.src.js && [ "$(grep -c "syncPane429" supabase-sync.src.js)" -ge 4 ] && ! grep -q "b === btn" supabase-sync.src.js && grep -q "synergy-sw-v441" catalog-loader.js && grep -q "synergy-sw-v441" sw.js && echo "OK v429 pane highlight derives from board392" || { echo "FAIL v429 pane highlight"; fail=1; }
+grep -q "syncPane429" supabase-sync.src.js && [ "$(grep -c "syncPane429" supabase-sync.src.js)" -ge 4 ] && ! grep -q "b === btn" supabase-sync.src.js && grep -q "synergy-sw-v442" catalog-loader.js && grep -q "synergy-sw-v442" sw.js && echo "OK v429 pane highlight derives from board392" || { echo "FAIL v429 pane highlight"; fail=1; }
 node <<'EOF' || fail=1
 // v429 sample: highlight derived from the one class.
 const sync = board => ({ log: !board, board });
@@ -357,7 +357,7 @@ EOF
 # stacked it above howto/undo/stale/reorder/install but
 # never measured the cart bar, whose real height covered
 # its fixed bottom:84 and swallowed clicks live.
-grep -q "cartBar430" supabase-sync.src.js && grep -q "synergy-sw-v441" catalog-loader.js && grep -q "synergy-sw-v441" sw.js && echo "OK v430 back-to-top lifts above measured cart bar" || { echo "FAIL v430 back-to-top cart bar"; fail=1; }
+grep -q "cartBar430" supabase-sync.src.js && grep -q "synergy-sw-v442" catalog-loader.js && grep -q "synergy-sw-v442" sw.js && echo "OK v430 back-to-top lifts above measured cart bar" || { echo "FAIL v430 back-to-top cart bar"; fail=1; }
 node <<'EOF' || fail=1
 // v430 sample: cart bottom 10 + height 76 + gap 10 = 96 > 84.
 const want = Math.max(0, 10 + 0 + 76 + 10);
@@ -367,15 +367,15 @@ EOF
 # v431 root fix lightbox: column-flex scroll box compressed
 # children (long title clipped at top live) and template
 # arrows had no glyph in embedded font (tofu live).
-grep -q ".lightbox-box>\*{flex:0 0 auto !important}" supabase-sync.src.js && grep -q "lightbox-nav-prev::before" supabase-sync.src.js && grep -q "synergy-sw-v441" catalog-loader.js && grep -q "synergy-sw-v441" sw.js && echo "OK v431 lightbox children natural height + drawn arrows" || { echo "FAIL v431 lightbox"; fail=1; }
+grep -q ".lightbox-box>\*{flex:0 0 auto !important}" supabase-sync.src.js && grep -q "lightbox-nav-prev::before" supabase-sync.src.js && grep -q "synergy-sw-v442" catalog-loader.js && grep -q "synergy-sw-v442" sw.js && echo "OK v431 lightbox children natural height + drawn arrows" || { echo "FAIL v431 lightbox"; fail=1; }
 # v432 root fix SYP label tofu: price font stack had no
 # Arabic font, so القطعة/العلبة in lightbox SYP lines fell
 # to a system font without Arabic live. Cairo (embedded)
 # joins the stack in both owners; digits keep rounded font.
-grep -q 'font-family:ui-rounded,"SF Pro Rounded",Cairo,system-ui' supabase-sync.src.js && grep -q 'font-family:ui-rounded,"SF Pro Rounded",Cairo,system-ui' catalog-loader.js && grep -q "synergy-sw-v441" catalog-loader.js && grep -q "synergy-sw-v441" sw.js && echo "OK v432 price font Arabic fallback Cairo both owners" || { echo "FAIL v432 price font"; fail=1; }
+grep -q 'font-family:ui-rounded,"SF Pro Rounded",Cairo,system-ui' supabase-sync.src.js && grep -q 'font-family:ui-rounded,"SF Pro Rounded",Cairo,system-ui' catalog-loader.js && grep -q "synergy-sw-v442" catalog-loader.js && grep -q "synergy-sw-v442" sw.js && echo "OK v432 price font Arabic fallback Cairo both owners" || { echo "FAIL v432 price font"; fail=1; }
 # v433 root fix selected-column SYP contrast: dark slate
 # on dark green live in lightbox.
-grep -q "body .price-col-unit.active-unit-col .price-syp-val,body .price-col-box.active-unit-col .box-syp-val{color:#ffffff !important}" supabase-sync.src.js && grep -q "synergy-sw-v441" catalog-loader.js && grep -q "synergy-sw-v441" sw.js && echo "OK v433 selected SYP line white on green" || { echo "FAIL v433 SYP contrast"; fail=1; }
+grep -q "body .price-col-unit.active-unit-col .price-syp-val,body .price-col-box.active-unit-col .box-syp-val{color:#ffffff !important}" supabase-sync.src.js && grep -q "synergy-sw-v442" catalog-loader.js && grep -q "synergy-sw-v442" sw.js && echo "OK v433 selected SYP line white on green" || { echo "FAIL v433 SYP contrast"; fail=1; }
 # v416: cap 600k->615k, batch 80/82/85/90/97/115 module
 # is the explained growth (594648 -> ~603k, +1.5%).
 # v423: cap 615k->618k, one-scope log-total owner +
@@ -388,6 +388,11 @@ sync=$(wc -c < supabase-sync.js); echo "supabase-sync.js=$sync"
 # v441 cart drawer single scroll owner: sheet box scrolls,
 # content/footer natural height, no crushed item lines.
 grep -q "#quickCartDrawer .bottom-sheet-box{overflow-y:auto !important" supabase-sync.src.js && grep -q "#quickCartDrawer .bottom-sheet-content{padding:8px 16px 12px !important;gap:10px !important;flex:0 0 auto !important" supabase-sync.src.js && grep -q "max-height:none !important;overflow:visible !important;gap:10px !important;padding:10px 16px" supabase-sync.src.js && echo "OK v441 cart drawer one scroll owner, lines never crushed" || { echo "FAIL v441 cart drawer scroll owner"; fail=1; }
+# v442 root fix share link white page: valid share token is
+# proof like rep entry (old-version lock never blanks it),
+# burn on unlock only, share fetch skips stamp, QR/share
+# never carry the plain stopped link.
+grep -q "if (_adminEntry || _siteUnlocked || _shareOk)" catalog-loader.js && grep -q "window.__synergyShareToken ? fetchFull()" catalog-loader.js && ! grep -q "currentQr = encodeQr(siteUrl())" supabase-sync.src.js && echo "OK v442 share link opens, QR one-session only" || { echo "FAIL v442 share link"; fail=1; }
 [ "$fail" -eq 0 ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAILED"; exit 1; }
 # v435: owner «نفذ» batch 120/121/123/126/131/132/138/142/
 # 144/145/147/148/152 present, rep-only cleanup present.
@@ -395,7 +400,7 @@ grep -q "__synergyV435" supabase-sync.src.js && grep -q "syn435-call" supabase-s
 # v436 root fix sudden white page: old-version lock must never
 # blank rep entry or an already-unlocked page (rapid deploys
 # blanked the owner's working page); no-session customer lock stays.
-grep -q "__synergyUpdateReady436" catalog-loader.js && grep -q "if (_adminEntry || _siteUnlocked)" catalog-loader.js && grep -q "_blankOldVersion(Number(m\[1\]))" catalog-loader.js && echo "OK v436 old-version lock never blanks rep/unlocked" || { echo "FAIL v436 blank guard missing"; fail=1; }
+grep -q "__synergyUpdateReady436" catalog-loader.js && grep -q "if (_adminEntry || _siteUnlocked || _shareOk)" catalog-loader.js && grep -q "_blankOldVersion(Number(m\[1\]))" catalog-loader.js && echo "OK v436 old-version lock never blanks rep/unlocked" || { echo "FAIL v436 blank guard missing"; fail=1; }
 grep -q "syn435-line{background:#ecfdf5" supabase-sync.src.js && grep -q "dark-theme .syn435-dash .syn435-line" supabase-sync.src.js && grep -q "syn435-topline{margin:0 0 8px;padding:8px 12px" supabase-sync.src.js && grep -q "color:#075985" supabase-sync.src.js && ! grep -q "syn435-line{background:rgba(255,255,255" supabase-sync.src.js && echo "OK v436 dash/topline text readable both themes" || { echo "FAIL v436 dash/topline colors"; fail=1; }
 # v437 root fix cart drawer footer shrink: footer keeps natural
 # height, items area is the only shrinking/scrolling part, so the

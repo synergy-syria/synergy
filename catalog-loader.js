@@ -264,7 +264,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v441';
+  var BUILD = 'synergy-sw-v442';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -406,7 +406,9 @@
     if (_shareOk) {
       _shareOkOuter = true;
       try {
-        window.localStorage.setItem(_shareBurnKey, '1');
+        /* v442: burn on unlock below, not here — burning
+           before the version probe/catalog fetch killed a
+           valid link that never got to open. */
         _stopParams.delete('share');
         var _qs = _stopParams.toString();
         window.history.replaceState(null, '',
@@ -448,7 +450,15 @@
          unlocked. Those keep working; the update button
          glows (sync layer) and applying stays a manual tap.
          Returns true only when it actually blanked. */
-      if (_adminEntry || _siteUnlocked) {
+      /* v442 root fix (owner 2026-12-25 «رابط المشاركة ما
+         عم يفتح عند الزبون»): a valid share link on a cached
+         older shell was blanked by this lock before unlock
+         (deploys land every few minutes, so newer is almost
+         always deployed) and the token was already burned.
+         A server-minted share token is positive proof like
+         rep entry: it opens, catalog comes fresh via
+         get_catalog; plain no-session stays blank. */
+      if (_adminEntry || _siteUnlocked || _shareOk) {
         try {
           window.__synergyUpdateReady436 =
             newerNum ? 'v' + newerNum : true;
@@ -637,6 +647,10 @@
       if (!_versionChecked) { _unlockPending = true; return; }
       _unlockPending = false;
       _siteUnlocked = true;
+      if (_shareOk) {
+        try { window.localStorage.setItem(_shareBurnKey, '1'); }
+        catch (e) {}
+      }
       window.__synergyAdminLoginRequired = false;
       if (_repWatchdog) {
         clearTimeout(_repWatchdog);
@@ -1627,7 +1641,12 @@
   var cachedStamp = null;
   try { cachedStamp = window.localStorage.getItem(STAMP_KEY); }
   catch (_) {}
-  var fresh = (cached && cachedStamp)
+  /* v442: a fresh share nonce is unused, so get_catalog_stamp
+     raises 'link expired' for it and the catch silently kept
+     the stale cache without ever consuming/validating the
+     token. Share opens fetch the full catalog first. */
+  var fresh = window.__synergyShareToken ? fetchFull()
+    : (cached && cachedStamp)
     ? window.__synergyCatalogRpc('get_catalog_stamp', 4000)
       .then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
