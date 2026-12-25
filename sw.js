@@ -31,7 +31,7 @@
    The image cache name is FIXED (not derived from VERSION) so
    downloaded product images survive every shell update and are
    never re-downloaded (owner: «مابدي اضل تحمل الصور من جديد»). */
-const VERSION = 'synergy-sw-v435';
+const VERSION = 'synergy-sw-v436';
 const SHELL_CACHE = VERSION + '-shell';
 const IMAGE_CACHE = 'synergy-sw-v1-images';
 const SHELL_URLS = [
@@ -138,8 +138,10 @@ self.addEventListener('activate', event => {
        on activation, complete new shell or not — an old shell
        kept as offline fallback is exactly the old version
        reopening. Images survive (fixed cache, never shell).
-       Open pages are told the new version; v322+ pages blank
-       themselves if they are older (catalog-loader.js). */
+       Open pages are told the new version; v436+ pages blank
+       themselves only as a no-session customer before unlock
+       — rep entry / already-unlocked pages keep working and
+       glow the update button instead (catalog-loader.js). */
     caches.keys()
       .then(names => Promise.all(names
         .filter(name => name !== SHELL_CACHE &&

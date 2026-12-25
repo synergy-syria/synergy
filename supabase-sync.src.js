@@ -22646,13 +22646,27 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     'text-decoration-style:dotted;text-underline-offset:3px}' +
     '.syn435-dash{margin-top:8px;display:flex;' +
     'flex-direction:column;gap:6px}' +
-    '.syn435-dash .syn435-line{background:rgba(255,255,255,.16);' +
-    'border:0;border-radius:12px;padding:8px 12px;color:#fff;' +
+    /* v436 root fix: dash lines were white text on a
+       translucent-white chip — invisible on the light board
+       (icons only live). Explicit readable colors per theme,
+       same for the cart top-line marker. */
+    '.syn435-dash .syn435-line{background:#ecfdf5;' +
+    'border:1px solid #6ee7b7;border-radius:12px;' +
+    'padding:8px 12px;color:#065f46;' +
     'font:inherit;font-weight:900;text-align:right;' +
     'cursor:pointer;line-height:1.6}' +
+    'body.dark-theme .syn435-dash .syn435-line{' +
+    'background:rgba(16,185,129,.18);' +
+    'border-color:rgba(110,231,183,.55);color:#a7f3d0}' +
     '.syn435-topline{margin:0 0 8px;padding:8px 12px;' +
-    'border-radius:12px;background:rgba(14,165,233,.12);' +
+    'border-radius:12px;background:#e0f2fe;color:#075985;' +
+    'border:1px solid #38bdf8;' +
+    'border-inline-start:6px solid #0284c7;' +
     'font-weight:900;line-height:1.6}' +
+    'body.dark-theme .syn435-topline{' +
+    'background:rgba(14,165,233,.20);color:#bae6fd;' +
+    'border-color:rgba(56,189,248,.6);' +
+    'border-inline-start-color:#38bdf8}' +
     '.syn435-prepcount{font-size:.72rem;font-weight:900;' +
     'color:#0f766e;margin-inline-start:6px;white-space:nowrap}' +
     'body.dark-theme .syn435-prepcount{color:#5eead4}' +

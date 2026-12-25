@@ -264,7 +264,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v435';
+  var BUILD = 'synergy-sw-v436';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -435,7 +435,26 @@
     var _deployedNewer = false;
     var _versionChecked = false;
     var _unlockPending = false;
-    var _blankOldVersion = function () {
+    var _blankOldVersion = function (newerNum) {
+      /* v436 root fix (owner 2026-12-25 19:31 «ليش الموقع
+         فجىء بصير ابيض»): rapid deploys v428-v435 while the
+         owner's page was open made the new worker activate
+         and post SYNERGY_VERSION, and this v322 old-version
+         lock blanked his WORKING rep page mid-use (same on
+         open: cached old shell + newer deploy = white before
+         the login gate). The lock exists for a customer with
+         no session reopening a stale shell — never for the
+         owner/rep entry and never for a page already
+         unlocked. Those keep working; the update button
+         glows (sync layer) and applying stays a manual tap.
+         Returns true only when it actually blanked. */
+      if (_adminEntry || _siteUnlocked) {
+        try {
+          window.__synergyUpdateReady436 =
+            newerNum ? 'v' + newerNum : true;
+        } catch (e) {}
+        return false;
+      }
       _deployedNewer = true;
       _siteUnlocked = false;
       try { document.title = ''; } catch (e) {}
@@ -456,6 +475,7 @@
             .catch(function () {});
         }
       } catch (e) {}
+      return true;
     };
     try {
       if ('serviceWorker' in navigator) {
@@ -465,7 +485,7 @@
             if (!d || d.type !== 'SYNERGY_VERSION') return;
             var n = Number((String(d.version || '')
               .match(/v(\d+)$/) || [])[1] || 0);
-            if (n > _buildNum) _blankOldVersion();
+            if (n > _buildNum) _blankOldVersion(n);
           });
       }
     } catch (e) {}
@@ -488,8 +508,8 @@
           _versionChecked = true;
           var m = String(text || '')
             .match(/VERSION\s*=\s*'synergy-sw-v(\d+)'/);
-          if (m && Number(m[1]) > _buildNum) {
-            _blankOldVersion();
+          if (m && Number(m[1]) > _buildNum &&
+              _blankOldVersion(Number(m[1]))) {
             return;
           }
           if ((_shareOk || _unlockPending) && !_deployedNewer) {
