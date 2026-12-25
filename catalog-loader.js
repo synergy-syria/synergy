@@ -197,7 +197,7 @@
          the cart drawer; it still appears in the WhatsApp order
          text after sending. Critical CSS here + same rule in
          supabase-sync.src.js so no total flashes before sync. */
-      'html body.customer-mode #mainCartFloatingBar #hubTotalUSD,html body.customer-mode #mainCartFloatingBar #hubTotalSYP{display:none !important}' +
+      'html body.customer-mode #mainCartFloatingBar #hubTotalUSD,html body.customer-mode #mainCartFloatingBar #hubTotalSYP,html body.customer-mode #mainCartFloatingBar #floatingOrderNameLabel{display:none !important}' +
       'html:not(.synergy-hide-usd) body:not(.customer-mode) #mainCartFloatingBar #hubTotalUSD{display:inline !important;flex:0 1 auto !important;min-width:0 !important;white-space:nowrap !important;font-size:clamp(.74rem,3.4vw,1rem) !important;font-weight:900 !important}' +
       'html body.customer-mode #quickCartDrawer .synergy-cart-total,html body.customer-mode #quickCartDrawer #drawerTotalUSD,html body.customer-mode #quickCartDrawer #drawerTotalSYP{display:none !important}' +
       /* v341: per-line totals in the drawer also hidden from
@@ -264,7 +264,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v418';
+  var BUILD = 'synergy-sw-v419';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.

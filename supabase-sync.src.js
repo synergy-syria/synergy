@@ -15293,7 +15293,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          catalog-loader.js critical CSS (no flash). Placed after
          hide-USD rules so a customer device with hide-USD on
          does not leak the SYP total instead. */
-      'html body.customer-mode #mainCartFloatingBar #hubTotalUSD,html body.customer-mode #mainCartFloatingBar #hubTotalSYP{display:none !important}' +
+      'html body.customer-mode #mainCartFloatingBar #hubTotalUSD,html body.customer-mode #mainCartFloatingBar #hubTotalSYP,html body.customer-mode #mainCartFloatingBar #floatingOrderNameLabel{display:none !important}' +
       'html body.customer-mode #quickCartDrawer .synergy-cart-total,html body.customer-mode #quickCartDrawer #drawerTotalUSD,html body.customer-mode #quickCartDrawer #drawerTotalSYP{display:none !important}' +
       /* v341: per-line totals in the drawer also hidden from
          customers (one line = whole cart value; lines sum to
@@ -15930,7 +15930,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          pagination), so the one display source excludes
          filtered-out cards outright — they never take the
          card display, no specificity war. */
-      R + ' .history-card:not(.synergy-hidden370):not(.synergy-hidden371):not(.synergy-card-hidden57){display:block !important;background:var(--syn-log-card) !important;color:var(--syn-log-text) !important;border:0 !important;border-right:6px solid #e8a13a !important;border-radius:18px !important;box-shadow:0 2px 8px rgba(0,0,0,.06) !important;padding:14px !important;margin:0 0 12px !important;box-sizing:border-box !important}',
+      R + ' .history-card:not(.synergy-hidden370):not(.synergy-hidden371):not(.synergy-card-hidden57):not(.syn-search416-hide){display:block !important;background:var(--syn-log-card) !important;color:var(--syn-log-text) !important;border:0 !important;border-right:6px solid #e8a13a !important;border-radius:18px !important;box-shadow:0 2px 8px rgba(0,0,0,.06) !important;padding:14px !important;margin:0 0 12px !important;box-sizing:border-box !important}',
       R + ' .history-card.synergy-oc-isdone392:not(.synergy-hidden370):not(.synergy-hidden371):not(.synergy-card-hidden57){border-right-color:#2f9e57 !important}',
       R + ' .synergy-oc392{display:block !important;width:100% !important;background:transparent !important;border:0 !important;color:inherit !important;font:inherit !important;text-align:right !important;cursor:pointer !important;box-sizing:border-box !important}',
       R + ' .synergy-oc-top392{display:flex !important;justify-content:space-between !important;align-items:flex-start !important;gap:10px !important}',
@@ -20392,6 +20392,42 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     if (window.__synergyV379) return;
     window.__synergyV379 = true;
 
+    /* v419 root fix: ONE log-search matcher for the summary
+       (here) and the visible list (v416 wrap below). Live
+       v417: summary counted the query but the list never
+       narrowed - the v392 card display rule out-specified
+       the search-hide rule, and each side matched its own
+       way. Matcher: name, order id/number, phone digits
+       (4+), item name/brand. */
+    function logSearchMatch419(o, query) {
+      var q = String(query || '').trim().toLowerCase();
+      if (!o || !q) return false;
+      if (String(o.name || '').toLowerCase()
+          .indexOf(q) !== -1) return true;
+      var qNum = q.replace(/^#/, '');
+      if (qNum && String(o.id == null ? '' : o.id)
+          .toLowerCase().indexOf(qNum) !== -1) return true;
+      var core = function (s) {
+        return String(s || '').replace(/[^0-9]/g, '')
+          .replace(/^00963/, '').replace(/^963/, '')
+          .replace(/^0/, '');
+      };
+      var qd = core(q);
+      if (qd.length >= 4) {
+        var ph = core(o._syncPhone || o.phone ||
+          o.customer_phone || '');
+        if (ph && ph.indexOf(qd) !== -1) return true;
+      }
+      return (Array.isArray(o.items) ? o.items : [])
+        .some(function (i) {
+          return String((i && i.name) || '')
+              .toLowerCase().indexOf(q) !== -1 ||
+            String((i && i.brand) || '')
+              .toLowerCase().indexOf(q) !== -1;
+        });
+    }
+    window.__synergyLogSearchMatch419 = logSearchMatch419;
+
     /*379-compute-start*/
     function searchTotal379(clean, query, now, period) {
       var q = String(query || '').trim().toLowerCase();
@@ -20417,36 +20453,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           if (period === 'today' && d !== today) return false;
           if (period === 'this_month' &&
               d.slice(0, 7) !== today.slice(0, 7)) return false;
-          if (String(o.name || '').toLowerCase()
-              .indexOf(q) !== -1) return true;
-          /* v416 previews 84+93: same extra match as the
-             template filter (order number/id, phone last
-             digits) so the total reconciles with rows. */
-          var qNum416 = q.replace(/^#/, '');
-          if (qNum416 && String(o.id == null ? '' : o.id)
-              .toLowerCase().indexOf(qNum416) !== -1) {
-            return true;
-          }
-          var core416 = function (s) {
-            return String(s || '').replace(/[^\d]/g, '')
-              .replace(/^00963/, '').replace(/^963/, '')
-              .replace(/^0/, '');
-          };
-          var qDig416 = core416(q);
-          if (qDig416.length >= 4) {
-            var ph416 = core416(o._syncPhone || o.phone ||
-              o.customer_phone || '');
-            if (ph416 && ph416.indexOf(qDig416) !== -1) {
-              return true;
-            }
-          }
-          return (Array.isArray(o.items) ? o.items : [])
-            .some(function (i) {
-              return String((i && i.name) || '')
-                  .toLowerCase().indexOf(q) !== -1 ||
-                String((i && i.brand) || '')
-                  .toLowerCase().indexOf(q) !== -1;
-            });
+          return logSearchMatch419(o, q);
         })
         .sort(function (a, b) { return tsOf(a) - tsOf(b); });
       var sum = hits.reduce(function (s, o) {
@@ -21377,25 +21384,12 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           acts.appendChild(b);
         });
     }
-    /* 84+93 live: template filter lives in the zip page,
-       so wrap its render: render unfiltered, then hide
-       cards matching neither template terms nor the
-       order-number/phone extra match. */
-    function extraMatch416(o, q) {
-      var qNum = q.replace(/^#/, '');
-      if (qNum && String(o.id == null ? '' : o.id)
-          .toLowerCase().indexOf(qNum) !== -1) return true;
-      var core = function (s) {
-        return String(s || '').replace(/[^\d]/g, '')
-          .replace(/^00963/, '').replace(/^963/, '')
-          .replace(/^0/, '');
-      };
-      var qd = core(q);
-      if (qd.length < 4) return false;
-      var ph = core(o._syncPhone || o.phone ||
-        o.customer_phone || '');
-      return !!ph && ph.indexOf(qd) !== -1;
-    }
+    /* 84+93 (v419 root fix): template filter lives in the
+       zip page, so wrap its render: render unfiltered, then
+       hide cards the ONE shared matcher (v379 summary)
+       rejects, so list and summary can never disagree. The
+       v392 card display rule excludes .syn-search416-hide
+       at its source; empty day groups hide with cards. */
     (function wrapSearch416() {
       var orig = window.renderOrderHistoryList;
       if (typeof orig !== 'function' || orig.__syn416) {
@@ -21408,12 +21402,13 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         var input = document.getElementById(
           'orderHistorySearchInput');
         var q = input ? input.value.trim().toLowerCase() : '';
+        if (!q) return orig.apply(this, arguments);
+        var match = window.__synergyLogSearchMatch419;
+        if (typeof match !== 'function') {
+          return orig.apply(this, arguments);
+        }
         var orders = (typeof ordersHistoryList !== 'undefined'
           ? ordersHistoryList : []);
-        var extra = q && orders.some(function (o) {
-          return o && extraMatch416(o, q);
-        });
-        if (!extra) return orig.apply(this, arguments);
         input.value = '';
         var out = orig.apply(this, arguments);
         input.value = q;
@@ -21434,17 +21429,14 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
                     .match(/copySingleHistoryOrder\('([^']+)'\)/);
                   if (m && byId[m[1]]) order = byId[m[1]];
                 });
-              var show = !order || extraMatch416(order, q) ||
-                String(order.name || '').toLowerCase()
-                  .indexOf(q) !== -1 ||
-                (order.items || []).some(function (i) {
-                  return String(i.name || '').toLowerCase()
-                      .indexOf(q) !== -1 ||
-                    String(i.brand || '').toLowerCase()
-                      .indexOf(q) !== -1;
-                });
-              card.classList.toggle(
-                'syn-search416-hide', !show);
+              card.classList.toggle('syn-search416-hide',
+                !(order && match(order, q)));
+            });
+          list.querySelectorAll('.history-day-group')
+            .forEach(function (g) {
+              var any = g.querySelector(
+                '.history-card:not(.syn-search416-hide)');
+              g.classList.toggle('syn-search416-hide', !any);
             });
           var wrap = list.querySelector(
             ':scope > .synergy-oc-done-wrap392');
