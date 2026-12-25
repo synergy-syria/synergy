@@ -14737,40 +14737,12 @@ setTimeout(run,4000);setInterval(run,60000);}catch(_){}})();
 (function(){try{var st=document.createElement('style');
 st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display:flex !important}';
 (document.head||document.documentElement).appendChild(st);}catch(_){}})();
-/* === v189: selected counter + barcode camera leak guard === */
+/* === v189: barcode camera leak guard ===
+   (selected-counter half removed in v440: it was a
+   delayed second writer fighting the template; the
+   v440 owner below is the only counter writer.) */
 (function () {
   try {
-    function fixSelectedCount() {
-      try {
-        var el = document.getElementById('tabCartCount');
-        if (!el || typeof currentProducts === 'undefined' ||
-            !Array.isArray(currentProducts)) return;
-        var n = currentProducts.filter(function (p) {
-          return p && p.orderedQty > 0 && !p.isHidden;
-        }).length;
-        if (el.textContent !== String(n)) {
-          el.textContent = String(n);
-        }
-      } catch (_) {}
-    }
-    var fixTimer = null;
-    function scheduleFix() {
-      if (fixTimer) return;
-      fixTimer = setTimeout(function () {
-        fixTimer = null; fixSelectedCount();
-      }, 400);
-    }
-    fixSelectedCount();
-    document.addEventListener('click', scheduleFix,
-      { capture: true, passive: true });
-    try {
-      var tabs = document.querySelector('.company-tabs-container');
-      if (tabs && window.MutationObserver) {
-        new MutationObserver(scheduleFix)
-          .observe(tabs, { childList: true });
-      }
-    } catch (_) {}
-
     function stopBarcodeTracks() {
       try {
         var v = document.getElementById('barcodeVideo');
@@ -23144,3 +23116,73 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   queue435();
 })();
 /* === v435 end === */
+
+/* === v440: selected-count badges single owner ===
+   Live v439 first open: wide «المختارة» tab read 0
+   while «المختارة فقط» chip read 5 (saved cart, 5
+   items); toggling mode made both 5. Root: three
+   writers, two meanings — template buildCompanyTabs()
+   bakes tabCartCount=0 into every tabs rewrite,
+   template updateHubTotals() writes total PIECES
+   into it, and the v189 guard rewrote species count
+   only 400ms after a click/tabs mutation, so first
+   open (cart restored after its one immediate run)
+   stayed 0 until a click. Fix at the root: v189
+   counter writer removed above; this owner wraps
+   both template writers once and settles BOTH badges
+   to the species count synchronously in the same
+   task, before paint, matching updateHubTotals'
+   own orderedFilterBadge semantics (hidden excluded
+   only in customer mode). No price/name/hidden/
+   cart change. */
+(function () {
+  'use strict';
+  function settle440() {
+    try {
+      if (typeof currentProducts === 'undefined' ||
+          !Array.isArray(currentProducts)) return;
+      var cust = (typeof isCustomerMode !== 'undefined' &&
+        !!isCustomerMode);
+      var n = currentProducts.filter(function (p) {
+        return p && p.orderedQty > 0 &&
+          !(cust && p.isHidden);
+      }).length;
+      ['tabCartCount', 'orderedFilterBadge'].forEach(
+        function (id) {
+          var el = document.getElementById(id);
+          if (el && el.textContent !== String(n)) {
+            el.textContent = String(n);
+          }
+        });
+    } catch (_) {}
+  }
+  function install440() {
+    if (window.__synergyV440) return true;
+    if (typeof window.buildCompanyTabs !== 'function' ||
+        typeof window.updateHubTotals !== 'function') {
+      return false;
+    }
+    window.__synergyV440 = true;
+    ['buildCompanyTabs', 'updateHubTotals'].forEach(
+      function (name) {
+        var orig = window[name];
+        window[name] = function () {
+          var out = orig.apply(this, arguments);
+          settle440();
+          return out;
+        };
+        window[name].__syn440 = true;
+      });
+    settle440();
+    return true;
+  }
+  if (!install440()) {
+    var tries440 = 0;
+    var timer440 = setInterval(function () {
+      if (install440() || ++tries440 > 40) {
+        clearInterval(timer440);
+      }
+    }, 500);
+  }
+})();
+/* === v440 end === */
