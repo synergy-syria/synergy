@@ -10924,130 +10924,17 @@
 })();
 /* === order-log simplify guard end === */
 
-/* === order-log inside declutter start ===
-   v58 owner: «شغلة تخفي الازرار ما حلوة. حط كبسة وحدة مبينة.
-   عم يختفوا ويطلعوا بشكل عشوائي».
-   Flicker root cause: shell rerenders list innerHTML -> fresh
-   buttons painted visible, old guard classified them only after
-   150ms debounce and skipped while scrolling (busy flag), so
-   buttons appeared then vanished at random times.
-   Stable design: per order ONE visible row = big primary
-   (✅ تم الطلب, or ↩️ إرجاع when done) + one ⋯ button; ⋯ toggles
-   a stable expanded panel with the rest. Classification runs
-   synchronously inside MutationObserver (pre-paint microtask,
-   no debounce, no scroll/busy skip), each card marked once;
-   repeat scans do zero DOM writes. CSS does the hiding.
-   Card-tap toggle removed (random-feeling). Functions untouched. */
-(function () {
-  try {
-    var st = document.createElement('style');
-    st.id = 'synergyLogInsideStyle';
-    st.textContent = [
-      '#orderHistoryModal .synergy-extra-btn{display:none !important}',
-      '#orderHistoryModal .synergy-expanded .synergy-extra-btn{display:inline-flex !important}',
-      '#orderHistoryModal .synergy-order-card{border-radius:14px !important;padding:10px 12px !important;margin:8px 0 !important}',
-      '#orderHistoryModal .synergy-done-big{display:block !important;width:100% !important;min-height:52px !important;font-size:1.05rem !important;font-weight:900 !important;border-radius:14px !important;margin:8px 0 0 !important}',
-      '#orderHistoryModal .synergy-more-one{display:block !important;width:100% !important;min-height:44px !important;font-size:1.1rem !important;font-weight:900 !important;border-radius:14px !important;margin:6px 0 0 !important;opacity:.85}',
-      '.synergy-log-hint{font-size:.78rem;color:#64748b;font-weight:700;padding:4px 2px}'
-    ].join('\n');
-    (document.head || document.documentElement).appendChild(st);
-    var PRIMARY = /✅ تم الطلب|↩️?\s*إرجاع/;
-    function cardOf(btn, list) {
-      var el = btn.closest ? btn.closest('.history-card') : null;
-      if (el) return el;
-      el = btn.parentElement;
-      var best = el, hops = 0;
-      while (el && el !== list && hops < 4) {
-        if (el.querySelectorAll('button').length >= 2 &&
-            (el.textContent || '').length > 20) best = el;
-        el = el.parentElement; hops++;
-      }
-      return best;
-    }
-    function processCard(card) {
-      if (!card || card.__synergyV58) return 0;
-      card.__synergyV58 = true;
-      var writes = 0;
-      if (!card.classList.contains('synergy-order-card')) {
-        card.classList.add('synergy-order-card'); writes++;
-      }
-      var primary = null;
-      card.querySelectorAll('button').forEach(function (btn) {
-        if (btn.classList.contains('synergy-more-one')) return;
-        if (!primary && PRIMARY.test((btn.textContent || '').trim())) {
-          primary = btn;
-          if (!btn.classList.contains('synergy-done-big')) {
-            btn.classList.add('synergy-done-big'); writes++;
-          }
-          if (btn.classList.contains('synergy-extra-btn')) {
-            btn.classList.remove('synergy-extra-btn'); writes++;
-          }
-        } else if (!btn.classList.contains('synergy-extra-btn')) {
-          btn.classList.add('synergy-extra-btn'); writes++;
-        }
-      });
-      if (!card.querySelector(':scope .synergy-more-one')) {
-        var more = document.createElement('button');
-        more.type = 'button';
-        more.className = 'synergy-more-one';
-        more.textContent = '⋯ المزيد';
-        more.setAttribute('aria-label', 'المزيد');
-        more.addEventListener('click', function (ev) {
-          ev.stopPropagation();
-          card.classList.toggle('synergy-expanded');
-        });
-        card.appendChild(more); writes++;
-      }
-      return writes;
-    }
-    function scan() {
-      var modal = document.getElementById('orderHistoryModal');
-      if (!modal || !modal.classList.contains('active')) return 0;
-      var list = document.getElementById('orderHistoryListContainer');
-      if (!list) return 0;
-      var writes = 0;
-      if (!modal.querySelector('.synergy-log-hint')) {
-        var hint = document.createElement('div');
-        hint.className = 'synergy-log-hint';
-        hint.textContent = '⋯ للمزيد بكل طلب';
-        var box = modal.querySelector('.modal-content,.modal-box') || modal;
-        box.insertBefore(hint, box.children[1] || null); writes++;
-      }
-      var cards = list.querySelectorAll('.history-card');
-      if (cards.length) {
-        cards.forEach(function (c) { writes += processCard(c); });
-      } else {
-        /* fallback shell without .history-card: group by button card */
-        var seen = [];
-        list.querySelectorAll('button').forEach(function (btn) {
-          var c = cardOf(btn, list);
-          if (c && seen.indexOf(c) === -1) { seen.push(c); writes += processCard(c); }
-        });
-      }
-      return writes;
-    }
-    /* Synchronous in observer callback = before next paint, so a
-       rerendered list is classified before buttons can flash.
-       No debounce, no busy/scroll skip, no interval. */
-    try {
-      new MutationObserver(function (records) {
-        var list = document.getElementById('orderHistoryListContainer');
-        if (!list) return;
-        for (var i = 0; i < records.length; i++) {
-          var t = records[i].target;
-          if (t === list || (t && list.contains && list.contains(t))) {
-            scan(); return;
-          }
-        }
-      }).observe(document.documentElement, { childList: true, subtree: true });
-    } catch (_) {}
-    /* safety net only (modal class-open with pre-rendered list);
-       stable state = zero writes, so nothing flickers */
-    scan();
-    window.__synergyLogV58 = { scan: scan };
-  } catch (_) {}
-})();
-/* === order-log inside declutter end === */
+/* v399 root fix: the v58 declutter layer is REMOVED. It
+   classified every non-primary button on a card as
+   extra-btn hidden once per fresh card.
+   mergeDone rerenders the pending list, rowify then adds
+   the folded «تم ✓» button, and the v58 observer (microtask,
+   after tidy) classified that new button — text «تم ✓» does
+   not match its primary regex — as extra/hidden. WhatsApp
+   is an <a>, so it stayed big and visible: exactly the live
+   symptom on v393-v398. The v392 amount card is the single
+   owner of folded actions; folded body is hidden by its
+   own rule, expanded body shows original actions. */
 
 /* === invoice items grouped by company start ===
    Owner 2026-12-16: «ترتيب المواد حسب الشركة بالفاتورة».
@@ -13202,7 +13089,6 @@
       '#orderHistoryModal .modal-body-content{padding:8px 10px !important}',
       '#orderHistoryModal .modal-bottom{padding:6px 10px !important;gap:6px !important}',
       '#orderHistoryModal .modal-bottom button{min-height:42px !important}',
-      '#orderHistoryListContainer .synergy-more-one{min-height:44px !important}',
       '}'
     ].join('\n');
     (document.head || document.documentElement).appendChild(st);
@@ -15961,9 +15847,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       R + ' .history-card:not(.synergy-expanded)>:not(.synergy-oc392){display:none !important}',
       R + ' .history-card.synergy-expanded .history-card-top,' + R + ' .history-card.synergy-expanded .history-totals-banner{display:none !important}',
       R + ' .synergy-done-big{display:none !important}',
-      R + ' .synergy-more-one{width:100% !important;min-height:40px !important;margin:8px 0 0 !important;border-radius:12px !important;font-size:1.1rem !important;font-weight:900 !important}',
       R + ' .history-actions-row{display:flex !important;flex-wrap:wrap !important;gap:8px !important;margin-top:8px !important}',
-      R + ' .synergy-extra-btn{flex:1 1 30% !important;min-height:40px !important;font-size:.88rem !important}'
     ].join('\n');
     (document.head || document.documentElement).appendChild(st);
 
@@ -16253,10 +16137,6 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         }
         mergeDone(list);
         list.querySelectorAll('.history-card').forEach(rowify);
-        modal.querySelectorAll('.synergy-more-one').forEach(
-          function (btn) {
-            if (btn.textContent !== '⋯') btn.textContent = '⋯';
-          });
       } catch (_) {}
     }
     var queued = false;

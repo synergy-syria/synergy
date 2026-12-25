@@ -98,7 +98,7 @@ grep -q "product-card:not(.synergy-band-hide380){display:flex" catalog-loader.js
 grep -q "bar.appendChild(pill)" supabase-sync.src.js && grep -q "#synergyCompanyBar380 .floating-quick-top-pill" supabase-sync.src.js && ! grep -q "synergy-company-bar-top" supabase-sync.src.js && ! grep -q "synergy-company-bar-bottom" supabase-sync.src.js && ! grep -q "synergy-company-bar-on" supabase-sync.src.js && echo "OK v388 pill adopted into company bar" || { echo "FAIL v388 pill adoption missing or coordinate patch back"; fail=1; }
 # v389: back-to-top shows only while scrolling up + idle
 # fade, never permanently covering a card quantity button.
-grep -q "scrollingUp" supabase-sync.src.js && grep -q "synergy-sw-v398" catalog-loader.js && grep -q "synergy-sw-v398" sw.js && echo "OK v389 back-to-top scroll-up only (v396 build)" || { echo "FAIL v389 back-to-top guard missing"; fail=1; }
+grep -q "scrollingUp" supabase-sync.src.js && grep -q "synergy-sw-v399" catalog-loader.js && grep -q "synergy-sw-v399" sw.js && echo "OK v389 back-to-top scroll-up only (v399 build)" || { echo "FAIL v389 back-to-top guard missing"; fail=1; }
 # v390 owner «المناسب» batch 71/72/73/75 (74 left as repeat):
 # notes-today dashboard line, band chip counts, empty-band
 # reset button, today-only log chip.
@@ -141,6 +141,11 @@ for f in catalog-loader.js supabase-sync.src.js; do
   grep -q "padding:6px 20px 6px 6px" "$f" && grep -q "width:15px" "$f" && grep -q "clamp(12px,4.2vw" "$f" && grep -q "clamp(11px,3.6vw" "$f" && ! grep -q "clamp(10px,3.1vw,15px)" "$f" && ! grep -q "padding-inline-start:22px" "$f" || { echo "FAIL v398 pre-v395 price shape missing in $f"; fail=1; }
 done
 grep -q "synergy-box-syp380{display:block;font-size:.68rem" supabase-sync.src.js && ! grep -q "clamp(.58rem,2.9vw,.66rem)" supabase-sync.src.js && echo "OK v398 price shape as it was, one line, no overflow" || { echo "FAIL v398 box-SYP shape"; fail=1; }
+# v399 root fix: v58 declutter layer classified the folded
+# «تم ✓» button as .synergy-extra-btn{display:none} after
+# rowify (WhatsApp is an anchor, stayed visible) — live on
+# v393-v398. Layer removed; it must never return.
+! grep -q "__synergyV58" supabase-sync.src.js && ! grep -q "synergy-extra-btn{" supabase-sync.src.js && ! grep -q "synergy-more-one" supabase-sync.src.js && grep -q "ensureActs396" supabase-sync.src.js && echo "OK v399 v58 declutter layer gone, folded تم cannot be hidden" || { echo "FAIL v399 v58 layer back"; fail=1; }
 sync=$(wc -c < supabase-sync.js); echo "supabase-sync.js=$sync"
 [ "$sync" -lt 600000 ] || { echo "FAIL built sync unexpectedly large"; fail=1; }
 [ "$fail" -eq 0 ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAILED"; exit 1; }
