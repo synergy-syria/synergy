@@ -10659,7 +10659,21 @@
       box.__sig57 = __sig;
       if (box.__html !== html) {
         box.__html = html;
+        /* v373: rewriting the headline used to wipe the
+           dashboard hosts (dash359/361/370/371) appended by
+           the later guards; they only came back on the next
+           debounced mutation sync, so the board could show
+           a stale/missing mix beside a fresh headline.
+           Preserve the hosts across the rewrite. */
+        var __dashHosts = Array.prototype.slice.call(
+          box.querySelectorAll(':scope > .synergy-dash359,' +
+            ':scope > .synergy-dash361,' +
+            ':scope > .synergy-dash370,' +
+            ':scope > .synergy-dash371'));
         box.innerHTML = html;
+        __dashHosts.forEach(function (h) {
+          box.appendChild(h);
+        });
         var wa = box.querySelector('.synergy-log-wa');
         if (wa) wa.href = 'https://wa.me/?text=' +
           encodeURIComponent(summaryText());
@@ -15802,7 +15816,25 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          scrollbar clipped the acts buttons (نسخ/إحصائيات الشركات)
          the same way v368 fixed in the rows body. Reserve the
          gutter and pad the left edge here and in prep panel. */
-      R + ' .synergy-log-summary{order:2 !important;background:transparent !important;color:inherit !important;box-shadow:none !important;padding:0 2px 0 10px !important;margin:0 0 6px !important;display:flex !important;flex-wrap:wrap !important;align-items:center !important;gap:8px !important;flex:none !important;max-height:22dvh !important;overflow-y:auto !important;scrollbar-gutter:stable !important;box-sizing:border-box !important}',
+      R + ' .synergy-log-summary{order:2 !important;background:transparent !important;color:inherit !important;box-shadow:none !important;padding:0 2px 0 10px !important;margin:0 0 6px !important;display:flex !important;flex-wrap:wrap !important;align-items:center !important;gap:8px !important;flex:none !important;max-height:26dvh !important;overflow-y:auto !important;scrollbar-gutter:stable !important;scrollbar-width:thin !important;box-sizing:border-box !important}',
+      /* v373: board grew past the 22dvh cap (dash359+361+370+
+         371) so later lines sat below an invisible internal
+         scroll with no way to expand. Clear toggle expands
+         the board to 54dvh (rows keep the leftover below,
+         close stays in the fixed modal top), and the board
+         scrollbar is visibly styled in both states. */
+      R + ' .synergy-log-summary.board-open{max-height:54dvh !important}',
+      /* v373: while the board is expanded the prep/tools/
+         chips/drafts rows yield their height (they return on
+         collapse), so order rows keep a visible leftover
+         instead of being squeezed to 0 on short viewports. */
+      R + ' .modal-box:has(> .synergy-log-summary.board-open) > .synergy-prep,' +
+      R + ' .modal-box:has(> .synergy-log-summary.board-open) > .synergy-log-tools370,' +
+      R + ' .modal-box:has(> .synergy-log-summary.board-open) > .synergy-company-chips371,' +
+      R + ' .modal-box:has(> .synergy-log-summary.board-open) > .synergy-drafts-bar371{display:none !important}',
+      R + ' .synergy-log-summary::-webkit-scrollbar{width:8px}',
+      R + ' .synergy-log-summary::-webkit-scrollbar-thumb{background:rgba(100,116,139,.55);border-radius:99px}',
+      R + ' .synergy-log-summary .synergy-board-toggle{white-space:nowrap !important;font-weight:900 !important}',
       R + ' .synergy-log-summary .nums,' + R + ' .synergy-log-summary .cloud,' + R + ' .synergy-log-summary .synergy-daily-top,' + R + ' .synergy-log-summary .synergy-log-more,' + R + ' .synergy-log-summary .synergy-log-wa{display:none !important}',
       R + ' .synergy-log-summary>b{flex:1 !important;min-width:0 !important;font-size:.86rem !important;font-weight:800 !important;opacity:.85 !important;white-space:normal !important;line-height:1.5 !important}',
       R + ' .synergy-log-summary .acts{display:flex !important;margin:0 !important;flex:none !important}',
@@ -15999,6 +16031,28 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           var cp = box.querySelector('.synergy-log-copy');
           if (cp && cp.textContent !== '📋 نسخ') {
             cp.textContent = '📋 نسخ';
+          }
+          /* v373: clear expand/collapse for the capped board */
+          var acts = box.querySelector('.acts');
+          if (acts && !acts.querySelector(
+              '.synergy-board-toggle')) {
+            var bt = document.createElement('button');
+            bt.type = 'button';
+            bt.className = 'synergy-board-toggle';
+            var btLabel = function () {
+              return box.classList.contains('board-open')
+                ? '📊 إخفاء اللوحة ▴'
+                : '📊 لوحة اليوم: عرض الكل ▾';
+            };
+            bt.textContent = btLabel();
+            bt.addEventListener('click', function () {
+              box.classList.toggle('board-open');
+              bt.textContent = btLabel();
+              if (!box.classList.contains('board-open')) {
+                box.scrollTop = 0;
+              }
+            });
+            acts.appendChild(bt);
           }
         }
         var list = document.getElementById(
@@ -16841,7 +16895,15 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
        log and last order 14+ days ago; hidden when none,
        sends nothing by itself. */
     function syncDashboard(clean) {
-      var boxes = document.querySelectorAll('.synergy-log-summary');
+      var boxes = document.querySelectorAll(
+        '#orderHistoryModal .synergy-log-summary');
+      /* v373: one board only — the rep-panel summary used to
+         get its own duplicate dashboard hosts, whose stale
+         lines polluted the page text beside the modal board. */
+      document.querySelectorAll('.synergy-dash359').forEach(
+        function (h) {
+          if (!h.closest('#orderHistoryModal')) h.remove();
+        });
       if (!isRep()) {
         boxes.forEach(function (box) {
           var old = box.querySelector('.synergy-dash359');
@@ -17363,7 +17425,15 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
 
     /* ---------- 9+18+25) dashboard lines, rep only */
     function syncDashboard361(clean) {
-      var boxes = document.querySelectorAll('.synergy-log-summary');
+      var boxes = document.querySelectorAll(
+        '#orderHistoryModal .synergy-log-summary');
+      /* v373: one board only — the rep-panel summary used to
+         get its own duplicate dashboard hosts, whose stale
+         lines polluted the page text beside the modal board. */
+      document.querySelectorAll('.synergy-dash361').forEach(
+        function (h) {
+          if (!h.closest('#orderHistoryModal')) h.remove();
+        });
       if (!isRep()) {
         boxes.forEach(function (box) {
           var old = box.querySelector('.synergy-dash361');
@@ -17949,7 +18019,15 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
 
     /* ---------- 40+45+53+60) dashboard lines, rep only */
     function syncDashboard370(clean) {
-      var boxes = document.querySelectorAll('.synergy-log-summary');
+      var boxes = document.querySelectorAll(
+        '#orderHistoryModal .synergy-log-summary');
+      /* v373: one board only — the rep-panel summary used to
+         get its own duplicate dashboard hosts, whose stale
+         lines polluted the page text beside the modal board. */
+      document.querySelectorAll('.synergy-dash370').forEach(
+        function (h) {
+          if (!h.closest('#orderHistoryModal')) h.remove();
+        });
       if (!isRep()) {
         boxes.forEach(function (box) {
           var old = box.querySelector('.synergy-dash370');
@@ -18580,7 +18658,15 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
 
     /* ---------- 48) done-percent + 21 mute, dashboard */
     function syncDashboard371(clean) {
-      var boxes = document.querySelectorAll('.synergy-log-summary');
+      var boxes = document.querySelectorAll(
+        '#orderHistoryModal .synergy-log-summary');
+      /* v373: one board only — the rep-panel summary used to
+         get its own duplicate dashboard hosts, whose stale
+         lines polluted the page text beside the modal board. */
+      document.querySelectorAll('.synergy-dash371').forEach(
+        function (h) {
+          if (!h.closest('#orderHistoryModal')) h.remove();
+        });
       if (!isRep()) {
         boxes.forEach(function (box) {
           var old = box.querySelector('.synergy-dash371');
