@@ -9777,10 +9777,27 @@
       } catch (_) { return false; }
     }
 
+    function repModeOn() {
+      try {
+        return typeof isCustomerMode !== 'undefined' &&
+          isCustomerMode === false &&
+          !(document.body &&
+            document.body.classList.contains('customer-mode'));
+      } catch (_) { return false; }
+    }
+
     function render() {
       try {
+        /* v438 root fix: the gate was the saved rep SESSION, so
+           toggling this device to customer mode still showed
+           «زوار اليوم» in the footer (seen live v437). The count
+           is rep-mode only: any other mode removes the line. */
+        if (!isAdminDevice() || !repModeOn()) {
+          var stale = document.querySelector('.sc-visits');
+          if (stale) stale.remove();
+          return;
+        }
         if (todayCount == null) return;
-        if (!isAdminDevice()) return; /* count is private to عيسى */
         var card = document.getElementById('synergyContact');
         if (!card) return;
         var line = card.querySelector('.sc-visits');
@@ -9821,7 +9838,7 @@
           if (v != null) { todayCount = v; render(); }
         });
       }
-      try{if(isAdminDevice()){var _vo=new MutationObserver(function(){render();if(document.querySelector('.sc-visits'))_vo.disconnect();});if(document.body)_vo.observe(document.body,{childList:true,subtree:true});}}catch(_){}
+      try{if(isAdminDevice()&&document.body){var _vo=new MutationObserver(function(){render();if(document.querySelector('.sc-visits'))_vo.disconnect();});_vo.observe(document.body,{childList:true,subtree:true});new MutationObserver(render).observe(document.body,{attributes:true,attributeFilter:['class']});}}catch(_){}
     }
 
     var _idle=function(){if(window.requestIdleCallback)requestIdleCallback(start,{timeout:4000});else setTimeout(start,1500);};
