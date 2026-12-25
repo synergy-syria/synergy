@@ -14710,7 +14710,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   if(window.__synergyV196)return;window.__synergyV196=true;
   var st=document.createElement('style');
   st.textContent=
-    '.catalog-grid .product-card{display:flex !important;flex-direction:column !important;justify-content:flex-start !important;gap:0 !important}'+
+    /* v385: card display:flex lives ONLY in loader critical CSS, excluded when band-hidden; no duplicate here. */
     '.catalog-grid .product-card>.card-name-block{order:-1 !important;position:static !important;display:block !important;flex:0 0 auto !important;width:100% !important;box-sizing:border-box !important;margin:0 !important;padding:8px 8px 6px !important;text-align:center !important;z-index:auto !important;transform:none !important}'+
     '.catalog-grid .product-card .card-name-block .card-title{display:block !important;margin:0 !important;padding:0 !important;text-align:center !important;text-wrap:balance;font-family:"Noto Naskh Arabic","Traditional Arabic","Amiri",serif !important;font-size:calc(var(--syn-card-title,10px)*1.5) !important;font-weight:600 !important;line-height:1.5 !important;letter-spacing:0 !important;color:#0f172a !important;overflow:visible !important}'+
     '.catalog-grid .product-card .card-name-block .card-subtitle{display:block !important;margin:0 0 1px !important;padding:0 !important;text-align:center !important;font-size:calc(var(--syn-card-title,10px)*0.92) !important;font-weight:500 !important;line-height:1.35 !important;color:#64748b !important}'+
@@ -20292,15 +20292,11 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     var style = document.createElement('style');
     style.id = 'synergyV380Style';
     style.textContent =
-      /* v382/v383: card display:flex !important rules beat
-         the band-hide class live — first the lone class
-         (0,1,0) vs .catalog-grid .product-card (0,2,0), then
-         (0,3,0) vs the loader critical rule
-         .catalog-grid:not(.list-view):not(.xl-feed-view)
-         .product-card (0,4,0). Anchor on the grid id (1,2,0)
-         so no class-only card rule can out-specify hiding. */
-      '#productsGrid .product-card.synergy-band-hide380,' +
-      '#productsGrid .company-section-divider' +
+      /* v385 root fix, owner «مابدي ترقيع»: ONE governing
+         hide rule. Card display:flex exists only in loader
+         critical CSS as :not(.synergy-band-hide380), so
+         showing and hiding never fight; no id anchor, no
+         specificity arms race (v382/v383 layers removed). */
       '.synergy-band-hide380{display:none !important}' +
       '#synergyBandRow380{display:flex;gap:6px;align-items:center;' +
       'overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none}' +

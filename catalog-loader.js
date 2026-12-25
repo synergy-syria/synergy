@@ -113,7 +113,7 @@
        first paint unblocked; sw.js precaches it offline. */
     _st.textContent =
       '@font-face{font-family:"Noto Naskh Arabic";src:url("fonts/noto-naskh-arabic-semibold.woff2") format("woff2");font-weight:600;font-style:normal;font-display:swap}' +
-      _g + '.product-card{display:flex !important;flex-direction:column !important;justify-content:flex-start !important;gap:0 !important}' +
+      _g + '.product-card:not(.synergy-band-hide380){display:flex !important;flex-direction:column !important;justify-content:flex-start !important;gap:0 !important}' +
       _g + '.product-card-body,' + _g + '.product-card-body>div:first-child{display:contents !important}' +
       '.catalog-grid .product-card>.card-name-block{order:-1 !important;position:static !important;display:block !important;flex:0 0 auto !important;width:100% !important;box-sizing:border-box !important;margin:0 !important;padding:8px 8px 6px !important;text-align:center !important;z-index:auto !important;transform:none !important}' +
       '.catalog-grid .product-card .card-name-block .card-title{display:block !important;margin:0 !important;padding:0 !important;text-align:center !important;text-wrap:balance;font-family:"Noto Naskh Arabic","Traditional Arabic","Amiri",serif !important;font-size:calc(var(--syn-card-title,10px)*1.5) !important;font-weight:600 !important;line-height:1.5 !important;letter-spacing:0 !important;color:#0f172a !important;overflow:visible !important}' +
@@ -229,7 +229,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v384';
+  var BUILD = 'synergy-sw-v385';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.

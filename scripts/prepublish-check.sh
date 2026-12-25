@@ -84,10 +84,10 @@ grep -q "synergyV380" supabase-sync.src.js && grep -q "synergyBandRow380" supaba
 # v381: only scope root/index is the shell page; other
 # navigations (deleted preview-raf/) reach network as-is.
 grep -q "v381: only the catalog shell itself" sw.js && echo "OK v381 shell-page scope" || { echo "FAIL v381 shell-page scope missing"; fail=1; }
-# v382: band-hide rule must out-specify the card
-# display:flex !important rule, and the result count
-# must follow the active band.
-grep -q "#productsGrid .product-card.synergy-band-hide380" supabase-sync.src.js && grep -q "__synergyBandCount380" supabase-sync.src.js && echo "OK v382 band filter hides + count" || { echo "FAIL v382 band filter fix missing"; fail=1; }
+# v385: ONE governing band-hide rule; card display:flex
+# only in loader critical CSS excluded when band-hidden,
+# no duplicate in sync, no id-anchored specificity patch.
+grep -q "product-card:not(.synergy-band-hide380){display:flex" catalog-loader.js && grep -q "'.synergy-band-hide380{display:none !important}'" supabase-sync.src.js && ! grep -q "#productsGrid .product-card.synergy-band-hide380" supabase-sync.src.js && ! grep -q "'.catalog-grid .product-card{display:flex" supabase-sync.src.js && grep -q "__synergyBandCount380" supabase-sync.src.js && echo "OK v385 single-source band hide" || { echo "FAIL v385 single-source band hide missing"; fail=1; }
 # v384: companies pill moves below the company bar, bar
 # keeps normal padding (no pill-width left padding).
 grep -q "synergy-company-bar-on" supabase-sync.src.js && ! grep -q "padding:7px 14px 7px 152px" supabase-sync.src.js && echo "OK v384 pill below company bar" || { echo "FAIL v384 pill/bar overlap fix missing"; fail=1; }
