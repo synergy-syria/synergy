@@ -15697,13 +15697,17 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          order rows to a 65px strip (0px with prep open) on a
          short viewport. Cap it and scroll inside; rows keep
          a guaranteed visible area below. */
-      R + ' .synergy-log-summary{order:2 !important;background:transparent !important;color:inherit !important;box-shadow:none !important;padding:0 !important;margin:0 0 6px !important;display:flex !important;flex-wrap:wrap !important;align-items:center !important;gap:8px !important;flex:none !important;max-height:22dvh !important;overflow-y:auto !important}',
+      /* v369: summary is its own RTL scroll box; its left
+         scrollbar clipped the acts buttons (نسخ/إحصائيات الشركات)
+         the same way v368 fixed in the rows body. Reserve the
+         gutter and pad the left edge here and in prep panel. */
+      R + ' .synergy-log-summary{order:2 !important;background:transparent !important;color:inherit !important;box-shadow:none !important;padding:0 2px 0 10px !important;margin:0 0 6px !important;display:flex !important;flex-wrap:wrap !important;align-items:center !important;gap:8px !important;flex:none !important;max-height:22dvh !important;overflow-y:auto !important;scrollbar-gutter:stable !important;box-sizing:border-box !important}',
       R + ' .synergy-log-summary .nums,' + R + ' .synergy-log-summary .cloud,' + R + ' .synergy-log-summary .synergy-daily-top,' + R + ' .synergy-log-summary .synergy-log-more,' + R + ' .synergy-log-summary .synergy-log-wa{display:none !important}',
       R + ' .synergy-log-summary>b{flex:1 !important;min-width:0 !important;font-size:.86rem !important;font-weight:800 !important;opacity:.85 !important;white-space:normal !important;line-height:1.5 !important}',
       R + ' .synergy-log-summary .acts{display:flex !important;margin:0 !important;flex:none !important}',
       R + ' .synergy-log-summary .acts button{min-height:34px !important;padding:4px 10px !important;font-size:.8rem !important;background:transparent !important;color:inherit !important;border:1px solid rgba(100,116,139,.4) !important;border-radius:10px !important}',
       R + ' .synergy-prep{order:3 !important;margin:0 0 8px !important;flex:none !important}',
-      R + ' .synergy-prep-panel{max-height:16dvh !important;overflow-y:auto !important}',
+      R + ' .synergy-prep-panel{max-height:16dvh !important;overflow-y:auto !important;scrollbar-gutter:stable !important;padding-left:10px !important;box-sizing:border-box !important}',
       /* v366: old compact layer pinned this button to height:36px
          + nowrap/ellipsis, squeezing its Arabic label (letters
          overlapped live). This layer is the single source now:
