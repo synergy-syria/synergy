@@ -98,7 +98,7 @@ grep -q "product-card:not(.synergy-band-hide380){display:flex" catalog-loader.js
 grep -q "bar.appendChild(pill)" supabase-sync.src.js && grep -q "#synergyCompanyBar380 .floating-quick-top-pill" supabase-sync.src.js && ! grep -q "synergy-company-bar-top" supabase-sync.src.js && ! grep -q "synergy-company-bar-bottom" supabase-sync.src.js && ! grep -q "synergy-company-bar-on" supabase-sync.src.js && echo "OK v388 pill adopted into company bar" || { echo "FAIL v388 pill adoption missing or coordinate patch back"; fail=1; }
 # v389: back-to-top shows only while scrolling up + idle
 # fade, never permanently covering a card quantity button.
-grep -q "scrollingUp" supabase-sync.src.js && grep -q "synergy-sw-v395" catalog-loader.js && grep -q "synergy-sw-v395" sw.js && echo "OK v389 back-to-top scroll-up only (v395 build)" || { echo "FAIL v389 back-to-top guard missing"; fail=1; }
+grep -q "scrollingUp" supabase-sync.src.js && grep -q "synergy-sw-v396" catalog-loader.js && grep -q "synergy-sw-v396" sw.js && echo "OK v389 back-to-top scroll-up only (v396 build)" || { echo "FAIL v389 back-to-top guard missing"; fail=1; }
 # v390 owner «المناسب» batch 71/72/73/75 (74 left as repeat):
 # notes-today dashboard line, band chip counts, empty-band
 # reset button, today-only log chip.
@@ -127,6 +127,11 @@ grep -q "synergy-oc-done-off394" supabase-sync.src.js && grep -q "min-width:96px
 # cart bar/drawer totals shrink+wrap, no flex:none nowrap
 # total pushing the pill off-screen.
 grep -q "grid-template-columns:minmax(0,1fr) minmax(0,1fr)" catalog-loader.js && grep -q "grid-template-columns:minmax(0,1fr) minmax(0,1fr)" supabase-sync.src.js && grep -q "overflow-wrap:anywhere" catalog-loader.js && grep -q "synergy-box-syp380{display:block" supabase-sync.src.js && ! grep -q "#hubTotalUSD{display:inline !important;flex:none" supabase-sync.src.js && ! grep -q "#hubTotalUSD{display:inline !important;flex:none" catalog-loader.js && echo "OK v395 long numbers fit price/cart boxes" || { echo "FAIL v395 long-number fit missing"; fail=1; }
+# v396 root fix: folded card live still had no «تم ✓» and
+# footer share showed for customers on v395. Rowify must
+# re-ensure both actions every pass (flag never trusted),
+# and the share guard must observe documentElement + settle.
+grep -q "ensureActs396" supabase-sync.src.js && grep -q "existingRow" supabase-sync.src.js && ! grep -q "if (!card || card.__synergyOc392) return;" supabase-sync.src.js && grep -q "queueSync396" supabase-sync.src.js && grep -q "document.documentElement, {" supabase-sync.src.js && echo "OK v396 folded-card actions re-ensured + share guard wide root" || { echo "FAIL v396 ensure-acts/share-guard missing"; fail=1; }
 sync=$(wc -c < supabase-sync.js); echo "supabase-sync.js=$sync"
 [ "$sync" -lt 600000 ] || { echo "FAIL built sync unexpectedly large"; fail=1; }
 [ "$fail" -eq 0 ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAILED"; exit 1; }

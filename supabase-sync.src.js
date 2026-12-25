@@ -8659,6 +8659,7 @@
         actions.appendChild(shareBtn);
         box.appendChild(actions);
         grid.parentElement.insertBefore(box, grid.nextSibling);
+        try { if (window.__synergyShareGuard386) window.__synergyShareGuard386.sync(); } catch (_) {}
         const syncVisibility = () => {
           try {
             box.style.display =
@@ -9461,6 +9462,7 @@
         row.appendChild(share);
         row.appendChild(top);
         card.appendChild(row);
+        try { if (window.__synergyShareGuard386) window.__synergyShareGuard386.sync(); } catch (_) {}
         return true;
       } catch (_) { return false; }
     }
@@ -15973,8 +15975,67 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
             '"': '&quot;', "'": '&#39;' }[c];
         });
     }
+    /* v396 root fix: folded card live on v394/v395 still had
+       no «تم ✓» (only dim WhatsApp) although rowify renders
+       it — the __synergyOc392 flag was trusted forever, so a
+       card whose row was built by an older layer / cloned /
+       stripped after first rowify never got its actions back.
+       The row itself is now the single source: every tidy
+       pass re-ensures both big actions on the folded card. */
+    function ensureActs396(card, row) {
+      var acts = row.querySelector('.synergy-oc-acts392');
+      if (!acts) {
+        var foot = row.querySelector('.synergy-oc-foot392');
+        if (!foot) {
+          foot = document.createElement('span');
+          foot.className = 'synergy-oc-foot392';
+          row.appendChild(foot);
+        }
+        acts = document.createElement('span');
+        acts.className = 'synergy-oc-acts392';
+        foot.appendChild(acts);
+      }
+      if (!acts.querySelector('.synergy-wa-customer')) {
+        var wa = document.createElement('a');
+        wa.className =
+          'synergy-wa-customer synergy-oc-wa393 ' +
+          'synergy-oc-nophone393';
+        wa.target = '_blank';
+        wa.rel = 'noopener noreferrer';
+        wa.setAttribute('aria-disabled', 'true');
+        wa.textContent = 'واتساب';
+        wa.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          if (!wa.getAttribute('href')) ev.preventDefault();
+        });
+        acts.insertBefore(wa, acts.firstChild);
+      }
+      var doneBtn = acts.querySelector('.synergy-oc-done392');
+      if (!doneBtn) {
+        doneBtn = document.createElement('button');
+        doneBtn.type = 'button';
+        doneBtn.className = 'synergy-oc-done392';
+        doneBtn.textContent = 'تم ✓';
+        doneBtn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          var mb = card.querySelector('.move-to-completed');
+          if (mb) mb.click();
+        });
+        acts.appendChild(doneBtn);
+      }
+      var hasMove = !!card.querySelector('.move-to-completed');
+      doneBtn.disabled = !hasMove;
+      doneBtn.classList.toggle(
+        'synergy-oc-done-off394', !hasMove);
+    }
     function rowify(card) {
-      if (!card || card.__synergyOc392) return;
+      if (!card) return;
+      var existingRow = card.querySelector('.synergy-oc392');
+      if (existingRow) {
+        card.__synergyOc392 = true;
+        ensureActs396(card, existingRow);
+        return;
+      }
       card.__synergyOc392 = true;
       var titleEl = card.querySelector('.history-order-title');
       var name = titleEl
@@ -16056,6 +16117,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         });
       }
       card.insertBefore(row, card.firstChild);
+      ensureActs396(card, row);
     }
     function mergeDone(list) {
       /* Base renders one tab at a time; capture the done tab
@@ -19460,11 +19522,34 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         }
       } catch (_) {}
     }, true);
+    /* v396 root fix: footer share surfaces showed again in
+       customer mode live on v395 although this guard detaches
+       them. The observer watched document.body only, so a
+       body/class swap outside that root (mode toggle +
+       re-render in the same tick) could leave a recreated
+       surface attached with no further mutation to catch it.
+       One owner, wider root: observe the document element,
+       re-sync after mutations settle, and on focus/return —
+       a surface can never stay attached for a customer. */
+    var settleTimer = null;
+    function queueSync396() {
+      sync();
+      if (settleTimer) return;
+      settleTimer = setTimeout(function () {
+        settleTimer = null; sync();
+      }, 60);
+    }
     try {
-      new MutationObserver(sync).observe(document.body, {
-        childList: true, subtree: true,
-        attributes: true, attributeFilter: ['class']
-      });
+      new MutationObserver(queueSync396).observe(
+        document.documentElement, {
+          childList: true, subtree: true,
+          attributes: true, attributeFilter: ['class']
+        });
+    } catch (_) {}
+    try {
+      document.addEventListener(
+        'visibilitychange', queueSync396);
+      window.addEventListener('focus', queueSync396);
     } catch (_) {}
     sync();
     window.__synergyShareGuard386 = { sync: sync, isRep: isRep };
