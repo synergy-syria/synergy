@@ -15818,14 +15818,21 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          scrollbar clipped the acts buttons (نسخ/إحصائيات الشركات)
          the same way v368 fixed in the rows body. Reserve the
          gutter and pad the left edge here and in prep panel. */
-      R + ' .synergy-log-summary{order:2 !important;background:transparent !important;color:inherit !important;box-shadow:none !important;padding:0 2px 0 10px !important;margin:0 0 6px !important;display:flex !important;flex-wrap:wrap !important;align-items:center !important;gap:8px !important;flex:none !important;max-height:20dvh !important;overflow-y:auto !important;scrollbar-gutter:stable !important;scrollbar-width:thin !important;box-sizing:border-box !important}',
-      /* v373: board grew past the 22dvh cap (dash359+361+370+
-         371) so later lines sat below an invisible internal
-         scroll with no way to expand. Clear toggle expands
-         the board to 54dvh (rows keep the leftover below,
-         close stays in the fixed modal top), and the board
-         scrollbar is visibly styled in both states. */
-      R + ' .synergy-log-summary.board-open{max-height:48dvh !important}',
+      /* v376: a dvh cap on the collapsed board never matches
+         whole line heights, so the third line (متوسط الطلب)
+         showed half-cut at the scroll boundary live on v375.
+         Collapsed board is structural instead: headline +
+         toggle + the pending line only, auto height, no
+         internal scroll, so no half line can show at any
+         viewport. Every other dashboard line lives in the
+         expanded board (48dvh, visible internal scroll). */
+      R + ' .synergy-log-summary{order:2 !important;background:transparent !important;color:inherit !important;box-shadow:none !important;padding:0 2px 0 10px !important;margin:0 0 6px !important;display:flex !important;flex-wrap:wrap !important;align-items:center !important;gap:8px !important;flex:none !important;max-height:none !important;overflow:visible !important;box-sizing:border-box !important}',
+      R + ' .synergy-log-summary:not(.board-open) .synergy-dash361,' +
+      R + ' .synergy-log-summary:not(.board-open) .synergy-dash370,' +
+      R + ' .synergy-log-summary:not(.board-open) .synergy-dash371,' +
+      R + ' .synergy-log-summary:not(.board-open) .synergy-dash359 .line:not(.pending){display:none !important}',
+      R + ' .synergy-log-summary:not(.board-open) .synergy-dash359:not(:has(.pending)){display:none !important}',
+      R + ' .synergy-log-summary.board-open{max-height:48dvh !important;overflow-y:auto !important;scrollbar-gutter:stable !important;scrollbar-width:thin !important}',
       /* v373: while the board is expanded the prep/tools/
          chips/drafts rows yield their height (they return on
          collapse), so order rows keep a visible leftover
@@ -15872,7 +15879,10 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       R + ' .modal-box.prep-open374 > .synergy-log-summary{display:none !important}',
       R + ' .modal-box.prep-open374 > .synergy-prep{display:block !important}',
       '@media (max-height:640px){' +
-      R + ' .synergy-log-summary{max-height:14dvh !important}' +
+      /* v376: short viewport — collapsed board is headline +
+         toggle only (pending line returns on expand), so
+         order rows keep a full visible row above close. */
+      R + ' .synergy-log-summary:not(.board-open) .synergy-dash359{display:none !important}' +
       R + ' .synergy-log-summary.board-open{max-height:42dvh !important}' +
 
       R + ' .synergy-prep-panel{max-height:28dvh !important}}',
