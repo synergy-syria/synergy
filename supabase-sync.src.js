@@ -12497,19 +12497,31 @@
       var modal = document.getElementById('orderHistoryModal');
       if (!modal || !modal.classList.contains('active')) return;
       injectStyle();
-      if (!modal.querySelector('.synergy-log-tools-btn')) {
-        var top = modal.querySelector('.modal-top');
-        if (top) {
-          var b = document.createElement('button');
-          b.type = 'button';
-          b.className = 'synergy-log-tools-btn';
-          b.textContent = '⋯ المزيد';
-          b.title = 'المزيد: فترة، تصدير، نسخ، مسح';
-          b.addEventListener('click', function () {
-            modal.classList.toggle('synergy-tools-open');
-          });
-          top.appendChild(b);
-        }
+      var top = modal.querySelector('.modal-top');
+      var actions = top
+        ? top.querySelector(':scope > div:last-child') : null;
+      var toolsBtn = modal.querySelector(
+        '.synergy-log-tools-btn');
+      if (!toolsBtn && top) {
+        toolsBtn = document.createElement('button');
+        toolsBtn.type = 'button';
+        toolsBtn.className = 'synergy-log-tools-btn';
+        toolsBtn.textContent = '⋯ المزيد';
+        toolsBtn.title =
+          'المزيد: فرز، شركات، فترة، تصدير، نسخ، مسح';
+        toolsBtn.addEventListener('click', function () {
+          modal.classList.toggle('synergy-tools-open');
+        });
+      }
+      /* v422: ⋯ belongs in the actions row with ملخص/حفظ/×;
+         appended to .modal-top itself it became a third flex
+         item crowding حفظ الحالي against the close button. */
+      if (toolsBtn && actions &&
+          toolsBtn.parentNode !== actions) {
+        actions.appendChild(toolsBtn);
+      } else if (toolsBtn && top && !actions &&
+          toolsBtn.parentNode !== top) {
+        top.appendChild(toolsBtn);
       }
       shortenSync(modal);
     }
@@ -15996,9 +16008,28 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       R + ' .synergy-prep-btn{min-height:38px !important;padding:6px 10px !important}',
       R + ' .synergy-log-tools370{margin:0 0 6px !important}',
       R + ' .synergy-log-tools370 button{min-height:38px !important;padding:4px 10px !important}',
-      R + ' .modal-box:not(.synergy-tools-open) > .synergy-log-tools370 button:not(.synergy-pending416):not(.on):not(.synergy-clear421){display:none !important}',
-      R + ' .modal-box:not(.synergy-tools-open):not(:has(.synergy-companyfilter371)) > .synergy-company-chips371{display:none !important}',
-      R + ' .modal-box:not(.synergy-tools-open) > .synergy-drafts-bar371{display:none !important}',
+      /* v422 root fix: synergy-tools-open lives on the
+         modal itself (v51 toggle), never on .modal-box, so
+         the v421 fold selectors above could never unfold —
+         live ⋯ opened period/export/clear only and the
+         company/sort/today/old/drafts rows stayed hidden.
+         One owner: the modal class gates every folded row.
+         Layout containment in the same budget: flex-column
+         children keep min-content width, so the body (search
+         + period row) could outgrow the box and RTL pushed
+         the overflow past the left edge, clipping cards;
+         every direct child now shrinks to the box, the top
+         row wraps with the title ellipsising instead of
+         crowding حفظ الحالي against ×. */
+      R + ' .modal-box>*{min-width:0 !important;max-width:100% !important;box-sizing:border-box !important}',
+      R + ' .modal-body-content{width:100% !important}',
+      R + ' .modal-top{flex-wrap:wrap !important;gap:6px !important}',
+      R + ' .modal-top>div:first-child{flex:1 1 auto !important;min-width:0 !important}',
+      R + ' .modal-top>div:last-child{flex:0 1 auto !important;flex-wrap:wrap !important;justify-content:flex-end !important;min-width:0 !important}',
+      R + ' #orderHistoryModalMainTitle{overflow:hidden !important;text-overflow:ellipsis !important}',
+      R + ':not(.synergy-tools-open) .modal-box > .synergy-log-tools370 button:not(.synergy-pending416):not(.on):not(.synergy-clear421){display:none !important}',
+      R + ':not(.synergy-tools-open) .modal-box:not(:has(.synergy-companyfilter371)) > .synergy-company-chips371{display:none !important}',
+      R + ':not(.synergy-tools-open) .modal-box > .synergy-drafts-bar371{display:none !important}',
       R + ' .synergy-clear421{border-color:rgba(245,158,11,.7) !important;color:#92400e !important}',
       'html body.dark-theme:not(.customer-mode) #orderHistoryModal .synergy-clear421{color:#fcd34d !important}',
       R + ' .history-search-bar{margin-bottom:6px !important}',
@@ -16019,7 +16050,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          pagination), so the one display source excludes
          filtered-out cards outright — they never take the
          card display, no specificity war. */
-      R + ' .history-card:not(.synergy-hidden370):not(.synergy-hidden371):not(.synergy-card-hidden57):not(.syn-search416-hide){display:block !important;background:var(--syn-log-card) !important;color:var(--syn-log-text) !important;border:0 !important;border-right:6px solid #e8a13a !important;border-radius:18px !important;box-shadow:0 2px 8px rgba(0,0,0,.06) !important;padding:14px !important;margin:0 0 12px !important;box-sizing:border-box !important}',
+      R + ' .history-card:not(.synergy-hidden370):not(.synergy-hidden371):not(.synergy-card-hidden57):not(.syn-search416-hide){display:block !important;background:var(--syn-log-card) !important;color:var(--syn-log-text) !important;border:0 !important;border-right:6px solid #e8a13a !important;border-radius:18px !important;box-shadow:0 2px 8px rgba(0,0,0,.06) !important;padding:14px !important;margin:0 0 12px !important;width:auto !important;max-width:100% !important;box-sizing:border-box !important}',
       R + ' .history-card.synergy-oc-isdone392:not(.synergy-hidden370):not(.synergy-hidden371):not(.synergy-card-hidden57){border-right-color:#2f9e57 !important}',
       R + ' .synergy-oc392{display:block !important;width:100% !important;background:transparent !important;border:0 !important;color:inherit !important;font:inherit !important;text-align:right !important;cursor:pointer !important;box-sizing:border-box !important}',
       R + ' .synergy-oc-top392{display:flex !important;justify-content:space-between !important;align-items:flex-start !important;gap:10px !important}',
@@ -16312,6 +16343,106 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       var want = active ? '' : 'none';
       if (btn.style.display !== want) btn.style.display = want;
     }
+    /* v422 root fix: «إجمالي السجل» + company breakdown
+       were written by the template render from RAW tab
+       orders, counting the anonymous twin again (live
+       3/$135.41 vs cleaned 2/$84.42). Every log total now
+       derives from the one cleaned source (v359), same
+       tab+period scope the banner labels; rows untouched. */
+    function ensureCleanTotal422(modal) {
+      var banner = modal.querySelector(
+        '#orderHistoryListSummaryBanner');
+      var compBox = modal.querySelector(
+        '#orderHistoryCompanySummaryBox');
+      if (!banner || typeof window.__synergyCleanOrders359 !==
+          'function') return;
+      var period = 'all', compTab = false;
+      try {
+        period = String(orderHistoryPeriodFilter || 'all');
+      } catch (_) {}
+      try {
+        compTab = activeOrderHistoryTab === 'completed';
+      } catch (_) {}
+      var dayOf = window.__synergyDamascusDay359;
+      var tsOf = window.__synergyOrderTs359;
+      var today = dayOf ? dayOf(Date.now()) : '';
+      var orders = window.__synergyCleanOrders359()
+        .filter(function (o) {
+          if (!o || Boolean(o.isCompleted) !== compTab) {
+            return false;
+          }
+          if (period === 'all' || !dayOf || !tsOf) return true;
+          var d = dayOf(tsOf(o));
+          return period === 'today'
+            ? d === today
+            : d.slice(0, 7) === today.slice(0, 7);
+        });
+      var suffix = period === 'this_month'
+        ? ' (هذا الشهر)'
+        : period === 'today' ? ' (اليوم)' : '';
+      var sumUSD = orders.reduce(function (s, o) {
+        return s + (Number(o.totalUSD) || 0);
+      }, 0);
+      var sumSYP = orders.reduce(function (s, o) {
+        return s + (Number(o.totalSYP) || 0);
+      }, 0);
+      var countText = typeof formatOrderCountArabic ===
+          'function'
+        ? formatOrderCountArabic(orders.length)
+        : orders.length + ' طلبات';
+      var sypText = typeof formatSYP === 'function'
+        ? formatSYP(sumSYP)
+        : Math.round(sumSYP).toLocaleString('en-US') +
+          ' ل.س';
+      var usdText = typeof formatUSD === 'function'
+        ? formatUSD(sumUSD) : '$' + sumUSD.toFixed(2);
+      var html = orders.length
+        ? '<span>' + (compTab
+            ? '✅ إجمالي قائمة تم الطلب'
+            : '📋 إجمالي السجل الحالي') + suffix +
+          ': <strong>' + countText + '</strong></span>' +
+          '<span style="color:var(--success);">' + sypText +
+          ' <span class="usd-inline" ' +
+          'style="color:var(--text-secondary);">(' +
+          usdText + ')</span></span>'
+        : '';
+      if (banner.__sig422 !== html) {
+        banner.__sig422 = html;
+        banner.innerHTML = html;
+        banner.style.display = orders.length ? 'flex' : 'none';
+      }
+      if (compBox &&
+          typeof computeCompanySalesBreakdown === 'function' &&
+          typeof buildCompanyBreakdownRowsHtml === 'function') {
+        var companies = computeCompanySalesBreakdown(orders);
+        var open = false;
+        try { open = !!isOverallCompanyStatsOpen; } catch (_) {}
+        var label = companies.length + ' ' +
+          (companies.length === 1 ? 'شركة'
+            : companies.length === 2 ? 'شركتان' : 'شركات');
+        var compHtml = orders.length && companies.length
+          ? '<button type="button" ' +
+            'class="history-company-toggle-btn' +
+            (open ? ' is-open' : '') + '" ' +
+            'onclick="toggleOverallCompanyStats()">' +
+            '<span>🏢 إحصاءات الشركات (الإجمالي)</span>' +
+            '<span style="display:flex;align-items:center;' +
+            'gap:6px;"><span class="toggle-pill">' + label +
+            '</span><span>' + (open ? '▴' : '▾') +
+            '</span></span></button>' +
+            (open
+              ? '<div class="history-company-list">' +
+                buildCompanyBreakdownRowsHtml(companies) +
+                '</div>'
+              : '')
+          : '';
+        if (compBox.__sig422 !== compHtml) {
+          compBox.__sig422 = compHtml;
+          compBox.innerHTML = compHtml;
+          compBox.style.display = compHtml ? 'block' : 'none';
+        }
+      }
+    }
     function tidy() {
       try {
         if (merging) return;
@@ -16366,6 +16497,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           t.textContent = wantTitle;
         }
         ensureClear421(modal);
+        ensureCleanTotal422(modal);
         /* header one-liner from the summary's own numbers */
         var box = modal.querySelector('.synergy-log-summary');
         if (box) {
