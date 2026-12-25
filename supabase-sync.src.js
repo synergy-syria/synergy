@@ -15972,9 +15972,41 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          rows keep full width minus the scrollbar. */
       R + ' .modal-body-content{order:4 !important;padding:0 2px 0 10px !important;overflow-y:auto !important;scrollbar-gutter:stable !important;flex:1 1 0 !important;min-height:0 !important;box-sizing:border-box !important}',
       R + ' .modal-bottom{order:5 !important;flex:none !important}',
+      /* v421 root fix, owner «سجل صفحة بيضة» + «مبين طلب
+         واحد من العجقة» + «مختفي من العجقة» + «وكترة
+         الزرار»: on a phone the fixed rows above the list
+         (top, switcher, prep, 4 tool chips, 17 company
+         chips, drafts, search) summed ~428px of the 94dvh
+         modal, leaving ~164px — one card — for the orders.
+         One layout budget here: only the essentials stay
+         visible (title/close/⋯, log/board switcher, prep,
+         pending-only chip, search); secondary buttons fold
+         behind the existing ⋯ المزيد (synergy-tools-open,
+         same owner as period/export/clear) instead of
+         stacking. An ACTIVE secondary filter stays visible
+         (.on / company-filter) so no filter ever hides
+         orders invisibly, and the clear-filters chip below
+         shows whenever any filter is on. Nothing deleted:
+         sort/today/old/company/drafts all return with ⋯. */
+      R + ' .modal-box{padding:10px !important}',
+      R + ' .modal-top{padding:2px 2px 0 !important}',
+      R + ' .synergy-log-switch392{margin:6px 0 !important}',
+      R + ' .synergy-log-switch392 button{min-height:38px !important}',
+      R + ' .synergy-prep{margin:0 0 6px !important}',
+      R + ' .synergy-prep-btn{min-height:38px !important;padding:6px 10px !important}',
+      R + ' .synergy-log-tools370{margin:0 0 6px !important}',
+      R + ' .synergy-log-tools370 button{min-height:38px !important;padding:4px 10px !important}',
+      R + ' .modal-box:not(.synergy-tools-open) > .synergy-log-tools370 button:not(.synergy-pending416):not(.on):not(.synergy-clear421){display:none !important}',
+      R + ' .modal-box:not(.synergy-tools-open):not(:has(.synergy-companyfilter371)) > .synergy-company-chips371{display:none !important}',
+      R + ' .modal-box:not(.synergy-tools-open) > .synergy-drafts-bar371{display:none !important}',
+      R + ' .synergy-clear421{border-color:rgba(245,158,11,.7) !important;color:#92400e !important}',
+      'html body.dark-theme:not(.customer-mode) #orderHistoryModal .synergy-clear421{color:#fcd34d !important}',
+      R + ' .history-search-bar{margin-bottom:6px !important}',
+      R + ' .modal-bottom{padding:6px 2px 0 !important}',
+      R + ' .modal-bottom button{min-height:40px !important}',
       /* tabs gone: pending + done live in one list */
       R + ' .history-tabs-switcher,' + R + ' .synergy-log-hint{display:none !important}',
-      R + ' #orderHistorySearchInput{width:100% !important;min-height:42px !important;border-radius:12px !important;font-size:1rem !important;box-sizing:border-box !important}',
+      R + ' #orderHistorySearchInput{width:100% !important;min-height:40px !important;margin:0 !important;border-radius:12px !important;font-size:1rem !important;box-sizing:border-box !important}',
       R + ' .history-day-group{border:0 !important;background:transparent !important;margin:0 !important;overflow:visible !important}',
       R + ' .history-day-header{display:none !important}',
       R + ' .history-day-body{padding:0 !important}',
@@ -16220,6 +16252,66 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       } catch (_) {
       } finally { merging = false; }
     }
+    /* v421: one visible clear-filters chip whenever any log
+       filter is on (search, persisted period, company,
+       pending/today/old/sort chips) so a stuck filter can
+       never hide orders invisibly behind the folded rows. */
+    function ensureClear421(modal) {
+      var tools = modal.querySelector('.synergy-log-tools370');
+      if (!tools) return;
+      var btn = tools.querySelector('.synergy-clear421');
+      if (!btn) {
+        btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'synergy-clear421';
+        btn.textContent = '✕ امسح الفلاتر';
+        btn.addEventListener('click', function () {
+          if (btn.__busy421) return;
+          btn.__busy421 = true;
+          try {
+            tools.querySelectorAll('button.on').forEach(
+              function (b) { b.click(); });
+            var allChip = modal.querySelector(
+              '.synergy-company-chips371 ' +
+              'button[data-company=""]');
+            if (allChip &&
+                !allChip.classList.contains('on')) {
+              allChip.click();
+            }
+            if (typeof setOrderHistoryPeriodFilter ===
+                'function' &&
+                typeof orderHistoryPeriodFilter !==
+                  'undefined' &&
+                orderHistoryPeriodFilter !== 'all') {
+              setOrderHistoryPeriodFilter('all');
+            }
+            var search = document.getElementById(
+              'orderHistorySearchInput');
+            if (search && search.value) {
+              search.value = '';
+              search.dispatchEvent(new Event('input',
+                { bubbles: true }));
+            }
+          } catch (_) {}
+          btn.__busy421 = false;
+          queue();
+        });
+        tools.appendChild(btn);
+      }
+      var search = document.getElementById(
+        'orderHistorySearchInput');
+      var companyOn = modal.querySelector(
+        '.synergy-company-chips371 button.on' +
+        ':not([data-company=""])');
+      var active = !!(
+        (search && search.value.trim()) ||
+        companyOn ||
+        tools.querySelector('button.on') ||
+        (typeof orderHistoryPeriodFilter !== 'undefined' &&
+          orderHistoryPeriodFilter !== 'all'));
+      var want = active ? '' : 'none';
+      if (btn.style.display !== want) btn.style.display = want;
+    }
     function tidy() {
       try {
         if (merging) return;
@@ -16273,6 +16365,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         if (t && t.textContent !== wantTitle) {
           t.textContent = wantTitle;
         }
+        ensureClear421(modal);
         /* header one-liner from the summary's own numbers */
         var box = modal.querySelector('.synergy-log-summary');
         if (box) {
@@ -16318,6 +16411,12 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     try {
       new MutationObserver(queue).observe(document.documentElement,
         { childList: true, subtree: true });
+    } catch (_) {}
+    /* v421: chip toggles flip classes only (no childList),
+       so refresh the clear-filters chip on tap/typing too */
+    try {
+      document.addEventListener('click', queue, true);
+      document.addEventListener('input', queue, true);
     } catch (_) {}
     tidy();
   } catch (_) { /* never break the storefront */ }
