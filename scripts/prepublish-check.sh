@@ -71,6 +71,10 @@ grep -q "synergyLogV345Style" supabase-sync.src.js && ! grep -q "synergyLogV342S
 # mode hides header/footer/end/rep-panel share + QR overlay in
 # critical CSS and sync source, rep footer/end route via header.
 grep -q "synergyShareGuard377" supabase-sync.src.js && grep -q "body.customer-mode #synergyQrOverlay" catalog-loader.js && grep -q "body.customer-mode .synergy-footer-share" catalog-loader.js && echo "OK v377 share guard" || { echo "FAIL v377 share guard missing"; fail=1; }
+# v378: dashboard batch 34/35/38/39/41/44/51/52/55/58/59/62/
+# 63/65/66/69 present, collapsed board hides it, and the
+# deleted preview-raf preview stays deleted (owner order).
+grep -q "synergyV378" supabase-sync.src.js && grep -q "synergy-dash378" supabase-sync.src.js && [ ! -e preview-raf ] && ! grep -q "preview-raf" .github/workflows/pages.yml && echo "OK v378 dashboard + preview-raf deleted" || { echo "FAIL v378 dashboard missing or preview-raf back"; fail=1; }
 sync=$(wc -c < supabase-sync.js); echo "supabase-sync.js=$sync"
 [ "$sync" -lt 600000 ] || { echo "FAIL built sync unexpectedly large"; fail=1; }
 [ "$fail" -eq 0 ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAILED"; exit 1; }

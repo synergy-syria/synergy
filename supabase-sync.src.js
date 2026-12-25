@@ -10669,7 +10669,8 @@
           box.querySelectorAll(':scope > .synergy-dash359,' +
             ':scope > .synergy-dash361,' +
             ':scope > .synergy-dash370,' +
-            ':scope > .synergy-dash371'));
+            ':scope > .synergy-dash371,' +
+            ':scope > .synergy-dash378'));
         box.innerHTML = html;
         __dashHosts.forEach(function (h) {
           box.appendChild(h);
@@ -15830,6 +15831,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       R + ' .synergy-log-summary:not(.board-open) .synergy-dash361,' +
       R + ' .synergy-log-summary:not(.board-open) .synergy-dash370,' +
       R + ' .synergy-log-summary:not(.board-open) .synergy-dash371,' +
+      R + ' .synergy-log-summary:not(.board-open) .synergy-dash378,' +
       R + ' .synergy-log-summary:not(.board-open) .synergy-dash359 .line:not(.pending){display:none !important}',
       R + ' .synergy-log-summary:not(.board-open) .synergy-dash359:not(:has(.pending)){display:none !important}',
       R + ' .synergy-log-summary.board-open{max-height:48dvh !important;overflow-y:auto !important;scrollbar-gutter:stable !important;scrollbar-width:thin !important}',
@@ -19372,3 +19374,653 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   } catch (_) { /* never break the storefront */ }
 })();
 /* === v377 share guard end === */
+
+/* === v378 owner «فعل كل الاقتراحات» 2026-12-25: pending
+   daily-dashboard previews 34,35,38,39,41,44,51,52,55,58,
+   59,62,63,65,66,69 — rep only, expanded board only (the
+   collapsed board stays headline + toggle + pending line,
+   v376). Every line hides when it has no data. One cleaned
+   source: v359 cleanOrders (content-fingerprint dedupe
+   v372, tests #321/#323 out), Damascus days. Customer
+   items 10/17/67/68 are NOT in this batch. No name/price/
+   hidden/gate change; cart value still hidden from
+   customers everywhere and kept for rep; share/QR stay
+   behind the v377 guard. === */
+(function synergyV378() {
+  try {
+    if (window.__synergyV378) return;
+    window.__synergyV378 = true;
+
+    /*378-compute-start*/
+    function dash378Lines(clean, prods, now, rate) {
+      var dayFmt = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Damascus', year: 'numeric',
+        month: '2-digit', day: '2-digit' });
+      var hourFmt = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Damascus', hour: '2-digit',
+        hourCycle: 'h23' });
+      var timeFmt = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Damascus', hour: '2-digit',
+        minute: '2-digit', hour12: false });
+      function day(ts) { return dayFmt.format(new Date(ts)); }
+      function tsOf(o) {
+        var t = Number(o && o.timestamp);
+        if (t > 0) return t;
+        var m = String((o && o.id) || '')
+          .match(/^ord_(\d{13})/);
+        if (m) return Number(m[1]);
+        var p = Date.parse((o && o.createdAt) || '');
+        return p > 0 ? p : 0;
+      }
+      function norm(s) {
+        return String(s || '')
+          .replace(/[^\p{L}\p{N}#\s]/gu, ' ')
+          .replace(/\s+/g, ' ').trim().toLowerCase();
+      }
+      function namedKey(o) {
+        var k = norm(o && o.name);
+        return (!k || k === 'زبون بدون اسم') ? '' : k;
+      }
+      function disp(o) {
+        return String((o && o.name) || '')
+          .replace(/^[^\p{L}\p{N}]+/u, '').trim() || 'زبون';
+      }
+      function plural(n, one, two, many) {
+        return n === 1 ? one : n === 2 ? two : n + ' ' + many;
+      }
+      function money(v) { return '$' + v.toFixed(2); }
+      var today = day(now);
+      function diff(dayStr) {
+        return Math.round((Date.parse(today + 'T00:00:00Z') -
+          Date.parse(dayStr + 'T00:00:00Z')) / 86400000);
+      }
+      var orders = (Array.isArray(clean) ? clean : [])
+        .filter(function (o) { return o && tsOf(o) > 0; })
+        .slice().sort(function (a, b) {
+          return tsOf(a) - tsOf(b);
+        });
+      var todays = orders.filter(function (o) {
+        return day(tsOf(o)) === today;
+      });
+      var visible = (Array.isArray(prods) ? prods : [])
+        .filter(function (p) { return p && !p.isHidden; });
+      var byId = {}, byName = {}, compOrder = [];
+      visible.forEach(function (p) {
+        byId[String(p.id)] = p;
+        var n = String(p.name || '').trim();
+        if (n && !byName[n]) byName[n] = p;
+        var b = String(p.brand || p.category || '').trim();
+        if (b && compOrder.indexOf(b) === -1) compOrder.push(b);
+      });
+      function itemsOf(o) {
+        var out = [], seen = {};
+        (Array.isArray(o && o.items) ? o.items : [])
+          .forEach(function (i) {
+            var q = Number(i &&
+              (i.orderedQty != null ? i.orderedQty : i.qty)) || 0;
+            var name = String((i && i.name) || '').trim();
+            if (q <= 0 || (!name && !(i && i.id != null))) return;
+            var p = (i && i.id != null &&
+                byId[String(i.id)]) || byName[name] || null;
+            var key = String(i && i.id != null ? i.id
+              : norm(name));
+            var brand = String((i && i.brand) ||
+              (p && (p.brand || p.category)) || '').trim() ||
+              'أخرى';
+            if (!seen[key]) {
+              seen[key] = 1;
+              out.push({ key: key, name: name, brand: brand,
+                qty: q, prod: p });
+            }
+          });
+        return out;
+      }
+      function sumUSD(arr) {
+        return arr.reduce(function (s, o) {
+          return s + (Number(o.totalUSD) || 0);
+        }, 0);
+      }
+      function capNames(list, cap) {
+        return list.slice(0, cap).join(' · ') +
+          (list.length > cap
+            ? ' · وغيرهم ' + (list.length - cap) : '');
+      }
+      var lines = [];
+      function push(n, text, extra) {
+        var l = { n: n, text: text };
+        if (extra) {
+          Object.keys(extra).forEach(function (k) {
+            l[k] = extra[k];
+          });
+        }
+        lines.push(l);
+      }
+
+      /* 34 peak hour today, hidden under 3 orders */
+      if (todays.length >= 3) {
+        var hours = {};
+        todays.forEach(function (o) {
+          var h = Number(hourFmt.format(new Date(tsOf(o)))) % 24;
+          hours[h] = (hours[h] || 0) + 1;
+        });
+        var peakH = -1, peakN = 0;
+        Object.keys(hours).forEach(function (h) {
+          h = Number(h);
+          if (hours[h] > peakN ||
+              (hours[h] === peakN && h < peakH)) {
+            peakH = h; peakN = hours[h];
+          }
+        });
+        var h12 = function (h) {
+          var x = h % 12; return x === 0 ? 12 : x;
+        };
+        var period = peakH >= 5 && peakH < 12 ? 'الصبح'
+          : peakH === 12 ? 'الظهر'
+          : peakH > 12 && peakH < 17 ? 'بعد الظهر'
+          : peakH >= 17 && peakH < 21 ? 'المسا'
+          : peakH >= 21 ? 'الليل' : 'الفجر';
+        push(34, '🕐 ساعة الذروة اليوم: ' + h12(peakH) + '–' +
+          h12(peakH + 1) + ' ' + period + ' (' +
+          plural(peakN, 'طلب واحد', 'طلبين', 'طلبات') + ')');
+      }
+
+      /* 35 companies with no order today, as chips */
+      if (todays.length && compOrder.length) {
+        var orderedComp = {};
+        todays.forEach(function (o) {
+          itemsOf(o).forEach(function (i) {
+            orderedComp[i.brand] = 1;
+          });
+        });
+        var missingComp = compOrder.filter(function (b) {
+          return !orderedComp[b];
+        });
+        if (missingComp.length) {
+          push(35, '🏭 شركات لسا ما إجاها طلب اليوم (' +
+            missingComp.length + '):',
+            { chips: missingComp });
+        }
+      }
+
+      /* 38 biggest customer today (ordered 2+ times) */
+      var custToday = {};
+      todays.forEach(function (o) {
+        var k = namedKey(o);
+        if (!k) return;
+        if (!custToday[k]) {
+          custToday[k] = { name: disp(o), count: 0, sum: 0 };
+        }
+        custToday[k].count++;
+        custToday[k].sum += Number(o.totalUSD) || 0;
+        custToday[k].name = disp(o);
+      });
+      var repeaters = Object.keys(custToday).map(function (k) {
+        return custToday[k];
+      }).filter(function (c) { return c.count >= 2; })
+        .sort(function (a, b) {
+          return b.sum - a.sum || b.count - a.count ||
+            a.name.localeCompare(b.name, 'ar');
+        });
+      if (repeaters.length) {
+        var top38 = repeaters[0];
+        push(38, '👑 أكبر زبون اليوم: ' + top38.name + ' — ' +
+          money(top38.sum) + ' من ' +
+          plural(top38.count, 'طلبية وحدة', 'طلبيتين',
+            'طلبات'));
+      }
+
+      /* 39 distinct items ordered today of visible catalog */
+      if (todays.length && visible.length) {
+        var distinct = {};
+        todays.forEach(function (o) {
+          itemsOf(o).forEach(function (i) {
+            distinct[i.key] = 1;
+          });
+        });
+        var nd = Object.keys(distinct).length;
+        if (nd) {
+          push(39, '🧺 أصناف مختلفة انطلبت اليوم: ' + nd +
+            ' مادة من أصل ' + visible.length);
+        }
+      }
+
+      /* 41 smallest order today (3+ orders, under $30), tap
+         opens it in the log */
+      if (todays.length >= 3) {
+        var smallest = todays.slice().sort(function (a, b) {
+          return (Number(a.totalUSD) || 0) -
+            (Number(b.totalUSD) || 0) || tsOf(a) - tsOf(b);
+        })[0];
+        var smallUSD = Number(smallest.totalUSD) || 0;
+        if (smallUSD > 0 && smallUSD < 30) {
+          push(41, '🐣 أصغر طلبية اليوم: ' + disp(smallest) +
+            ' — ' + money(smallUSD) + ' · كبسة بتفتحها',
+            { orderId: String(smallest.id),
+              orderName: disp(smallest) });
+        }
+      }
+
+      /* 44 last 7 days vs the 7 before, with percent */
+      var last7 = orders.filter(function (o) {
+        var d = diff(day(tsOf(o))); return d >= 0 && d < 7;
+      });
+      var prev7 = orders.filter(function (o) {
+        var d = diff(day(tsOf(o))); return d >= 7 && d < 14;
+      });
+      if (last7.length) {
+        var s7 = sumUSD(last7), sp7 = sumUSD(prev7);
+        var t44 = '📈 آخر 7 أيام: ' + money(s7) + ' من ' +
+          plural(last7.length, 'طلبية وحدة', 'طلبيتين',
+            'طلبية');
+        if (prev7.length && sp7 > 0) {
+          var pct44 = Math.round((s7 - sp7) * 100 / sp7);
+          t44 += ' · الأسبوع اللي قبله ' + money(sp7) +
+            ' — ' + (pct44 > 0 ? 'طالع ' + pct44 + '%'
+              : pct44 < 0 ? 'نازل ' + Math.abs(pct44) + '%'
+              : 'نفسه');
+        } else {
+          t44 += ' · الأسبوع اللي قبله بلا طلبات بالسجل';
+        }
+        push(44, t44);
+      }
+
+      /* 51 stale visible items: not ordered for 14+ days */
+      if (orders.length && visible.length) {
+        var lastItemDay = {};
+        orders.forEach(function (o) {
+          var d = day(tsOf(o));
+          itemsOf(o).forEach(function (i) {
+            var pid = i.prod ? String(i.prod.id) : null;
+            if (pid && (!lastItemDay[pid] ||
+                d > lastItemDay[pid])) {
+              lastItemDay[pid] = d;
+            }
+          });
+        });
+        var stale = visible.map(function (p) {
+          var last = lastItemDay[String(p.id)];
+          return { name: String(p.name || p.id),
+            gap: last ? diff(last) : null };
+        }).filter(function (x) {
+          return x.gap === null || x.gap >= 14;
+        }).sort(function (a, b) {
+          var ga = a.gap === null ? 1e9 : a.gap;
+          var gb = b.gap === null ? 1e9 : b.gap;
+          return gb - ga || a.name.localeCompare(b.name, 'ar');
+        });
+        if (stale.length) {
+          var old51 = stale[0];
+          push(51, '💤 مواد ما انطلبت من 14 يوم: ' +
+            plural(stale.length, 'مادة وحدة', 'مادتين',
+              'مواد') + ' — أقدمها: ' + old51.name +
+            (old51.gap === null
+              ? ' (ما انطلبت أبدًا بالسجل)'
+              : ' (آخر طلب قبل ' + old51.gap + ' يوم)'));
+        }
+      }
+
+      /* 52 average items per order today + poorest order */
+      var withItems = todays.map(function (o) {
+        return { o: o, n: itemsOf(o).length };
+      }).filter(function (x) { return x.n > 0; });
+      if (withItems.length) {
+        var avg52 = withItems.reduce(function (s, x) {
+          return s + x.n;
+        }, 0) / withItems.length;
+        var poor = withItems.slice().sort(function (a, b) {
+          return a.n - b.n ||
+            (Number(a.o.totalUSD) || 0) -
+              (Number(b.o.totalUSD) || 0) ||
+            tsOf(a.o) - tsOf(b.o);
+        })[0];
+        push(52, '🧺 متوسط مواد الطلبية اليوم: ' +
+          (Math.round(avg52 * 10) / 10) + ' مواد — أفقر ' +
+          'طلبية: ' + disp(poor.o) + ' بـ' +
+          plural(poor.n, 'مادة وحدة', 'مادتين', 'مواد'));
+      }
+
+      /* 55 today vs same weekday last week */
+      var lastWeekDay = orders.filter(function (o) {
+        return diff(day(tsOf(o))) === 7;
+      });
+      if (lastWeekDay.length) {
+        var sToday = sumUSD(todays), sLW = sumUSD(lastWeekDay);
+        var t55 = '📈 اليوم مقابل نفس اليوم الأسبوع الماضي: ' +
+          money(sToday) + ' مقابل ' + money(sLW);
+        if (sLW > 0) {
+          var pct55 = Math.round((sToday - sLW) * 100 / sLW);
+          t55 += ' (' + (pct55 > 0 ? '+' : '') + pct55 + '%)';
+        }
+        push(55, t55);
+      }
+
+      /* 58 returned today after 14+ days away */
+      var prevDayByCust = {};
+      orders.forEach(function (o) {
+        var k = namedKey(o);
+        if (!k) return;
+        var d = day(tsOf(o));
+        if (d < today && (!prevDayByCust[k] ||
+            d > prevDayByCust[k])) {
+          prevDayByCust[k] = d;
+        }
+      });
+      var returned = [], returnedSeen = {};
+      todays.forEach(function (o) {
+        var k = namedKey(o);
+        if (!k || returnedSeen[k]) return;
+        var prev = prevDayByCust[k];
+        if (prev && diff(prev) >= 14) {
+          returnedSeen[k] = 1;
+          returned.push({ name: disp(o), gap: diff(prev) });
+        }
+      });
+      returned.sort(function (a, b) {
+        return b.gap - a.gap ||
+          a.name.localeCompare(b.name, 'ar');
+      });
+      if (returned.length) {
+        push(58, '🔙 رجعوا اليوم بعد غياب: ' + capNames(
+          returned.map(function (r) {
+            return r.name + ' (آخر طلبية قبل ' + r.gap +
+              ' يوم)';
+          }), 5));
+      }
+
+      /* 59 today's orders from a single company only */
+      var singleComp = [];
+      todays.forEach(function (o) {
+        var brands = {};
+        itemsOf(o).forEach(function (i) {
+          brands[i.brand] = 1;
+        });
+        var bs = Object.keys(brands);
+        if (bs.length === 1) {
+          singleComp.push(disp(o) + ' (' + bs[0] + ' فقط)');
+        }
+      });
+      if (singleComp.length) {
+        push(59, '🎯 من شركة وحدة بس اليوم: ' +
+          capNames(singleComp, 6));
+      }
+
+      /* 62 first and last order today */
+      if (todays.length) {
+        var first = todays[0], last = todays[todays.length - 1];
+        var minsAgo = Math.max(0,
+          Math.floor((now - tsOf(last)) / 60000));
+        var ago = minsAgo < 1 ? 'هلق'
+          : minsAgo < 60 ? 'من ' + minsAgo + ' دقيقة'
+          : 'من ' + plural(Math.floor(minsAgo / 60),
+              'ساعة', 'ساعتين', 'ساعات');
+        push(62, '🕐 أول طلبية اليوم ' +
+          timeFmt.format(new Date(tsOf(first))) +
+          ' · آخر طلبية ' +
+          timeFmt.format(new Date(tsOf(last))) +
+          ' (' + ago + ')');
+      }
+
+      /* 63 actual customers today + who ordered twice */
+      var custKeys = Object.keys(custToday);
+      if (custKeys.length) {
+        var t63 = '👥 زباين اليوم: ' +
+          plural(custKeys.length, 'زبون واحد', 'زبونين',
+            'زباين') + ' من ' +
+          plural(todays.length, 'طلبية وحدة', 'طلبيتين',
+            'طلبات');
+        if (repeaters.length) {
+          t63 += ' — ' + capNames(repeaters.map(function (c) {
+            return c.name + ' طلب ' + c.count + ' مرات';
+          }), 4);
+        }
+        push(63, t63);
+      }
+
+      /* 65 single-item orders today */
+      var singleItem = todays.filter(function (o) {
+        return itemsOf(o).length === 1;
+      });
+      if (singleItem.length) {
+        push(65, '🎯 طلبات بمادة وحدة بس اليوم: ' +
+          singleItem.length + ' — ' + capNames(
+            singleItem.map(disp), 6));
+      }
+
+      /* 66 big orders today over $100 */
+      var big = todays.filter(function (o) {
+        return (Number(o.totalUSD) || 0) > 100;
+      });
+      if (big.length) {
+        push(66, '💰 طلبات كبيرة اليوم (فوق $100): ' +
+          plural(big.length, 'طلبية وحدة', 'طلبيتين',
+            'طلبات') + ' بمجموع ' + money(sumUSD(big)) +
+          ' — ' + capNames(big.map(disp), 6));
+      }
+
+      /* 69 today's sales in SYP at the current rate (exact;
+         the headline box only shows a shortened figure from
+         the orders' stored rates) */
+      var todayUSD = sumUSD(todays);
+      if (todays.length && todayUSD > 0 && rate > 0) {
+        push(69, '💵 مبيعات اليوم بالليرة: ≈ ' +
+          Math.round(todayUSD * rate)
+            .toLocaleString('en-US') +
+          ' ل.س على سعر الصرف الحالي');
+      }
+
+      return lines;
+    }
+    /*378-compute-end*/
+
+    var style = document.createElement('style');
+    style.id = 'synergyV378Style';
+    style.textContent =
+      'html body.customer-mode .synergy-dash378' +
+      '{display:none !important}' +
+      '#orderHistoryModal .synergy-dash378{flex:1 1 100%;' +
+      'order:7;display:flex;flex-direction:column;gap:6px;' +
+      'margin-top:6px}' +
+      '#orderHistoryModal .synergy-dash378 .line{' +
+      'border-radius:12px;padding:8px 11px;font-size:.86rem;' +
+      'font-weight:900;line-height:1.6;text-align:right;' +
+      'width:100%;box-sizing:border-box;font-family:inherit;' +
+      'background:rgba(5,150,105,.13);color:#065f46;' +
+      'border:1px solid rgba(5,150,105,.4)}' +
+      'body.dark-theme #orderHistoryModal .synergy-dash378 ' +
+      '.line{color:#6ee7b7}' +
+      '#orderHistoryModal .synergy-dash378 button.line{' +
+      'cursor:pointer}' +
+      '#orderHistoryModal .synergy-chip378{display:inline-block;' +
+      'margin:4px 2px 0;padding:5px 11px;border-radius:999px;' +
+      'border:1px solid rgba(5,150,105,.5);' +
+      'background:rgba(255,255,255,.55);color:inherit;' +
+      'font-size:.8rem;font-weight:900;line-height:1.4}' +
+      'body.dark-theme #orderHistoryModal .synergy-chip378' +
+      '{background:transparent}';
+    (document.head || document.documentElement)
+      .appendChild(style);
+
+    function isRep() {
+      try {
+        return typeof isCustomerMode !== 'undefined' &&
+          isCustomerMode === false &&
+          !(document.body &&
+            document.body.classList.contains('customer-mode'));
+      } catch (_) { return false; }
+    }
+    function cleanOrders() {
+      return (typeof window.__synergyCleanOrders359 ===
+          'function')
+        ? window.__synergyCleanOrders359() : [];
+    }
+    function products() {
+      try {
+        return (typeof currentProducts !== 'undefined' &&
+          Array.isArray(currentProducts)) ? currentProducts : [];
+      } catch (_) { return []; }
+    }
+    function rawOrders() {
+      try {
+        return (typeof ordersHistoryList !== 'undefined' &&
+          Array.isArray(ordersHistoryList))
+          ? ordersHistoryList : [];
+      } catch (_) { return []; }
+    }
+    function currentRate() {
+      try {
+        if (typeof window.__synergyRateValue === 'function') {
+          return window.__synergyRateValue();
+        }
+      } catch (_) {}
+      return 14600;
+    }
+
+    /* 41 tap opens the order in the log (same card lookup
+       as the v370 pending chips) */
+    function openOrder(id, name, retry) {
+      var list = document.getElementById(
+        'orderHistoryListContainer');
+      if (!list) return;
+      var byId = {};
+      rawOrders().forEach(function (o) {
+        if (o && o.id != null) byId[String(o.id)] = o;
+      });
+      var cards = list.querySelectorAll('.history-card');
+      for (var i = 0; i < cards.length; i++) {
+        var onclicks = [];
+        cards[i].querySelectorAll('[onclick]').forEach(
+          function (el) {
+            onclicks.push(el.getAttribute('onclick') || '');
+          });
+        var cands = onclicks.join(' ')
+          .match(/'([^']{3,90})'/g) || [];
+        var found = null;
+        for (var j = 0; j < cands.length && !found; j++) {
+          var cid = cands[j].slice(1, -1);
+          if (byId[cid]) found = byId[cid];
+        }
+        if (found && String(found.id) === String(id)) {
+          cards[i].classList
+            .remove('synergy-card-hidden57');
+          cards[i].classList.add('synergy-expanded');
+          cards[i].scrollIntoView({ block: 'center' });
+          return;
+        }
+      }
+      if (!retry) {
+        var search = document.getElementById(
+          'orderHistorySearchInput');
+        if (search && name) {
+          search.value = name;
+          search.dispatchEvent(new Event('input',
+            { bubbles: true }));
+          setTimeout(function () {
+            openOrder(id, name, true);
+          }, 500);
+        }
+      }
+    }
+
+    function syncDashboard378(clean) {
+      var boxes = document.querySelectorAll(
+        '#orderHistoryModal .synergy-log-summary');
+      document.querySelectorAll('.synergy-dash378').forEach(
+        function (h) {
+          if (!h.closest('#orderHistoryModal')) h.remove();
+        });
+      if (!isRep()) {
+        boxes.forEach(function (box) {
+          var old = box.querySelector('.synergy-dash378');
+          if (old) old.remove();
+        });
+        return;
+      }
+      if (!boxes.length) return;
+      var lines = dash378Lines(clean, products(), Date.now(),
+        currentRate());
+      boxes.forEach(function (box) {
+        var host = box.querySelector('.synergy-dash378');
+        if (!lines.length) {
+          if (host) host.remove();
+          return;
+        }
+        if (!host) {
+          host = document.createElement('div');
+          host.className = 'synergy-dash378';
+          box.appendChild(host);
+          host.addEventListener('click', function (ev) {
+            var btn = ev.target.closest &&
+              ev.target.closest('[data-order-id378]');
+            if (btn) {
+              openOrder(
+                btn.getAttribute('data-order-id378'),
+                btn.getAttribute('data-order-name378'));
+            }
+          });
+        }
+        var sig = lines.map(function (l) {
+          return l.n + ':' + l.text + ':' +
+            (l.chips ? l.chips.join(',') : '') + ':' +
+            (l.orderId || '');
+        }).join('|');
+        if (host.__sig378 === sig) return;
+        host.__sig378 = sig;
+        host.innerHTML = '';
+        lines.forEach(function (l) {
+          var el = document.createElement(
+            l.orderId ? 'button' : 'div');
+          if (l.orderId) {
+            el.type = 'button';
+            el.setAttribute('data-order-id378', l.orderId);
+            el.setAttribute('data-order-name378',
+              l.orderName || '');
+          }
+          el.className = 'line line-' + l.n;
+          var span = document.createElement('span');
+          span.textContent = l.text;
+          el.appendChild(span);
+          if (l.chips && l.chips.length) {
+            el.appendChild(document.createElement('br'));
+            l.chips.forEach(function (c) {
+              var chip = document.createElement('span');
+              chip.className = 'synergy-chip378';
+              chip.textContent = c;
+              el.appendChild(chip);
+            });
+          }
+          host.appendChild(el);
+        });
+      });
+    }
+
+    var timer = null;
+    function sync() {
+      try {
+        var modal = document.getElementById(
+          'orderHistoryModal');
+        var summary = document.querySelector(
+          '.synergy-log-summary');
+        if ((modal && modal.classList.contains('active')) ||
+            summary) {
+          syncDashboard378(cleanOrders());
+        }
+      } catch (_) {}
+    }
+    function queue() {
+      if (timer) return;
+      timer = setTimeout(function () {
+        timer = null; sync();
+      }, 350);
+    }
+    try {
+      new MutationObserver(queue).observe(
+        document.documentElement, {
+          childList: true, subtree: true, attributes: true,
+          attributeFilter: ['class']
+        });
+    } catch (_) {}
+    sync();
+    window.__synergyDash378 = { lines: dash378Lines };
+  } catch (_) { /* never break the storefront */ }
+})();
+/* === v378 dashboard batch end === */

@@ -71,9 +71,6 @@ jobs:
           test -s site/sw.js
           cp fix.html site/fix.html
           test -s site/fix.html
-          mkdir -p site/preview-raf
-          cp -r preview-raf/. site/preview-raf/
-          test -s site/preview-raf/index.html
           mkdir -p site/fonts
           cp fonts/noto-naskh-arabic-semibold.woff2 site/fonts/noto-naskh-arabic-semibold.woff2
           test -s site/fonts/noto-naskh-arabic-semibold.woff2
