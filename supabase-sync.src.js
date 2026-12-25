@@ -21179,7 +21179,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       '#quickCartDrawer .syn-warn416{margin:8px 16px 0;padding:9px 12px;border-radius:12px;background:rgba(245,158,11,.16);color:#92400e;border:1px solid rgba(245,158,11,.55);font-size:.85rem;font-weight:900;line-height:1.6;white-space:pre-line}' +
       'body.dark-theme #quickCartDrawer .syn-warn416{color:#fcd34d}' +
       '#quickCartDrawer .syn-copy416{width:100%;min-height:46px;border-radius:14px;border:1px solid rgba(100,116,139,.45);background:transparent;color:inherit;font:inherit;font-weight:900;cursor:pointer}' +
-      'html body.customer-mode #quickCartDrawer .syn-copy416{display:none !important}';
+      'html body.customer-mode #quickCartDrawer .syn-copy416{display:none !important}' +
+      '#orderHistoryListContainer .syn-search416-hide{display:none !important}';
     (document.head || document.documentElement).appendChild(st);
     function isRep() {
       return !!(window.__synergySendLabel406 &&
@@ -21373,9 +21374,98 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           acts.appendChild(b);
         });
     }
+    /* 84+93 live: template filter lives in the zip page,
+       so wrap its render: render unfiltered, then hide
+       cards matching neither template terms nor the
+       order-number/phone extra match. */
+    function extraMatch416(o, q) {
+      var qNum = q.replace(/^#/, '');
+      if (qNum && String(o.id == null ? '' : o.id)
+          .toLowerCase().indexOf(qNum) !== -1) return true;
+      var core = function (s) {
+        return String(s || '').replace(/[^\d]/g, '')
+          .replace(/^00963/, '').replace(/^963/, '')
+          .replace(/^0/, '');
+      };
+      var qd = core(q);
+      if (qd.length < 4) return false;
+      var ph = core(o._syncPhone || o.phone ||
+        o.customer_phone || '');
+      return !!ph && ph.indexOf(qd) !== -1;
+    }
+    (function wrapSearch416() {
+      var orig = window.renderOrderHistoryList;
+      if (typeof orig !== 'function' || orig.__syn416) {
+        if (typeof orig !== 'function') {
+          setTimeout(wrapSearch416, 500);
+        }
+        return;
+      }
+      var wrapped = function () {
+        var input = document.getElementById(
+          'orderHistorySearchInput');
+        var q = input ? input.value.trim().toLowerCase() : '';
+        var orders = (typeof ordersHistoryList !== 'undefined'
+          ? ordersHistoryList : []);
+        var extra = q && orders.some(function (o) {
+          return o && extraMatch416(o, q);
+        });
+        if (!extra) return orig.apply(this, arguments);
+        input.value = '';
+        var out = orig.apply(this, arguments);
+        input.value = q;
+        var byId = {};
+        orders.forEach(function (o) {
+          if (o && o.id != null) byId[String(o.id)] = o;
+        });
+        var list = document.getElementById(
+          'orderHistoryListContainer');
+        if (list) {
+          list.querySelectorAll('.history-card').forEach(
+            function (card) {
+              var order = null;
+              card.querySelectorAll('[onclick]').forEach(
+                function (el) {
+                  var m = String(
+                    el.getAttribute('onclick') || '')
+                    .match(/copySingleHistoryOrder\('([^']+)'\)/);
+                  if (m && byId[m[1]]) order = byId[m[1]];
+                });
+              var show = !order || extraMatch416(order, q) ||
+                String(order.name || '').toLowerCase()
+                  .indexOf(q) !== -1 ||
+                (order.items || []).some(function (i) {
+                  return String(i.name || '').toLowerCase()
+                      .indexOf(q) !== -1 ||
+                    String(i.brand || '').toLowerCase()
+                      .indexOf(q) !== -1;
+                });
+              card.classList.toggle(
+                'syn-search416-hide', !show);
+            });
+          var wrap = list.querySelector(
+            ':scope > .synergy-oc-done-wrap392');
+          if (wrap) {
+            var anyDone = wrap.querySelector(
+              '.history-card:not(.syn-search416-hide)');
+            var sep = wrap.querySelector('.synergy-oc-sep392');
+            if (sep) sep.style.display = anyDone ? '' : 'none';
+          }
+        }
+        return out;
+      };
+      wrapped.__syn416 = true;
+      window.renderOrderHistoryList = wrapped;
+    })();
     var timer = null;
     function sync() {
-      try { syncDrawer416(); syncRestore416(); } catch (_) {}
+      try {
+        var si = document.getElementById(
+          'orderHistorySearchInput');
+        if (si) si.placeholder =
+          'ابحث باسم الزبون أو المادة أو رقم الطلبية أو الهاتف...';
+        syncDrawer416(); syncRestore416();
+      } catch (_) {}
     }
     try {
       new MutationObserver(function () {
