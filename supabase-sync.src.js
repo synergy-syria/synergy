@@ -15712,7 +15712,11 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       /* v364: body basis 0 so it takes only the leftover;
          summary/prep flex:none at their caps (v363 let flex
          shrink crush the summary to a 25px strip). */
-      R + ' .modal-body-content{order:4 !important;padding:0 !important;overflow-y:auto !important;flex:1 1 0 !important;min-height:0 !important}',
+      /* v368: RTL scrollbar sits on the left where the row-end
+         buttons (نسخ/حذف) are flush, so it covered/clipped
+         them live. Reserve the gutter and pad the left edge;
+         rows keep full width minus the scrollbar. */
+      R + ' .modal-body-content{order:4 !important;padding:0 2px 0 10px !important;overflow-y:auto !important;scrollbar-gutter:stable !important;flex:1 1 0 !important;min-height:0 !important;box-sizing:border-box !important}',
       R + ' .modal-bottom{order:5 !important;flex:none !important}',
       /* tabs gone: pending + done live in one list */
       R + ' .history-tabs-switcher,' + R + ' .synergy-log-hint{display:none !important}',
