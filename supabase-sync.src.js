@@ -16682,6 +16682,29 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         if (modal) ensureLogTotal423(modal);
       } catch (_) {}
     };
+    /* v429: board392 class is the ONE pane source; the
+       switcher highlight + title derive from it in one
+       place. Root of the stale highlight: closing removed
+       board392 (content back to log) but the button .on
+       stayed on «لوحة اليوم», so reopening showed log
+       content under a board highlight. */
+    function syncPane429(modal, modalBox) {
+      if (!modalBox) return;
+      var board = modalBox.classList.contains('board392');
+      modalBox.querySelectorAll(
+        '.synergy-log-switch392 button[data-pane]')
+        .forEach(function (b) {
+          b.classList.toggle('on',
+            (b.getAttribute('data-pane') === 'board') ===
+              board);
+        });
+      var tt = modal && modal.querySelector(
+        '#orderHistoryModalMainTitle');
+      var want = board ? 'لوحة اليوم' : 'سجل الطلبات';
+      if (tt && tt.textContent !== want) {
+        tt.textContent = want;
+      }
+    }
     function tidy() {
       try {
         if (merging) return;
@@ -16692,6 +16715,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         var modalBox = modal.querySelector('.modal-box');
         if (!modal.classList.contains('active')) {
           if (modalBox) modalBox.classList.remove('board392');
+          syncPane429(modal, modalBox);
           return;
         }
         if (window.__synergyModalBusy &&
@@ -16712,29 +16736,14 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
             var board = btn.getAttribute('data-pane') ===
               'board';
             modalBox.classList.toggle('board392', board);
-            sw.querySelectorAll('button').forEach(
-              function (b) {
-                b.classList.toggle('on', b === btn);
-              });
-            var tt = modal.querySelector(
-              '#orderHistoryModalMainTitle');
-            if (tt) {
-              tt.textContent = board
-                ? 'لوحة اليوم' : 'سجل الطلبات';
-            }
+            syncPane429(modal, modalBox);
           });
           var top = modalBox.querySelector('.modal-top');
           if (top && top.nextSibling) {
             modalBox.insertBefore(sw, top.nextSibling);
           } else { modalBox.appendChild(sw); }
         }
-        var t = modal.querySelector('#orderHistoryModalMainTitle');
-        var wantTitle = modalBox &&
-          modalBox.classList.contains('board392')
-          ? 'لوحة اليوم' : 'سجل الطلبات';
-        if (t && t.textContent !== wantTitle) {
-          t.textContent = wantTitle;
-        }
+        syncPane429(modal, modalBox);
         ensureClear421(modal);
         /* header one-liner from the summary's own numbers */
         var box = modal.querySelector('.synergy-log-summary');
