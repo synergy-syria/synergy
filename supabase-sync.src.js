@@ -16030,7 +16030,10 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       R + ':not(.synergy-tools-open) .modal-box > .synergy-log-tools370 button:not(.synergy-pending416):not(.on):not(.synergy-clear421){display:none !important}',
       R + ':not(.synergy-tools-open) .modal-box:not(:has(.synergy-companyfilter371)) > .synergy-company-chips371{display:none !important}',
       R + ':not(.synergy-tools-open) .modal-box > .synergy-drafts-bar371{display:none !important}',
-      R + ' .synergy-clear421{border-color:rgba(245,158,11,.7) !important;color:#92400e !important}',
+      /* v423: clear chip is first + sticky in the one
+         scrolling tools row, so it is never clipped at the
+         row edge (live v422 it sat last, half cut). */
+      R + ' .synergy-clear421{position:sticky !important;inset-inline-start:0 !important;z-index:2 !important;background:var(--syn-log-card) !important;border-color:rgba(245,158,11,.7) !important;color:#92400e !important}',
       'html body.dark-theme:not(.customer-mode) #orderHistoryModal .synergy-clear421{color:#fcd34d !important}',
       R + ' .history-search-bar{margin-bottom:6px !important}',
       R + ' .modal-bottom{padding:6px 2px 0 !important}',
@@ -16327,7 +16330,11 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           btn.__busy421 = false;
           queue();
         });
-        tools.appendChild(btn);
+        tools.insertBefore(btn, tools.firstChild);
+      }
+      /* v423: first in the row, always fully reachable */
+      if (tools.firstChild !== btn) {
+        tools.insertBefore(btn, tools.firstChild);
       }
       var search = document.getElementById(
         'orderHistorySearchInput');
@@ -16343,13 +16350,76 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       var want = active ? '' : 'none';
       if (btn.style.display !== want) btn.style.display = want;
     }
-    /* v422 root fix: «إجمالي السجل» + company breakdown
-       were written by the template render from RAW tab
-       orders, counting the anonymous twin again (live
-       3/$135.41 vs cleaned 2/$84.42). Every log total now
-       derives from the one cleaned source (v359), same
-       tab+period scope the banner labels; rows untouched. */
-    function ensureCleanTotal422(modal) {
+    /* v423 root fix: «إجمالي السجل» still read the raw
+       twin count live on v422 (3/$135.41 with «اليوم بس» +
+       period today, day header correctly 2/$84.42). Two
+       roots: (1) tidy wrote the cleaned banner BEFORE
+       mergeDone, whose template renders (completed, then
+       active) rewrote it raw afterwards, and the sig-cache
+       of v422 then blocked every rewrite because the cached
+       clean html still matched itself; (2) the banner scope
+       was tab+period only, ignoring the active chips /
+       search / company filters the list itself carries.
+       One owner + one scope now: the template writer is
+       detached during every render (v416 wrap), this
+       function runs AFTER mergeDone, compares the actual
+       DOM (no sig cache), and derives banner + company
+       breakdown from the filter-visible cards mapped to
+       the one cleaned source (v359) — same scope as the
+       v420 search summary, day header and today board.
+       Twin/test rows stay displayed, collapse in count. */
+    function logTotalScope423(modal, compTab) {
+      var list = document.getElementById(
+        'orderHistoryListContainer');
+      var filterHidden =
+        window.__synergyLogFilterHidden420;
+      var clean = window.__synergyCleanOrders359();
+      if (!list || typeof filterHidden !== 'function') {
+        return null;
+      }
+      var cards = list.querySelectorAll('.history-card');
+      if (!cards.length) return [];
+      var raw = [];
+      try {
+        raw = (typeof ordersHistoryList !== 'undefined' &&
+          Array.isArray(ordersHistoryList))
+          ? ordersHistoryList : [];
+      } catch (_) {}
+      var byId = {}, cleanById = {};
+      raw.forEach(function (o) {
+        if (o && o.id != null) byId[String(o.id)] = o;
+      });
+      clean.forEach(function (o) {
+        if (o && o.id != null) cleanById[String(o.id)] = o;
+      });
+      var seen = {}, orders = [], mapped = 0;
+      cards.forEach(function (card) {
+        if (filterHidden(card)) return;
+        var onclicks = [];
+        card.querySelectorAll('[onclick]').forEach(
+          function (el) {
+            onclicks.push(el.getAttribute('onclick') || '');
+          });
+        var cands = onclicks.join(' ')
+          .match(/'([^']{3,90})'/g) || [];
+        for (var i = 0; i < cands.length; i++) {
+          var id = cands[i].slice(1, -1);
+          if (!byId[id]) continue;
+          mapped++;
+          var o = cleanById[id];
+          if (o && !seen[id] &&
+              Boolean(o.isCompleted) === compTab) {
+            seen[id] = true;
+            orders.push(o);
+          }
+          break;
+        }
+      });
+      /* cards rendered but none mappable: scope unknown,
+         caller falls back to clean tab+period */
+      return mapped ? orders : null;
+    }
+    function ensureLogTotal423(modal) {
       var banner = modal.querySelector(
         '#orderHistoryListSummaryBanner');
       var compBox = modal.querySelector(
@@ -16363,20 +16433,25 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       try {
         compTab = activeOrderHistoryTab === 'completed';
       } catch (_) {}
-      var dayOf = window.__synergyDamascusDay359;
-      var tsOf = window.__synergyOrderTs359;
-      var today = dayOf ? dayOf(Date.now()) : '';
-      var orders = window.__synergyCleanOrders359()
-        .filter(function (o) {
-          if (!o || Boolean(o.isCompleted) !== compTab) {
-            return false;
-          }
-          if (period === 'all' || !dayOf || !tsOf) return true;
-          var d = dayOf(tsOf(o));
-          return period === 'today'
-            ? d === today
-            : d.slice(0, 7) === today.slice(0, 7);
-        });
+      var orders = logTotalScope423(modal, compTab);
+      if (!orders) {
+        var dayOf = window.__synergyDamascusDay359;
+        var tsOf = window.__synergyOrderTs359;
+        var today = dayOf ? dayOf(Date.now()) : '';
+        orders = window.__synergyCleanOrders359()
+          .filter(function (o) {
+            if (!o || Boolean(o.isCompleted) !== compTab) {
+              return false;
+            }
+            if (period === 'all' || !dayOf || !tsOf) {
+              return true;
+            }
+            var d = dayOf(tsOf(o));
+            return period === 'today'
+              ? d === today
+              : d.slice(0, 7) === today.slice(0, 7);
+          });
+      }
       var suffix = period === 'this_month'
         ? ' (هذا الشهر)'
         : period === 'today' ? ' (اليوم)' : '';
@@ -16406,10 +16481,12 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           'style="color:var(--text-secondary);">(' +
           usdText + ')</span></span>'
         : '';
-      if (banner.__sig422 !== html) {
-        banner.__sig422 = html;
-        banner.innerHTML = html;
-        banner.style.display = orders.length ? 'flex' : 'none';
+      /* compare the actual DOM: a sig cache assumes sole
+         ownership and let the template's raw rewrite stick */
+      if (banner.innerHTML !== html) banner.innerHTML = html;
+      var wantDisplay = orders.length ? 'flex' : 'none';
+      if (banner.style.display !== wantDisplay) {
+        banner.style.display = wantDisplay;
       }
       if (compBox &&
           typeof computeCompanySalesBreakdown === 'function' &&
@@ -16436,10 +16513,12 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
                 '</div>'
               : '')
           : '';
-        if (compBox.__sig422 !== compHtml) {
-          compBox.__sig422 = compHtml;
+        if (compBox.innerHTML !== compHtml) {
           compBox.innerHTML = compHtml;
-          compBox.style.display = compHtml ? 'block' : 'none';
+        }
+        var wantComp = compHtml ? 'block' : 'none';
+        if (compBox.style.display !== wantComp) {
+          compBox.style.display = wantComp;
         }
       }
     }
@@ -16497,7 +16576,6 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           t.textContent = wantTitle;
         }
         ensureClear421(modal);
-        ensureCleanTotal422(modal);
         /* header one-liner from the summary's own numbers */
         var box = modal.querySelector('.synergy-log-summary');
         if (box) {
@@ -16533,6 +16611,10 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         }
         mergeDone(list);
         list.querySelectorAll('.history-card').forEach(rowify);
+        /* v423: totals AFTER mergeDone — its template
+           renders used to rewrite the banner raw over the
+           cleaned write that ran before it */
+        ensureLogTotal423(modal);
       } catch (_) {}
     }
     var queued = false;
@@ -16541,8 +16623,12 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       window.setTimeout(function () { queued = false; tidy(); }, 120);
     }
     try {
+      /* v423: class too — chip filter classes settle after
+         a re-render (v370 sync), and the totals scope reads
+         them; tidy is write-idempotent once settled */
       new MutationObserver(queue).observe(document.documentElement,
-        { childList: true, subtree: true });
+        { childList: true, subtree: true, attributes: true,
+          attributeFilter: ['class'] });
     } catch (_) {}
     /* v421: chip toggles flip classes only (no childList),
        so refresh the clear-filters chip on tap/typing too */
@@ -21752,19 +21838,48 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         }
         return;
       }
+      /* v423: the template render also writes «إجمالي
+         السجل» + company breakdown from RAW tab orders
+         (twin counted again). Detach both nodes during
+         every render so that writer can never write them;
+         ensureLogTotal423 (v392) is their one owner, from
+         the cleaned filter-visible scope. Nodes reattach
+         at their exact spots, content untouched here. */
+      function render423(self, args) {
+        var held = [];
+        ['orderHistoryListSummaryBanner',
+         'orderHistoryCompanySummaryBox'].forEach(
+          function (id) {
+            var el = document.getElementById(id);
+            if (el && el.parentNode) {
+              held.push({ el: el, parent: el.parentNode,
+                next: el.nextSibling });
+              el.parentNode.removeChild(el);
+            }
+          });
+        try {
+          return orig.apply(self, args);
+        } finally {
+          held.forEach(function (h) {
+            if (h.next && h.next.parentNode === h.parent) {
+              h.parent.insertBefore(h.el, h.next);
+            } else { h.parent.appendChild(h.el); }
+          });
+        }
+      }
       var wrapped = function () {
         var input = document.getElementById(
           'orderHistorySearchInput');
         var q = input ? input.value.trim().toLowerCase() : '';
-        if (!q) return orig.apply(this, arguments);
+        if (!q) return render423(this, arguments);
         var match = window.__synergyLogSearchMatch419;
         if (typeof match !== 'function') {
-          return orig.apply(this, arguments);
+          return render423(this, arguments);
         }
         var orders = (typeof ordersHistoryList !== 'undefined'
           ? ordersHistoryList : []);
         input.value = '';
-        var out = orig.apply(this, arguments);
+        var out = render423(this, arguments);
         input.value = q;
         var byId = {};
         orders.forEach(function (o) {
