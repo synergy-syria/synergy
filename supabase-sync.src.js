@@ -20193,3 +20193,594 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   } catch (_) { /* never break the storefront */ }
 })();
 /* === v379 log-search total end === */
+
+/* === v380 customer batch (owner «فعل كل الاقتراحات»
+   2026-12-25): previews 10 + 17 + 67 + 68.
+   10 sticky current-company bar under the header while
+   scrolling (company + «مادة X من Y» in the current view,
+   no amount, pointer-events none, leaves room for the
+   floating companies pill, hidden over overlays/modals).
+   17 «كمّل من وين وقفت»: deep scroll position is saved
+   locally (product id + brand only); on return an in-flow
+   bar offers «كنت عند [شركة] — كمّل من هنيك؟», tap-only
+   navigation, × hides and clears, never auto-scrolls,
+   never shows with no saved spot or a near-top spot.
+   67 box-price band chips (الكل / تحت $5 / $5–$10 /
+   فوق $10) in their own row after the company tabs (the
+   quick-filter row is rep-only, hidden from customers):
+   an independent dimension over the page's own filtered
+   list, so company tab + quick filter + sort keep working;
+   non-matching cards hide, divider counts reconcile to the
+   band, empty band says so. No name/price/hidden change.
+   68 «≈ … ل.س» line under the box USD on the card, copied
+   from the card's own box-SYP value (same number hide-USD
+   mode shows, current rate), hidden while hide-USD is on
+   (the full SYP value shows then instead), and with
+   hide-SYP / hide-all-prices. Piece/box USD and the image
+   balloon untouched. Cart value stays hidden from the
+   customer on every surface; share/QR stay rep-only
+   (v377 guard untouched); no phone, no search box, no
+   auto-reload. === */
+(function synergyV380() {
+  try {
+    if (window.__synergyV380) return;
+    window.__synergyV380 = true;
+
+    /*380-compute-start*/
+    function band380(boxUSD) {
+      var v = Math.round((Number(boxUSD) || 0) * 100) / 100;
+      if (!(v > 0)) return 'none';
+      if (v < 5) return 'under5';
+      if (v <= 10) return '5to10';
+      return 'over10';
+    }
+    function bandMatch380(band, boxUSD) {
+      return band === 'all' || band380(boxUSD) === band;
+    }
+    function position380(items, id) {
+      var list = Array.isArray(items) ? items : [];
+      var idx = -1;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i] && String(list[i].id) === String(id)) {
+          idx = i; break;
+        }
+      }
+      if (idx < 0) return null;
+      var brand = list[idx].brand || 'عام';
+      var pos = 0, total = 0;
+      list.forEach(function (p, i) {
+        if (p && (p.brand || 'عام') === brand) {
+          total++;
+          if (i <= idx) pos++;
+        }
+      });
+      return { brand: brand, pos: pos, total: total, index: idx };
+    }
+    function resumeShow380(saved, items) {
+      if (!saved || !saved.id) return false;
+      var p = position380(items, saved.id);
+      if (!p) return false;
+      return p.index >= 3;
+    }
+    function boxSypText380(sypText) {
+      var t = String(sypText || '').trim();
+      return t ? '≈ ' + t : '';
+    }
+    function countLabel380(n) {
+      return n === 1 ? 'صنف واحد'
+        : (n === 2 ? 'صنفان'
+          : n + ' ' + (n <= 10 ? 'أصناف' : 'صنف'));
+    }
+    /*380-compute-end*/
+
+    var RESUME_KEY = 'synergy_resume_pos_v1';
+    var band = 'all';
+    var applying = false;
+    var resumeDecided = false;
+    var resumeReadyAt = 0;
+    var lastSavedId = '';
+
+    var style = document.createElement('style');
+    style.id = 'synergyV380Style';
+    style.textContent =
+      '.synergy-band-hide380{display:none !important}' +
+      '#synergyBandRow380{display:flex;gap:6px;align-items:center;' +
+      'overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none}' +
+      '#synergyBandRow380::-webkit-scrollbar{display:none}' +
+      '.synergy-band-label380{font-size:.78rem;font-weight:900;' +
+      'color:var(--text-secondary,#475569);white-space:nowrap}' +
+      '.synergy-band-chip380{white-space:nowrap;min-height:38px;' +
+      'background:var(--bg-card,#fff);border:1.5px solid ' +
+      'var(--border-color,#e2e8f0);color:var(--text-secondary,#475569);' +
+      'padding:8px 14px;border-radius:16px;font-size:.8rem;' +
+      'font-weight:800;cursor:pointer;font-family:inherit}' +
+      '.synergy-band-chip380.active{background:#0f766e;' +
+      'border-color:#0f766e;color:#fff}' +
+      '.synergy-band-empty380{grid-column:1/-1;text-align:center;' +
+      'padding:34px 18px;color:var(--text-muted,#94a3b8);' +
+      'font-weight:800;line-height:1.8}' +
+      '#synergyCompanyBar380{position:fixed;left:0;right:0;top:0;' +
+      'z-index:90;pointer-events:none;display:flex;' +
+      'justify-content:space-between;align-items:center;gap:10px;' +
+      'padding:7px 14px 7px 152px;background:var(--bg-card,#fff);' +
+      'color:var(--text-primary,#0f172a);' +
+      'border-bottom:2px solid #059669;' +
+      'box-shadow:0 4px 14px rgba(0,0,0,.12);font-size:.9rem;' +
+      'transform:translateY(-115%);transition:transform .18s ease}' +
+      '#synergyCompanyBar380.show380{transform:translateY(0)}' +
+      '#synergyCompanyBar380 .brand380{font-weight:900;' +
+      'white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '#synergyCompanyBar380 .pos380{font-weight:800;' +
+      'color:#059669;white-space:nowrap;font-size:.82rem}' +
+      '@media (max-width:480px){#synergyCompanyBar380{' +
+      'padding-left:136px;font-size:.84rem}}' +
+      '#synergyResumeBar380{display:flex;align-items:center;gap:8px;' +
+      'margin:8px 12px 2px;padding:10px 12px;border-radius:14px;' +
+      'background:rgba(5,150,105,.12);' +
+      'border:1px solid rgba(5,150,105,.45);' +
+      'color:var(--text-primary,#0f172a);font-size:.95rem}' +
+      '#synergyResumeBar380 .txt380{flex:1;font-weight:800;' +
+      'line-height:1.5}' +
+      '#synergyResumeBar380 .go380{background:#059669;color:#fff;' +
+      'border:none;border-radius:10px;padding:9px 16px;' +
+      'font-weight:900;font-size:.92rem;cursor:pointer;' +
+      'font-family:inherit;white-space:nowrap}' +
+      '#synergyResumeBar380 .x380{background:none;border:none;' +
+      'font-size:1.15rem;color:var(--text-secondary,#475569);' +
+      'cursor:pointer;padding:6px;font-family:inherit}' +
+      '.synergy-box-syp380{display:block;font-size:.68rem;' +
+      'font-weight:800;color:#059669;margin-top:1px;' +
+      'line-height:1.25;font-variant-numeric:tabular-nums}' +
+      'body.dark-theme .synergy-box-syp380{color:#6ee7b7}' +
+      'html.synergy-hide-usd .synergy-box-syp380,' +
+      'body.hide-syp .synergy-box-syp380,' +
+      'body.hide-all-prices .synergy-box-syp380' +
+      '{display:none !important}';
+    (document.head || document.documentElement)
+      .appendChild(style);
+
+    function products() {
+      try {
+        return (typeof currentProducts !== 'undefined' &&
+          Array.isArray(currentProducts)) ? currentProducts : [];
+      } catch (_) { return []; }
+    }
+    function filtered() {
+      try {
+        return (typeof currentFilteredItems !== 'undefined' &&
+          Array.isArray(currentFilteredItems))
+          ? currentFilteredItems : [];
+      } catch (_) { return []; }
+    }
+    function boxUSD(p) {
+      try {
+        if (typeof getBoxInfo === 'function') {
+          return Number(getBoxInfo(p).boxUSD) || 0;
+        }
+      } catch (_) {}
+      return 0;
+    }
+    function effective() {
+      var list = filtered();
+      if (band === 'all') return list;
+      return list.filter(function (p) {
+        return bandMatch380(band, boxUSD(p));
+      });
+    }
+    function grid() {
+      return document.getElementById('productsGrid');
+    }
+
+    /* --- 67: band chips row --- */
+    function ensureChips() {
+      if (document.getElementById('synergyBandRow380')) return;
+      var tabs = document.getElementById('companyTabsBar');
+      if (!tabs || !tabs.parentNode) return;
+      var row = document.createElement('div');
+      row.id = 'synergyBandRow380';
+      row.setAttribute('aria-label', 'فلترة حسب سعر العلبة');
+      var label = document.createElement('span');
+      label.className = 'synergy-band-label380';
+      label.textContent = '💵 سعر العلبة:';
+      row.appendChild(label);
+      [['all', 'الكل'], ['under5', 'علبة تحت $5'],
+       ['5to10', '$5–$10'], ['over10', '💎 فوق $10']]
+        .forEach(function (pair) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'synergy-band-chip380' +
+            (pair[0] === band ? ' active' : '');
+          btn.setAttribute('data-band380', pair[0]);
+          btn.textContent = pair[1];
+          row.appendChild(btn);
+        });
+      row.addEventListener('click', function (ev) {
+        var btn = ev.target.closest &&
+          ev.target.closest('[data-band380]');
+        if (!btn) return;
+        setBand(btn.getAttribute('data-band380'));
+      });
+      tabs.parentNode.insertBefore(row, tabs.nextSibling);
+    }
+    function syncChips() {
+      document.querySelectorAll('[data-band380]')
+        .forEach(function (btn) {
+          btn.classList.toggle('active',
+            btn.getAttribute('data-band380') === band);
+        });
+    }
+    function setBand(next) {
+      band = next || 'all';
+      syncChips();
+      apply();
+    }
+
+    /* --- 67: apply band over the page's filtered list --- */
+    function applyBand() {
+      var g = grid();
+      if (!g) return;
+      var list = filtered();
+      var eff = effective();
+      var effIds = {};
+      eff.forEach(function (p) { effIds[String(p.id)] = true; });
+      var brandCounts = {};
+      eff.forEach(function (p) {
+        var b = p.brand || 'عام';
+        brandCounts[b] = (brandCounts[b] || 0) + 1;
+      });
+      var visibleRendered = 0;
+      g.querySelectorAll('.product-card[id^="card-p-"]')
+        .forEach(function (card) {
+          var id = card.id.slice('card-p-'.length);
+          var hide = band !== 'all' && !effIds[id];
+          if (card.classList.contains('synergy-band-hide380') !== hide) {
+            card.classList.toggle('synergy-band-hide380', hide);
+          }
+          if (!hide) visibleRendered++;
+        });
+      g.querySelectorAll('.company-section-divider')
+        .forEach(function (div) {
+          var nameEl = div.querySelector('.company-divider-name');
+          var countEl = div.querySelector('.company-divider-count');
+          var name = nameEl ? nameEl.textContent.trim() : '';
+          if (countEl && !countEl.dataset.orig380) {
+            countEl.dataset.orig380 = countEl.textContent;
+          }
+          var hide = false;
+          if (band !== 'all') {
+            var n = brandCounts[name] || 0;
+            hide = n === 0;
+            if (countEl && !hide) {
+              var label = countLabel380(n);
+              if (countEl.textContent !== label) {
+                countEl.textContent = label;
+              }
+            }
+          } else if (countEl && countEl.dataset.orig380 &&
+              countEl.textContent !== countEl.dataset.orig380) {
+            countEl.textContent = countEl.dataset.orig380;
+          }
+          if (div.classList.contains('synergy-band-hide380') !== hide) {
+            div.classList.toggle('synergy-band-hide380', hide);
+          }
+        });
+      var empty = g.querySelector('.synergy-band-empty380');
+      var wantEmpty = band !== 'all' && list.length > 0 &&
+        eff.length === 0;
+      if (wantEmpty && !empty) {
+        empty = document.createElement('div');
+        empty.className = 'synergy-band-empty380';
+        empty.textContent =
+          '📦 ما في مواد بسعر العلبة هاد ضمن الفلتر الحالي — ' +
+          'جرّب «الكل» أو شركة تانية';
+        g.appendChild(empty);
+      } else if (!wantEmpty && empty) {
+        empty.remove();
+      }
+      /* Band matches may sit in unrendered chunks: pull chunks
+         until a match is on screen (or the list ends), so the
+         customer never faces a blank grid that only fills by
+         scrolling through hidden cards. */
+      if (band !== 'all' && eff.length > 0 &&
+          visibleRendered === 0) {
+        try {
+          var guard = 0;
+          while (guard++ < 30 &&
+              typeof catalogRenderState !== 'undefined' &&
+              catalogRenderState &&
+              catalogRenderState.renderedCount <
+                catalogRenderState.items.length &&
+              typeof renderNextCatalogChunk === 'function') {
+            renderNextCatalogChunk(24);
+            var anyVisible = false;
+            g.querySelectorAll('.product-card[id^="card-p-"]')
+              .forEach(function (card) {
+                var id = card.id.slice('card-p-'.length);
+                var hide = !effIds[id];
+                if (card.classList
+                    .contains('synergy-band-hide380') !== hide) {
+                  card.classList.toggle(
+                    'synergy-band-hide380', hide);
+                }
+                if (!hide) anyVisible = true;
+              });
+            if (anyVisible) break;
+          }
+        } catch (_) {}
+      }
+    }
+
+    /* --- 68: box SYP line under box USD --- */
+    function applyBoxSyp() {
+      var g = grid();
+      if (!g) return;
+      g.querySelectorAll('.product-card .price-col-box')
+        .forEach(function (col) {
+          var sypEl = col.querySelector('.box-syp-val');
+          var line = col.querySelector('.synergy-box-syp380');
+          var text = sypEl ? boxSypText380(sypEl.textContent) : '';
+          if (!text) {
+            if (line) line.remove();
+            return;
+          }
+          if (!line) {
+            line = document.createElement('span');
+            line.className = 'synergy-box-syp380';
+            var usdEl = col.querySelector('.box-usd-val');
+            if (usdEl && usdEl.nextSibling) {
+              col.insertBefore(line, usdEl.nextSibling);
+            } else if (usdEl) {
+              col.appendChild(line);
+            } else {
+              col.appendChild(line);
+            }
+          }
+          if (line.textContent !== text) line.textContent = text;
+        });
+    }
+
+    /* --- 10: current-company bar + 17: save position --- */
+    function ensureCompanyBar() {
+      var bar = document.getElementById('synergyCompanyBar380');
+      if (bar) return bar;
+      bar = document.createElement('div');
+      bar.id = 'synergyCompanyBar380';
+      bar.setAttribute('aria-hidden', 'true');
+      var brand = document.createElement('span');
+      brand.className = 'brand380';
+      var pos = document.createElement('span');
+      pos.className = 'pos380';
+      bar.appendChild(brand);
+      bar.appendChild(pos);
+      document.body.appendChild(bar);
+      return bar;
+    }
+    function headerOffset() {
+      var header = document.querySelector('.app-header');
+      if (!header) return 0;
+      try {
+        var pos = getComputedStyle(header).position;
+        if (pos !== 'sticky' && pos !== 'fixed') return 0;
+        var bottom = header.getBoundingClientRect().bottom;
+        return bottom > 0 ? Math.round(bottom) : 0;
+      } catch (_) { return 0; }
+    }
+    function overlayOpen() {
+      if (document.body &&
+          document.body.classList.contains('synergy-overlay-open')) {
+        return true;
+      }
+      return !!document.querySelector('.modal.active');
+    }
+    function updateCompanyBar() {
+      var bar = ensureCompanyBar();
+      var g = grid();
+      var hide = function () {
+        bar.classList.remove('show380');
+      };
+      if (!g || overlayOpen()) { hide(); return; }
+      var offset = headerOffset();
+      var barH = 36;
+      var lineY = offset + barH + 10;
+      var gRect = g.getBoundingClientRect();
+      if (gRect.top > lineY || gRect.bottom < lineY) {
+        hide(); return;
+      }
+      var current = null, firstBelow = null;
+      g.querySelectorAll(
+        '.product-card[id^="card-p-"]:not(.synergy-band-hide380)')
+        .forEach(function (card) {
+          var r = card.getBoundingClientRect();
+          if (r.height === 0) return;
+          if (r.top <= lineY) current = card;
+          else if (!firstBelow && r.top < window.innerHeight * 0.6) {
+            firstBelow = card;
+          }
+        });
+      var card = current || firstBelow;
+      if (!card) { hide(); return; }
+      var id = card.id.slice('card-p-'.length);
+      var eff = effective();
+      var p = position380(eff, id);
+      if (!p) { hide(); return; }
+      bar.style.top = offset + 'px';
+      var brandEl = bar.querySelector('.brand380');
+      var posEl = bar.querySelector('.pos380');
+      var brandText = '🏢 ' + p.brand;
+      var posText = 'مادة ' + p.pos + ' من ' + p.total;
+      if (brandEl.textContent !== brandText) {
+        brandEl.textContent = brandText;
+      }
+      if (posEl.textContent !== posText) {
+        posEl.textContent = posText;
+      }
+      bar.classList.add('show380');
+      /* 17: remember a deep spot (id + brand only, local).
+         Save on deep scroll whatever the in-view index is
+         (a chosen-company view restarts indices); whether
+         the bar shows is decided on the all-catalog index. */
+      if (window.scrollY > 400 &&
+          lastSavedId !== String(id)) {
+        lastSavedId = String(id);
+        try {
+          localStorage.setItem(RESUME_KEY, JSON.stringify({
+            id: String(id), brand: p.brand, ts: Date.now()
+          }));
+        } catch (_) {}
+      }
+    }
+
+    /* --- 17: resume bar on return --- */
+    function readSaved() {
+      try {
+        var raw = localStorage.getItem(RESUME_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (_) { return null; }
+    }
+    function clearSaved() {
+      try { localStorage.removeItem(RESUME_KEY); } catch (_) {}
+      lastSavedId = '';
+    }
+    function visibleAll() {
+      return products().filter(function (p) {
+        return p && !p.isHidden;
+      });
+    }
+    function maybeResume() {
+      if (resumeDecided) return;
+      if (!products().length) return;
+      if (!resumeReadyAt) {
+        resumeReadyAt = Date.now();
+        setTimeout(queue, 1300);
+        return;
+      }
+      if (Date.now() - resumeReadyAt < 1200) return;
+      resumeDecided = true;
+      if (window.scrollY >= 300 || overlayOpen()) return;
+      var saved = readSaved();
+      if (!saved || !saved.id) return;
+      var items = visibleAll();
+      var p = position380(items, saved.id);
+      if (!p) return; /* gone/hidden: keep, retry next load */
+      if (!resumeShow380(saved, items)) { clearSaved(); return; }
+      var g = grid();
+      if (!g || !g.parentNode) return;
+      if (document.getElementById('synergyResumeBar380')) return;
+      var bar = document.createElement('div');
+      bar.id = 'synergyResumeBar380';
+      var txt = document.createElement('span');
+      txt.className = 'txt380';
+      txt.textContent = '📍 كنت عند 🏭 ' + p.brand +
+        ' — كمّل من هنيك؟';
+      var go = document.createElement('button');
+      go.type = 'button';
+      go.className = 'go380';
+      go.textContent = 'كمّل من هنيك';
+      var x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'x380';
+      x.textContent = '×';
+      x.setAttribute('aria-label', 'إغلاق');
+      go.addEventListener('click', function () {
+        bar.remove();
+        resumeTo(saved, p.brand);
+      });
+      x.addEventListener('click', function () {
+        bar.remove();
+        clearSaved();
+      });
+      bar.appendChild(txt);
+      bar.appendChild(go);
+      bar.appendChild(x);
+      g.parentNode.insertBefore(bar, g);
+    }
+    function resumeTo(saved, brand) {
+      try {
+        if (band !== 'all') setBand('all');
+        var tabBtn = null, allBtn = null;
+        document.querySelectorAll('button.company-tab')
+          .forEach(function (btn) {
+            var m = String(btn.getAttribute('onclick') || '')
+              .match(/selectCompanyTab\('([^']*)'/);
+            if (!m) return;
+            if (m[1] === brand) tabBtn = btn;
+            if (m[1] === 'all') allBtn = btn;
+          });
+        if (typeof selectCompanyTab === 'function') {
+          if (tabBtn) selectCompanyTab(brand, tabBtn);
+          else if (allBtn) selectCompanyTab('all', allBtn);
+        }
+        var g = grid();
+        var card = document.getElementById('card-p-' + saved.id);
+        var guard = 0;
+        while (!card && guard++ < 40 &&
+            typeof catalogRenderState !== 'undefined' &&
+            catalogRenderState &&
+            catalogRenderState.renderedCount <
+              catalogRenderState.items.length &&
+            typeof renderNextCatalogChunk === 'function') {
+          renderNextCatalogChunk(50);
+          card = document.getElementById('card-p-' + saved.id);
+        }
+        if (!card) return;
+        apply();
+        var offset = headerOffset() + 44;
+        var top = card.getBoundingClientRect().top +
+          window.scrollY - offset;
+        window.scrollTo({ top: Math.max(0, top),
+          behavior: 'smooth' });
+      } catch (_) {}
+    }
+
+    function apply() {
+      if (applying) return;
+      applying = true;
+      try {
+        ensureChips();
+        syncChips();
+        applyBand();
+        applyBoxSyp();
+        updateCompanyBar();
+        maybeResume();
+      } catch (_) {} finally {
+        applying = false;
+      }
+    }
+    var timer = null;
+    function queue() {
+      if (timer) return;
+      timer = setTimeout(function () {
+        timer = null;
+        apply();
+      }, 150);
+    }
+    try {
+      new MutationObserver(queue).observe(
+        document.documentElement, {
+          childList: true, subtree: true,
+          characterData: true, attributes: true,
+          attributeFilter: ['class']
+        });
+    } catch (_) {}
+    var scrollTick = false;
+    window.addEventListener('scroll', function () {
+      if (scrollTick) return;
+      scrollTick = true;
+      requestAnimationFrame(function () {
+        scrollTick = false;
+        try { updateCompanyBar(); } catch (_) {}
+      });
+    }, { passive: true });
+    window.addEventListener('resize', queue);
+    apply();
+    setTimeout(apply, 900);
+    setTimeout(apply, 2200);
+    window.__synergyV380 = {
+      band380: band380, bandMatch380: bandMatch380,
+      position380: position380, resumeShow380: resumeShow380,
+      boxSypText380: boxSypText380, setBand: setBand,
+      getBand: function () { return band; }
+    };
+  } catch (_) { /* never break the storefront */ }
+})();
+/* === v380 customer batch end === */

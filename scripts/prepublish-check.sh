@@ -77,6 +77,10 @@ grep -q "synergyShareGuard377" supabase-sync.src.js && grep -q "body.customer-mo
 grep -q "synergyV378" supabase-sync.src.js && grep -q "synergy-dash378" supabase-sync.src.js && [ ! -e preview-raf ] && ! grep -q "preview-raf" .github/workflows/pages.yml && echo "OK v378 dashboard + preview-raf deleted" || { echo "FAIL v378 dashboard missing or preview-raf back"; fail=1; }
 # v379: preview 70 log-search total present, rep only.
 grep -q "synergyV379" supabase-sync.src.js && grep -q "synergy-search-total379" supabase-sync.src.js && echo "OK v379 log-search total" || { echo "FAIL v379 log-search total missing"; fail=1; }
+# v380: customer batch 10/17/67/68 present; box-SYP line
+# hides with hide-USD, band chips + company/resume bars own
+# their ids, no cart-total or phone surface added.
+grep -q "synergyV380" supabase-sync.src.js && grep -q "synergyBandRow380" supabase-sync.src.js && grep -q "synergyCompanyBar380" supabase-sync.src.js && grep -q "synergyResumeBar380" supabase-sync.src.js && grep -q "html.synergy-hide-usd .synergy-box-syp380" supabase-sync.src.js && echo "OK v380 customer batch 10/17/67/68" || { echo "FAIL v380 customer batch missing"; fail=1; }
 sync=$(wc -c < supabase-sync.js); echo "supabase-sync.js=$sync"
 [ "$sync" -lt 600000 ] || { echo "FAIL built sync unexpectedly large"; fail=1; }
 [ "$fail" -eq 0 ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAILED"; exit 1; }
