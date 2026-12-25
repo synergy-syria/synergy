@@ -164,7 +164,14 @@
          customers («وزر اخفاء دولار يكون مخفي» + «وسعر
          الصرف كمان»), local hide state still applies. */
       'html.synergy-hide-usd body #mainCartFloatingBar #hubTotalUSD,html.synergy-hide-usd body #quickCartDrawer #drawerTotalUSD{display:none !important}' +
-      'html.synergy-hide-usd body #mainCartFloatingBar #hubTotalSYP{display:inline !important;flex:0 1 auto !important;min-width:0 !important;white-space:nowrap !important;font-size:clamp(.72rem,3.2vw,.98rem) !important;font-weight:900 !important;color:#34d399 !important}' +
+      /* v411 root fix: hide-USD cart total broke INSIDE the
+         number («744,45 / 4 ل.س» live v410) — a later v348 rule
+         set white-space:normal+overflow-wrap:anywhere
+         on #hubTotalSYP, defeating the v410 pre-line sweep.
+         One rule (loader critical + sync identical): the
+         number is unbreakable, «ل.س» under it on its own
+         line, font scales with vw so it fits narrow phones. */
+      'html.synergy-hide-usd body #mainCartFloatingBar #hubTotalSYP{display:inline-block !important;flex:0 1 auto !important;min-width:0 !important;max-width:100% !important;white-space:pre-line !important;overflow-wrap:normal !important;word-break:keep-all !important;text-align:center !important;line-height:1.15 !important;font-size:clamp(.72rem,3.2vw,.98rem) !important;font-weight:900 !important;color:#34d399 !important}' +
       'html.synergy-hide-usd body #quickCartDrawer #drawerTotalSYP{display:inline !important}' +
       'body.customer-mode #mainRateBar{display:none !important}' +
       /* v340 owner 2026-12-24 («اخفي قيمة السلة خليا لبعد ما
@@ -240,7 +247,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v410';
+  var BUILD = 'synergy-sw-v411';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.

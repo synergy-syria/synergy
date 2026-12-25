@@ -140,7 +140,7 @@ grep -q "ensureActs396" supabase-sync.src.js && grep -q "existingRow" supabase-s
 for f in catalog-loader.js supabase-sync.src.js; do
   grep -q "background:#14532d !important;border-color:#14532d" "$f" && grep -q "clamp(11px,3vw,13.5px)" "$f" && grep -q "ui-rounded" "$f" && grep -q "border:2px solid #d7dee8" "$f" && ! grep -q "background:#eef4ee" "$f" && ! grep -q "clamp(12.5px,3.6vw,15.5px)" "$f" || { echo "FAIL v405 price cards/font missing in $f"; fail=1; }
 done
-grep -q "synergy-box-syp380{display:block;font-size:clamp(8.5px,2.4vw,10px)" supabase-sync.src.js && grep -q "synergy-sw-v410" catalog-loader.js && grep -q "synergy-sw-v410" sw.js && echo "OK v405 separate price cards, smaller rounded numeric font, one line" || { echo "FAIL v405 box-SYP/version"; fail=1; }
+grep -q "synergy-box-syp380{display:block;font-size:clamp(8.5px,2.4vw,10px)" supabase-sync.src.js && grep -q "synergy-sw-v411" catalog-loader.js && grep -q "synergy-sw-v411" sw.js && echo "OK v405 separate price cards, smaller rounded numeric font, one line" || { echo "FAIL v405 box-SYP/version"; fail=1; }
 # v407 owner «وعرض الخط مدري غمقو»: price numerals heavier
 # (font-weight 900, box-SYP line 800) at the same smaller size,
 # SYP line stays under the number, loader+sync one source.
@@ -179,6 +179,14 @@ grep -q "synergyClearFilters404" supabase-sync.src.js && grep -q "امسح ال�
 # formatter __synergySypUnder410, no local copy, badge
 # two-line in loader+sync.
 grep -q "__synergySypUnder410" supabase-sync.src.js && ! grep -q "sypUnder409" supabase-sync.src.js && grep -q "sypUnder410Sweep" supabase-sync.src.js && grep -q ".synergy-syp-badge,.card-total-price-highlight" supabase-sync.src.js && grep -q "#hubTotalSYP,#drawerTotalSYP" supabase-sync.src.js && grep -q "border-radius:14px;white-space:pre-line;text-align:center" supabase-sync.src.js && grep -q "border-radius:14px;white-space:pre-line;text-align:center" catalog-loader.js && ! grep -q "synergy-syp-badge{top:10px;inset-inline-end:10px;font-size:15px;line-height:1.25;padding:5px 12px;white-space:nowrap" supabase-sync.src.js catalog-loader.js && echo "OK v410 SYP abbreviation under number everywhere" || { echo "FAIL v410 SYP under number"; fail=1; }
+
+# v411 root fixes: (1) hide-USD cart-bar SYP total broke
+# inside the number live v410 — v348 anywhere rule gone,
+# one pre-line/keep-all rule in loader+sync; (2) log card
+# white in dark (base :not() rule out-specified the dark
+# override) — one --syn-log-* variable theme, no dark
+# per-surface overrides left to lose specificity.
+grep -q "hubTotalSYP{display:inline-block !important" supabase-sync.src.js && grep -q "hubTotalSYP{display:inline-block !important" catalog-loader.js && grep -q "white-space:pre-line !important;overflow-wrap:normal !important;word-break:keep-all !important" supabase-sync.src.js && ! grep -q "hubTotalSYP{display:inline !important" supabase-sync.src.js catalog-loader.js && grep -q -- "--syn-log-card:#1e293b" supabase-sync.src.js && grep -q "background:var(--syn-log-card) !important;color:var(--syn-log-text) !important;border:0 !important;border-right:6px" supabase-sync.src.js && ! grep -q "dark-theme:not(.customer-mode) #orderHistoryModal .history-card" supabase-sync.src.js && echo "OK v411 cart SYP unbreakable + log dark theme single source" || { echo "FAIL v411 cart/log theme"; fail=1; }
 sync=$(wc -c < supabase-sync.js); echo "supabase-sync.js=$sync"
 [ "$sync" -lt 600000 ] || { echo "FAIL built sync unexpectedly large"; fail=1; }
 [ "$fail" -eq 0 ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAILED"; exit 1; }

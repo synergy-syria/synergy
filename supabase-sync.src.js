@@ -15235,7 +15235,14 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          body.hide-usd rules are dead — killOld strips that class);
          rate bar + this button rep-only, hidden from customers. */
       'html.synergy-hide-usd body #mainCartFloatingBar #hubTotalUSD,html.synergy-hide-usd body #quickCartDrawer #drawerTotalUSD{display:none !important}' +
-      'html.synergy-hide-usd body #mainCartFloatingBar #hubTotalSYP{display:inline !important;flex:0 1 auto !important;min-width:0 !important;white-space:nowrap !important;font-size:clamp(.72rem,3.2vw,.98rem) !important;font-weight:900 !important;color:#34d399 !important}' +
+      /* v411 root fix: hide-USD cart total broke INSIDE the
+         number («744,45 / 4 ل.س» live v410) — a later v348 rule
+         set white-space:normal+overflow-wrap:anywhere
+         on #hubTotalSYP, defeating the v410 pre-line sweep.
+         One rule (loader critical + sync identical): the
+         number is unbreakable, «ل.س» under it on its own
+         line, font scales with vw so it fits narrow phones. */
+      'html.synergy-hide-usd body #mainCartFloatingBar #hubTotalSYP{display:inline-block !important;flex:0 1 auto !important;min-width:0 !important;max-width:100% !important;white-space:pre-line !important;overflow-wrap:normal !important;word-break:keep-all !important;text-align:center !important;line-height:1.15 !important;font-size:clamp(.72rem,3.2vw,.98rem) !important;font-weight:900 !important;color:#34d399 !important}' +
       'html.synergy-hide-usd body #quickCartDrawer #drawerTotalSYP{display:inline !important;font-size:1.3rem !important;font-weight:900 !important;color:var(--success) !important}' +
       'body.customer-mode #mainRateBar{display:none !important}' +
       /* v340 owner: cart value hidden from customers only
@@ -15264,7 +15271,6 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          show (customer-only hiding above untouched). USD
          normally, SYP when hide-USD is on; never squeezed. */
       'html:not(.synergy-hide-usd) body:not(.customer-mode) #mainCartFloatingBar #hubTotalUSD{display:inline !important;flex:0 1 auto !important;min-width:0 !important;white-space:nowrap !important;font-size:clamp(.74rem,3.4vw,1rem) !important;font-weight:900 !important}' +
-      'html.synergy-hide-usd body:not(.customer-mode) #mainCartFloatingBar #hubTotalSYP{display:inline !important;flex:0 1 auto !important;min-width:0 !important;white-space:normal !important;overflow-wrap:anywhere !important}' +
       '#mainCartFloatingBar .cart-fab-shell{flex-wrap:wrap !important;justify-content:center !important;max-width:calc(100vw - 20px) !important}' +
       '.catalog-grid .product-card .input-qty-box{max-width:100% !important;min-width:0 !important}' +
       'html.synergy-hide-usd #quickCartDrawer .synergy-cart-line-syp{display:inline !important;font-size:.95rem !important;font-weight:900 !important;color:var(--success) !important}' +
@@ -15768,12 +15774,21 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     var st = document.createElement('style');
     st.id = 'synergyLogV392Style';
     st.textContent = [
+      /* v411 root fix: log card white in dark, name/total
+         white-on-white live v410. The card base rule carries
+         three :not() filter exclusions, so it out-specified
+         the dark override (1,5,2 vs 1,3,2) and #fff always
+         won. One theme source now: --syn-log-* variables
+         on the modal, dark flips the variables only; no
+         per-surface dark overrides to lose a specificity
+         war. Name/amount inherit --syn-log-text. */
+      R + '{--syn-log-card:#ffffff;--syn-log-text:#0f172a;--syn-log-modal:#e9eef2}',
+      'html body.dark-theme:not(.customer-mode) #orderHistoryModal{--syn-log-card:#1e293b;--syn-log-text:#f8fafc;--syn-log-modal:#0f172a}',
       /* v365: explicit height — with rows body basis 0 (v364)
          an auto-height box shrank to header+board+close and
          the rows collapsed to 0px. Full-height log (WhatsApp
          list) gives rows the leftover. */
-      R + ' .modal-box{display:flex !important;flex-direction:column !important;width:min(560px,96vw) !important;max-width:min(560px,96vw) !important;height:94dvh !important;max-height:94dvh !important;border-radius:22px !important;padding:14px !important;box-sizing:border-box !important;background:#e9eef2 !important}',
-      'html body.dark-theme:not(.customer-mode) #orderHistoryModal .modal-box{background:#0f172a !important}',
+      R + ' .modal-box{display:flex !important;flex-direction:column !important;width:min(560px,96vw) !important;max-width:min(560px,96vw) !important;height:94dvh !important;max-height:94dvh !important;border-radius:22px !important;padding:14px !important;box-sizing:border-box !important;background:var(--syn-log-modal) !important;color:var(--syn-log-text) !important}',
       R + ' .modal-top{order:1 !important;margin-bottom:2px !important;flex:none !important}',
       R + ' #orderHistoryModalMainTitle{font-size:1.15rem !important;font-weight:900 !important;white-space:nowrap !important}',
       /* one-line header, no boxes */
@@ -15803,18 +15818,15 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          switcher is the single owner: default log pane,
          .board392 shows only the summary board pane. */
       R + ' .synergy-log-switch392{order:2 !important;display:flex !important;gap:8px !important;margin:8px 0 10px !important;flex:none !important}',
-      R + ' .synergy-log-switch392 button{flex:1 !important;min-height:42px !important;border:0 !important;border-radius:999px !important;background:#fff !important;color:inherit !important;font:inherit !important;font-weight:900 !important;cursor:pointer !important;box-shadow:0 1px 4px rgba(0,0,0,.08) !important}',
+      R + ' .synergy-log-switch392 button{flex:1 !important;min-height:42px !important;border:0 !important;border-radius:999px !important;background:var(--syn-log-card) !important;color:var(--syn-log-text) !important;font:inherit !important;font-weight:900 !important;cursor:pointer !important;box-shadow:0 1px 4px rgba(0,0,0,.08) !important}',
       R + ' .synergy-log-switch392 button.on{background:#14532d !important;color:#fff !important}',
-      'html body.dark-theme:not(.customer-mode) #orderHistoryModal .synergy-log-switch392 button{background:#1e293b !important}',
-      'html body.dark-theme:not(.customer-mode) #orderHistoryModal .synergy-log-switch392 button.on{background:#14532d !important}',
       R + ' .modal-box:not(.board392) > .synergy-log-summary{display:none !important}',
       R + ' .modal-box.board392 > .synergy-prep,' +
       R + ' .modal-box.board392 > .synergy-log-tools370,' +
       R + ' .modal-box.board392 > .synergy-company-chips371,' +
       R + ' .modal-box.board392 > .synergy-drafts-bar371,' +
       R + ' .modal-box.board392 > .modal-body-content{display:none !important}',
-      R + ' .synergy-log-summary{order:2 !important;background:#fff !important;color:inherit !important;border-radius:18px !important;box-shadow:0 2px 8px rgba(0,0,0,.06) !important;padding:14px 14px 14px 22px !important;margin:0 0 6px !important;display:flex !important;flex-wrap:wrap !important;align-items:flex-start !important;gap:8px !important;flex:1 1 0 !important;min-height:0 !important;overflow-y:auto !important;scrollbar-gutter:stable !important;scrollbar-width:thin !important;box-sizing:border-box !important}',
-      'html body.dark-theme:not(.customer-mode) #orderHistoryModal .synergy-log-summary{background:#1e293b !important}',
+      R + ' .synergy-log-summary{order:2 !important;background:var(--syn-log-card) !important;color:var(--syn-log-text) !important;border-radius:18px !important;box-shadow:0 2px 8px rgba(0,0,0,.06) !important;padding:14px 14px 14px 22px !important;margin:0 0 6px !important;display:flex !important;flex-wrap:wrap !important;align-items:flex-start !important;gap:8px !important;flex:1 1 0 !important;min-height:0 !important;overflow-y:auto !important;scrollbar-gutter:stable !important;scrollbar-width:thin !important;box-sizing:border-box !important}',
       R + ' .synergy-log-summary::-webkit-scrollbar{width:8px}',
       R + ' .synergy-log-summary::-webkit-scrollbar-thumb{background:rgba(100,116,139,.55);border-radius:99px}',
       R + ' .synergy-log-summary .nums,' + R + ' .synergy-log-summary .cloud,' + R + ' .synergy-log-summary .synergy-daily-top,' + R + ' .synergy-log-summary .synergy-log-more,' + R + ' .synergy-log-summary .synergy-log-wa{display:none !important}',
@@ -15876,9 +15888,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          pagination), so the one display source excludes
          filtered-out cards outright — they never take the
          card display, no specificity war. */
-      R + ' .history-card:not(.synergy-hidden370):not(.synergy-hidden371):not(.synergy-card-hidden57){display:block !important;background:#fff !important;border:0 !important;border-right:6px solid #e8a13a !important;border-radius:18px !important;box-shadow:0 2px 8px rgba(0,0,0,.06) !important;padding:14px !important;margin:0 0 12px !important;box-sizing:border-box !important}',
+      R + ' .history-card:not(.synergy-hidden370):not(.synergy-hidden371):not(.synergy-card-hidden57){display:block !important;background:var(--syn-log-card) !important;color:var(--syn-log-text) !important;border:0 !important;border-right:6px solid #e8a13a !important;border-radius:18px !important;box-shadow:0 2px 8px rgba(0,0,0,.06) !important;padding:14px !important;margin:0 0 12px !important;box-sizing:border-box !important}',
       R + ' .history-card.synergy-oc-isdone392:not(.synergy-hidden370):not(.synergy-hidden371):not(.synergy-card-hidden57){border-right-color:#2f9e57 !important}',
-      'html body.dark-theme:not(.customer-mode) #orderHistoryModal .history-card{background:#1e293b !important}',
       R + ' .synergy-oc392{display:block !important;width:100% !important;background:transparent !important;border:0 !important;color:inherit !important;font:inherit !important;text-align:right !important;cursor:pointer !important;box-sizing:border-box !important}',
       R + ' .synergy-oc-top392{display:flex !important;justify-content:space-between !important;align-items:flex-start !important;gap:10px !important}',
       R + ' .synergy-oc-main392{flex:1 !important;min-width:0 !important;display:block !important}',
