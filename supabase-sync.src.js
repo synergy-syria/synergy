@@ -7907,6 +7907,15 @@
             count = currentFilteredItems.length;
           }
         } catch (_) { count = null; }
+        /* v382: an active box-price band narrows the count too,
+           so «عرض X مادة» matches the cards actually shown. */
+        try {
+          if (count !== null &&
+              typeof window.__synergyBandCount380 === 'function') {
+            const bandCount = window.__synergyBandCount380();
+            if (typeof bandCount === 'number') count = bandCount;
+          }
+        } catch (_) {}
         const loading = !!document.getElementById('initialBrowserHintBox');
         const text = (!loading && count !== null)
           ? window.__synergyCountLabel(count) : '';
@@ -20283,6 +20292,12 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     var style = document.createElement('style');
     style.id = 'synergyV380Style';
     style.textContent =
+      /* v382: .catalog-grid .product-card{display:flex
+         !important} (0,2,0) beat the lone band-hide class
+         (0,1,0), so band chips highlighted but hid nothing
+         live. The hide rule must out-specify the card rule. */
+      '.catalog-grid .product-card.synergy-band-hide380,' +
+      '.catalog-grid .company-section-divider' +
       '.synergy-band-hide380{display:none !important}' +
       '#synergyBandRow380{display:flex;gap:6px;align-items:center;' +
       'overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none}' +
@@ -20413,7 +20428,15 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       band = next || 'all';
       syncChips();
       apply();
+      try {
+        if (window.__synergyResultCount) {
+          window.__synergyResultCount.update();
+        }
+      } catch (_) {}
     }
+    window.__synergyBandCount380 = function () {
+      return band === 'all' ? null : effective().length;
+    };
 
     /* --- 67: apply band over the page's filtered list --- */
     function applyBand() {
