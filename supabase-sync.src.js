@@ -15671,7 +15671,11 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     var st = document.createElement('style');
     st.id = 'synergyLogV345Style';
     st.textContent = [
-      R + ' .modal-box{display:flex !important;flex-direction:column !important;width:min(560px,96vw) !important;max-width:min(560px,96vw) !important;max-height:94dvh !important;border-radius:22px !important;padding:14px !important;box-sizing:border-box !important}',
+      /* v365: explicit height — with rows body basis 0 (v364)
+         an auto-height box shrank to header+board+close and
+         the rows collapsed to 0px. Full-height log (WhatsApp
+         list) gives rows the leftover. */
+      R + ' .modal-box{display:flex !important;flex-direction:column !important;width:min(560px,96vw) !important;max-width:min(560px,96vw) !important;height:94dvh !important;max-height:94dvh !important;border-radius:22px !important;padding:14px !important;box-sizing:border-box !important}',
       R + ' .modal-top{order:1 !important;margin-bottom:2px !important;flex:none !important}',
       R + ' #orderHistoryModalMainTitle{font-size:1.15rem !important;font-weight:900 !important;white-space:nowrap !important}',
       /* one-line header, no boxes */
