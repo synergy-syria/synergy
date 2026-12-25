@@ -15680,15 +15680,18 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          order rows to a 65px strip (0px with prep open) on a
          short viewport. Cap it and scroll inside; rows keep
          a guaranteed visible area below. */
-      R + ' .synergy-log-summary{order:2 !important;background:transparent !important;color:inherit !important;box-shadow:none !important;padding:0 !important;margin:0 0 6px !important;display:flex !important;align-items:center !important;gap:8px !important;flex:0 1 auto !important;min-height:0 !important;max-height:24dvh !important;overflow-y:auto !important}',
+      R + ' .synergy-log-summary{order:2 !important;background:transparent !important;color:inherit !important;box-shadow:none !important;padding:0 !important;margin:0 0 6px !important;display:flex !important;align-items:center !important;gap:8px !important;flex:none !important;max-height:22dvh !important;overflow-y:auto !important}',
       R + ' .synergy-log-summary .nums,' + R + ' .synergy-log-summary .cloud,' + R + ' .synergy-log-summary .synergy-daily-top,' + R + ' .synergy-log-summary .synergy-log-more,' + R + ' .synergy-log-summary .synergy-log-wa{display:none !important}',
       R + ' .synergy-log-summary>b{flex:1 !important;min-width:0 !important;font-size:.86rem !important;font-weight:800 !important;opacity:.85 !important;white-space:normal !important;line-height:1.5 !important}',
       R + ' .synergy-log-summary .acts{display:flex !important;margin:0 !important;flex:none !important}',
       R + ' .synergy-log-summary .acts button{min-height:34px !important;padding:4px 10px !important;font-size:.8rem !important;background:transparent !important;color:inherit !important;border:1px solid rgba(100,116,139,.4) !important;border-radius:10px !important}',
-      R + ' .synergy-prep{order:3 !important;margin:0 0 8px !important;flex:0 1 auto !important;min-height:0 !important}',
-      R + ' .synergy-prep-panel{max-height:20dvh !important;overflow-y:auto !important}',
+      R + ' .synergy-prep{order:3 !important;margin:0 0 8px !important;flex:none !important}',
+      R + ' .synergy-prep-panel{max-height:16dvh !important;overflow-y:auto !important}',
       R + ' .synergy-prep-btn{min-height:38px !important;font-size:.88rem !important;background:transparent !important;color:inherit !important;border:1px solid rgba(100,116,139,.4) !important;border-radius:12px !important}',
-      R + ' .modal-body-content{order:4 !important;padding:0 !important;overflow-y:auto !important;flex:1 1 auto !important;min-height:120px !important}',
+      /* v364: body basis 0 so it takes only the leftover;
+         summary/prep flex:none at their caps (v363 let flex
+         shrink crush the summary to a 25px strip). */
+      R + ' .modal-body-content{order:4 !important;padding:0 !important;overflow-y:auto !important;flex:1 1 0 !important;min-height:0 !important}',
       R + ' .modal-bottom{order:5 !important;flex:none !important}',
       /* tabs gone: pending + done live in one list */
       R + ' .history-tabs-switcher,' + R + ' .synergy-log-hint{display:none !important}',
