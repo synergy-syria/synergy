@@ -31,7 +31,7 @@
    The image cache name is FIXED (not derived from VERSION) so
    downloaded product images survive every shell update and are
    never re-downloaded (owner: «مابدي اضل تحمل الصور من جديد»). */
-const VERSION = 'synergy-sw-v380';
+const VERSION = 'synergy-sw-v381';
 const SHELL_CACHE = VERSION + '-shell';
 const IMAGE_CACHE = 'synergy-sw-v1-images';
 const SHELL_URLS = [
@@ -231,8 +231,16 @@ async function networkFirst(request, event) {
      finished precaching, the previous shell cache is the
      offline fallback — look across caches, not only ours. */
   const reqPath = new URL(request.url).pathname;
-  const isShellPage = request.mode === 'navigate' ||
-    reqPath.endsWith('/index.html') || reqPath.endsWith('/');
+  /* v381: only the catalog shell itself (scope root or its
+     index.html) is a shell page. Any other navigation (e.g.
+     the deleted preview-raf/ preview, admin.html) must reach
+     the network as itself: treating every navigation as the
+     shell served the cached catalog under deleted/other
+     paths (broken relative images) and could cache another
+     page over the shell entry. */
+  const scopePath = new URL(self.registration.scope).pathname;
+  const isShellPage = reqPath === scopePath ||
+    reqPath === scopePath + 'index.html';
   const cacheKey = isShellPage ? './' : request;
   /* v322: own-version cache only. Looking across caches (the
      v279 fallback) served a previous version's shell offline/
@@ -302,7 +310,10 @@ async function networkFirst(request, event) {
        of the error page. Errors are never cached (ok-only above),
        next open retries the network normally. */
     var guardedNetwork = network.then(function (response) {
-      return (response && response.ok) ? response : cachedFirst;
+      /* v381: with no cached copy (e.g. a deleted path), the
+         network answer itself (404) is the answer. */
+      return (response && response.ok) || !cachedFirst
+        ? response : cachedFirst;
     });
     /* Weak network must never hang the open: if a cached
        shell exists and the network has not answered in
@@ -321,7 +332,7 @@ async function networkFirst(request, event) {
     ]);
   } catch (_) {
     if (cachedFirst) return cachedFirst;
-    if (request.mode === 'navigate') {
+    if (isShellPage) {
       const shell = await cache.match('./',
         { ignoreSearch: true });
       if (shell) return shell;

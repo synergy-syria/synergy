@@ -81,6 +81,9 @@ grep -q "synergyV379" supabase-sync.src.js && grep -q "synergy-search-total379" 
 # hides with hide-USD, band chips + company/resume bars own
 # their ids, no cart-total or phone surface added.
 grep -q "synergyV380" supabase-sync.src.js && grep -q "synergyBandRow380" supabase-sync.src.js && grep -q "synergyCompanyBar380" supabase-sync.src.js && grep -q "synergyResumeBar380" supabase-sync.src.js && grep -q "html.synergy-hide-usd .synergy-box-syp380" supabase-sync.src.js && echo "OK v380 customer batch 10/17/67/68" || { echo "FAIL v380 customer batch missing"; fail=1; }
+# v381: only scope root/index is the shell page; other
+# navigations (deleted preview-raf/) reach network as-is.
+grep -q "v381: only the catalog shell itself" sw.js && echo "OK v381 shell-page scope" || { echo "FAIL v381 shell-page scope missing"; fail=1; }
 sync=$(wc -c < supabase-sync.js); echo "supabase-sync.js=$sync"
 [ "$sync" -lt 600000 ] || { echo "FAIL built sync unexpectedly large"; fail=1; }
 [ "$fail" -eq 0 ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAILED"; exit 1; }
