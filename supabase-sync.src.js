@@ -15243,6 +15243,18 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          number is unbreakable, «ل.س» under it on its own
          line, font scales with vw so it fits narrow phones. */
       'html.synergy-hide-usd body #mainCartFloatingBar #hubTotalSYP{display:inline-block !important;flex:0 1 auto !important;min-width:0 !important;max-width:100% !important;white-space:pre-line !important;overflow-wrap:normal !important;word-break:keep-all !important;text-align:center !important;line-height:1.15 !important;font-size:clamp(.72rem,3.2vw,.98rem) !important;font-weight:900 !important;color:#34d399 !important}' +
+      /* v412 root fix: live v411 the green HD button covered
+         the leading «74» of 744,454 — template caps
+         .cart-prices-box/.cart-meta-row at 118px with
+         overflow:hidden and the summary flex-shrank under
+         the flex-shrink:0 send button, so the unbreakable
+         number was clipped/overpainted. Hide-USD rep bar
+         geometry, one rule loader+sync: meta row becomes a
+         column (pieces, full number, «ل.س» under it), no
+         width cap, no clipping, summary never shrinks. */
+      'html.synergy-hide-usd body:not(.customer-mode) #mainCartFloatingBar .cart-summary-col{flex:0 0 auto !important}' +
+      'html.synergy-hide-usd body:not(.customer-mode) #mainCartFloatingBar .cart-prices-box{max-width:none !important;overflow:visible !important}' +
+      'html.synergy-hide-usd body:not(.customer-mode) #mainCartFloatingBar .cart-meta-row{display:flex !important;flex-direction:column !important;align-items:center !important;gap:0 !important;max-width:none !important;overflow:visible !important}' +
       'html.synergy-hide-usd body #quickCartDrawer #drawerTotalSYP{display:inline !important;font-size:1.3rem !important;font-weight:900 !important;color:var(--success) !important}' +
       'body.customer-mode #mainRateBar{display:none !important}' +
       /* v340 owner: cart value hidden from customers only
