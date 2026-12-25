@@ -16311,8 +16311,12 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       '#orderHistoryModal .synergy-dash359 .newcust{' +
       'background:rgba(5,150,105,.13);color:#065f46;' +
       'border:1px solid rgba(5,150,105,.4)}' +
+      '#orderHistoryModal .synergy-dash359 .absent{' +
+      'background:rgba(79,70,229,.13);color:#3730a3;' +
+      'border:1px solid rgba(79,70,229,.45)}' +
       'body.dark-theme #orderHistoryModal .synergy-dash359 .pending{color:#fcd34d}' +
-      'body.dark-theme #orderHistoryModal .synergy-dash359 .newcust{color:#6ee7b7}';
+      'body.dark-theme #orderHistoryModal .synergy-dash359 .newcust{color:#6ee7b7}' +
+      'body.dark-theme #orderHistoryModal .synergy-dash359 .absent{color:#a5b4fc}';
     (document.head || document.documentElement).appendChild(style);
 
     function isRep() {
@@ -16711,7 +16715,10 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       });
     }
 
-    /* ---------- 23+30) dashboard lines, rep only */
+    /* ---------- 23+30+33) dashboard lines, rep only.
+       33) absent customers: ordered 2+ times in the cleaned
+       log and last order 14+ days ago; hidden when none,
+       sends nothing by itself. */
     function syncDashboard(clean) {
       var boxes = document.querySelectorAll('.synergy-log-summary');
       if (!isRep()) {
@@ -16756,6 +16763,41 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         lines.push({ cls: 'newcust', text:
           '✨ زبائن جدد اليوم: ' + newCount +
           ' — أول طلبية إلهم بالسجل' });
+      }
+      var byCustomer = {};
+      clean.forEach(function (o) {
+        var k = namedKey(o);
+        if (!k) return;
+        if (!byCustomer[k]) {
+          byCustomer[k] = { count: 0, lastDay: '', name: '' };
+        }
+        var c = byCustomer[k];
+        c.count++;
+        var d = damascusDay(orderTs(o));
+        if (d >= c.lastDay) {
+          c.lastDay = d;
+          c.name = String(o.name || '')
+            .replace(/^[^\p{L}\p{N}]+/u, '').trim() || k;
+        }
+      });
+      var absent = Object.keys(byCustomer).map(function (k) {
+        var c = byCustomer[k];
+        var gap = Math.round(
+          (Date.parse(today + 'T00:00:00Z') -
+            Date.parse(c.lastDay + 'T00:00:00Z')) / 86400000);
+        return { name: c.name, count: c.count, gap: gap };
+      }).filter(function (c) {
+        return c.count >= 2 && c.gap >= 14;
+      }).sort(function (a, b) {
+        return b.gap - a.gap ||
+          a.name.localeCompare(b.name, 'ar');
+      });
+      if (absent.length) {
+        lines.push({ cls: 'absent', text:
+          '🌙 زبائن غايبين: ' + absent.length +
+          ' كانوا يطلبوا وما طلبوا من 14 يوم وأكتر' +
+          ' — أطولهم ' + absent[0].name +
+          ' من ' + absent[0].gap + ' يوم' });
       }
       boxes.forEach(function (box) {
         var host = box.querySelector('.synergy-dash359');
