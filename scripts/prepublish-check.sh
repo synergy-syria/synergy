@@ -67,6 +67,10 @@ for f in catalog-loader.js supabase-sync.src.js; do
 done
 # v345: WhatsApp-list order log guard present, v342 card shape gone.
 grep -q "synergyLogV345Style" supabase-sync.src.js && ! grep -q "synergyLogV342Style" supabase-sync.src.js && echo "OK v345 WhatsApp-list log guard" || { echo "FAIL v345 log guard missing or v342 back"; fail=1; }
+# v377: one share guard owns every share/QR surface; customer
+# mode hides header/footer/end/rep-panel share + QR overlay in
+# critical CSS and sync source, rep footer/end route via header.
+grep -q "synergyShareGuard377" supabase-sync.src.js && grep -q "body.customer-mode #synergyQrOverlay" catalog-loader.js && grep -q "body.customer-mode .synergy-footer-share" catalog-loader.js && echo "OK v377 share guard" || { echo "FAIL v377 share guard missing"; fail=1; }
 sync=$(wc -c < supabase-sync.js); echo "supabase-sync.js=$sync"
 [ "$sync" -lt 600000 ] || { echo "FAIL built sync unexpectedly large"; fail=1; }
 [ "$fail" -eq 0 ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAILED"; exit 1; }

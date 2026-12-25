@@ -192,7 +192,7 @@
          same rule in supabase-sync.src.js. v360: the header
          QR button was missed — its modal shares/copies the
          same stopped plain link, so it is rep-only too. */
-      'html body.customer-mode #synergyShareBtn,html body.customer-mode .synergy-end-share,html body.customer-mode .synergy-footer-share,html body.customer-mode #synergyQrBtn{display:none !important}' +
+      'html body.customer-mode #synergyShareBtn,html body.customer-mode .synergy-end-share,html body.customer-mode .synergy-footer-share,html body.customer-mode #synergyQrBtn,html body.customer-mode #synergyRepShare,html body.customer-mode #synergyRepShareRow,html body.customer-mode #synergyQrOverlay{display:none !important}' +
       'html.synergy-hide-usd #quickCartDrawer .drawer-item-sub > span:not(.synergy-cart-line-syp){display:none !important}' +
       /* v248 owner: search box deleted for everyone («مالو
          استخدام», chose عند الكل). Critical CSS stops the
@@ -229,7 +229,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v376';
+  var BUILD = 'synergy-sw-v377';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.

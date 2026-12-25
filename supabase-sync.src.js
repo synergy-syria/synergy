@@ -19255,3 +19255,120 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   } catch (_) { /* never break the storefront */ }
 })();
 /* === v371 batch end === */
+
+/* === v377 share guard start === */
+/* v377 root fix: share/QR surfaces were created unconditionally
+   by several independent modules (header share, header QR +
+   modal, end-of-catalog share, footer share, rep-panel share)
+   and hidden from customers by CSS alone, while the footer
+   handler shared the stopped plain link even for the rep.
+   One guard now owns every surface: fail-closed unless rep
+   mode is positively on, customer clicks are blocked at
+   capture, and rep footer/end taps route through the header
+   share control (one-session link), never the plain link. */
+(function synergyShareGuard377() {
+  try {
+    if (window.__synergyShareGuard377) return;
+    var SURFACES = '#synergyShareBtn,#synergyQrBtn,' +
+      '.synergy-end-share,.synergy-footer-share,' +
+      '#synergyRepShare,#synergyRepShareRow';
+    var style = document.createElement('style');
+    style.id = 'synergyShareGuard377Style';
+    style.textContent =
+      'html body.customer-mode #synergyShareBtn,' +
+      'html body.customer-mode #synergyQrBtn,' +
+      'html body.customer-mode .synergy-end-share,' +
+      'html body.customer-mode .synergy-footer-share,' +
+      'html body.customer-mode #synergyRepShare,' +
+      'html body.customer-mode #synergyRepShareRow,' +
+      'html body.customer-mode #synergyQrOverlay' +
+      '{display:none !important}';
+    (document.head || document.documentElement)
+      .appendChild(style);
+    function isRep() {
+      try {
+        return typeof isCustomerMode !== 'undefined' &&
+          isCustomerMode === false &&
+          !document.body.classList.contains('customer-mode');
+      } catch (_) { return false; }
+    }
+    function sync() {
+      try {
+        var rep = isRep();
+        document.querySelectorAll(SURFACES).forEach(
+          function (el) {
+            if (rep) {
+              if (el.hidden) el.hidden = false;
+              if (el.style &&
+                  el.style.getPropertyValue('display') ===
+                    'none' &&
+                  el.dataset.shareGuard377) {
+                el.style.removeProperty('display');
+              }
+              el.removeAttribute('aria-hidden');
+              if (el.dataset.shareGuard377 &&
+                  'disabled' in el) el.disabled = false;
+              delete el.dataset.shareGuard377;
+            } else {
+              el.dataset.shareGuard377 = '1';
+              el.hidden = true;
+              if (el.style) {
+                el.style.setProperty(
+                  'display', 'none', 'important');
+              }
+              el.setAttribute('aria-hidden', 'true');
+              if ('disabled' in el) el.disabled = true;
+            }
+          });
+        if (!rep) {
+          var overlay =
+            document.getElementById('synergyQrOverlay');
+          if (overlay) {
+            overlay.classList.remove('active');
+            overlay.style.setProperty(
+              'display', 'none', 'important');
+          }
+        }
+      } catch (_) {}
+    }
+    document.addEventListener('click', function (e) {
+      try {
+        var t = e.target && e.target.closest
+          ? e.target.closest(SURFACES + ',#synergyQrShare,' +
+              '#synergyQrDownload')
+          : null;
+        if (!t) return;
+        if (!isRep()) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          sync();
+          return;
+        }
+        if (t.classList.contains('synergy-footer-share') ||
+            t.classList.contains('synergy-end-share')) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          var header =
+            document.getElementById('synergyShareBtn');
+          if (header && header !== t) header.click();
+        }
+      } catch (_) {}
+    }, true);
+    var timer = null;
+    function queue() {
+      if (timer) return;
+      timer = setTimeout(function () {
+        timer = null; sync();
+      }, 50);
+    }
+    try {
+      new MutationObserver(queue).observe(document.body, {
+        childList: true, subtree: true,
+        attributes: true, attributeFilter: ['class']
+      });
+    } catch (_) {}
+    sync();
+    window.__synergyShareGuard377 = { sync: sync, isRep: isRep };
+  } catch (_) { /* never break the storefront */ }
+})();
+/* === v377 share guard end === */
