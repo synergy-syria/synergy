@@ -22466,3 +22466,58 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   }
 })();
 /* === v427 end === */
+
+/* === v428: sidebar log badge raw on first open ===
+   Live v427: every today total reconciled cleaned
+   2/$84.42/1,232,532 and customer clean, but first open
+   sidebar «📜 السجل» badge read 3 while header
+   «سجل الطلبات» read 2; toggling mode / opening the
+   log made it 2. Root: template buildCompanyTabs()
+   rewrites the whole tabs bar innerHTML with RAW
+   ordersHistoryList counts baked in (twin included),
+   bypassing the v427 cleaned badge owner; it runs on
+   catalog renders after that owner already cleaned the
+   badges, and nothing re-cleans until the next badge
+   update. Wrap it once: the cleaned owner rewrites
+   every badge synchronously in the same task, before
+   paint, so the raw count is never displayed. Twin
+   rows stay displayed and collapse in the count. */
+(function () {
+  'use strict';
+  var inside428 = false;
+  function install428() {
+    if (window.__synergyV428) return true;
+    if (typeof window.buildCompanyTabs !== 'function' ||
+        !window.__synergyV427 ||
+        typeof window.updateOrderHistoryBadges !==
+          'function') {
+      return false;
+    }
+    window.__synergyV428 = true;
+    var origBuild428 = window.buildCompanyTabs;
+    window.buildCompanyTabs = function () {
+      var out = origBuild428.apply(this, arguments);
+      if (!inside428) {
+        inside428 = true;
+        try {
+          window.updateOrderHistoryBadges();
+        } catch (_) {}
+        inside428 = false;
+      }
+      return out;
+    };
+    window.buildCompanyTabs.__syn428 = true;
+    /* settle the badge already on screen at first open */
+    try { window.updateOrderHistoryBadges(); } catch (_) {}
+    return true;
+  }
+  if (!install428()) {
+    var tries428 = 0;
+    var timer428 = setInterval(function () {
+      if (install428() || ++tries428 > 40) {
+        clearInterval(timer428);
+      }
+    }, 500);
+  }
+})();
+/* === v428 end === */
