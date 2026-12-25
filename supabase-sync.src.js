@@ -50,6 +50,48 @@
     return Math.round((Number(usd) || 0) *
       window.__synergyRateValue());
   };
+  /* v426: grouped SYP rows must sum to the scope total
+     exactly. Live v425: today 2 orders/$84.42, board and
+     banner 1,232,532 SYP, company rows in USD summed
+     $84.42 but their SYP rows read 521,950 + 488,122 +
+     222,504 = 1,232,576 (+44) — each row converted and
+     rounded alone (from unrounded line USD, while the
+     scope total converts the stored order USD once).
+     The scope SYP is still converted ONCE by v424; rows
+     now split that one total proportionally to their USD
+     by largest remainder, so the rows always add up to
+     the total they sit under. */
+  window.__synergySypSplit426 = function (partsUsd, totalSyp) {
+    var parts = (partsUsd || []).map(function (u) {
+      return Number(u) || 0;
+    });
+    var total = Math.round(Number(totalSyp) || 0);
+    var sumUsd = parts.reduce(function (s, u) {
+      return s + u;
+    }, 0);
+    if (!parts.length) return [];
+    if (!(sumUsd > 0) || !(total > 0)) {
+      return parts.map(function () { return 0; });
+    }
+    var exact = parts.map(function (u) {
+      return total * u / sumUsd;
+    });
+    var out = exact.map(function (x) {
+      return Math.floor(x);
+    });
+    var diff = total - out.reduce(function (s, v) {
+      return s + v;
+    }, 0);
+    var order = parts.map(function (_, i) { return i; })
+      .sort(function (a, b) {
+        return (exact[b] - out[b]) - (exact[a] - out[a]) ||
+          exact[b] - exact[a] || a - b;
+      });
+    for (var k = 0; k < diff; k++) {
+      out[order[k % order.length]]++;
+    }
+    return out;
+  };
   window.__synergySetRateDisplay = function (value) {
     var v = Number(value);
     if (!isFinite(v) || v <= 0) return;
@@ -16505,11 +16547,13 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           typeof computeCompanySalesBreakdown === 'function' &&
           typeof buildCompanyBreakdownRowsHtml === 'function') {
         var companies = computeCompanySalesBreakdown(orders);
-        /* v424: company SYP converts its USD once, same
-           owner as the banner, so rows reconcile with it */
-        companies.forEach(function (c) {
-          c.totalSYP =
-            window.__synergySypFromUsd424(c.totalUSD);
+        /* v426: rows split the banner's one converted
+           total (largest remainder), never convert alone */
+        var compSyp = window.__synergySypSplit426(
+          companies.map(function (c) { return c.totalUSD; }),
+          sumSYP);
+        companies.forEach(function (c, i) {
+          c.totalSYP = compSyp[i];
         });
         var open = false;
         try { open = !!isOverallCompanyStatsOpen; } catch (_) {}
@@ -16575,9 +16619,18 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
             if (!dayOrders) return;
             var dayCompanies =
               computeCompanySalesBreakdown(dayOrders);
-            dayCompanies.forEach(function (c) {
-              c.totalSYP =
-                window.__synergySypFromUsd424(c.totalUSD);
+            /* v426: same split under the day scope's one
+               converted total, rows sum to it exactly */
+            var daySyp = window.__synergySypSplit426(
+              dayCompanies.map(function (c) {
+                return c.totalUSD;
+              }),
+              window.__synergySypFromUsd424(
+                dayOrders.reduce(function (s, o) {
+                  return s + (Number(o.totalUSD) || 0);
+                }, 0)));
+            dayCompanies.forEach(function (c, i) {
+              c.totalSYP = daySyp[i];
             });
             var dayOpen = !!(btn &&
               btn.classList.contains('is-open'));
