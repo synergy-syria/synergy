@@ -65,8 +65,10 @@ EOF
 for f in catalog-loader.js supabase-sync.src.js; do
   grep -q "body.customer-mode #mainCartFloatingBar #hubTotalUSD" "$f" && grep -q "body.customer-mode #quickCartDrawer .synergy-cart-total" "$f" && grep -q "body.customer-mode #quickCartDrawer .drawer-item-sub .usd-inline" "$f" && grep -q "body.customer-mode #synergyCustomerNameTotal" "$f" && grep -q "body.customer-mode .card-total-price-highlight" "$f" && grep -q "body.customer-mode #lightboxControlsContainer .usd-inline" "$f" && echo "OK v340 customer cart-total hidden in $f" || { echo "FAIL v340 customer cart-total rule missing in $f"; fail=1; }
 done
-# v345: WhatsApp-list order log guard present, v342 card shape gone.
-grep -q "synergyLogV345Style" supabase-sync.src.js && ! grep -q "synergyLogV342Style" supabase-sync.src.js && echo "OK v345 WhatsApp-list log guard" || { echo "FAIL v345 log guard missing or v342 back"; fail=1; }
+# v392: amount-card order log (owner preview 2), log pane
+# separate from today board via one switcher; v345
+# WhatsApp-row shape and board-open layer gone for good.
+grep -q "synergyLogV392Style" supabase-sync.src.js && grep -q "synergy-oc-amt392" supabase-sync.src.js && grep -q "synergy-log-switch392" supabase-sync.src.js && grep -q "board392" supabase-sync.src.js && ! grep -q "synergy-wa-row" supabase-sync.src.js && ! grep -q "synergy-wa-main" supabase-sync.src.js && ! grep -q "synergy-wa-sep" supabase-sync.src.js && ! grep -q "board-open" supabase-sync.src.js && ! grep -q "synergyLogV342Style" supabase-sync.src.js && echo "OK v392 amount-card log, board separate, old row shape gone" || { echo "FAIL v392 log guard missing or old shape back"; fail=1; }
 # v386: one share guard OWNS every share/QR surface in the
 # DOM (detached for customers, restored for rep); no CSS
 # hiding of share surfaces anywhere — a surface without the
@@ -96,7 +98,7 @@ grep -q "product-card:not(.synergy-band-hide380){display:flex" catalog-loader.js
 grep -q "bar.appendChild(pill)" supabase-sync.src.js && grep -q "#synergyCompanyBar380 .floating-quick-top-pill" supabase-sync.src.js && ! grep -q "synergy-company-bar-top" supabase-sync.src.js && ! grep -q "synergy-company-bar-bottom" supabase-sync.src.js && ! grep -q "synergy-company-bar-on" supabase-sync.src.js && echo "OK v388 pill adopted into company bar" || { echo "FAIL v388 pill adoption missing or coordinate patch back"; fail=1; }
 # v389: back-to-top shows only while scrolling up + idle
 # fade, never permanently covering a card quantity button.
-grep -q "scrollingUp" supabase-sync.src.js && grep -q "synergy-sw-v391" catalog-loader.js && grep -q "synergy-sw-v391" sw.js && echo "OK v389 back-to-top scroll-up only (v391 build)" || { echo "FAIL v389 back-to-top guard missing"; fail=1; }
+grep -q "scrollingUp" supabase-sync.src.js && grep -q "synergy-sw-v392" catalog-loader.js && grep -q "synergy-sw-v392" sw.js && echo "OK v389 back-to-top scroll-up only (v392 build)" || { echo "FAIL v389 back-to-top guard missing"; fail=1; }
 # v390 owner «المناسب» batch 71/72/73/75 (74 left as repeat):
 # notes-today dashboard line, band chip counts, empty-band
 # reset button, today-only log chip.

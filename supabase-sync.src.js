@@ -15805,30 +15805,34 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   } catch (_) { /* never break the storefront */ }
 })();
 
-/* === order-log WhatsApp list v345 (owner 2026-12-24
-   «السجل مو عاجبني شكلو» + «نافذة بدا تغيير من جذورها»,
-   chose preview 1 «قائمة متل واتساب»): root change —
-   no summary boxes, no pending/done tabs, no order cards.
-   One header line (today count · total · unsent), then
-   WhatsApp-style rows: avatar initial, name, items·time,
-   status dot, amount, small green «تم» on pending rows.
-   Pending first, then done, newest first inside each
-   (base render order). Row tap expands the original card
-   body (details + every existing action); «تم» clicks the
-   original move button and never expands. Rep log only;
-   data/actions/prices/gate untouched. */
+/* === order-log amount cards v392 (owner 2026-12-25
+   «السجل بدو سجل جديد» + «فرقو عن لوحة», 👍 on preview 2
+   «بطاقات المبلغ البارز»): root change — the v345
+   WhatsApp-row shape is gone (hooks renamed synergy-oc392,
+   no old+new). One card per order: name, time + coloured
+   status pill, big amount, items line, clear «واتساب» /
+   «تم ✓» actions. Pending first, then done, newest first
+   inside each (base render order). Card tap expands the
+   original card body (details + every existing action);
+   «تم» clicks the original move button and never expands.
+   The log is its own screen, fully separate from the
+   today board: one switcher owns both panes — log pane
+   (search/tools/chips/cards) or board pane (summary)
+   — never both together. Rep log only; data/actions/
+   prices/gate untouched. */
 (function () {
   try {
-    if (document.getElementById('synergyLogV345Style')) return;
+    if (document.getElementById('synergyLogV392Style')) return;
     var R = 'html body:not(.customer-mode) #orderHistoryModal';
     var st = document.createElement('style');
-    st.id = 'synergyLogV345Style';
+    st.id = 'synergyLogV392Style';
     st.textContent = [
       /* v365: explicit height — with rows body basis 0 (v364)
          an auto-height box shrank to header+board+close and
          the rows collapsed to 0px. Full-height log (WhatsApp
          list) gives rows the leftover. */
-      R + ' .modal-box{display:flex !important;flex-direction:column !important;width:min(560px,96vw) !important;max-width:min(560px,96vw) !important;height:94dvh !important;max-height:94dvh !important;border-radius:22px !important;padding:14px !important;box-sizing:border-box !important}',
+      R + ' .modal-box{display:flex !important;flex-direction:column !important;width:min(560px,96vw) !important;max-width:min(560px,96vw) !important;height:94dvh !important;max-height:94dvh !important;border-radius:22px !important;padding:14px !important;box-sizing:border-box !important;background:#e9eef2 !important}',
+      'html body.dark-theme:not(.customer-mode) #orderHistoryModal .modal-box{background:#0f172a !important}',
       R + ' .modal-top{order:1 !important;margin-bottom:2px !important;flex:none !important}',
       R + ' #orderHistoryModalMainTitle{font-size:1.15rem !important;font-weight:900 !important;white-space:nowrap !important}',
       /* one-line header, no boxes */
@@ -15854,29 +15858,28 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          internal scroll, so no half line can show at any
          viewport. Every other dashboard line lives in the
          expanded board (48dvh, visible internal scroll). */
-      R + ' .synergy-log-summary{order:2 !important;background:transparent !important;color:inherit !important;box-shadow:none !important;padding:0 2px 0 10px !important;margin:0 0 6px !important;display:flex !important;flex-wrap:wrap !important;align-items:center !important;gap:8px !important;flex:none !important;max-height:none !important;overflow:visible !important;box-sizing:border-box !important}',
-      R + ' .synergy-log-summary:not(.board-open) .synergy-dash361,' +
-      R + ' .synergy-log-summary:not(.board-open) .synergy-dash370,' +
-      R + ' .synergy-log-summary:not(.board-open) .synergy-dash371,' +
-      R + ' .synergy-log-summary:not(.board-open) .synergy-dash378,' +
-      R + ' .synergy-log-summary:not(.board-open) .synergy-dash359 .line:not(.pending){display:none !important}',
-      R + ' .synergy-log-summary:not(.board-open) .synergy-dash359:not(:has(.pending)){display:none !important}',
-      R + ' .synergy-log-summary.board-open{max-height:48dvh !important;overflow-y:auto !important;scrollbar-gutter:stable !important;scrollbar-width:thin !important}',
-      /* v373: while the board is expanded the prep/tools/
-         chips/drafts rows yield their height (they return on
-         collapse), so order rows keep a visible leftover
-         instead of being squeezed to 0 on short viewports. */
-      R + ' .modal-box:has(> .synergy-log-summary.board-open) > .synergy-prep,' +
-      R + ' .modal-box:has(> .synergy-log-summary.board-open) > .synergy-log-tools370,' +
-      R + ' .modal-box:has(> .synergy-log-summary.board-open) > .synergy-company-chips371,' +
-      R + ' .modal-box:has(> .synergy-log-summary.board-open) > .synergy-drafts-bar371{display:none !important}',
+      /* v392: log and board are separate screens. The
+         switcher is the single owner: default log pane,
+         .board392 shows only the summary board pane. */
+      R + ' .synergy-log-switch392{order:2 !important;display:flex !important;gap:8px !important;margin:8px 0 10px !important;flex:none !important}',
+      R + ' .synergy-log-switch392 button{flex:1 !important;min-height:42px !important;border:0 !important;border-radius:999px !important;background:#fff !important;color:inherit !important;font:inherit !important;font-weight:900 !important;cursor:pointer !important;box-shadow:0 1px 4px rgba(0,0,0,.08) !important}',
+      R + ' .synergy-log-switch392 button.on{background:#14532d !important;color:#fff !important}',
+      'html body.dark-theme:not(.customer-mode) #orderHistoryModal .synergy-log-switch392 button{background:#1e293b !important}',
+      'html body.dark-theme:not(.customer-mode) #orderHistoryModal .synergy-log-switch392 button.on{background:#14532d !important}',
+      R + ' .modal-box:not(.board392) > .synergy-log-summary{display:none !important}',
+      R + ' .modal-box.board392 > .synergy-prep,' +
+      R + ' .modal-box.board392 > .synergy-log-tools370,' +
+      R + ' .modal-box.board392 > .synergy-company-chips371,' +
+      R + ' .modal-box.board392 > .synergy-drafts-bar371,' +
+      R + ' .modal-box.board392 > .modal-body-content{display:none !important}',
+      R + ' .synergy-log-summary{order:2 !important;background:#fff !important;color:inherit !important;border-radius:18px !important;box-shadow:0 2px 8px rgba(0,0,0,.06) !important;padding:14px 14px 14px 22px !important;margin:0 0 6px !important;display:flex !important;flex-wrap:wrap !important;align-items:flex-start !important;gap:8px !important;flex:1 1 0 !important;min-height:0 !important;overflow-y:auto !important;scrollbar-gutter:stable !important;scrollbar-width:thin !important;box-sizing:border-box !important}',
+      'html body.dark-theme:not(.customer-mode) #orderHistoryModal .synergy-log-summary{background:#1e293b !important}',
       R + ' .synergy-log-summary::-webkit-scrollbar{width:8px}',
       R + ' .synergy-log-summary::-webkit-scrollbar-thumb{background:rgba(100,116,139,.55);border-radius:99px}',
-      R + ' .synergy-log-summary .synergy-board-toggle{white-space:nowrap !important;font-weight:900 !important}',
       R + ' .synergy-log-summary .nums,' + R + ' .synergy-log-summary .cloud,' + R + ' .synergy-log-summary .synergy-daily-top,' + R + ' .synergy-log-summary .synergy-log-more,' + R + ' .synergy-log-summary .synergy-log-wa{display:none !important}',
-      R + ' .synergy-log-summary>b{flex:1 !important;min-width:0 !important;font-size:.86rem !important;font-weight:800 !important;opacity:.85 !important;white-space:normal !important;line-height:1.5 !important}',
+      R + ' .synergy-log-summary>b{flex:1 !important;min-width:0 !important;font-size:.95rem !important;font-weight:900 !important;white-space:normal !important;line-height:1.6 !important}',
       R + ' .synergy-log-summary .acts{display:flex !important;margin:0 !important;flex:none !important}',
-      R + ' .synergy-log-summary .acts button{min-height:34px !important;padding:4px 10px !important;font-size:.8rem !important;background:transparent !important;color:inherit !important;border:1px solid rgba(100,116,139,.4) !important;border-radius:10px !important}',
+      R + ' .synergy-log-summary .acts button{min-height:36px !important;padding:4px 12px !important;font-size:.85rem !important;background:transparent !important;color:inherit !important;border:1px solid rgba(100,116,139,.4) !important;border-radius:10px !important}',
       R + ' .synergy-prep{order:3 !important;margin:0 0 8px !important;flex:none !important}',
       R + ' .synergy-prep-panel{max-height:34dvh !important;overflow-y:auto !important;scrollbar-gutter:stable !important;scrollbar-width:thin !important;padding-left:10px !important;box-sizing:border-box !important}',
       /* v374 root fix: fixed rows (board 26dvh + prep panel 16dvh
@@ -15900,20 +15903,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       R + ' .modal-box.prep-open374 > .synergy-log-tools370,' +
       R + ' .modal-box.prep-open374 > .synergy-company-chips371,' +
       R + ' .modal-box.prep-open374 > .synergy-drafts-bar371{display:none !important}',
-      /* v375: a 12dvh board cap left a dashboard line half-cut
-         above the prep header at the internal-scroll boundary
-         (live v374). While prep is open the board yields
-         entirely (it returns on prep close), so no half line
-         can show and rows/close keep their full height. */
-      R + ' .modal-box.prep-open374 > .synergy-log-summary{display:none !important}',
       R + ' .modal-box.prep-open374 > .synergy-prep{display:block !important}',
       '@media (max-height:640px){' +
-      /* v376: short viewport — collapsed board is headline +
-         toggle only (pending line returns on expand), so
-         order rows keep a full visible row above close. */
-      R + ' .synergy-log-summary:not(.board-open) .synergy-dash359{display:none !important}' +
-      R + ' .synergy-log-summary.board-open{max-height:42dvh !important}' +
-
       R + ' .synergy-prep-panel{max-height:28dvh !important}}',
       /* v366: old compact layer pinned this button to height:36px
          + nowrap/ellipsis, squeezing its Arabic label (letters
@@ -15935,32 +15926,33 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       R + ' .history-day-group{border:0 !important;background:transparent !important;margin:0 !important;overflow:visible !important}',
       R + ' .history-day-header{display:none !important}',
       R + ' .history-day-body{padding:0 !important}',
-      R + ' .synergy-wa-sep{font-size:.8rem !important;font-weight:900 !important;opacity:.65 !important;padding:14px 4px 2px !important}',
-      /* the row. v391 root fix: this display rule (R =
-         html body:not(.customer-mode) #orderHistoryModal)
-         out-specified every log-filter hide rule
-         (.synergy-hidden370 today/old, .synergy-hidden371
-         company, .synergy-card-hidden57 pagination), so
-         «اليوم بس» toggled its label live on v390 while
-         old cards stayed visible. The one display source
-         now excludes filtered-out cards outright — they
-         never take the row display, no specificity war. */
-      R + ' .history-card:not(.synergy-hidden370):not(.synergy-hidden371):not(.synergy-card-hidden57){display:block !important;background:transparent !important;border:0 !important;border-bottom:1px solid var(--border-color) !important;border-radius:0 !important;box-shadow:none !important;padding:0 !important;margin:0 !important;box-sizing:border-box !important}',
-      R + ' .synergy-wa-row{display:flex !important;align-items:center !important;gap:10px !important;width:100% !important;min-height:62px !important;padding:10px 2px !important;background:transparent !important;border:0 !important;color:inherit !important;font:inherit !important;text-align:right !important;cursor:pointer !important;box-sizing:border-box !important}',
-      R + ' .synergy-wa-av{flex:none !important;width:42px !important;height:42px !important;border-radius:50% !important;background:#059669 !important;color:#fff !important;display:flex !important;align-items:center !important;justify-content:center !important;font-size:1.05rem !important;font-weight:900 !important}',
-      R + ' .synergy-wa-main{flex:1 !important;min-width:0 !important;display:block !important}',
-      R + ' .synergy-wa-name{display:block !important;font-size:1rem !important;font-weight:900 !important;white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important}',
-      R + ' .synergy-wa-sub{display:block !important;font-size:.8rem !important;opacity:.7 !important;margin-top:2px !important;white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important}',
-      R + ' .synergy-wa-end{flex:none !important;display:flex !important;flex-direction:column !important;align-items:flex-end !important;gap:6px !important;min-width:max-content !important}',
-      R + ' .synergy-wa-amtline{display:flex !important;align-items:center !important;gap:6px !important}',
-      R + ' .synergy-wa-dot{flex:none !important;width:9px !important;height:9px !important;border-radius:50% !important;background:#f59e0b !important}',
-      R + ' .synergy-wa-dot.done{background:#16a34a !important}',
-      R + ' .synergy-wa-amt{flex:none !important;font-size:1.05rem !important;font-weight:900 !important;white-space:nowrap !important;font-variant-numeric:tabular-nums !important;color:#059669 !important;direction:ltr !important;unicode-bidi:embed !important}',
-      R + ' .synergy-wa-row{gap:8px !important}',
-      R + ' .synergy-wa-done{flex:none !important;min-height:38px !important;padding:6px 14px !important;border:0 !important;border-radius:10px !important;background:#16a34a !important;color:#fff !important;font:inherit !important;font-size:.92rem !important;font-weight:900 !important;cursor:pointer !important}',
+      R + ' .synergy-oc-sep392{font-size:.8rem !important;font-weight:900 !important;opacity:.65 !important;padding:14px 4px 2px !important}',
+      /* the card. v391 root fix kept: this display rule
+         (R = html body:not(.customer-mode)
+         #orderHistoryModal) out-specifies every log-filter
+         hide rule (.synergy-hidden370 today/old,
+         .synergy-hidden371 company, .synergy-card-hidden57
+         pagination), so the one display source excludes
+         filtered-out cards outright — they never take the
+         card display, no specificity war. */
+      R + ' .history-card:not(.synergy-hidden370):not(.synergy-hidden371):not(.synergy-card-hidden57){display:block !important;background:#fff !important;border:0 !important;border-right:6px solid #e8a13a !important;border-radius:18px !important;box-shadow:0 2px 8px rgba(0,0,0,.06) !important;padding:14px !important;margin:0 0 12px !important;box-sizing:border-box !important}',
+      R + ' .history-card.synergy-oc-isdone392:not(.synergy-hidden370):not(.synergy-hidden371):not(.synergy-card-hidden57){border-right-color:#2f9e57 !important}',
+      'html body.dark-theme:not(.customer-mode) #orderHistoryModal .history-card{background:#1e293b !important}',
+      R + ' .synergy-oc392{display:block !important;width:100% !important;background:transparent !important;border:0 !important;color:inherit !important;font:inherit !important;text-align:right !important;cursor:pointer !important;box-sizing:border-box !important}',
+      R + ' .synergy-oc-top392{display:flex !important;justify-content:space-between !important;align-items:flex-start !important;gap:10px !important}',
+      R + ' .synergy-oc-main392{flex:1 !important;min-width:0 !important;display:block !important}',
+      R + ' .synergy-oc-name392{display:block !important;font-size:1.06rem !important;font-weight:900 !important;overflow-wrap:anywhere !important}',
+      R + ' .synergy-oc-meta392{display:block !important;font-size:.82rem !important;opacity:.75 !important;margin-top:4px !important;line-height:1.7 !important}',
+      R + ' .synergy-oc-pill392{display:inline-block !important;border-radius:999px !important;padding:1px 9px !important;font-size:.75rem !important;font-weight:900 !important;background:#fff3d6 !important;color:#8a5a00 !important}',
+      R + ' .synergy-oc-pill392.done{background:#e2f4e7 !important;color:#146c37 !important}',
+      R + ' .synergy-oc-amt392{flex:none !important;font-size:1.65rem !important;font-weight:900 !important;line-height:1.15 !important;white-space:nowrap !important;font-variant-numeric:tabular-nums !important;direction:ltr !important;unicode-bidi:embed !important}',
+      R + ' .synergy-oc-foot392{display:flex !important;justify-content:space-between !important;align-items:center !important;gap:10px !important;margin-top:12px !important;flex-wrap:wrap !important}',
+      R + ' .synergy-oc-items392{font-size:.9rem !important;opacity:.85 !important}',
+      R + ' .synergy-oc-acts392{display:flex !important;align-items:center !important;gap:8px !important;flex:none !important}',
+      R + ' .synergy-oc-done392{min-height:44px !important;padding:10px 22px !important;border:0 !important;border-radius:12px !important;background:#14532d !important;color:#fff !important;font:inherit !important;font-size:.95rem !important;font-weight:900 !important;cursor:pointer !important}',
+      R + ' .synergy-oc-acts392 .synergy-wa-customer{min-height:44px !important;padding:10px 14px !important;border-radius:12px !important;background:#e2f4e7 !important;color:#146c37 !important;font-weight:900 !important;align-items:center !important}',
       /* original card body = expanded details only */
-      R + ' .history-card:not(.synergy-expanded)>:not(.synergy-wa-row){display:none !important}',
-      R + ' .history-card.synergy-expanded{padding-bottom:10px !important}',
+      R + ' .history-card:not(.synergy-expanded)>:not(.synergy-oc392){display:none !important}',
       R + ' .history-card.synergy-expanded .history-card-top,' + R + ' .history-card.synergy-expanded .history-totals-banner{display:none !important}',
       R + ' .synergy-done-big{display:none !important}',
       R + ' .synergy-more-one{width:100% !important;min-height:40px !important;margin:8px 0 0 !important;border-radius:12px !important;font-size:1.1rem !important;font-weight:900 !important}',
@@ -15978,18 +15970,14 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         });
     }
     function rowify(card) {
-      if (!card || card.__synergyWa345) return;
-      card.__synergyWa345 = true;
+      if (!card || card.__synergyOc392) return;
+      card.__synergyOc392 = true;
       var titleEl = card.querySelector('.history-order-title');
       var name = titleEl
         ? titleEl.textContent.replace(/🏷️/g, '')
             .replace(/مفتوح حالياً/g, '').trim()
         : 'زبون';
       if (!name) name = 'زبون';
-      /* v356: web/offline orders carry a 🌐/📴 name prefix;
-         charAt(0) took half its surrogate pair, so the avatar
-         showed an empty box. Initial = first letter/digit. */
-      var initial = (name.match(/[\p{L}\p{N}]/u) || ['ز'])[0];
       var banner = card.querySelector('.history-totals-banner');
       var amtEl = banner ? banner.querySelector('strong') : null;
       /* amount is the last strong in the banner */
@@ -16004,32 +15992,40 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         : '';
       var moveBtn = card.querySelector('.move-to-completed');
       var done = !moveBtn;
+      if (done) card.classList.add('synergy-oc-isdone392');
       var row = document.createElement('div');
-      row.className = 'synergy-wa-row';
+      row.className = 'synergy-oc392';
       row.setAttribute('role', 'button');
       row.innerHTML =
-        '<span class="synergy-wa-av">' +
-          esc(initial) + '</span>' +
-        '<span class="synergy-wa-main">' +
-          '<span class="synergy-wa-name">' + esc(name) + '</span>' +
-          '<span class="synergy-wa-sub">' +
-            esc((species ? species + ' مواد' : '') +
-              (species && when ? ' · ' : '') + when) +
-          '</span></span>' +
-        '<span class="synergy-wa-end">' +
-          '<span class="synergy-wa-amtline">' +
-            '<span class="synergy-wa-dot' + (done ? ' done' : '') +
-              '"></span>' +
-            '<span class="synergy-wa-amt">' +
-              esc(amtEl ? amtEl.textContent.trim() : '') +
-            '</span></span>' +
-          (done ? '' :
-            '<button type="button" class="synergy-wa-done">تم</button>') +
+        '<span class="synergy-oc-top392">' +
+          '<span class="synergy-oc-main392">' +
+            '<span class="synergy-oc-name392">' +
+              esc(name) + '</span>' +
+            '<span class="synergy-oc-meta392">' +
+              esc(when) + (when ? ' · ' : '') +
+              '<span class="synergy-oc-pill392' +
+                (done ? ' done' : '') + '">' +
+                (done ? 'تم' : 'قيد الانتظار') +
+              '</span></span>' +
+          '</span>' +
+          '<span class="synergy-oc-amt392">' +
+            esc(amtEl ? amtEl.textContent.trim() : '') +
+          '</span>' +
+        '</span>' +
+        '<span class="synergy-oc-foot392">' +
+          '<span class="synergy-oc-items392">' +
+            esc(species ? species + ' مواد' : '') +
+          '</span>' +
+          '<span class="synergy-oc-acts392">' +
+            (done ? '' :
+              '<button type="button" ' +
+              'class="synergy-oc-done392">تم ✓</button>') +
+          '</span>' +
         '</span>';
       row.addEventListener('click', function () {
         card.classList.toggle('synergy-expanded');
       });
-      var doneBtn = row.querySelector('.synergy-wa-done');
+      var doneBtn = row.querySelector('.synergy-oc-done392');
       if (doneBtn && moveBtn) {
         doneBtn.addEventListener('click', function (ev) {
           ev.stopPropagation();
@@ -16049,8 +16045,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         '|' + (search ? search.value : '') + '|' +
         (typeof orderHistoryPeriodFilter !== 'undefined'
           ? orderHistoryPeriodFilter : '');
-      var existing = list.querySelector(':scope > .synergy-wa-done-wrap');
-      if (existing && existing.__sig345 === sig) return;
+      var existing = list.querySelector(':scope > .synergy-oc-done-wrap392');
+      if (existing && existing.__sig392 === sig) return;
       if (typeof renderOrderHistoryList !== 'function' ||
           typeof activeOrderHistoryTab === 'undefined') return;
       merging = true;
@@ -16069,16 +16065,16 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         }
         if (doneCount) {
           var wrap = document.createElement('div');
-          wrap.className = 'synergy-wa-done-wrap';
-          wrap.__sig345 = sig;
+          wrap.className = 'synergy-oc-done-wrap392';
+          wrap.__sig392 = sig;
           wrap.innerHTML =
-            '<div class="synergy-wa-sep">✅ تم الطلب (' +
+            '<div class="synergy-oc-sep392">✅ تم الطلب (' +
             doneCount + ')</div>' + doneHtml;
           list.appendChild(wrap);
         } else {
           var empty = document.createElement('div');
-          empty.className = 'synergy-wa-done-wrap';
-          empty.__sig345 = sig;
+          empty.className = 'synergy-oc-done-wrap392';
+          empty.__sig392 = sig;
           list.appendChild(empty);
         }
       } catch (_) {
@@ -16090,12 +16086,52 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         if (typeof isCustomerMode === 'undefined' ||
             isCustomerMode !== false) return;
         var modal = document.getElementById('orderHistoryModal');
-        if (!modal || !modal.classList.contains('active')) return;
+        if (!modal) return;
+        var modalBox = modal.querySelector('.modal-box');
+        if (!modal.classList.contains('active')) {
+          if (modalBox) modalBox.classList.remove('board392');
+          return;
+        }
         if (window.__synergyModalBusy &&
             window.__synergyModalBusy()) return;
+        /* v392 one switcher, two separate screens */
+        if (modalBox &&
+            !modalBox.querySelector('.synergy-log-switch392')) {
+          var sw = document.createElement('div');
+          sw.className = 'synergy-log-switch392';
+          sw.innerHTML =
+            '<button type="button" class="on" ' +
+            'data-pane="log">🧾 سجل الطلبات</button>' +
+            '<button type="button" ' +
+            'data-pane="board">📊 لوحة اليوم</button>';
+          sw.addEventListener('click', function (ev) {
+            var btn = ev.target.closest('button[data-pane]');
+            if (!btn) return;
+            var board = btn.getAttribute('data-pane') ===
+              'board';
+            modalBox.classList.toggle('board392', board);
+            sw.querySelectorAll('button').forEach(
+              function (b) {
+                b.classList.toggle('on', b === btn);
+              });
+            var tt = modal.querySelector(
+              '#orderHistoryModalMainTitle');
+            if (tt) {
+              tt.textContent = board
+                ? 'لوحة اليوم' : 'سجل الطلبات';
+            }
+          });
+          var top = modalBox.querySelector('.modal-top');
+          if (top && top.nextSibling) {
+            modalBox.insertBefore(sw, top.nextSibling);
+          } else { modalBox.appendChild(sw); }
+        }
         var t = modal.querySelector('#orderHistoryModalMainTitle');
-        if (t && t.textContent !== 'سجل الطلبات') {
-          t.textContent = 'سجل الطلبات';
+        var wantTitle = modalBox &&
+          modalBox.classList.contains('board392')
+          ? 'لوحة اليوم' : 'سجل الطلبات';
+        if (t && t.textContent !== wantTitle) {
+          t.textContent = wantTitle;
         }
         /* header one-liner from the summary's own numbers */
         var box = modal.querySelector('.synergy-log-summary');
@@ -16114,28 +16150,6 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           if (cp && cp.textContent !== '📋 نسخ') {
             cp.textContent = '📋 نسخ';
           }
-          /* v373: clear expand/collapse for the capped board */
-          var acts = box.querySelector('.acts');
-          if (acts && !acts.querySelector(
-              '.synergy-board-toggle')) {
-            var bt = document.createElement('button');
-            bt.type = 'button';
-            bt.className = 'synergy-board-toggle';
-            var btLabel = function () {
-              return box.classList.contains('board-open')
-                ? '📊 إخفاء اللوحة ▴'
-                : '📊 لوحة اليوم: عرض الكل ▾';
-            };
-            bt.textContent = btLabel();
-            bt.addEventListener('click', function () {
-              box.classList.toggle('board-open');
-              bt.textContent = btLabel();
-              if (!box.classList.contains('board-open')) {
-                box.scrollTop = 0;
-              }
-            });
-            acts.appendChild(bt);
-          }
         }
         var list = document.getElementById(
           'orderHistoryListContainer');
@@ -16144,11 +16158,11 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
            so no order hides behind a hidden header */
         var collapsed = list.querySelectorAll(
           '.history-day-group.is-collapsed .history-day-header');
-        if (collapsed.length && !list.__waExpanding345) {
-          list.__waExpanding345 = true;
+        if (collapsed.length && !list.__ocExpanding392) {
+          list.__ocExpanding392 = true;
           collapsed.forEach(function (h) { h.click(); });
           window.setTimeout(function () {
-            list.__waExpanding345 = false; tidy();
+            list.__ocExpanding392 = false; tidy();
           }, 60);
           return;
         }
@@ -16172,7 +16186,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     tidy();
   } catch (_) { /* never break the storefront */ }
 })();
-/* === order-log WhatsApp list v345 end === */
+/* === order-log amount cards v392 end === */
 
 /* === v354 close-glyph fix, completed v355: template buttons
    use ✕ (U+2715), which the embedded Cairo subset / some
@@ -17169,7 +17183,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         if (o && o.id != null) cleanById[String(o.id)] = o;
       });
       cards.forEach(function (card) {
-        var row = card.querySelector('.synergy-wa-row');
+        var row = card.querySelector('.synergy-oc392');
         if (!row) return;
         var order = null;
         var onclicks = [];
@@ -17186,7 +17200,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         if (!order) return;
         var cleanOrder = cleanById[String(order.id)] || order;
         /* 28+29 badge under the name */
-        var main = row.querySelector('.synergy-wa-main');
+        var main = row.querySelector('.synergy-oc-main392');
         var badgeText = badgeFor(cleanOrder, clean);
         var badge = main &&
           main.querySelector('.synergy-log-badge359');
@@ -17201,7 +17215,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           }
         } else if (badge) { badge.remove(); }
         /* 19 customer WhatsApp tap, no auto-send */
-        var end = row.querySelector('.synergy-wa-end');
+        var end = row.querySelector('.synergy-oc-acts392');
         var phone = phoneOf(order);
         var link = end && end.querySelector('.synergy-wa-customer');
         if (end && phone) {
@@ -17213,7 +17227,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
             link.addEventListener('click', function (ev) {
               ev.stopPropagation();
             });
-            var doneBtn = end.querySelector('.synergy-wa-done');
+            var doneBtn = end.querySelector('.synergy-oc-done392');
             if (doneBtn) end.insertBefore(link, doneBtn);
             else end.appendChild(link);
           }
@@ -17736,7 +17750,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         var cleanOrder = order
           ? (cleanById[String(order.id)] || order) : null;
         return { card: card, order: cleanOrder,
-          doneSeg: !!card.closest('.synergy-wa-done-wrap'),
+          doneSeg: !!card.closest('.synergy-oc-done-wrap392'),
           visible: !card.classList
             .contains('synergy-card-hidden57') };
       });
@@ -17744,8 +17758,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       /* 7+32 badges under the name */
       entries.forEach(function (e) {
         e.card.__v361done = true;
-        var row = e.card.querySelector('.synergy-wa-row');
-        var main = row && row.querySelector('.synergy-wa-main');
+        var row = e.card.querySelector('.synergy-oc392');
+        var main = row && row.querySelector('.synergy-oc-main392');
         if (!main || !e.order) return;
         var age = isTest(e.order) ? null : ageText(e.order, today);
         var ageEl = main.querySelector('.synergy-age361');
@@ -17960,13 +17974,13 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       'body.dark-theme #orderHistoryModal .synergy-dup370{color:#fcd34d}' +
       '#orderHistoryListContainer .synergy-hidden370{display:none !important}' +
       '#orderHistoryListContainer.synergy-oldfilter370 ' +
-      '.synergy-wa-done-wrap,' +
+      '.synergy-oc-done-wrap392,' +
       '#orderHistoryListContainer.synergy-oldfilter370 ' +
       '.synergy-day-head361,' +
       '#orderHistoryListContainer.synergy-todayfilter390 ' +
       '.synergy-day-head361,' +
       '#orderHistoryListContainer.synergy-todayfilter390 ' +
-      '.synergy-wa-sep{display:none !important}' +
+      '.synergy-oc-sep392{display:none !important}' +
       '#orderHistoryListContainer .synergy-sort370-hide{display:none !important}';
     (document.head || document.documentElement).appendChild(style);
 
@@ -18419,7 +18433,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         var o = raw
           ? (m.cleanById[String(raw.id)] || raw) : null;
         return { card: card, order: o,
-          done: !!card.closest('.synergy-wa-done-wrap') ||
+          done: !!card.closest('.synergy-oc-done-wrap392') ||
             !!(o && o.isCompleted) };
       });
       /* 64 old-pending + 75 today-only filters (exclusive) */
@@ -18465,7 +18479,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
             if (e.done && !sepDone) {
               sepDone = true;
               var sep = document.createElement('div');
-              sep.className = 'synergy-wa-sep';
+              sep.className = 'synergy-oc-sep392';
               sep.textContent = '✅ تم الطلب';
               container.appendChild(sep);
             }
@@ -18521,8 +18535,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       });
       cards.forEach(function (card) {
         var raw = cardOrder(card, m.byId);
-        var row = card.querySelector('.synergy-wa-row');
-        var main = row && row.querySelector('.synergy-wa-main');
+        var row = card.querySelector('.synergy-oc392');
+        var main = row && row.querySelector('.synergy-oc-main392');
         /* only done once the WhatsApp row exists (v345 race) */
         if (!raw || !main) return;
         card.__v370done = true;
