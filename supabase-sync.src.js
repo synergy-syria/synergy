@@ -853,6 +853,18 @@
           .btn-quick-sub,.card-pack,.card-pack-badge{color:var(--text-muted) !important}
           body.dark-theme .btn-quick-sub{color:#a8b8cc !important}
           .lightbox-box{max-height:calc(100dvh - 24px) !important;overflow-y:auto !important;overscroll-behavior:contain}
+          /* v431 root fix lightbox title clip + invisible nav arrows:
+             box is a column flex scroll container, so when content
+             exceeds max-height its children (title bar first) were
+             compressed and a long two-line title clipped at the top
+             live; children keep natural height and the box scrolls.
+             Template arrows ❯/❮ have no glyph in the embedded font
+             (tofu live), so the buttons draw ‹/› themselves. */
+          .lightbox-box>*{flex:0 0 auto !important}
+          #lightboxProductTitle{min-width:0;overflow-wrap:anywhere}
+          .lightbox-nav-btn{font-size:0 !important}
+          .lightbox-nav-prev::before{content:'›';font-size:1.5rem;line-height:1;font-weight:900}
+          .lightbox-nav-next::before{content:'‹';font-size:1.5rem;line-height:1;font-weight:900}
           .bottom-sheet-box{max-height:82dvh !important;min-height:0 !important}
           .bottom-sheet-content{min-height:0 !important}
           .bottom-sheet-footer{flex:0 1 auto !important;min-height:0 !important;overflow-y:auto !important} /* v241 short screens/keyboard: footer scrolls instead of clipping */
