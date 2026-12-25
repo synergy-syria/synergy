@@ -137,10 +137,10 @@
       _g + '.price-col-unit::before,' + _g + '.price-col-box::before{content:"" !important;position:absolute !important;top:7px !important;inset-inline-start:6px !important;width:13px !important;height:13px !important;border-radius:50% !important;border:2px solid #94a3b8 !important;background:transparent !important;box-sizing:border-box !important}' +
       _g + '.price-col-unit.active-unit-col,' + _g + '.price-col-box.active-unit-col{background:#f0fdf4 !important;border-color:#059669 !important;color:#065f46 !important;box-shadow:inset 0 0 0 1.5px #059669 !important}' +
       _g + '.price-col-unit.active-unit-col::before,' + _g + '.price-col-box.active-unit-col::before{border-color:#059669 !important;background:radial-gradient(circle,#059669 0 4px,transparent 5px) !important}' +
-      _g + '.price-col-unit .price-small-label,' + _g + '.price-col-box .box-small-label{font-size:.72rem !important;font-weight:800 !important;line-height:1.25 !important;color:inherit !important;text-align:center !important;max-width:100% !important;overflow-wrap:anywhere !important}' +
+      _g + '.price-col-unit .price-small-label,' + _g + '.price-col-box .box-small-label{font-size:clamp(.66rem,3vw,.72rem) !important;font-weight:800 !important;line-height:1.25 !important;color:inherit !important;text-align:center !important;max-width:100% !important;white-space:nowrap !important}' +
       _g + '.price-col-box .box-header-top{display:flex !important;align-items:center !important;justify-content:center !important;gap:4px !important;width:100% !important;margin:0 !important}' +
       _g + '.price-col-unit .price-usd-val,' + _g + '.price-col-box .box-usd-val{color:#0f172a !important;font-size:clamp(11px,3.9vw,var(--syn-card-price,17px)) !important;font-weight:900 !important;line-height:1.15 !important;letter-spacing:-.02em !important;white-space:nowrap !important;text-align:center !important;max-width:100% !important}' +
-      _g + '.price-col-unit .price-syp-val,' + _g + '.price-col-box .box-syp-val{color:#0f172a !important;font-weight:900 !important;font-size:clamp(11px,3.4vw,var(--syn-card-price,17px)) !important;line-height:1.15 !important;letter-spacing:-.02em !important;white-space:normal !important;overflow-wrap:anywhere !important;text-align:center !important;max-width:100% !important}' +
+      _g + '.price-col-unit .price-syp-val,' + _g + '.price-col-box .box-syp-val{color:#0f172a !important;font-weight:900 !important;font-size:clamp(10px,3.1vw,15px) !important;line-height:1.15 !important;letter-spacing:-.03em !important;white-space:nowrap !important;text-align:center !important;max-width:100% !important}' +
       'body.dark-theme ' + _g + '.price-col-unit,body.dark-theme ' + _g + '.price-col-box{background:#1e293b !important;border-color:#475569 !important;color:#cbd5e1 !important}' +
       'body.dark-theme ' + _g + '.price-col-unit::before,body.dark-theme ' + _g + '.price-col-box::before{border-color:#64748b !important}' +
       'body.dark-theme ' + _g + '.price-col-unit.active-unit-col,body.dark-theme ' + _g + '.price-col-box.active-unit-col{background:#052e22 !important;border-color:#22c55e !important;color:#bbf7d0 !important;box-shadow:inset 0 0 0 1.5px #22c55e !important}' +
@@ -161,7 +161,7 @@
          customers («وزر اخفاء دولار يكون مخفي» + «وسعر
          الصرف كمان»), local hide state still applies. */
       'html.synergy-hide-usd body #mainCartFloatingBar #hubTotalUSD,html.synergy-hide-usd body #quickCartDrawer #drawerTotalUSD{display:none !important}' +
-      'html.synergy-hide-usd body #mainCartFloatingBar #hubTotalSYP{display:inline !important;flex:0 1 auto !important;min-width:0 !important;overflow-wrap:anywhere !important;font-size:clamp(.8rem,3.4vw,.98rem) !important;font-weight:900 !important;color:#34d399 !important}' +
+      'html.synergy-hide-usd body #mainCartFloatingBar #hubTotalSYP{display:inline !important;flex:0 1 auto !important;min-width:0 !important;white-space:nowrap !important;font-size:clamp(.72rem,3.2vw,.98rem) !important;font-weight:900 !important;color:#34d399 !important}' +
       'html.synergy-hide-usd body #quickCartDrawer #drawerTotalSYP{display:inline !important}' +
       'body.customer-mode #mainRateBar{display:none !important}' +
       /* v340 owner 2026-12-24 («اخفي قيمة السلة خليا لبعد ما
@@ -171,7 +171,7 @@
          text after sending. Critical CSS here + same rule in
          supabase-sync.src.js so no total flashes before sync. */
       'html body.customer-mode #mainCartFloatingBar #hubTotalUSD,html body.customer-mode #mainCartFloatingBar #hubTotalSYP{display:none !important}' +
-      'html:not(.synergy-hide-usd) body:not(.customer-mode) #mainCartFloatingBar #hubTotalUSD{display:inline !important;flex:0 1 auto !important;min-width:0 !important;white-space:normal !important;overflow-wrap:anywhere !important;font-size:clamp(.82rem,3.6vw,1rem) !important;font-weight:900 !important}' +
+      'html:not(.synergy-hide-usd) body:not(.customer-mode) #mainCartFloatingBar #hubTotalUSD{display:inline !important;flex:0 1 auto !important;min-width:0 !important;white-space:nowrap !important;font-size:clamp(.74rem,3.4vw,1rem) !important;font-weight:900 !important}' +
       'html body.customer-mode #quickCartDrawer .synergy-cart-total,html body.customer-mode #quickCartDrawer #drawerTotalUSD,html body.customer-mode #quickCartDrawer #drawerTotalSYP{display:none !important}' +
       /* v341: per-line totals in the drawer also hidden from
          customers (one line = whole cart value; lines sum to
@@ -226,7 +226,7 @@
          past the screen. Same rules in supabase-sync. */
       '#mainCartFloatingBar .cart-fab-shell{flex-wrap:wrap !important;justify-content:center !important;max-width:calc(100vw - 20px) !important}' +
       '#quickCartDrawer .synergy-cart-total{flex-wrap:wrap !important}' +
-      '#quickCartDrawer #drawerTotalUSD{flex:0 1 auto !important;min-width:0 !important;overflow-wrap:anywhere !important;font-size:clamp(1.05rem,5.5vw,1.5rem) !important}' +
+      '#quickCartDrawer #drawerTotalUSD{flex:0 1 auto !important;min-width:0 !important;white-space:nowrap !important;font-size:clamp(.95rem,4.8vw,1.5rem) !important}' +
       '#quickCartDrawer .drawer-item-sub .usd-inline{overflow-wrap:anywhere !important}' +
       '.catalog-grid .product-card .input-qty-box{max-width:100% !important;min-width:0 !important}';
     (document.head || document.documentElement).appendChild(_st);
@@ -237,7 +237,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v396';
+  var BUILD = 'synergy-sw-v397';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.

@@ -98,7 +98,7 @@ grep -q "product-card:not(.synergy-band-hide380){display:flex" catalog-loader.js
 grep -q "bar.appendChild(pill)" supabase-sync.src.js && grep -q "#synergyCompanyBar380 .floating-quick-top-pill" supabase-sync.src.js && ! grep -q "synergy-company-bar-top" supabase-sync.src.js && ! grep -q "synergy-company-bar-bottom" supabase-sync.src.js && ! grep -q "synergy-company-bar-on" supabase-sync.src.js && echo "OK v388 pill adopted into company bar" || { echo "FAIL v388 pill adoption missing or coordinate patch back"; fail=1; }
 # v389: back-to-top shows only while scrolling up + idle
 # fade, never permanently covering a card quantity button.
-grep -q "scrollingUp" supabase-sync.src.js && grep -q "synergy-sw-v396" catalog-loader.js && grep -q "synergy-sw-v396" sw.js && echo "OK v389 back-to-top scroll-up only (v396 build)" || { echo "FAIL v389 back-to-top guard missing"; fail=1; }
+grep -q "scrollingUp" supabase-sync.src.js && grep -q "synergy-sw-v397" catalog-loader.js && grep -q "synergy-sw-v397" sw.js && echo "OK v389 back-to-top scroll-up only (v396 build)" || { echo "FAIL v389 back-to-top guard missing"; fail=1; }
 # v390 owner «المناسب» batch 71/72/73/75 (74 left as repeat):
 # notes-today dashboard line, band chip counts, empty-band
 # reset button, today-only log chip.
@@ -132,6 +132,11 @@ grep -q "grid-template-columns:minmax(0,1fr) minmax(0,1fr)" catalog-loader.js &&
 # re-ensure both actions every pass (flag never trusted),
 # and the share guard must observe documentElement + settle.
 grep -q "ensureActs396" supabase-sync.src.js && grep -q "existingRow" supabase-sync.src.js && ! grep -q "if (!card || card.__synergyOc392) return;" supabase-sync.src.js && grep -q "queueSync396" supabase-sync.src.js && grep -q "document.documentElement, {" supabase-sync.src.js && echo "OK v396 folded-card actions re-ensured + share guard wide root" || { echo "FAIL v396 ensure-acts/share-guard missing"; fail=1; }
+# v397 owner «سعر طلع مخربط» + «صار سطرين»: v395 wrap
+# broke card prices onto two lines. Every card price (label,
+# USD, SYP value, box SYP line) and cart total is ONE nowrap
+# line at a calculated clamp size, loader+sync same source.
+grep -q "white-space:nowrap !important" catalog-loader.js && grep -q "font-size:clamp(10px,3.1vw,15px)" catalog-loader.js && grep -q "font-size:clamp(10px,3.1vw,15px)" supabase-sync.src.js && grep -q "clamp(.58rem,2.9vw,.66rem)" supabase-sync.src.js && ! grep -q "box-syp-val{color:#0f172a !important;font-weight:900 !important;font-size:clamp(11px,3.4vw" supabase-sync.src.js && echo "OK v397 card prices one line" || { echo "FAIL v397 price wrap returned"; fail=1; }
 sync=$(wc -c < supabase-sync.js); echo "supabase-sync.js=$sync"
 [ "$sync" -lt 600000 ] || { echo "FAIL built sync unexpectedly large"; fail=1; }
 [ "$fail" -eq 0 ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAILED"; exit 1; }
