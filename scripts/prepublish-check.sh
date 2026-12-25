@@ -98,7 +98,7 @@ grep -q "product-card:not(.synergy-band-hide380){display:flex" catalog-loader.js
 grep -q "bar.appendChild(pill)" supabase-sync.src.js && grep -q "#synergyCompanyBar380 .floating-quick-top-pill" supabase-sync.src.js && ! grep -q "synergy-company-bar-top" supabase-sync.src.js && ! grep -q "synergy-company-bar-bottom" supabase-sync.src.js && ! grep -q "synergy-company-bar-on" supabase-sync.src.js && echo "OK v388 pill adopted into company bar" || { echo "FAIL v388 pill adoption missing or coordinate patch back"; fail=1; }
 # v389: back-to-top shows only while scrolling up + idle
 # fade, never permanently covering a card quantity button.
-grep -q "scrollingUp" supabase-sync.src.js && grep -q "synergy-sw-v397" catalog-loader.js && grep -q "synergy-sw-v397" sw.js && echo "OK v389 back-to-top scroll-up only (v396 build)" || { echo "FAIL v389 back-to-top guard missing"; fail=1; }
+grep -q "scrollingUp" supabase-sync.src.js && grep -q "synergy-sw-v398" catalog-loader.js && grep -q "synergy-sw-v398" sw.js && echo "OK v389 back-to-top scroll-up only (v396 build)" || { echo "FAIL v389 back-to-top guard missing"; fail=1; }
 # v390 owner «المناسب» batch 71/72/73/75 (74 left as repeat):
 # notes-today dashboard line, band chip counts, empty-band
 # reset button, today-only log chip.
@@ -132,11 +132,15 @@ grep -q "grid-template-columns:minmax(0,1fr) minmax(0,1fr)" catalog-loader.js &&
 # re-ensure both actions every pass (flag never trusted),
 # and the share guard must observe documentElement + settle.
 grep -q "ensureActs396" supabase-sync.src.js && grep -q "existingRow" supabase-sync.src.js && ! grep -q "if (!card || card.__synergyOc392) return;" supabase-sync.src.js && grep -q "queueSync396" supabase-sync.src.js && grep -q "document.documentElement, {" supabase-sync.src.js && echo "OK v396 folded-card actions re-ensured + share guard wide root" || { echo "FAIL v396 ensure-acts/share-guard missing"; fail=1; }
-# v397 owner «سعر طلع مخربط» + «صار سطرين»: v395 wrap
-# broke card prices onto two lines. Every card price (label,
-# USD, SYP value, box SYP line) and cart total is ONE nowrap
-# line at a calculated clamp size, loader+sync same source.
-grep -q "white-space:nowrap !important" catalog-loader.js && grep -q "font-size:clamp(10px,3.1vw,15px)" catalog-loader.js && grep -q "font-size:clamp(10px,3.1vw,15px)" supabase-sync.src.js && grep -q "clamp(.58rem,2.9vw,.66rem)" supabase-sync.src.js && ! grep -q "box-syp-val{color:#0f172a !important;font-weight:900 !important;font-size:clamp(11px,3.4vw" supabase-sync.src.js && echo "OK v397 card prices one line" || { echo "FAIL v397 price wrap returned"; fail=1; }
+# v398 owner «متل ما كان»: price-box shape restored to
+# pre-v395 exactly (padding 6/20/6/6, 15px radio, original
+# clamp sizes, box-SYP .68rem); only invisible anti-overflow
+# stays: minmax(0,1fr) columns, max-width:100%, nowrap so a
+# price never breaks two lines or overflows when cart grows.
+for f in catalog-loader.js supabase-sync.src.js; do
+  grep -q "padding:6px 20px 6px 6px" "$f" && grep -q "width:15px" "$f" && grep -q "clamp(12px,4.2vw" "$f" && grep -q "clamp(11px,3.6vw" "$f" && ! grep -q "clamp(10px,3.1vw,15px)" "$f" && ! grep -q "padding-inline-start:22px" "$f" || { echo "FAIL v398 pre-v395 price shape missing in $f"; fail=1; }
+done
+grep -q "synergy-box-syp380{display:block;font-size:.68rem" supabase-sync.src.js && ! grep -q "clamp(.58rem,2.9vw,.66rem)" supabase-sync.src.js && echo "OK v398 price shape as it was, one line, no overflow" || { echo "FAIL v398 box-SYP shape"; fail=1; }
 sync=$(wc -c < supabase-sync.js); echo "supabase-sync.js=$sync"
 [ "$sync" -lt 600000 ] || { echo "FAIL built sync unexpectedly large"; fail=1; }
 [ "$fail" -eq 0 ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAILED"; exit 1; }
