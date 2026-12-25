@@ -12878,7 +12878,7 @@
       var brokenHtml=broken.length?('<div class="synergy-prep-broken" style="background:rgba(245,158,11,.16);border:1px solid rgba(245,158,11,.55);color:#92400e;border-radius:10px;padding:8px 10px;font-weight:800;line-height:1.7;margin-bottom:8px">⚠️ '+broken.length+' مادة فيها كسر علبة اليوم:<br>'+broken.map(function(r){return esc(r.name)+' — '+esc(prepQtyText(r));}).join('<br>')+'</div>'):'';
       var toggleHtml='<button type="button" class="synergy-prep-include" style="width:100%;min-height:42px;height:auto;line-height:1.6;padding:8px 10px;box-sizing:border-box;flex:none;margin-bottom:8px;border:1px solid rgba(245,158,11,.6);border-radius:12px;background:'+(includePending?'#f59e0b':'transparent')+';color:'+(includePending?'#fff':'inherit')+';font:inherit;font-weight:900;cursor:pointer">⏳ ضمّن «قيد الانتظار» بالتحضير: '+(includePending?'مشتغل':'مطفي')+(agg.pendingToday?' ('+agg.pendingToday+' عالقة اليوم)':'')+'</button>';
       var title=includePending?'🧺 قائمة التحضير — اليوم مع قيد الانتظار':'🧺 قائمة التحضير — تم الطلب اليوم';
-      var html='<button type="button" class="synergy-prep-btn" style="width:100%;min-height:48px;border:0;border-radius:12px;background:#0f766e;color:#fff;font:inherit;font-weight:900;cursor:pointer">'+title+' ('+agg.orders+' طلب · '+agg.rows.length+' صنف)</button>'+
+      var html='<button type="button" class="synergy-prep-btn" style="width:100%;min-height:48px;height:auto;line-height:1.6;padding:10px 12px;box-sizing:border-box;border:0;border-radius:12px;background:#0f766e;color:#fff;font:inherit;font-weight:900;cursor:pointer">'+title+' ('+agg.orders+' طلب · '+agg.rows.length+' صنف)</button>'+
         '<div class="synergy-prep-panel" style="display:'+open+';flex-direction:column;background:rgba(15,118,110,.12);border-radius:12px;padding:10px;margin-top:6px">'+toggleHtml+modesHtml+loadHtml+progressHtml+brokenHtml+
         (agg.rows.length?rowsHtml:'<div>لا طلبات خالصة اليوم بعد</div>')+
         '<div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="synergy-prep-copy" style="flex:1;min-height:44px;border:0;border-radius:12px;background:#fff;color:#065f46;font:inherit;font-weight:900;cursor:pointer">📋 انسخ قائمة التحضير</button>'+
@@ -16763,9 +16763,27 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         return normName(o.name) + '|' +
           (Number(o.totalUSD) || 0).toFixed(2) + '|' + items;
       }
+      /* v414: an anonymous companion copy is not only a test
+         artefact — seen live 2026-12-25 12:57, one $50.99
+         order saved named and again «زبون بدون اسم» in the
+         same minute, and the dashboard counted both because
+         the fingerprint carries the name. Collect every named
+         order's total+items so the anonymous twin collapses
+         against it (dashboard accounting only, log untouched);
+         a genuine anonymous order with different items, total
+         or time still counts. */
+      var namedPrints414 = [];
       list.forEach(function (o) {
         var ts = o && orderTs(o);
-        if (!o || !ts || !isTest(o)) return;
+        if (!o || !ts) return;
+        if (!isTest(o) &&
+            normName(o.name) !== 'زبون بدون اسم' &&
+            normName(o.name)) {
+          namedPrints414.push({ ts: ts,
+            total: (Number(o.totalUSD) || 0).toFixed(2),
+            items: itemsPrint(o) });
+        }
+        if (!isTest(o)) return;
         testKeys[(Number(o.totalUSD) || 0).toFixed(2) + '|' +
           Math.floor(ts / 60000)] = true;
         var p = itemsPrint(o);
@@ -16784,6 +16802,12 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
                    (Number(o.totalUSD) || 0).toFixed(2) &&
                  t.items === itemsPrint(o) &&
                  Math.abs(ts - t.ts) <= 12 * 3600000;
+             }) ||
+             namedPrints414.some(function (t) {
+               return t.total ===
+                   (Number(o.totalUSD) || 0).toFixed(2) &&
+                 t.items === itemsPrint(o) &&
+                 Math.abs(ts - t.ts) <= 120000;
              }))) return;
         var id = String(o.id != null ? o.id : ts);
         if (!byId[id] || (o.isCompleted && !byId[id].isCompleted)) {
