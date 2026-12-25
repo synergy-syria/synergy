@@ -15864,11 +15864,17 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       R + ' .modal-box.prep-open374 > .synergy-log-tools370,' +
       R + ' .modal-box.prep-open374 > .synergy-company-chips371,' +
       R + ' .modal-box.prep-open374 > .synergy-drafts-bar371{display:none !important}',
-      R + ' .modal-box.prep-open374 > .synergy-log-summary{max-height:12dvh !important}',
+      /* v375: a 12dvh board cap left a dashboard line half-cut
+         above the prep header at the internal-scroll boundary
+         (live v374). While prep is open the board yields
+         entirely (it returns on prep close), so no half line
+         can show and rows/close keep their full height. */
+      R + ' .modal-box.prep-open374 > .synergy-log-summary{display:none !important}',
+      R + ' .modal-box.prep-open374 > .synergy-prep{display:block !important}',
       '@media (max-height:640px){' +
       R + ' .synergy-log-summary{max-height:14dvh !important}' +
       R + ' .synergy-log-summary.board-open{max-height:42dvh !important}' +
-      R + ' .modal-box.prep-open374 > .synergy-log-summary{max-height:10dvh !important}' +
+
       R + ' .synergy-prep-panel{max-height:28dvh !important}}',
       /* v366: old compact layer pinned this button to height:36px
          + nowrap/ellipsis, squeezing its Arabic label (letters
