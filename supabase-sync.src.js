@@ -14384,8 +14384,8 @@
       /* v418 owner «عرض الخط» (price font): weight already
          900, so wider = bigger clamp + letter-spacing +
          font-stretch, same single rule loader+sync. */
-      '.price-col-unit .price-usd-val,.price-col-box .box-usd-val{color:inherit !important;font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif !important;font-size:clamp(12px,3.4vw,15px) !important;font-weight:900 !important;line-height:1.3 !important;letter-spacing:.01em !important;font-stretch:112% !important;font-variant-numeric:tabular-nums !important;white-space:nowrap !important;text-align:center !important;max-width:100% !important}' +
-      '.price-col-unit .price-syp-val,.price-col-box .box-syp-val{color:inherit !important;font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif !important;font-weight:900 !important;font-size:clamp(12px,3.4vw,15px) !important;line-height:1.3 !important;letter-spacing:.01em !important;font-stretch:112% !important;font-variant-numeric:tabular-nums !important;white-space:pre-line !important;text-align:center !important;max-width:100% !important}' +
+      '.price-col-unit .price-usd-val,.price-col-box .box-usd-val{color:inherit !important;font-family:ui-rounded,"SF Pro Rounded",Cairo,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif !important;font-size:clamp(12px,3.4vw,15px) !important;font-weight:900 !important;line-height:1.3 !important;letter-spacing:.01em !important;font-stretch:112% !important;font-variant-numeric:tabular-nums !important;white-space:nowrap !important;text-align:center !important;max-width:100% !important}' +
+      '.price-col-unit .price-syp-val,.price-col-box .box-syp-val{color:inherit !important;font-family:ui-rounded,"SF Pro Rounded",Cairo,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif !important;font-weight:900 !important;font-size:clamp(12px,3.4vw,15px) !important;line-height:1.3 !important;letter-spacing:.01em !important;font-stretch:112% !important;font-variant-numeric:tabular-nums !important;white-space:pre-line !important;text-align:center !important;max-width:100% !important}' +
       'body.dark-theme .price-badge-block{background:transparent !important;border:none !important}body.dark-theme .price-col-unit,body.dark-theme .price-col-box{background:#1e293b !important;border-color:#334155 !important;color:#f8fafc !important;box-shadow:none !important}' +
       'body.dark-theme .price-col-unit::before,body.dark-theme .price-col-box::before{border-color:#64748b !important}' +
       'body.dark-theme .price-col-unit.active-unit-col,body.dark-theme .price-col-box.active-unit-col{background:#166534 !important;border-color:#22c55e !important;color:#ffffff !important;box-shadow:0 2px 8px rgba(0,0,0,.35) !important}' +
@@ -21322,7 +21322,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       'font-size:1.15rem;color:var(--text-secondary,#475569);' +
       'cursor:pointer;padding:6px;font-family:inherit}' +
       '.synergy-box-syp380{display:block;font-size:clamp(9px,2.6vw,11px);' +
-      'font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;' +
+      'font-family:ui-rounded,"SF Pro Rounded",Cairo,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;' +
       'font-weight:900;color:#16a34a;letter-spacing:.01em;font-stretch:112%;margin-top:1px;' +
       'line-height:1.25;font-variant-numeric:tabular-nums;' +
       'max-width:100%;white-space:pre-line;text-align:center}' +
