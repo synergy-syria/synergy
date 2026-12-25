@@ -148,7 +148,12 @@ grep -q "synergy-box-syp380{display:block;font-size:clamp(9.5px,2.7vw,11px)" sup
 # v400 owner «فلترة سعر علبة الغي ماعجبني»: box-price band
 # filter (67 chips, 72 counts, 73 reset) removed at the root;
 # no band row/logic/hide class anywhere, box-SYP 68 stays.
-! grep -q "synergyBandRow380" supabase-sync.src.js catalog-loader.js && ! grep -q "synergy-band-hide380" supabase-sync.src.js catalog-loader.js && ! grep -q "synergy-band-chip380" supabase-sync.src.js && ! grep -q "synergy-band-reset390" supabase-sync.src.js && ! grep -q "__synergyBandCount380" supabase-sync.src.js && ! grep -q "BAND_LABELS390" supabase-sync.src.js && grep -q "synergy-box-syp380" supabase-sync.src.js && grep -q "synergy-sw-v403" catalog-loader.js && grep -q "synergy-sw-v403" sw.js && echo "OK v400 box-price band filter removed, box-SYP stays" || { echo "FAIL v400 band filter back or box-SYP gone"; fail=1; }
+! grep -q "synergyBandRow380" supabase-sync.src.js catalog-loader.js && ! grep -q "synergy-band-hide380" supabase-sync.src.js catalog-loader.js && ! grep -q "synergy-band-chip380" supabase-sync.src.js && ! grep -q "synergy-band-reset390" supabase-sync.src.js && ! grep -q "__synergyBandCount380" supabase-sync.src.js && ! grep -q "BAND_LABELS390" supabase-sync.src.js && grep -q "synergy-box-syp380" supabase-sync.src.js && grep -q "synergy-sw-v404" catalog-loader.js && grep -q "synergy-sw-v404" sw.js && echo "OK v400 box-price band filter removed, box-SYP stays" || { echo "FAIL v400 band filter back or box-SYP gone"; fail=1; }
+# v404 owner «نفذ» previews 76-79: clear-filters beside count
+# (company/quick filter only), rep confirm-to-customer with
+# ready text (no auto-send, hidden without number), prep
+# copy-per-company, today-orders-by-company dashboard line.
+grep -q "synergyClearFilters404" supabase-sync.src.js && grep -q "امسح الفلترة" supabase-sync.src.js && grep -q "تأكيد للزبون" supabase-sync.src.js && grep -q "synergy-prep-copy-company404" supabase-sync.src.js && grep -q "طلبات اليوم حسب الشركة" supabase-sync.src.js && grep -q "synergy-sw-v404" catalog-loader.js && grep -q "synergy-sw-v404" sw.js && echo "OK v404 previews 76-79" || { echo "FAIL v404 batch missing"; fail=1; }
 sync=$(wc -c < supabase-sync.js); echo "supabase-sync.js=$sync"
 [ "$sync" -lt 600000 ] || { echo "FAIL built sync unexpectedly large"; fail=1; }
 [ "$fail" -eq 0 ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAILED"; exit 1; }
