@@ -22554,3 +22554,534 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   }
 })();
 /* === v428 end === */
+
+/* === v435: owner «نفذ» batch of previews 120-152 ===
+   Suitable rep-only items only: 120 call customer from log,
+   121 top cart line (rep drawer), 123 tap name filters log,
+   126 dashboard pending tap opens pending-filtered log,
+   131 confirm before hiding an item, 132 undo after «تم»,
+   138 prep item order-count, 142 above-customer-average
+   badge, 144 carryover pending line, 145 ordered-today card
+   badge, 147 hide prepared prep rows, 148 price-anomaly
+   badge, 152 top pending item line. Left out: customer-
+   touching 122/125/134/136, duplicate/stat-clutter
+   124/127/128/130/135/137/140/141/143/149/150, and 129
+   (clear-cart already has a confirm). All counts from the
+   one cleaned orders view; nothing shows to customers. */
+(function () {
+  'use strict';
+  if (window.__synergyV435) return;
+  window.__synergyV435 = true;
+  function isRep435() {
+    try {
+      return typeof isCustomerMode !== 'undefined' &&
+        isCustomerMode === false && document.body &&
+        !document.body.classList.contains('customer-mode');
+    } catch (_) { return false; }
+  }
+  function clean435() {
+    try {
+      if (typeof window.__synergyCleanOrders359 ===
+          'function') {
+        return window.__synergyCleanOrders359() || [];
+      }
+    } catch (_) {}
+    return [];
+  }
+  function ts435(o) {
+    try {
+      if (typeof window.__synergyOrderTs359 === 'function') {
+        return window.__synergyOrderTs359(o) || 0;
+      }
+    } catch (_) {}
+    return Number(o && o.timestamp) || 0;
+  }
+  function day435(t) {
+    try {
+      if (typeof window.__synergyDamascusDay359 ===
+          'function') {
+        return window.__synergyDamascusDay359(t);
+      }
+    } catch (_) {}
+    return '';
+  }
+  function norm435(s) {
+    try {
+      if (typeof window.__synergyNormName359 === 'function') {
+        return window.__synergyNormName359(s);
+      }
+    } catch (_) {}
+    return String(s || '').trim().toLowerCase();
+  }
+  function esc435(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g,
+      function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;',
+          '"': '&quot;' }[c];
+      });
+  }
+  function money435(n) {
+    return '$' + (Math.round(n * 100) / 100).toFixed(2);
+  }
+  var style435 = document.createElement('style');
+  style435.id = 'synergyV435Style';
+  style435.textContent =
+    '.syn435-badge{display:inline-block;margin:2px auto;' +
+    'padding:1px 8px;border-radius:999px;font-size:.68rem;' +
+    'font-weight:900;line-height:1.6}' +
+    '.syn435-today{background:rgba(249,115,22,.16);' +
+    'color:#c2410c}' +
+    'body.dark-theme .syn435-today{color:#fdba74}' +
+    '.syn435-anomaly{background:rgba(220,38,38,.14);' +
+    'color:#b91c1c}' +
+    'body.dark-theme .syn435-anomaly{color:#fca5a5}' +
+    '.syn435-avg{background:rgba(124,58,237,.14);' +
+    'color:#6d28d9;margin-inline-start:6px}' +
+    'body.dark-theme .syn435-avg{color:#c4b5fd}' +
+    '.syn435-call{display:inline-flex;align-items:center;' +
+    'min-height:44px;padding:6px 12px;border-radius:12px;' +
+    'background:#0ea5e9;color:#fff;font-weight:900;' +
+    'text-decoration:none}' +
+    '.syn435-name{cursor:pointer;text-decoration:underline;' +
+    'text-decoration-style:dotted;text-underline-offset:3px}' +
+    '.syn435-dash{margin-top:8px;display:flex;' +
+    'flex-direction:column;gap:6px}' +
+    '.syn435-dash .syn435-line{background:rgba(255,255,255,.16);' +
+    'border:0;border-radius:12px;padding:8px 12px;color:#fff;' +
+    'font:inherit;font-weight:900;text-align:right;' +
+    'cursor:pointer;line-height:1.6}' +
+    '.syn435-topline{margin:0 0 8px;padding:8px 12px;' +
+    'border-radius:12px;background:rgba(14,165,233,.12);' +
+    'font-weight:900;line-height:1.6}' +
+    '.syn435-prepcount{font-size:.72rem;font-weight:900;' +
+    'color:#0f766e;margin-inline-start:6px;white-space:nowrap}' +
+    'body.dark-theme .syn435-prepcount{color:#5eead4}' +
+    '.syn435-hidedone{width:100%;min-height:40px;' +
+    'margin-bottom:8px;border:1px solid rgba(15,118,110,.55);' +
+    'border-radius:12px;background:transparent;color:inherit;' +
+    'font:inherit;font-weight:900;cursor:pointer}' +
+    '.syn435-hidedone.on{background:#0f766e;color:#fff}' +
+    '.syn435-undo{position:fixed;left:12px;right:12px;' +
+    'bottom:calc(96px + env(safe-area-inset-bottom));' +
+    'z-index:99999;display:flex;justify-content:space-between;' +
+    'align-items:center;gap:10px;background:#0f172a;' +
+    'color:#fff;border-radius:14px;padding:10px 14px;' +
+    'font-weight:900;box-shadow:0 8px 24px rgba(0,0,0,.35)}' +
+    '.syn435-undo button{border:0;border-radius:10px;' +
+    'background:#f59e0b;color:#111827;font:inherit;' +
+    'font-weight:900;padding:8px 16px;cursor:pointer;' +
+    'min-height:44px}';
+  (document.head || document.documentElement)
+    .appendChild(style435);
+
+  /* 131: confirm before hiding (unhide stays one tap) */
+  (function wrapHide435() {
+    var orig = window.toggleHideProduct;
+    if (typeof orig !== 'function') {
+      setTimeout(wrapHide435, 500); return;
+    }
+    if (orig.__syn435) return;
+    var wrapped = function (prodId, fromBulk) {
+      var p = null;
+      try {
+        if (typeof getProductById === 'function') {
+          p = getProductById(prodId);
+        }
+      } catch (_) {}
+      if (isRep435() && p && !p.isHidden && !fromBulk &&
+          typeof showConfirmModal === 'function') {
+        showConfirmModal(
+          '🙈 إخفاء «' + (p.name || 'هالمادة') +
+            '» عن الزبائن؟',
+          function () { orig(prodId, fromBulk); },
+          '🙈 إخفاء مادة');
+        return;
+      }
+      return orig.apply(this, arguments);
+    };
+    wrapped.__syn435 = true;
+    window.toggleHideProduct = wrapped;
+  })();
+
+  /* 132: undo bar after «تم» */
+  (function wrapDone435() {
+    var orig = window.moveSingleOrderToCompleted;
+    if (typeof orig !== 'function') {
+      setTimeout(wrapDone435, 500); return;
+    }
+    if (orig.__syn435) return;
+    var wrapped = function (orderId) {
+      var out = orig.apply(this, arguments);
+      if (isRep435()) {
+        var old = document.querySelector('.syn435-undo');
+        if (old) old.remove();
+        var bar = document.createElement('div');
+        bar.className = 'syn435-undo';
+        bar.innerHTML = '<span>✅ اننقلت الطلبية لتم الطلب</span>' +
+          '<button type="button">↩️ تراجع</button>';
+        bar.querySelector('button')
+          .addEventListener('click', function () {
+            bar.remove();
+            try {
+              if (typeof restoreOrderFromCompleted ===
+                  'function') {
+                restoreOrderFromCompleted(orderId);
+              }
+            } catch (_) {}
+          });
+        document.body.appendChild(bar);
+        setTimeout(function () { bar.remove(); }, 5000);
+      }
+      return out;
+    };
+    wrapped.__syn435 = true;
+    window.moveSingleOrderToCompleted = wrapped;
+  })();
+
+  function openPendingLog435() {
+    var modal = document.getElementById('orderHistoryModal');
+    if (!modal) return;
+    var logBtn = modal.querySelector(
+      '.synergy-log-switch392 button[data-pane="log"]');
+    if (logBtn) logBtn.click();
+    var chip = modal.querySelector('.synergy-pending416');
+    if (chip && !chip.classList.contains('on')) chip.click();
+  }
+
+  function syncDashboard435(clean, today) {
+    var box = document.querySelector(
+      '#orderHistoryModal .synergy-log-summary');
+    if (!box) return;
+    var pending = clean.filter(function (o) {
+      return !o.isCompleted;
+    });
+    var carry = pending.filter(function (o) {
+      return day435(ts435(o)) < today;
+    });
+    var byItem = {};
+    pending.forEach(function (o) {
+      (Array.isArray(o.items) ? o.items : [])
+        .forEach(function (i) {
+          var q = Number(i && (i.orderedQty != null
+            ? i.orderedQty : i.qty)) || 0;
+          var n = String((i && i.name) || '').trim();
+          if (!n || q <= 0) return;
+          if (!byItem[n]) byItem[n] = { qty: 0, orders: {} };
+          byItem[n].qty += q;
+          byItem[n].orders[String(o.id)] = 1;
+        });
+    });
+    var top = Object.keys(byItem).sort(function (a, b) {
+      return byItem[b].qty - byItem[a].qty;
+    })[0];
+    var lines = [];
+    if (carry.length) {
+      var sum = carry.reduce(function (s, o) {
+        return s + (Number(o.totalUSD) || 0);
+      }, 0);
+      lines.push({ act: 'pending',
+        text: '📌 معلّقة من قبل اليوم: ' + carry.length +
+          ' طلبية — ' + money435(sum) + ' — شوفها' });
+    } else if (pending.length) {
+      lines.push({ act: 'pending',
+        text: '⏳ المعلّقة: ' + pending.length +
+          ' طلبية — شوفها' });
+    }
+    if (top) {
+      lines.push({ act: '',
+        text: '🧺 أكتر مادة ناطرة التحضير: ' + top + ' — ' +
+          byItem[top].qty + ' قطعة بـ' +
+          Object.keys(byItem[top].orders).length + ' طلبيات' });
+    }
+    var host = box.querySelector(':scope > .syn435-dash');
+    if (!lines.length) { if (host) host.remove(); return; }
+    if (!host) {
+      host = document.createElement('div');
+      host.className = 'syn435-dash';
+      host.addEventListener('click', function (ev) {
+        var b = ev.target.closest &&
+          ev.target.closest('[data-act435="pending"]');
+        if (b) openPendingLog435();
+      });
+      box.appendChild(host);
+    }
+    var sig = lines.map(function (l) {
+      return l.text;
+    }).join('|');
+    if (host.__sig435 === sig) return;
+    host.__sig435 = sig;
+    host.innerHTML = lines.map(function (l) {
+      return '<button type="button" class="syn435-line"' +
+        (l.act ? ' data-act435="' + l.act + '"' : '') +
+        '>' + esc435(l.text) + '</button>';
+    }).join('');
+  }
+
+  function syncLogCards435(clean) {
+    var byName = {};
+    clean.forEach(function (o) {
+      var k = norm435(o.name);
+      if (!k) return;
+      (byName[k] = byName[k] || []).push(o);
+    });
+    document.querySelectorAll(
+      '#orderHistoryModal .history-card').forEach(
+      function (card) {
+        var nameEl = card.querySelector(
+          '.synergy-oc-name392');
+        if (!nameEl) return;
+        var name = nameEl.textContent.trim();
+        /* 123: tap name filters the log to this customer */
+        if (!nameEl.__syn435) {
+          nameEl.__syn435 = true;
+          nameEl.classList.add('syn435-name');
+          nameEl.title = 'كبسة بتفلتر السجل بطلبيات هالزبون';
+          nameEl.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            var input = document.getElementById(
+              'orderHistorySearchInput');
+            if (!input) return;
+            input.value = nameEl.textContent.trim();
+            input.dispatchEvent(new Event('input',
+              { bubbles: true }));
+          });
+        }
+        /* 120: call button when a phone is on the card */
+        var acts = card.querySelector('.synergy-oc-acts392');
+        var pm = (card.textContent || '').match(
+          /(?:00963|\+963|963|0)(9\d{8})\b/);
+        if (acts && pm &&
+            !acts.querySelector('.syn435-call')) {
+          var a = document.createElement('a');
+          a.className = 'syn435-call';
+          a.href = 'tel:+963' + pm[1];
+          a.textContent = '📞 اتصل';
+          a.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+          });
+          acts.insertBefore(a, acts.firstChild);
+        }
+        /* 142: well above this customer's average */
+        var meta = card.querySelector('.synergy-oc-meta392');
+        var amtEl = card.querySelector('.synergy-oc-amt392');
+        var amt = amtEl ? parseFloat(
+          amtEl.textContent.replace(/[^0-9.]/g, '')) : 0;
+        var mine = (byName[norm435(name)] || []).filter(
+          function (o) {
+            return Math.abs((Number(o.totalUSD) || 0) -
+              amt) > 0.005;
+          });
+        var badge = meta &&
+          meta.querySelector('.syn435-avg');
+        var show = false, pct = 0;
+        if (meta && amt > 0 && mine.length >= 2) {
+          var avg = mine.reduce(function (s, o) {
+            return s + (Number(o.totalUSD) || 0);
+          }, 0) / mine.length;
+          if (avg > 0 && amt > avg * 1.4) {
+            show = true;
+            pct = Math.round((amt / avg - 1) * 100);
+          }
+        }
+        if (show && !badge) {
+          badge = document.createElement('span');
+          badge.className = 'syn435-badge syn435-avg';
+          meta.appendChild(badge);
+        }
+        if (show && badge) {
+          var t = '📈 أكبر من متوسط هالزبون بـ' + pct + '%';
+          if (badge.textContent !== t) badge.textContent = t;
+        } else if (badge) badge.remove();
+      });
+  }
+
+  function syncPrep435(clean, today) {
+    var panel = document.querySelector(
+      '#orderHistoryModal .synergy-prep-panel');
+    if (!panel) return;
+    var counts = {};
+    clean.forEach(function (o) {
+      if (day435(ts435(o)) !== today) return;
+      var seen = {};
+      (Array.isArray(o.items) ? o.items : [])
+        .forEach(function (i) {
+          var n = String((i && i.name) || '').trim();
+          if (n && !seen[n]) {
+            seen[n] = 1;
+            counts[n] = (counts[n] || 0) + 1;
+          }
+        });
+    });
+    panel.querySelectorAll('.synergy-prep-row').forEach(
+      function (row) {
+        var label = row.querySelector('span');
+        if (!label) return;
+        var raw = label.textContent.replace(/^✓\s*/, '')
+          .replace(/^\d+\.\s*/, '').trim();
+        var n = counts[raw] || 0;
+        var b = label.querySelector('.syn435-prepcount');
+        if (n > 1 && !b) {
+          b = document.createElement('span');
+          b.className = 'syn435-prepcount';
+          label.appendChild(b);
+        }
+        if (n > 1 && b) {
+          var t = '🧾 طالبينها ' + n + ' طلبيات';
+          if (b.textContent !== t) b.textContent = t;
+        } else if (b) b.remove();
+        if (panel.__hideDone435 &&
+            label.textContent.indexOf('✓') === 0) {
+          row.style.display = 'none';
+        } else if (row.style.display === 'none' &&
+            row.__syn435hid) {
+          row.style.display = '';
+        }
+        row.__syn435hid = !!panel.__hideDone435;
+      });
+    if (!panel.querySelector(':scope > .syn435-hidedone')) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'syn435-hidedone';
+      btn.textContent = '🙈 اخفي الجاهز';
+      btn.addEventListener('click', function () {
+        panel.__hideDone435 = !panel.__hideDone435;
+        btn.classList.toggle('on', panel.__hideDone435);
+        btn.textContent = panel.__hideDone435
+          ? '👀 رجّع الكل' : '🙈 اخفي الجاهز';
+        queue435();
+      });
+      panel.insertBefore(btn, panel.firstChild);
+    }
+  }
+
+  function syncCart435() {
+    var drawer = document.getElementById('quickCartDrawer');
+    if (!drawer) return;
+    var footer = drawer.querySelector('.bottom-sheet-footer');
+    if (!footer) return;
+    var best = null;
+    drawer.querySelectorAll('.drawer-item').forEach(
+      function (row) {
+        var nameEl = row.querySelector('.drawer-item-name');
+        var sub = row.querySelector(
+          '.drawer-item-sub .usd-inline, .usd-inline');
+        if (!nameEl || !sub) return;
+        var v = parseFloat(
+          sub.textContent.replace(/[^0-9.]/g, ''));
+        if (v > 0 && (!best || v > best.v)) {
+          best = { v: v, name: nameEl.textContent.trim() };
+        }
+      });
+    var host = footer.querySelector(':scope > .syn435-topline');
+    if (!best) { if (host) host.remove(); return; }
+    if (!host) {
+      host = document.createElement('div');
+      host.className = 'syn435-topline';
+      footer.insertBefore(host, footer.firstChild);
+    }
+    var t = '🏆 أغلى سطر بالسلة: ' + best.name + ' — ' +
+      money435(best.v);
+    if (host.textContent !== t) host.textContent = t;
+  }
+
+  function syncCards435(clean, today) {
+    var prods = [];
+    try {
+      if (typeof currentProducts !== 'undefined' &&
+          Array.isArray(currentProducts)) {
+        prods = currentProducts;
+      }
+    } catch (_) {}
+    if (!prods.length) return;
+    var byName = {};
+    prods.forEach(function (p) {
+      if (p && p.name) byName[norm435(p.name)] = p;
+    });
+    var todayCount = {};
+    clean.forEach(function (o) {
+      if (day435(ts435(o)) !== today) return;
+      var seen = {};
+      (Array.isArray(o.items) ? o.items : [])
+        .forEach(function (i) {
+          var k = norm435(i && i.name);
+          if (k && !seen[k]) {
+            seen[k] = 1;
+            todayCount[k] = (todayCount[k] || 0) + 1;
+          }
+        });
+    });
+    document.querySelectorAll('.product-card').forEach(
+      function (card) {
+        var title = card.querySelector('.card-title');
+        if (!title) return;
+        var p = byName[norm435(title.textContent)];
+        if (!p) return;
+        var anchor = card.querySelector('.card-name-block') ||
+          title;
+        var n = todayCount[norm435(p.name)] || 0;
+        var b1 = card.querySelector(':scope .syn435-today');
+        if (n > 0 && !b1) {
+          b1 = document.createElement('span');
+          b1.className = 'syn435-badge syn435-today';
+          anchor.insertAdjacentElement('afterend', b1);
+        }
+        if (n > 0 && b1) {
+          var t1 = '🔥 انطلبت اليوم ' + n +
+            (n === 1 ? ' مرة' : ' مرات');
+          if (b1.textContent !== t1) b1.textContent = t1;
+        } else if (b1) b1.remove();
+        var unit = Number(p.unitPriceUSD || p.priceUSD) || 0;
+        var boxQty = Number(p.customBoxQty) ||
+          Number(p.piecesBox) || 0;
+        var box = Number(p.customBoxPriceUSD || p.priceBox ||
+          p.boxPriceUSD) || 0;
+        var anomaly = unit > 0 && boxQty > 1 && box > 0 &&
+          box / boxQty > unit * 1.001;
+        var b2 = card.querySelector(':scope .syn435-anomaly');
+        if (anomaly && !b2) {
+          b2 = document.createElement('span');
+          b2.className = 'syn435-badge syn435-anomaly';
+          anchor.insertAdjacentElement('afterend', b2);
+        }
+        if (anomaly && b2) {
+          var t2 = '⚠️ راجع السعر: العلبة أغلى من القطع';
+          if (b2.textContent !== t2) b2.textContent = t2;
+        } else if (b2) b2.remove();
+      });
+  }
+
+  function apply435() {
+    if (!isRep435()) {
+      document.querySelectorAll(
+        '.syn435-badge,.syn435-call,.syn435-dash,' +
+        '.syn435-topline,.syn435-prepcount,' +
+        '.syn435-hidedone,.syn435-undo').forEach(
+        function (el) { el.remove(); });
+      return;
+    }
+    var clean = clean435();
+    var today = day435(Date.now());
+    try { syncDashboard435(clean, today); } catch (_) {}
+    try { syncLogCards435(clean); } catch (_) {}
+    try { syncPrep435(clean, today); } catch (_) {}
+    try { syncCart435(); } catch (_) {}
+    try { syncCards435(clean, today); } catch (_) {}
+  }
+  var queued435 = false;
+  function queue435() {
+    if (queued435) return;
+    queued435 = true;
+    setTimeout(function () {
+      queued435 = false;
+      apply435();
+    }, 250);
+  }
+  try {
+    new MutationObserver(queue435).observe(
+      document.documentElement,
+      { childList: true, subtree: true, attributes: true,
+        attributeFilter: ['class'] });
+  } catch (_) {}
+  queue435();
+})();
+/* === v435 end === */
