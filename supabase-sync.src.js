@@ -12869,7 +12869,9 @@
       if(!box){box=document.createElement('div');box.className='synergy-prep';box.style.cssText='direction:rtl;margin:8px 0';
         var sum=host.querySelector(':scope > .synergy-log-summary');
         if(sum&&sum.nextSibling)host.insertBefore(box,sum.nextSibling);else host.insertBefore(box,host.firstChild);writes++;}
-      var open=box.__open59?'block':'none';
+      var open=box.__open59?'flex':'none';
+      /* v374: host class drives the modal height budget below */
+      try{host.classList.toggle('prep-open374',!!box.__open59);}catch(_){}
       /* v371 #22/#36/#46/#49: checklist (saved for today only),
          total load, by-customer mode, most-boxes-first mode.
          One aggregate above feeds every mode + copy/WhatsApp. */
@@ -12917,10 +12919,10 @@
       var loadHtml=agg.rows.length?('<div class="synergy-prep-load" style="font-weight:900;margin-bottom:8px">'+esc(loadText)+'</div>'):'';
       var broken=agg.rows.filter(function(r){return r.boxQty>1&&(r.qty%r.boxQty)>0;});
       var brokenHtml=broken.length?('<div class="synergy-prep-broken" style="background:rgba(245,158,11,.16);border:1px solid rgba(245,158,11,.55);color:#92400e;border-radius:10px;padding:8px 10px;font-weight:800;line-height:1.7;margin-bottom:8px">⚠️ '+broken.length+' مادة فيها كسر علبة اليوم:<br>'+broken.map(function(r){return esc(r.name)+' — '+esc(prepQtyText(r));}).join('<br>')+'</div>'):'';
-      var toggleHtml='<button type="button" class="synergy-prep-include" style="width:100%;min-height:42px;margin-bottom:8px;border:1px solid rgba(245,158,11,.6);border-radius:12px;background:'+(includePending?'#f59e0b':'transparent')+';color:'+(includePending?'#fff':'inherit')+';font:inherit;font-weight:900;cursor:pointer">⏳ ضمّن «قيد الانتظار» بالتحضير: '+(includePending?'مشتغل':'مطفي')+(agg.pendingToday?' ('+agg.pendingToday+' عالقة اليوم)':'')+'</button>';
+      var toggleHtml='<button type="button" class="synergy-prep-include" style="width:100%;min-height:42px;height:auto;line-height:1.6;padding:8px 10px;box-sizing:border-box;flex:none;margin-bottom:8px;border:1px solid rgba(245,158,11,.6);border-radius:12px;background:'+(includePending?'#f59e0b':'transparent')+';color:'+(includePending?'#fff':'inherit')+';font:inherit;font-weight:900;cursor:pointer">⏳ ضمّن «قيد الانتظار» بالتحضير: '+(includePending?'مشتغل':'مطفي')+(agg.pendingToday?' ('+agg.pendingToday+' عالقة اليوم)':'')+'</button>';
       var title=includePending?'🧺 قائمة التحضير — اليوم مع قيد الانتظار':'🧺 قائمة التحضير — تم الطلب اليوم';
       var html='<button type="button" class="synergy-prep-btn" style="width:100%;min-height:48px;border:0;border-radius:12px;background:#0f766e;color:#fff;font:inherit;font-weight:900;cursor:pointer">'+title+' ('+agg.orders+' طلب · '+agg.rows.length+' صنف)</button>'+
-        '<div class="synergy-prep-panel" style="display:'+open+';background:rgba(15,118,110,.12);border-radius:12px;padding:10px;margin-top:6px">'+toggleHtml+modesHtml+loadHtml+progressHtml+brokenHtml+
+        '<div class="synergy-prep-panel" style="display:'+open+';flex-direction:column;background:rgba(15,118,110,.12);border-radius:12px;padding:10px;margin-top:6px">'+toggleHtml+modesHtml+loadHtml+progressHtml+brokenHtml+
         (agg.rows.length?rowsHtml:'<div>لا طلبات خالصة اليوم بعد</div>')+
         '<div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="synergy-prep-copy" style="flex:1;min-height:44px;border:0;border-radius:12px;background:#fff;color:#065f46;font:inherit;font-weight:900;cursor:pointer">📋 انسخ قائمة التحضير</button>'+
         '<button type="button" class="synergy-prep-wa" style="flex:1;min-height:44px;border:0;border-radius:12px;background:#22c55e;color:#fff;font:inherit;font-weight:900;cursor:pointer">💬 ابعتها واتساب</button></div></div>';
@@ -15816,14 +15818,14 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          scrollbar clipped the acts buttons (نسخ/إحصائيات الشركات)
          the same way v368 fixed in the rows body. Reserve the
          gutter and pad the left edge here and in prep panel. */
-      R + ' .synergy-log-summary{order:2 !important;background:transparent !important;color:inherit !important;box-shadow:none !important;padding:0 2px 0 10px !important;margin:0 0 6px !important;display:flex !important;flex-wrap:wrap !important;align-items:center !important;gap:8px !important;flex:none !important;max-height:26dvh !important;overflow-y:auto !important;scrollbar-gutter:stable !important;scrollbar-width:thin !important;box-sizing:border-box !important}',
+      R + ' .synergy-log-summary{order:2 !important;background:transparent !important;color:inherit !important;box-shadow:none !important;padding:0 2px 0 10px !important;margin:0 0 6px !important;display:flex !important;flex-wrap:wrap !important;align-items:center !important;gap:8px !important;flex:none !important;max-height:20dvh !important;overflow-y:auto !important;scrollbar-gutter:stable !important;scrollbar-width:thin !important;box-sizing:border-box !important}',
       /* v373: board grew past the 22dvh cap (dash359+361+370+
          371) so later lines sat below an invisible internal
          scroll with no way to expand. Clear toggle expands
          the board to 54dvh (rows keep the leftover below,
          close stays in the fixed modal top), and the board
          scrollbar is visibly styled in both states. */
-      R + ' .synergy-log-summary.board-open{max-height:54dvh !important}',
+      R + ' .synergy-log-summary.board-open{max-height:48dvh !important}',
       /* v373: while the board is expanded the prep/tools/
          chips/drafts rows yield their height (they return on
          collapse), so order rows keep a visible leftover
@@ -15840,7 +15842,34 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       R + ' .synergy-log-summary .acts{display:flex !important;margin:0 !important;flex:none !important}',
       R + ' .synergy-log-summary .acts button{min-height:34px !important;padding:4px 10px !important;font-size:.8rem !important;background:transparent !important;color:inherit !important;border:1px solid rgba(100,116,139,.4) !important;border-radius:10px !important}',
       R + ' .synergy-prep{order:3 !important;margin:0 0 8px !important;flex:none !important}',
-      R + ' .synergy-prep-panel{max-height:16dvh !important;overflow-y:auto !important;scrollbar-gutter:stable !important;padding-left:10px !important;box-sizing:border-box !important}',
+      R + ' .synergy-prep-panel{max-height:34dvh !important;overflow-y:auto !important;scrollbar-gutter:stable !important;scrollbar-width:thin !important;padding-left:10px !important;box-sizing:border-box !important}',
+      /* v374 root fix: fixed rows (board 26dvh + prep panel 16dvh
+         + tools + wrapping company chips + drafts) summed past
+         the 94dvh modal, so rows body hit 0 and modal-bottom
+         (close) spilled/clipped, and the prep panel was too
+         short to show its first controls. One height budget:
+         board cap 20dvh (48 expanded), chips/tools single
+         scrolling rows, and while prep is open the tools/chips/
+         drafts rows yield and the board shrinks to 12dvh so the
+         prep panel gets 34dvh with every control reachable by
+         its own visible internal scroll; panel children never
+         flex-shrink (toggle cannot collapse to a strip). */
+      R + ' .modal-box{overflow:hidden !important}',
+      R + ' .synergy-prep-panel>*{flex:none !important}',
+      R + ' .synergy-prep-panel::-webkit-scrollbar{width:8px}',
+      R + ' .synergy-prep-panel::-webkit-scrollbar-thumb{background:rgba(15,118,110,.55);border-radius:99px}',
+      R + ' .synergy-prep-include{min-height:42px !important;height:auto !important;line-height:1.6 !important}',
+      R + ' .synergy-log-tools370,' + R + ' .synergy-company-chips371{flex-wrap:nowrap !important;overflow-x:auto !important;overflow-y:hidden !important;scrollbar-width:thin !important}',
+      R + ' .synergy-log-tools370 button,' + R + ' .synergy-company-chips371 button{flex:none !important;white-space:nowrap !important}',
+      R + ' .modal-box.prep-open374 > .synergy-log-tools370,' +
+      R + ' .modal-box.prep-open374 > .synergy-company-chips371,' +
+      R + ' .modal-box.prep-open374 > .synergy-drafts-bar371{display:none !important}',
+      R + ' .modal-box.prep-open374 > .synergy-log-summary{max-height:12dvh !important}',
+      '@media (max-height:640px){' +
+      R + ' .synergy-log-summary{max-height:14dvh !important}' +
+      R + ' .synergy-log-summary.board-open{max-height:42dvh !important}' +
+      R + ' .modal-box.prep-open374 > .synergy-log-summary{max-height:10dvh !important}' +
+      R + ' .synergy-prep-panel{max-height:28dvh !important}}',
       /* v366: old compact layer pinned this button to height:36px
          + nowrap/ellipsis, squeezing its Arabic label (letters
          overlapped live). This layer is the single source now:
