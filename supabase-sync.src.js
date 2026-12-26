@@ -16158,7 +16158,14 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       R + ' .synergy-prep-panel::-webkit-scrollbar{width:8px}',
       R + ' .synergy-prep-panel::-webkit-scrollbar-thumb{background:rgba(15,118,110,.55);border-radius:99px}',
       R + ' .synergy-prep-include{min-height:42px !important;height:auto !important;line-height:1.6 !important}',
-      R + ' .synergy-log-tools370,' + R + ' .synergy-company-chips371{flex-wrap:nowrap !important;overflow-x:auto !important;overflow-y:hidden !important;scrollbar-width:thin !important}',
+      /* v446 root fix, owner «السجل فيو شي متداخل»: the
+         v374 single nowrap scrolling rows clipped the edge
+         chip (سانتيفيري count hidden inside the modal edge)
+         with a horizontal scrollbar touching the drafts bar.
+         The rows wrap inside the box instead — no clipped
+         chip, no horizontal scrollbar; ⋯ open is deliberate,
+         and the list body is the one vertical scroller. */
+      R + ' .synergy-log-tools370,' + R + ' .synergy-company-chips371{display:flex !important;flex-wrap:wrap !important;overflow:visible !important;width:100% !important;max-width:100% !important;box-sizing:border-box !important}',
       R + ' .synergy-log-tools370 button,' + R + ' .synergy-company-chips371 button{flex:none !important;white-space:nowrap !important}',
       R + ' .modal-box.prep-open374 > .synergy-log-tools370,' +
       R + ' .modal-box.prep-open374 > .synergy-company-chips371,' +
@@ -16178,8 +16185,15 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          buttons (نسخ/حذف) are flush, so it covered/clipped
          them live. Reserve the gutter and pad the left edge;
          rows keep full width minus the scrollbar. */
-      R + ' .modal-body-content{order:4 !important;padding:0 2px 0 10px !important;overflow-y:auto !important;scrollbar-gutter:stable !important;flex:1 1 0 !important;min-height:0 !important;box-sizing:border-box !important}',
-      R + ' .modal-bottom{order:5 !important;flex:none !important}',
+      /* v446: header/footer rows sit outside the one
+         scrolling body with a solid modal background and a
+         divider, and the body keeps clear padding at both
+         ends, so scrolled cards never slide half-cut under
+         the switcher/prep rows or the export/copy/clear
+         footer. */
+      R + ' .modal-top,' + R + ' .synergy-log-switch392,' + R + ' .synergy-prep,' + R + ' .synergy-log-tools370,' + R + ' .synergy-company-chips371,' + R + ' .synergy-drafts-bar371{background:var(--syn-log-modal) !important}',
+      R + ' .modal-body-content{order:4 !important;padding:6px 2px 10px 10px !important;overflow-y:auto !important;overflow-x:hidden !important;scrollbar-gutter:stable !important;scroll-padding:8px 0 !important;flex:1 1 0 !important;min-height:0 !important;box-sizing:border-box !important}',
+      R + ' .modal-bottom{order:5 !important;flex:none !important;background:var(--syn-log-modal) !important;border-top:1px solid rgba(100,116,139,.25) !important}',
       /* v421 root fix, owner «سجل صفحة بيضة» + «مبين طلب
          واحد من العجقة» + «مختفي من العجقة» + «وكترة
          الزرار»: on a phone the fixed rows above the list
