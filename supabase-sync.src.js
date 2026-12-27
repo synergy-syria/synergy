@@ -5723,7 +5723,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v459';
+    const SITE_VERSION = 'v460';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -21843,11 +21843,21 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
        the search-hide rule, and each side matched its own
        way. Matcher: name, order id/number, phone digits
        (4+), item name/brand. */
+    /* v460 preview 157: Arabic spelling variants match —
+       «احمد» finds «أحمد», «ماركه» finds «ماركة» (hamza,
+       taa marbuta, alef maksura, diacritics, tatweel). One
+       normaliser inside the one matcher, both sides. */
+    function normAr460(v) {
+      return String(v || '').toLowerCase()
+        .replace(/[\u064B-\u0652\u0640]/g, '')
+        .replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه')
+        .replace(/ى/g, 'ي').replace(/ؤ/g, 'و')
+        .replace(/ئ/g, 'ي');
+    }
     function logSearchMatch419(o, query) {
-      var q = String(query || '').trim().toLowerCase();
+      var q = normAr460(String(query || '').trim());
       if (!o || !q) return false;
-      if (String(o.name || '').toLowerCase()
-          .indexOf(q) !== -1) return true;
+      if (normAr460(o.name).indexOf(q) !== -1) return true;
       var qNum = q.replace(/^#/, '');
       /* v420: order number lives in the name («طلب #322»,
          matched above); id substring matched any timestamp id
@@ -21868,10 +21878,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       }
       return (Array.isArray(o.items) ? o.items : [])
         .some(function (i) {
-          return String((i && i.name) || '')
-              .toLowerCase().indexOf(q) !== -1 ||
-            String((i && i.brand) || '')
-              .toLowerCase().indexOf(q) !== -1;
+          return normAr460(i && i.name).indexOf(q) !== -1 ||
+            normAr460(i && i.brand).indexOf(q) !== -1;
         });
     }
     window.__synergyLogSearchMatch419 = logSearchMatch419;
@@ -24136,3 +24144,287 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   }
 })();
 /* === v440 end === */
+/* === v460: owner «نفّذ الأنفع لحالك» + «هدف موقع يخلي
+   الزبون يطلب اكتر». Customer half is in index.html
+   (cross-sell ends the cart drawer + best-seller fallback;
+   name window alone missed returning customers). Rep half
+   here, from pending 153-176: 158 pending-age badge,
+   166 hidden-item-in-order warning, 174 customer notes in
+   prep, 162 cart company subtotals. 157 Arabic-normalised
+   log search is in the one matcher above. Left: already
+   present (153 prep grouped by company, 160 WhatsApp
+   confirm on card, 163 call button v435, 173 load line,
+   175 search by product), clutter/derived (159,164,165,
+   167,168,169,170,171,172,176), 154/155/156 low value vs
+   clutter. Nothing shows to customers; no data deleted. */
+(function () {
+  'use strict';
+  if (window.__synergyV460) return;
+  window.__synergyV460 = true;
+  function isRep460() {
+    try {
+      return typeof isCustomerMode !== 'undefined' &&
+        isCustomerMode === false && document.body &&
+        !document.body.classList.contains('customer-mode');
+    } catch (_) { return false; }
+  }
+  function clean460() {
+    try {
+      if (typeof window.__synergyCleanOrders359 ===
+          'function') {
+        return window.__synergyCleanOrders359() || [];
+      }
+    } catch (_) {}
+    return [];
+  }
+  function ts460(o) {
+    try {
+      if (typeof window.__synergyOrderTs359 === 'function') {
+        return window.__synergyOrderTs359(o) || 0;
+      }
+    } catch (_) {}
+    return Number(o && o.timestamp) || 0;
+  }
+  function day460(t) {
+    try {
+      if (typeof window.__synergyDamascusDay359 ===
+          'function') {
+        return window.__synergyDamascusDay359(t);
+      }
+    } catch (_) {}
+    return '';
+  }
+  function esc460(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g,
+      function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;',
+          '"': '&quot;' }[c];
+      });
+  }
+  var style460 = document.createElement('style');
+  style460.id = 'synergyV460Style';
+  style460.textContent =
+    '.syn460-age{display:inline-block;margin-inline-start:6px;' +
+    'padding:1px 8px;border-radius:999px;font-size:.68rem;' +
+    'font-weight:900;line-height:1.6}' +
+    '.syn460-age-ok{background:rgba(22,163,74,.15);color:#15803d}' +
+    '.syn460-age-warn{background:rgba(245,158,11,.18);color:#b45309}' +
+    '.syn460-age-old{background:rgba(220,38,38,.15);color:#b91c1c}' +
+    'body.dark-theme .syn460-age-ok{color:#86efac}' +
+    'body.dark-theme .syn460-age-warn{color:#fcd34d}' +
+    'body.dark-theme .syn460-age-old{color:#fca5a5}' +
+    '.syn460-hidden{display:block;margin-top:4px;padding:6px 10px;' +
+    'border-radius:10px;background:rgba(245,158,11,.16);' +
+    'border:1px solid rgba(245,158,11,.55);color:#92400e;' +
+    'font-size:.76rem;font-weight:900;line-height:1.6}' +
+    'body.dark-theme .syn460-hidden{color:#fcd34d}' +
+    '.syn460-notes{margin:0 0 8px;padding:8px 10px;' +
+    'border-radius:10px;background:rgba(59,130,246,.12);' +
+    'border:1px solid rgba(59,130,246,.45);color:inherit;' +
+    'font-weight:800;line-height:1.7;font-size:.85rem}' +
+    '.syn460-subtotals{margin:0 0 8px;padding:8px 12px;' +
+    'border-radius:12px;background:#fff7ed;color:#9a3412;' +
+    'border:1px solid #fdba74;font-weight:900;line-height:1.8}' +
+    'body.dark-theme .syn460-subtotals{' +
+    'background:rgba(234,88,12,.18);color:#fed7aa;' +
+    'border-color:rgba(253,186,116,.55)}';
+  (document.head || document.documentElement)
+    .appendChild(style460);
+
+  function cardOrder460(card, byId) {
+    try {
+      if (typeof window.__synergyCardOnclicks452 ===
+          'function') {
+        var cands = window.__synergyCardOnclicks452(card)
+          .join(' ').match(/'([^']{3,90})'/g) || [];
+        for (var i = 0; i < cands.length; i++) {
+          var id = cands[i].slice(1, -1);
+          if (byId[id]) return byId[id];
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+  function ageText460(ms) {
+    var h = ms / 3600000;
+    if (h < 1) {
+      var m = Math.max(1, Math.round(ms / 60000));
+      return { t: '⏳ ناطرة من ' + m + ' دقيقة', c: 'ok' };
+    }
+    if (h < 24) {
+      var hh = Math.round(h);
+      return { t: '⏳ ناطرة من ' + hh +
+        (hh === 1 ? ' ساعة' : hh === 2 ? ' ساعتين' : ' ساعات'),
+        c: h < 4 ? 'ok' : 'warn' };
+    }
+    var d = Math.round(h / 24);
+    return { t: '⚠️ ناطرة من ' + d +
+      (d === 1 ? ' يوم' : d === 2 ? ' يومين' : ' أيام') +
+      ' — ما تنساها', c: 'old' };
+  }
+  function syncLog460(clean) {
+    var byId = {};
+    clean.forEach(function (o) {
+      if (o && o.id != null) byId[String(o.id)] = o;
+    });
+    var hiddenById = {}, hiddenByName = {};
+    try {
+      if (typeof currentProducts !== 'undefined' &&
+          Array.isArray(currentProducts)) {
+        currentProducts.forEach(function (p) {
+          if (p && p.isHidden) {
+            hiddenById[String(p.id)] = p.name;
+            hiddenByName[String(p.name || '').trim()] =
+              p.name;
+          }
+        });
+      }
+    } catch (_) {}
+    var now = Date.now();
+    document.querySelectorAll(
+      '#orderHistoryModal .history-card').forEach(
+      function (card) {
+        var o = cardOrder460(card, byId);
+        var meta = card.querySelector('.synergy-oc-meta392');
+        var main = card.querySelector('.synergy-oc-main392');
+        if (!o || !meta) return;
+        /* 158: pending age */
+        var age = meta.querySelector('.syn460-age');
+        if (!o.isCompleted && ts460(o) > 0) {
+          var a = ageText460(now - ts460(o));
+          if (!age) {
+            age = document.createElement('span');
+            meta.appendChild(age);
+          }
+          var cls = 'syn460-age syn460-age-' + a.c;
+          if (age.className !== cls) age.className = cls;
+          if (age.textContent !== a.t) age.textContent = a.t;
+        } else if (age) age.remove();
+        /* 166: order contains an item hidden right now */
+        var hid = [];
+        (Array.isArray(o.items) ? o.items : [])
+          .forEach(function (i) {
+            var n = hiddenById[String(i && i.id)] ||
+              hiddenByName[String((i && i.name) || '')
+                .trim()];
+            if (n && hid.indexOf(n) === -1) hid.push(n);
+          });
+        var warn = main &&
+          main.querySelector('.syn460-hidden');
+        if (hid.length && main) {
+          if (!warn) {
+            warn = document.createElement('span');
+            warn.className = 'syn460-hidden';
+            main.appendChild(warn);
+          }
+          var wt = '⚠️ فيها مادة مخفية هلق عن الزبائن: ' +
+            hid.join('، ') + ' — تأكد إنها متوفرة قبل التحضير';
+          if (warn.textContent !== wt) warn.textContent = wt;
+        } else if (warn) warn.remove();
+      });
+  }
+  function syncPrep460(clean, today) {
+    var panel = document.querySelector(
+      '#orderHistoryModal .synergy-prep-panel');
+    if (!panel) return;
+    var noted = clean.filter(function (o) {
+      return day460(ts460(o)) === today &&
+        String(o.notes || o._syncNotes || '').trim();
+    });
+    var host = panel.querySelector(':scope > .syn460-notes');
+    if (!noted.length) { if (host) host.remove(); return; }
+    var html = noted.map(function (o) {
+      var name = String(o.name || 'زبون')
+        .replace(/^[^\p{L}\p{N}]+/u, '').trim() || 'زبون';
+      return '📝 ملاحظة ' + esc460(name) + ': ' +
+        esc460(String(o.notes || o._syncNotes).trim());
+    }).join('<br>');
+    if (!host) {
+      host = document.createElement('div');
+      host.className = 'syn460-notes';
+      var firstRow = panel.querySelector('.synergy-prep-row');
+      if (firstRow) panel.insertBefore(host, firstRow);
+      else panel.appendChild(host);
+    }
+    if (host.__html460 !== html) {
+      host.__html460 = html;
+      host.innerHTML = html;
+    }
+  }
+  function syncCart460() {
+    var drawer = document.getElementById('quickCartDrawer');
+    if (!drawer) return;
+    var footer = drawer.querySelector('.bottom-sheet-footer');
+    if (!footer) return;
+    var byBrand = {}, order = [];
+    try {
+      if (typeof currentProducts !== 'undefined' &&
+          Array.isArray(currentProducts) &&
+          typeof getProductOrderTotals === 'function') {
+        currentProducts.forEach(function (p) {
+          if (!p || !(p.orderedQty > 0) || p.isHidden) return;
+          var b = String(p.brand || p.category || 'أخرى')
+            .trim() || 'أخرى';
+          if (!byBrand[b]) {
+            byBrand[b] = { n: 0, usd: 0 };
+            order.push(b);
+          }
+          byBrand[b].n++;
+          byBrand[b].usd +=
+            Number(getProductOrderTotals(p).lineUSD) || 0;
+        });
+      }
+    } catch (_) {}
+    var host = footer.querySelector(
+      ':scope > .syn460-subtotals');
+    if (order.length < 2) {
+      if (host) host.remove();
+      return;
+    }
+    var text = order.map(function (b) {
+      return '🏭 ' + b + ' — ' + byBrand[b].n +
+        (byBrand[b].n === 1 ? ' مادة' : ' مواد') + ' · $' +
+        byBrand[b].usd.toFixed(2);
+    }).join('  |  ');
+    if (!host) {
+      host = document.createElement('div');
+      host.className = 'syn460-subtotals';
+      footer.insertBefore(host, footer.firstChild);
+    }
+    if (host.textContent !== text) host.textContent = text;
+  }
+  function apply460() {
+    if (!isRep460()) {
+      document.querySelectorAll(
+        '.syn460-age,.syn460-hidden,.syn460-notes,' +
+        '.syn460-subtotals').forEach(
+        function (el) { el.remove(); });
+      return;
+    }
+    var clean = clean460();
+    var modal = document.getElementById('orderHistoryModal');
+    if (modal && modal.classList.contains('active')) {
+      try { syncLog460(clean); } catch (_) {}
+      try { syncPrep460(clean, day460(Date.now())); }
+      catch (_) {}
+    }
+    try { syncCart460(); } catch (_) {}
+  }
+  var queued460 = false;
+  function queue460() {
+    if (queued460) return;
+    queued460 = true;
+    setTimeout(function () {
+      queued460 = false;
+      apply460();
+    }, 400);
+  }
+  try {
+    new MutationObserver(queue460).observe(
+      document.documentElement,
+      { childList: true, subtree: true, attributes: true,
+        attributeFilter: ['class'] });
+  } catch (_) {}
+  queue460();
+})();
+/* === v460 end === */

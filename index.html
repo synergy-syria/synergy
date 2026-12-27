@@ -5040,10 +5040,16 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
                 if (!ids.some(id => inCart.has(id))) return;
                 ids.forEach(id => { if (!inCart.has(id)) score.set(id, (score.get(id) || 0) + 1); });
             });
+            /* v460: customer device has little/no order history,
+               so co-order score alone suggested arbitrary first
+               rows; sales order (sortOrder, v315) is the fallback
+               so suggestions are best sellers. Hidden never
+               suggested in either mode. */
             return currentProducts
-                .filter(p => !inCart.has(String(p.id)) && !(p.orderedQty > 0) && (!isCustomerMode || !p.isHidden))
+                .filter(p => !inCart.has(String(p.id)) && !(p.orderedQty > 0) && !p.isHidden)
                 .sort((a, b) => ((score.get(String(b.id)) || 0) - (score.get(String(a.id)) || 0)) ||
-                    ((popularity.get(String(b.id)) || 0) - (popularity.get(String(a.id)) || 0)))
+                    ((popularity.get(String(b.id)) || 0) - (popularity.get(String(a.id)) || 0)) ||
+                    ((Number(a.sortOrder) || 9999) - (Number(b.sortOrder) || 9999)))
                 .slice(0, 3);
         }
 
@@ -5052,7 +5058,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
            box via selectUnitAndAdd, refreshes suggestions, then
            onAdded updates the visible total; send afterwards reads
            currentProducts fresh, so additions are included. */
-        function renderCrossSellStrip(container, onAdded) {
+        function renderCrossSellStrip(container, onAdded, title460) {
             if (!container) return;
             const orderedItems = currentProducts.filter(p => p.orderedQty > 0 && (!isCustomerMode || !p.isHidden));
             const crossSell = getCartCrossSellSuggestions(orderedItems);
@@ -5065,7 +5071,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
                COMPLETE: full uncropped image, 2-line name, price
                and add button all inside ~150px strip height. */
             container.innerHTML = `<div style="margin-top:5px;padding:5px;border:1px solid var(--border-color);border-radius:14px;background:var(--bg-card);">
-                <div style="font-weight:900;font-size:.8rem;margin-bottom:3px;">زباين طلبوا معها كمان</div>
+                <div style="font-weight:900;font-size:.8rem;margin-bottom:3px;">${escapeHtml(title460 || 'زباين طلبوا معها كمان')}</div>
                 <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;">` +
                 crossSell.map(p => {
                     const bi = getBoxInfo(p);
@@ -5084,7 +5090,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
             container.querySelectorAll('[data-cross-add]').forEach(btn => {
                 btn.addEventListener('click', () => {
                     selectUnitAndAdd(btn.getAttribute('data-cross-add'), 'box');
-                    renderCrossSellStrip(container, onAdded);
+                    renderCrossSellStrip(container, onAdded, title460);
                     if (typeof onAdded === 'function') onAdded();
                 });
             });
@@ -5114,6 +5120,10 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
                 if (summaryEl) summaryEl.innerText = '0 أصناف | 0 قطعة';
                 if (totalUSDEl) totalUSDEl.innerText = '$0.00';
                 if (totalSYPEl) totalSYPEl.innerText = '(0 ل.س)';
+                /* v460: empty cart still discovers best sellers */
+                const emptyCross460 = document.createElement('div');
+                listEl.appendChild(emptyCross460);
+                renderCrossSellStrip(emptyCross460, renderQuickCartDrawer, '🔥 الأكثر طلبًا — بلّش منها');
                 return;
             }
 
@@ -5187,6 +5197,16 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
             }
             if (totalUSDEl) totalUSDEl.innerText = formatUSD(totalUSD);
             if (totalSYPEl) totalSYPEl.innerText = `(${formatSYP(totalSYP)})`;
+            /* v460 owner goal «موقع يخلي الزبون يطلب اكتر»:
+               cross-sell lived only in the name window, which a
+               returning customer with a saved name never sees
+               (v443). Same single renderer now also ends the
+               cart drawer list, where every customer passes
+               before sending. Item box price only; cart value
+               stays hidden from the customer. */
+            const cross460 = document.createElement('div');
+            listEl.appendChild(cross460);
+            renderCrossSellStrip(cross460, renderQuickCartDrawer);
         }
 
         const DIRECT_ORDER_WHATSAPP_NUMBER = '963937281077'; 
