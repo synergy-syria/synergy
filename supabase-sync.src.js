@@ -1222,25 +1222,50 @@
           badge = document.createElement('button');
           badge.id = 'synergyUnsentOrders';
           badge.type = 'button';
-          badge.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top,0px) + 64px);' +
-            'inset-inline-start:50%;transform:translateX(50%);z-index:99997;' +
-            'border:none;border-radius:999px;background:#dc2626;color:#fff;' +
+          /* v472 root fix (hourly check 2026-12-28): the badge
+             was position:fixed over the rep toolbar and, with
+             refresh only every 15s, stayed visible after
+             switching to customer preview. It now sits in flow
+             under the header (pushes content, covers nothing)
+             and refreshes on every body class change, so a
+             mode switch hides/shows it at once. */
+          badge.style.cssText = 'display:block;width:fit-content;max-width:calc(100vw - 24px);' +
+            'margin:8px auto;border:none;border-radius:999px;background:#dc2626;color:#fff;' +
             'font:inherit;font-size:0.95rem;font-weight:900;padding:11px 18px;' +
             'box-shadow:0 8px 22px rgba(220,38,38,.45);cursor:pointer;' +
-            'touch-action:manipulation;direction:rtl;white-space:nowrap';
+            'touch-action:manipulation;direction:rtl;white-space:normal;text-align:center';
           badge.addEventListener('click', async () => {
             badge.textContent = 'عم حاول ابعت…';
             try { await flushOrderQueue(); } catch (_) {}
             try { await flushSheetQueue(); } catch (_) {}
             refresh();
           });
-          document.body.appendChild(badge);
+          const header472 = document.querySelector('.app-header');
+          if (header472 && header472.parentNode) {
+            header472.parentNode.insertBefore(badge, header472.nextSibling);
+          } else {
+            document.body.insertBefore(badge, document.body.firstChild);
+          }
         }
         badge.textContent = '⚠️ ' + n + (n === 1 ? ' طلب ما انبعت' : ' طلبات ما انبعتت') + ' — كبس لإعادة المحاولة';
-        badge.style.display = '';
+        badge.style.display = 'block';
       } catch (_) { /* never break the storefront */ }
     }
     window.__synergyUnsentOrders = { count: unsentCount, refresh };
+    /* v472: mode switch toggles body.customer-mode — refresh
+       immediately instead of leaking until the 15s tick. */
+    try {
+      let wasCustomer472 = document.body.classList.contains('customer-mode');
+      new MutationObserver(() => {
+        const nowCustomer472 = document.body.classList.contains('customer-mode');
+        if (nowCustomer472 !== wasCustomer472) {
+          wasCustomer472 = nowCustomer472;
+          refresh();
+        }
+      }).observe(document.body, {
+        attributes: true, attributeFilter: ['class']
+      });
+    } catch (_) {}
     window.addEventListener('online', () => setTimeout(refresh, 1500));
     window.addEventListener('storage', refresh);
     document.addEventListener('visibilitychange', () => {
@@ -5971,7 +5996,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v471';
+    const SITE_VERSION = 'v472';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
