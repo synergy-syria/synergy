@@ -632,8 +632,7 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
         </div>
     </div>
 
-    <!-- v461: الأكثر طلبًا بممر الزبون الفعلي (فوق الكتالوج) لما السلة فاضية؛ درج السلة ما إلو زر وهي فاضية -->
-    <div id="synergyBest461" style="max-width:600px;margin:0 auto;padding:0 12px;"></div>
+    <!-- v462: شريطا الأكثر طلبًا/طلبوا معها كمان مالكهما طبقة المزامنة المنشورة (supabase-sync)؛ قالب الحزمة الحية ما بيحمل مضيفات القالب هون -->
 
     <!-- شبكة بطاقات الكتالوج -->
     <main class="catalog-grid" id="productsGrid"><div id="initialBrowserHintBox" style="grid-column: 1 / -1; background: var(--bg-card); border: 2px solid #ff7828; border-radius: 16px; padding: 22px 16px; text-align: center; max-width: 540px; margin: 18px auto; box-shadow: 0 8px 24px rgba(0,0,0,0.2);"><div style="font-size: 2.2rem; margin-bottom: 8px;">⏳</div><div style="font-weight: 900; font-size: 1.05rem; color: var(--text-primary); margin-bottom: 8px;">جارٍ تحضير الكتالوج واستعادة النسخة الأصلية...</div><div style="font-size: 0.84rem; color: var(--text-secondary); line-height: 1.65; background: rgba(255, 120, 40, 0.08); border: 1px dashed rgba(255, 120, 40, 0.45); border-radius: 12px; padding: 12px; text-align: right;">💡 <strong>ملاحظة هامة إذا لم يفتح الكتالوج:</strong><br>بعض برامج المعاينة السريعة داخل واتساب أو <strong>(عارض HTML)</strong> في الهاتف لا تدعم تشغيل الكتالوج التفاعلي.<br><strong>الحل بخطوة واحدة:</strong> اضغط على النقاط الثلاث <strong>(⋮)</strong> أو زر المشاركة في أعلى الشاشة، واختر <strong>فتح باستخدام (Open with)</strong> ثم اختر متصفح <strong>Google Chrome</strong> أو <strong>Samsung Internet</strong> أو <strong>Safari</strong>.</div></div></main>
@@ -842,9 +841,6 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
                         <div style="font-size:0.8rem; margin-top:4px;">اضغط على أزرار (+) تحت أي قطعة لحساب كميتها وسعرها</div>
                     </div>
                 </div>
-
-            <!-- v461: شريط «طلبوا معها كمان» بمضيف ثابت بنهاية الدرج برا قائمة المواد، حتى إعادة ترتيب/رسم القائمة ما تزحزحه أو تمحيه -->
-            <div id="synergyDrawerCross461" style="padding:0 16px;"></div>
 
             <div class="bottom-sheet-footer">
                 <!-- تسمية الطلب وحفظه في السجل -->
@@ -4955,30 +4951,6 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
             if (floatingBar) {
                 floatingBar.classList.toggle('cart-empty', totalPieces <= 0);
             }
-            renderBestSellers461(totalPieces);
-        }
-
-        /* v461 root fix: v460 put empty-cart best sellers inside
-           the cart drawer, but an empty cart has no drawer button
-           for the customer, so nobody ever saw them; and the
-           cross-sell strip was appended inside the drawer list,
-           which the company-grouping layer reorders, so it did
-           not stay at the drawer end. Best sellers now render
-           above the catalog (where an empty-cart customer
-           actually is), customer mode + empty cart only, and
-           clear themselves once anything is added. Same single
-           strip renderer; hidden never suggested; no cart value. */
-        function renderBestSellers461(totalPieces) {
-            const host = document.getElementById('synergyBest461');
-            if (!host) return;
-            if (!isCustomerMode || totalPieces > 0 || !currentProducts.length) {
-                if (host.innerHTML) { host.innerHTML = ''; host.dataset.sig461 = ''; }
-                return;
-            }
-            const sig461 = getCartCrossSellSuggestions([]).map(p => p.id).join(',');
-            if (sig461 && host.dataset.sig461 === sig461 && host.innerHTML) return;
-            host.dataset.sig461 = sig461;
-            renderCrossSellStrip(host, updateHubTotals, '🔥 الأكثر طلبًا — بلّش منها');
         }
 
         let isBarsCollapsed = false;
@@ -5150,9 +5122,6 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
                 if (summaryEl) summaryEl.innerText = '0 أصناف | 0 قطعة';
                 if (totalUSDEl) totalUSDEl.innerText = '$0.00';
                 if (totalSYPEl) totalSYPEl.innerText = '(0 ل.س)';
-                /* v461: empty cart best sellers in the fixed
-                   drawer-end host, never inside the list. */
-                renderCrossSellStrip(document.getElementById('synergyDrawerCross461'), renderQuickCartDrawer, '🔥 الأكثر طلبًا — بلّش منها');
                 return;
             }
 
@@ -5226,14 +5195,6 @@ body.customer-mode .quick-filter-chips-row{display:none !important}
             }
             if (totalUSDEl) totalUSDEl.innerText = formatUSD(totalUSD);
             if (totalSYPEl) totalSYPEl.innerText = `(${formatSYP(totalSYP)})`;
-            /* v460 owner goal «موقع يخلي الزبون يطلب اكتر»:
-               cross-sell lived only in the name window, which a
-               returning customer with a saved name never sees
-               (v443). Same single renderer now also ends the
-               cart drawer list, where every customer passes
-               before sending. Item box price only; cart value
-               stays hidden from the customer. */
-            renderCrossSellStrip(document.getElementById('synergyDrawerCross461'), renderQuickCartDrawer);
         }
 
         const DIRECT_ORDER_WHATSAPP_NUMBER = '963937281077'; 

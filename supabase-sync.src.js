@@ -5723,7 +5723,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v461';
+    const SITE_VERSION = 'v462';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -24428,3 +24428,265 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   queue460();
 })();
 /* === v460 end === */
+/* === v462 root fix: v460/v461 strips never reached the live
+   page. The Pages workflow serves index.html from
+   synergy-catalog-images-separated.zip (2026-12-21), NOT the
+   repo index.html, so the v461 hosts/renderBestSellers461
+   added to the repo template were dead code live: no
+   «الأكثر طلبًا» above the catalog, no «زباين طلبوا معها
+   كمان» at the drawer end, in customer preview or share
+   link. The sync layer is the deployed owner (copied from
+   repo root by the workflow), so both strips now live here:
+   hosts are created in the live DOM, one renderer, hidden
+   never suggested, cart value never shown. Dead template
+   copies removed from repo index.html so a future zip
+   rebuild cannot resurrect a second owner. === */
+(function synergyStrips462() {
+  try {
+    if (window.__synergyStrips462) return;
+    window.__synergyStrips462 = true;
+    function customer462() {
+      try {
+        return typeof isCustomerMode === 'undefined' ||
+          !!isCustomerMode;
+      } catch (_) { return true; }
+    }
+    function products462() {
+      try {
+        return (typeof currentProducts !== 'undefined' &&
+          Array.isArray(currentProducts)) ? currentProducts : [];
+      } catch (_) { return []; }
+    }
+    function suggestions462() {
+      var prods = products462();
+      var inCart = {};
+      prods.forEach(function (p) {
+        if (p.orderedQty > 0) inCart[String(p.id)] = true;
+      });
+      var score = {}, popularity = {};
+      try {
+        (typeof ordersHistoryList !== 'undefined' &&
+          Array.isArray(ordersHistoryList)
+          ? ordersHistoryList : []).forEach(function (o) {
+          var seen = {};
+          (o.items || []).forEach(function (it) {
+            seen[String(it.id)] = true;
+          });
+          var ids = Object.keys(seen);
+          var touches = ids.some(function (id) {
+            return inCart[id];
+          });
+          ids.forEach(function (id) {
+            popularity[id] = (popularity[id] || 0) + 1;
+            if (touches && !inCart[id]) {
+              score[id] = (score[id] || 0) + 1;
+            }
+          });
+        });
+      } catch (_) {}
+      return prods.filter(function (p) {
+        return !inCart[String(p.id)] && !(p.orderedQty > 0) &&
+          !p.isHidden;
+      }).sort(function (a, b) {
+        return ((score[String(b.id)] || 0) -
+            (score[String(a.id)] || 0)) ||
+          ((popularity[String(b.id)] || 0) -
+            (popularity[String(a.id)] || 0)) ||
+          ((Number(a.sortOrder) || 9999) -
+            (Number(b.sortOrder) || 9999));
+      }).slice(0, 3);
+    }
+    function esc462(s) {
+      try {
+        if (typeof escapeHtml === 'function') {
+          return escapeHtml(String(s == null ? '' : s));
+        }
+      } catch (_) {}
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function renderStrip462(host, title) {
+      if (!host) return;
+      var list = suggestions462();
+      var sig = title + '|' + list.map(function (p) {
+        return p.id;
+      }).join(',');
+      if (host.dataset.sig462 === sig && host.innerHTML) return;
+      host.dataset.sig462 = sig;
+      if (!list.length) { host.innerHTML = ''; return; }
+      var hideUsd = document.documentElement.classList
+        .contains('synergy-hide-usd');
+      host.innerHTML =
+        '<div style="margin-top:5px;padding:5px;border:1px ' +
+        'solid var(--border-color);border-radius:14px;' +
+        'background:var(--bg-card);">' +
+        '<div style="font-weight:900;font-size:.8rem;' +
+        'margin-bottom:3px;">' + esc462(title) + '</div>' +
+        '<div style="display:grid;grid-template-columns:' +
+        'repeat(3,minmax(0,1fr));gap:6px;">' +
+        list.map(function (p) {
+          var bi = { unitTitle: 'العلبة', boxUSD: 0 };
+          try {
+            if (typeof getBoxInfo === 'function') {
+              bi = getBoxInfo(p);
+            }
+          } catch (_) {}
+          var price = '';
+          try {
+            price = hideUsd
+              ? formatSYP(Math.round(bi.boxUSD * exchangeRate))
+              : formatUSD(bi.boxUSD);
+          } catch (_) { price = '$' + bi.boxUSD; }
+          var img = '';
+          try {
+            if (typeof getProductDisplayImage === 'function') {
+              img = getProductDisplayImage(p) || '';
+            }
+          } catch (_) {}
+          return '<div style="min-width:0;text-align:center;' +
+            'border:1px solid var(--border-color);' +
+            'border-radius:12px;padding:4px 3px;' +
+            'background:var(--bg-body,#fff);">' +
+            (img
+              ? '<img alt="' + esc462(p.name) + '" src="' +
+                esc462(img) + '" decoding="async" style="' +
+                'display:block;width:100%;height:40px;' +
+                'object-fit:contain;border-radius:9px;' +
+                'background:#fff;">'
+              : '<div style="height:40px"></div>') +
+            '<div style="font-size:.62rem;font-weight:800;' +
+            'line-height:1.25;height:2.5em;margin:2px 0 0;' +
+            'display:-webkit-box;-webkit-line-clamp:2;' +
+            '-webkit-box-orient:vertical;overflow:hidden;">' +
+            esc462(p.name) + '</div>' +
+            '<div style="font-size:.68rem;font-weight:900;' +
+            'color:var(--success);white-space:nowrap;">' +
+            esc462(bi.unitTitle) + ': ' + esc462(price) +
+            '</div>' +
+            '<button type="button" data-cross-add462="' +
+            esc462(p.id) + '" style="margin-top:3px;' +
+            'width:100%;min-height:30px;border:0;' +
+            'border-radius:10px;background:#16a34a;' +
+            'color:#fff;font:inherit;font-size:.85rem;' +
+            'font-weight:900;cursor:pointer;">أضف</button>' +
+            '</div>';
+        }).join('') + '</div></div>';
+      host.querySelectorAll('[data-cross-add462]')
+        .forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            try {
+              if (typeof selectUnitAndAdd === 'function') {
+                selectUnitAndAdd(
+                  btn.getAttribute('data-cross-add462'), 'box');
+              }
+            } catch (_) {}
+            document.querySelectorAll(
+              '#synergyBest462,#synergyDrawerCross462')
+              .forEach(function (h) { h.dataset.sig462 = ''; });
+            sync462();
+            try {
+              if (typeof renderQuickCartDrawer === 'function' &&
+                  document.getElementById('quickCartDrawer') &&
+                  document.getElementById('quickCartDrawer')
+                    .classList.contains('active')) {
+                renderQuickCartDrawer();
+              }
+            } catch (_) {}
+          });
+        });
+    }
+    function ensureHosts462() {
+      var best = document.getElementById('synergyBest462');
+      if (!best) {
+        var grid = document.getElementById('productsGrid');
+        if (grid && grid.parentNode) {
+          best = document.createElement('div');
+          best.id = 'synergyBest462';
+          best.style.cssText =
+            'max-width:600px;margin:0 auto;padding:0 12px;';
+          grid.parentNode.insertBefore(best, grid);
+        }
+      }
+      var drawerHost =
+        document.getElementById('synergyDrawerCross462');
+      if (!drawerHost) {
+        var drawer = document.getElementById('quickCartDrawer');
+        var footer = drawer &&
+          drawer.querySelector('.bottom-sheet-footer');
+        if (drawer && footer) {
+          drawerHost = document.createElement('div');
+          drawerHost.id = 'synergyDrawerCross462';
+          drawerHost.style.cssText = 'padding:0 16px;';
+          footer.parentNode.insertBefore(drawerHost, footer);
+        }
+      }
+      return { best: best, drawerHost: drawerHost };
+    }
+    function sync462() {
+      try {
+        var hosts = ensureHosts462();
+        var prods = products462();
+        var totalPieces = 0;
+        prods.forEach(function (p) {
+          if (p.orderedQty > 0 && !p.isHidden) {
+            totalPieces += p.orderedQty;
+          }
+        });
+        if (hosts.best) {
+          if (customer462() && totalPieces <= 0 &&
+              prods.length) {
+            renderStrip462(hosts.best,
+              '🔥 الأكثر طلبًا — بلّش منها');
+          } else if (hosts.best.innerHTML) {
+            hosts.best.innerHTML = '';
+            hosts.best.dataset.sig462 = '';
+          }
+        }
+        if (hosts.drawerHost && prods.length) {
+          renderStrip462(hosts.drawerHost,
+            totalPieces > 0
+              ? 'زباين طلبوا معها كمان'
+              : '🔥 الأكثر طلبًا — بلّش منها');
+        }
+      } catch (_) {}
+    }
+    window.__synergySyncStrips462 = sync462;
+    var wrapped462 = {};
+    function wrap462(name) {
+      if (wrapped462[name]) return true;
+      var orig = window[name];
+      if (typeof orig !== 'function') return false;
+      if (orig.__synergyStrips462) {
+        wrapped462[name] = true;
+        return true;
+      }
+      var wrapped = function () {
+        var out = orig.apply(this, arguments);
+        sync462();
+        return out;
+      };
+      wrapped.__synergyStrips462 = true;
+      window[name] = wrapped;
+      wrapped462[name] = true;
+      return true;
+    }
+    var tries462 = 0;
+    (function boot462() {
+      var ok = wrap462('updateHubTotals') &
+        wrap462('renderCatalog') &
+        wrap462('renderQuickCartDrawer');
+      sync462();
+      if (!ok && ++tries462 < 40) {
+        setTimeout(boot462, 500);
+      }
+    })();
+    try {
+      new MutationObserver(function () { sync462(); })
+        .observe(document.body, {
+          attributes: true, attributeFilter: ['class']
+        });
+    } catch (_) {}
+  } catch (_) {}
+})();
+/* === v462 end === */
