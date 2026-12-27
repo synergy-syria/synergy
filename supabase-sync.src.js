@@ -5723,7 +5723,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v466';
+    const SITE_VERSION = 'v467';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -10860,6 +10860,13 @@
       } catch (_) {}
       return def;
     }
+    /* v467: ONE period owner for every board section.
+       Headline/totals/top/copy already read boardPeriod464,
+       but dash359/361/370/371/378 each filtered to today on
+       their own, so «لوحة الشهر» sat over today's sections.
+       Expose the owner; every section reads it, none filters
+       to today by itself. */
+    window.__synergyBoardPeriod464 = boardPeriod464;
     function setBoardPeriod464(mode, from, to) {
       try {
         window.localStorage.setItem(PERIOD_KEY464,
@@ -10867,6 +10874,12 @@
       } catch (_) {}
       document.querySelectorAll('.synergy-log-summary')
         .forEach(function (b) { b.__sig57 = ''; b.__html = ''; });
+      document.querySelectorAll('.synergy-dash359,' +
+        '.synergy-dash361,.synergy-dash370,.synergy-dash371,' +
+        '.synergy-dash378,.syn435-dash').forEach(function (h) {
+          h.__sig359 = h.__sig361 = h.__sig370 =
+            h.__sig371 = h.__sig378 = h.__sig435 = null;
+        });
     }
     function periodOrders464(from, to) {
       /* v372: one cleaned source for every dashboard line —
@@ -11055,7 +11068,7 @@
         return '<button type="button" data-period464="' + mode +
           '" style="min-height:40px;border:0;border-radius:999px;' +
           'padding:8px 14px;font:inherit;font-weight:900;' +
-          'flex:none;white-space:nowrap;' +
+          'flex:1 1 84px;min-width:0;white-space:nowrap;' +
           'cursor:pointer;background:' +
           (per464.mode === mode ? '#fff;color:#065f46'
             : 'rgba(255,255,255,.2);color:#fff') + '">' +
@@ -11075,17 +11088,26 @@
            min-content width (2 buttons + 2 date inputs)
            overflowed and «الشهر» clipped. Own full row,
            buttons never shrink, date labels shrink/wrap. */
+        /* v467: one flex row still overlapped live (الشهر
+           over من/التاريخ, طبّق الفترة clipped out). Two own
+           rows: buttons row, then dates row; nothing shares
+           a row it cannot fit, each element whole. */
         '<div class="synergy-period464" style="display:flex;' +
-        'flex:1 1 100%;min-width:0;box-sizing:border-box;' +
-        'gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px">' +
+        'flex-direction:column;flex:1 1 100%;min-width:0;' +
+        'box-sizing:border-box;gap:6px;margin-top:8px">' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;' +
+        'min-width:0">' +
         btn464('day', 'اليوم') + btn464('month', 'الشهر') +
+        btn464('custom', 'طبّق الفترة') + '</div>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;' +
+        'min-width:0">' +
         '<label style="font-size:.85rem;display:flex;' +
         'align-items:center;gap:4px;flex:1 1 150px;min-width:0">من ' +
         date464('synergy-period-from464', per464.from) + '</label>' +
         '<label style="font-size:.85rem;display:flex;' +
         'align-items:center;gap:4px;flex:1 1 150px;min-width:0">إلى ' +
         date464('synergy-period-to464', per464.to) + '</label>' +
-        btn464('custom', 'طبّق الفترة') + '</div>' +
+        '</div></div>' +
         '<div class="nums">' +
         '<div class="num"><b>$' + t.usd.toFixed(2) + '</b><span>مجموع طلبات الفترة</span></div>' +
         '<div class="num"><b>' + sypShort + '</b><span>بالليرة</span></div>' +
@@ -11110,7 +11132,8 @@
             ':scope > .synergy-dash361,' +
             ':scope > .synergy-dash370,' +
             ':scope > .synergy-dash371,' +
-            ':scope > .synergy-dash378'));
+            ':scope > .synergy-dash378,' +
+            ':scope > .syn435-dash'));
         box.innerHTML = html;
         __dashHosts.forEach(function (h) {
           box.appendChild(h);
@@ -18428,8 +18451,14 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       }
       if (!boxes.length) return;
       var today = damascusDay(Date.now());
+      var per467 = (typeof window.__synergyBoardPeriod464 ===
+        'function') ? window.__synergyBoardPeriod464()
+        : { mode: 'day', from: today, to: today };
+      var word467 = per467.mode === 'month' ? 'هالشهر'
+        : per467.mode === 'custom' ? 'بالفترة' : 'اليوم';
       var todays = clean.filter(function (o) {
-        return damascusDay(orderTs(o)) === today;
+        var d = damascusDay(orderTs(o));
+        return d >= per467.from && d <= per467.to;
       });
       var pending = todays.filter(function (o) {
         return !o.isCompleted;
@@ -18447,7 +18476,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       var newNames = {};
       todays.forEach(function (o) {
         var k = namedKey(o);
-        if (k && firstDay[k] === today && !newNames[k]) {
+        if (k && firstDay[k] >= per467.from &&
+            firstDay[k] <= per467.to && !newNames[k]) {
           /* v371 #54: keep the display name beside the count */
           newNames[k] = String(o.name || '')
             .replace(/^[^\p{L}\p{N}]+/u, '').trim() || k;
@@ -18466,7 +18496,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           return newNames[k];
         });
         lines.push({ cls: 'newcust', text:
-          '🌱 زبائن جدد اليوم: ' + newCount + ' — ' +
+          '🌱 زبائن جدد ' + word467 + ': ' + newCount + ' — ' +
           newList.slice(0, 3).join('، ') +
           (newList.length > 3
             ? ' وغيرهم ' + (newList.length - 3) : '') +
@@ -18475,7 +18505,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       var byCustomer = {};
       clean.forEach(function (o) {
         var k = namedKey(o);
-        if (!k) return;
+        if (!k || damascusDay(orderTs(o)) > per467.to) return;
         if (!byCustomer[k]) {
           byCustomer[k] = { count: 0, lastDay: '', name: '' };
         }
@@ -18491,9 +18521,10 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       var absent = Object.keys(byCustomer).map(function (k) {
         var c = byCustomer[k];
         var gap = Math.round(
-          (Date.parse(today + 'T00:00:00Z') -
+          (Date.parse(per467.to + 'T00:00:00Z') -
             Date.parse(c.lastDay + 'T00:00:00Z')) / 86400000);
-        return { name: c.name, count: c.count, gap: gap };
+        return { name: c.name, count: c.count, gap: gap,
+          lastDay: c.lastDay };
       }).filter(function (c) {
         return c.count >= 2 && c.gap >= 14;
       }).sort(function (a, b) {
@@ -18501,11 +18532,18 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           a.name.localeCompare(b.name, 'ar');
       });
       if (absent.length) {
+        /* v467 owner «وزبائن غايبين بدي ياهون يبينو»:
+           clear section, who is absent + last order when,
+           longest first (cap 12 + rest count), one owner. */
         lines.push({ cls: 'absent', text:
-          '🌙 زبائن غايبين: ' + absent.length +
-          ' كانوا يطلبوا وما طلبوا من 14 يوم وأكتر' +
-          ' — أطولهم ' + absent[0].name +
-          ' من ' + absent[0].gap + ' يوم' });
+          '🌙 زبائن غايبين (' + absent.length +
+          ') — ما طلبوا من 14 يوم وأكتر:\n' +
+          absent.slice(0, 12).map(function (c) {
+            return '• ' + c.name + ' — آخر طلبية ' +
+              c.lastDay + ' (من ' + c.gap + ' يوم)';
+          }).join('\n') +
+          (absent.length > 12
+            ? '\nوغيرهم ' + (absent.length - 12) : '') });
       }
       boxes.forEach(function (box) {
         var host = box.querySelector('.synergy-dash359');
@@ -18983,11 +19021,27 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       }
       if (!boxes.length) return;
       var today = damascusDay(Date.now());
+      var per467 = (typeof window.__synergyBoardPeriod464 ===
+        'function') ? window.__synergyBoardPeriod464()
+        : { mode: 'day', from: today, to: today };
+      var word467 = per467.mode === 'month' ? 'هالشهر'
+        : per467.mode === 'custom' ? 'بالفترة' : 'اليوم';
+      /* previous equal-length period (yesterday in day
+         mode) for the average comparison */
+      var len467 = dayDiff(per467.to, per467.from) + 1;
+      var prevTo467 = new Date(Date.parse(
+        per467.from + 'T00:00:00Z') - 86400000)
+        .toISOString().slice(0, 10);
+      var prevFrom467 = new Date(Date.parse(
+        prevTo467 + 'T00:00:00Z') - (len467 - 1) * 86400000)
+        .toISOString().slice(0, 10);
       var todays = [], yesterdays = [];
       clean.forEach(function (o) {
         var d = damascusDay(orderTs(o));
-        if (d === today) todays.push(o);
-        else if (dayDiff(today, d) === 1) yesterdays.push(o);
+        if (d >= per467.from && d <= per467.to) todays.push(o);
+        else if (d >= prevFrom467 && d <= prevTo467) {
+          yesterdays.push(o);
+        }
       });
       var lines = [];
       if (todays.length) {
@@ -18997,15 +19051,17 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           }, 0);
         };
         var avgToday = sum(todays) / todays.length;
-        var avgText = '🧾 متوسط الطلب اليوم: $' +
+        var avgText = '🧾 متوسط الطلب ' + word467 + ': $' +
           avgToday.toFixed(2);
         if (yesterdays.length) {
           var avgY = sum(yesterdays) / yesterdays.length;
           var diff = avgToday - avgY;
-          avgText += ' · أمس $' + avgY.toFixed(2) +
+          avgText += ' · الفترة اللي قبلها $' +
+            avgY.toFixed(2) +
             (Math.abs(diff) < 0.005
-              ? ' · نفس أمس'
-              : ' · اليوم ' + (diff > 0 ? 'أكتر' : 'أقل') +
+              ? ' · نفس اللي قبلها'
+              : ' · ' + word467 + ' ' +
+                (diff > 0 ? 'أكتر' : 'أقل') +
                 ' بـ$' + Math.abs(diff).toFixed(2));
         }
         lines.push(avgText);
@@ -19079,7 +19135,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
             ? ' — ' + (Math.round(topComp.boxes * 10) / 10) +
               ' علبة'
             : ' — ' + topComp.pieces + ' قطعة';
-          lines.push('🏆 أكتر شركة اليوم: ' + topComp.brand +
+          lines.push('🏆 أكتر شركة ' + word467 + ': ' + topComp.brand +
             boxesText + ' من ' +
             plural(topComp.orders, 'طلب واحد', 'طلبين', 'طلبات'));
         }
@@ -19094,7 +19150,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
               a.brand.localeCompare(b.brand, 'ar');
           });
         if (byComp.length) {
-          lines.push('🧾 طلبات اليوم حسب الشركة: ' +
+          lines.push('🧾 طلبات ' + word467 + ' حسب الشركة: ' +
             byComp.map(function (c) {
               return c.brand + ' ' + c.orders;
             }).join(' · '));
@@ -19106,7 +19162,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
             a.name.localeCompare(b.name, 'ar');
         })[0];
         if (topItem) {
-          lines.push('🔥 أكتر مادة اليوم: ' + topItem.name +
+          lines.push('🔥 أكتر مادة ' + word467 + ': ' + topItem.name +
             ' × ' + topItem.qty + ' — من ' +
             plural(topItem.orders, 'طلب واحد', 'طلبين', 'طلبات'));
         }
@@ -19612,18 +19668,24 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       }
       if (!boxes.length) return;
       var today = damascusDay(Date.now());
+      var per467 = (typeof window.__synergyBoardPeriod464 ===
+        'function') ? window.__synergyBoardPeriod464()
+        : { mode: 'day', from: today, to: today };
+      var word467 = per467.mode === 'month' ? 'هالشهر'
+        : per467.mode === 'custom' ? 'بالفترة' : 'اليوم';
       var todays = clean.filter(function (o) {
-        return damascusDay(orderTs(o)) === today;
+        var d = damascusDay(orderTs(o));
+        return d >= per467.from && d <= per467.to;
       });
       var lines = [];
 
-      /* 40 pending names today */
+      /* 40 pending names in period */
       var pendingToday = todays.filter(function (o) {
         return !o.isCompleted;
       });
       if (pendingToday.length) {
         lines.push({ cls: 'pending-names', chips: pendingToday,
-          text: '⏳ لسا ما تم طلبن اليوم: ' +
+          text: '⏳ لسا ما تم طلبن ' + word467 + ': ' +
             plural(pendingToday.length, 'طلب واحد', 'طلبين',
               'طلبات') + ' — كبسة الاسم بتفتح طلبيته' });
       }
@@ -19634,7 +19696,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       });
       if (todays.length && noPhone.length) {
         lines.push({ cls: 'nophone', text:
-          '📵 طلبات اليوم بلا رقم هاتف: ' + noPhone.length +
+          '📵 طلبات ' + word467 + ' بلا رقم هاتف: ' + noPhone.length +
           ' من ' + todays.length + ' — أولهم: ' +
           displayName(noPhone[0]) });
       }
@@ -19648,7 +19710,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         if (n) hiddenByName[n] = p;
       });
       var hiddenHits = [];
-      clean.forEach(function (o) {
+      todays.forEach(function (o) {
         if (o.isCompleted) return;
         (Array.isArray(o.items) ? o.items : []).forEach(
           function (i) {
@@ -20333,8 +20395,14 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       }
       if (!boxes.length) return;
       var today = damascusDay(Date.now());
+      var per467 = (typeof window.__synergyBoardPeriod464 ===
+        'function') ? window.__synergyBoardPeriod464()
+        : { mode: 'day', from: today, to: today };
+      var word467 = per467.mode === 'month' ? 'هالشهر'
+        : per467.mode === 'custom' ? 'بالفترة' : 'اليوم';
       var todays = clean.filter(function (o) {
-        return damascusDay(orderTs(o)) === today;
+        var d = damascusDay(orderTs(o));
+        return d >= per467.from && d <= per467.to;
       });
       var done = todays.filter(function (o) {
         return o.isCompleted;
@@ -20349,6 +20417,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           box.appendChild(host);
         }
         var sig = todays.length + '|' + done + '|' +
+          per467.mode + per467.from + per467.to + '|' +
           (muted() ? 'm' : 's');
         if (host.__sig371 === sig) return;
         host.__sig371 = sig;
@@ -20359,7 +20428,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           var span = document.createElement('span');
           span.textContent = '✅ تم الطلب ' + done + ' من ' +
             plural(todays.length, 'طلبية وحدة', 'طلبيتين',
-              'طلبية') + ' اليوم (' + pct + '%) · باقي ' +
+              'طلبية') + ' ' + word467 + ' (' + pct + '%) · باقي ' +
             (todays.length - done) + ' قيد الانتظار';
           var bar = document.createElement('div');
           bar.className = 'bar';
@@ -21036,7 +21105,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     window.__synergyV378 = true;
 
     /*378-compute-start*/
-    function dash378Lines(clean, prods, now, rate) {
+    function dash378Lines(clean, prods, now, rate, per467) {
       var dayFmt = new Intl.DateTimeFormat('en-CA', {
         timeZone: 'Asia/Damascus', year: 'numeric',
         month: '2-digit', day: '2-digit' });
@@ -21074,6 +21143,9 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       }
       function money(v) { return '$' + v.toFixed(2); }
       var today = day(now);
+      per467 = per467 || { mode: 'day', from: today, to: today };
+      var word467 = per467.mode === 'month' ? 'هالشهر'
+        : per467.mode === 'custom' ? 'بالفترة' : 'اليوم';
       function diff(dayStr) {
         return Math.round((Date.parse(today + 'T00:00:00Z') -
           Date.parse(dayStr + 'T00:00:00Z')) / 86400000);
@@ -21084,7 +21156,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           return tsOf(a) - tsOf(b);
         });
       var todays = orders.filter(function (o) {
-        return day(tsOf(o)) === today;
+        var d = day(tsOf(o));
+        return d >= per467.from && d <= per467.to;
       });
       var visible = (Array.isArray(prods) ? prods : [])
         .filter(function (p) { return p && !p.isHidden; });
@@ -21163,7 +21236,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           : peakH > 12 && peakH < 17 ? 'بعد الظهر'
           : peakH >= 17 && peakH < 21 ? 'المسا'
           : peakH >= 21 ? 'الليل' : 'الفجر';
-        push(34, '🕐 ساعة الذروة اليوم: ' + h12(peakH) + '–' +
+        push(34, '🕐 ساعة الذروة ' + word467 + ': ' + h12(peakH) + '–' +
           h12(peakH + 1) + ' ' + period + ' (' +
           plural(peakN, 'طلب واحد', 'طلبين', 'طلبات') + ')');
       }
@@ -21180,7 +21253,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           return !orderedComp[b];
         });
         if (missingComp.length) {
-          push(35, '🏭 شركات لسا ما إجاها طلب اليوم (' +
+          push(35, '🏭 شركات لسا ما إجاها طلب ' + word467 + ' (' +
             missingComp.length + '):',
             { chips: missingComp });
         }
@@ -21207,7 +21280,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         });
       if (repeaters.length) {
         var top38 = repeaters[0];
-        push(38, '👑 أكبر زبون اليوم: ' + top38.name + ' — ' +
+        push(38, '👑 أكبر زبون ' + word467 + ': ' + top38.name + ' — ' +
           money(top38.sum) + ' من ' +
           plural(top38.count, 'طلبية وحدة', 'طلبيتين',
             'طلبات'));
@@ -21223,7 +21296,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         });
         var nd = Object.keys(distinct).length;
         if (nd) {
-          push(39, '🧺 أصناف مختلفة انطلبت اليوم: ' + nd +
+          push(39, '🧺 أصناف مختلفة انطلبت ' + word467 + ': ' + nd +
             ' مادة من أصل ' + visible.length);
         }
       }
@@ -21237,7 +21310,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         })[0];
         var smallUSD = Number(smallest.totalUSD) || 0;
         if (smallUSD > 0 && smallUSD < 30) {
-          push(41, '🐣 أصغر طلبية اليوم: ' + disp(smallest) +
+          push(41, '🐣 أصغر طلبية ' + word467 + ': ' + disp(smallest) +
             ' — ' + money(smallUSD) + ' · كبسة بتفتحها',
             { orderId: String(smallest.id),
               orderName: disp(smallest) });
@@ -21245,25 +21318,35 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       }
 
       /* 44 last 7 days vs the 7 before, with percent */
-      var last7 = orders.filter(function (o) {
-        var d = diff(day(tsOf(o))); return d >= 0 && d < 7;
-      });
+      var len467 = Math.round((Date.parse(
+        per467.to + 'T00:00:00Z') - Date.parse(
+        per467.from + 'T00:00:00Z')) / 86400000) + 1;
+      var prevTo467 = new Date(Date.parse(
+        per467.from + 'T00:00:00Z') - 86400000)
+        .toISOString().slice(0, 10);
+      var prevFrom467 = new Date(Date.parse(
+        prevTo467 + 'T00:00:00Z') -
+        (len467 - 1) * 86400000).toISOString().slice(0, 10);
+      var last7 = todays;
       var prev7 = orders.filter(function (o) {
-        var d = diff(day(tsOf(o))); return d >= 7 && d < 14;
+        var d = day(tsOf(o));
+        return d >= prevFrom467 && d <= prevTo467;
       });
       if (last7.length) {
         var s7 = sumUSD(last7), sp7 = sumUSD(prev7);
-        var t44 = '📈 آخر 7 أيام: ' + money(s7) + ' من ' +
+        var t44 = '📈 ' + (per467.mode === 'day' ? 'اليوم'
+          : per467.mode === 'month' ? 'هالشهر' : 'الفترة') +
+          ': ' + money(s7) + ' من ' +
           plural(last7.length, 'طلبية وحدة', 'طلبيتين',
             'طلبية');
         if (prev7.length && sp7 > 0) {
           var pct44 = Math.round((s7 - sp7) * 100 / sp7);
-          t44 += ' · الأسبوع اللي قبله ' + money(sp7) +
+          t44 += ' · الفترة اللي قبلها ' + money(sp7) +
             ' — ' + (pct44 > 0 ? 'طالع ' + pct44 + '%'
               : pct44 < 0 ? 'نازل ' + Math.abs(pct44) + '%'
               : 'نفسه');
         } else {
-          t44 += ' · الأسبوع اللي قبله بلا طلبات بالسجل';
+          t44 += ' · الفترة اللي قبلها بلا طلبات بالسجل';
         }
         push(44, t44);
       }
@@ -21273,6 +21356,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         var lastItemDay = {};
         orders.forEach(function (o) {
           var d = day(tsOf(o));
+          if (d > per467.to) return;
           itemsOf(o).forEach(function (i) {
             var pid = i.prod ? String(i.prod.id) : null;
             if (pid && (!lastItemDay[pid] ||
@@ -21284,7 +21368,9 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         var stale = visible.map(function (p) {
           var last = lastItemDay[String(p.id)];
           return { name: String(p.name || p.id),
-            gap: last ? diff(last) : null };
+            gap: last ? Math.round((Date.parse(
+              per467.to + 'T00:00:00Z') - Date.parse(
+              last + 'T00:00:00Z')) / 86400000) : null };
         }).filter(function (x) {
           return x.gap === null || x.gap >= 14;
         }).sort(function (a, b) {
@@ -21317,16 +21403,17 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
               (Number(b.o.totalUSD) || 0) ||
             tsOf(a.o) - tsOf(b.o);
         })[0];
-        push(52, '🧺 متوسط مواد الطلبية اليوم: ' +
+        push(52, '🧺 متوسط مواد الطلبية ' + word467 + ': ' +
           (Math.round(avg52 * 10) / 10) + ' مواد — أفقر ' +
           'طلبية: ' + disp(poor.o) + ' بـ' +
           plural(poor.n, 'مادة وحدة', 'مادتين', 'مواد'));
       }
 
       /* 55 today vs same weekday last week */
-      var lastWeekDay = orders.filter(function (o) {
-        return diff(day(tsOf(o))) === 7;
-      });
+      var lastWeekDay = per467.mode === 'day'
+        ? orders.filter(function (o) {
+            return diff(day(tsOf(o))) === 7;
+          }) : [];
       if (lastWeekDay.length) {
         var sToday = sumUSD(todays), sLW = sumUSD(lastWeekDay);
         var t55 = '📈 اليوم مقابل نفس اليوم الأسبوع الماضي: ' +
@@ -21344,7 +21431,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         var k = namedKey(o);
         if (!k) return;
         var d = day(tsOf(o));
-        if (d < today && (!prevDayByCust[k] ||
+        if (d < per467.from && (!prevDayByCust[k] ||
             d > prevDayByCust[k])) {
           prevDayByCust[k] = d;
         }
@@ -21354,9 +21441,12 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         var k = namedKey(o);
         if (!k || returnedSeen[k]) return;
         var prev = prevDayByCust[k];
-        if (prev && diff(prev) >= 14) {
+        var gap58 = prev ? Math.round((Date.parse(
+          day(tsOf(o)) + 'T00:00:00Z') - Date.parse(
+          prev + 'T00:00:00Z')) / 86400000) : 0;
+        if (prev && gap58 >= 14) {
           returnedSeen[k] = 1;
-          returned.push({ name: disp(o), gap: diff(prev) });
+          returned.push({ name: disp(o), gap: gap58 });
         }
       });
       returned.sort(function (a, b) {
@@ -21364,7 +21454,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           a.name.localeCompare(b.name, 'ar');
       });
       if (returned.length) {
-        push(58, '🔙 رجعوا اليوم بعد غياب: ' + capNames(
+        push(58, '🔙 رجعوا ' + word467 + ' بعد غياب: ' + capNames(
           returned.map(function (r) {
             return r.name + ' (آخر طلبية قبل ' + r.gap +
               ' يوم)';
@@ -21384,7 +21474,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         }
       });
       if (singleComp.length) {
-        push(59, '🎯 من شركة وحدة بس اليوم: ' +
+        push(59, '🎯 من شركة وحدة بس ' + word467 + ': ' +
           capNames(singleComp, 6));
       }
 
@@ -21397,17 +21487,19 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           : minsAgo < 60 ? 'من ' + minsAgo + ' دقيقة'
           : 'من ' + plural(Math.floor(minsAgo / 60),
               'ساعة', 'ساعتين', 'ساعات');
-        push(62, '🕐 أول طلبية اليوم ' +
+        push(62, '🕐 أول طلبية ' + word467 + ' ' +
+          (per467.mode === 'day' ? '' : day(tsOf(first)) + ' ') +
           timeFmt.format(new Date(tsOf(first))) +
           ' · آخر طلبية ' +
+          (per467.mode === 'day' ? '' : day(tsOf(last)) + ' ') +
           timeFmt.format(new Date(tsOf(last))) +
-          ' (' + ago + ')');
+          (day(tsOf(last)) === today ? ' (' + ago + ')' : ''));
       }
 
       /* 63 actual customers today + who ordered twice */
       var custKeys = Object.keys(custToday);
       if (custKeys.length) {
-        var t63 = '👥 زباين اليوم: ' +
+        var t63 = '👥 زباين ' + word467 + ': ' +
           plural(custKeys.length, 'زبون واحد', 'زبونين',
             'زباين') + ' من ' +
           plural(todays.length, 'طلبية وحدة', 'طلبيتين',
@@ -21425,7 +21517,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         return itemsOf(o).length === 1;
       });
       if (singleItem.length) {
-        push(65, '🎯 طلبات بمادة وحدة بس اليوم: ' +
+        push(65, '🎯 طلبات بمادة وحدة بس ' + word467 + ': ' +
           singleItem.length + ' — ' + capNames(
             singleItem.map(disp), 6));
       }
@@ -21435,7 +21527,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         return (Number(o.totalUSD) || 0) > 100;
       });
       if (big.length) {
-        push(66, '💰 طلبات كبيرة اليوم (فوق $100): ' +
+        push(66, '💰 طلبات كبيرة ' + word467 + ' (فوق $100): ' +
           plural(big.length, 'طلبية وحدة', 'طلبيتين',
             'طلبات') + ' بمجموع ' + money(sumUSD(big)) +
           ' — ' + capNames(big.map(disp), 6));
@@ -21446,7 +21538,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          the orders' stored rates) */
       var todayUSD = sumUSD(todays);
       if (todays.length && todayUSD > 0 && rate > 0) {
-        push(69, '💵 مبيعات اليوم بالليرة ' +
+        push(69, '💵 مبيعات ' + word467 + ' بالليرة ' +
           '(على سعر الصرف الحالي): ≈ ' +
           window.__synergySypFromUsd424(todayUSD)
             .toLocaleString('en-US') + '\nل.س');
@@ -21459,7 +21551,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         return String(o.notes || o._syncNotes || '').trim();
       });
       if (noted.length) {
-        push(71, '📝 طلبات اليوم اللي فيها ملاحظة: ' +
+        push(71, '📝 طلبات ' + word467 + ' اللي فيها ملاحظة: ' +
           noted.length + ' — ' +
           capNames(noted.map(disp), 6));
       }
@@ -21473,7 +21565,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       });
       if (anonToday416.length) {
         var anonFirst416 = anonToday416[0];
-        push(100, '⚠️ طلبية اليوم بلا اسم: ' +
+        push(100, '⚠️ طلبية ' + word467 + ' بلا اسم: ' +
           plural(anonToday416.length, 'وحدة', 'تنتين',
             'طلبات') + ' — ' +
           money(sumUSD(anonToday416)) + ' (' +
@@ -21616,7 +21708,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       }
       if (!boxes.length) return;
       var lines = dash378Lines(clean, products(), Date.now(),
-        currentRate());
+        currentRate(), (typeof window.__synergyBoardPeriod464 ===
+          'function') ? window.__synergyBoardPeriod464() : null);
       boxes.forEach(function (box) {
         var host = box.querySelector('.synergy-dash378');
         if (!lines.length) {
@@ -23603,11 +23696,18 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     var box = document.querySelector(
       '#orderHistoryModal .synergy-log-summary');
     if (!box) return;
+    /* v467: board section follows the one period owner */
+    var per467 = (typeof window.__synergyBoardPeriod464 ===
+      'function') ? window.__synergyBoardPeriod464()
+      : { mode: 'day', from: today, to: today };
     var pending = clean.filter(function (o) {
-      return !o.isCompleted;
+      var d = day435(ts435(o));
+      return !o.isCompleted && d >= per467.from &&
+        d <= per467.to;
     });
-    var carry = pending.filter(function (o) {
-      return day435(ts435(o)) < today;
+    var carry = clean.filter(function (o) {
+      return !o.isCompleted &&
+        day435(ts435(o)) < per467.from;
     });
     var byItem = {};
     pending.forEach(function (o) {
@@ -23631,7 +23731,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         return s + (Number(o.totalUSD) || 0);
       }, 0);
       lines.push({ act: 'pending',
-        text: '📌 معلّقة من قبل اليوم: ' + carry.length +
+        text: '📌 معلّقة من قبل الفترة: ' + carry.length +
           ' طلبية — ' + money435(sum) + ' — شوفها' });
     } else if (pending.length) {
       lines.push({ act: 'pending',
