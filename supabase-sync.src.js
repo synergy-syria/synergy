@@ -14474,12 +14474,16 @@
           }
         } catch (_) {}
         window.open(url, '_blank', 'noopener,noreferrer');
-        /* v359 #6: remember this exact cart so returning from
-           WhatsApp offers «تصفير لطلب جديد / خليها» — never
-           auto-clear. #15 note is consumed by capture+text. */
+        /* v451 owner 2026-12-27: «الطلبية عم ضل على جوال
+           لزبون بس ابعتلو موقع مرة تانية» — the sent cart
+           clears for good at send (name stays saved); v359
+           never-auto-clear bar is deleted at root. #15 note
+           is consumed by capture+text. */
         try {
           if (typeof window.__synergyMarkAfterSend359 ===
               'function') window.__synergyMarkAfterSend359();
+          if (typeof window.__synergyClearCartAfterSend451 ===
+              'function') window.__synergyClearCartAfterSend451();
           window.__synergyPendingOrderNote359 = '';
           var noteEl359 = document.getElementById(
             'synergyCustomerNoteInput359');
@@ -14511,17 +14515,23 @@
                   closeQuickCartDrawer();
                 }
               } catch (_) {}
+              window.sendOrderDirectlyToWhatsApp();
+              /* v451: clear only after the direct sender has
+                 read the cart; sent cart never returns. */
               try {
                 if (typeof window.__synergyMarkAfterSend359 ===
                     'function') {
                   window.__synergyMarkAfterSend359();
+                }
+                if (typeof window.__synergyClearCartAfterSend451 ===
+                    'function') {
+                  window.__synergyClearCartAfterSend451();
                 }
                 window.__synergyPendingOrderNote359 = '';
                 var noteEl359b = document.getElementById(
                   'synergyCustomerNoteInput359');
                 if (noteEl359b) noteEl359b.value = '';
               } catch (_) {}
-              window.sendOrderDirectlyToWhatsApp();
             });
             return;
           }
@@ -17525,19 +17535,6 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       'min-height:52px;border:0 !important;border-radius:14px !important;' +
       'background:#059669 !important;color:#fff !important;' +
       'font-size:1rem !important}' +
-      '#synergyAfterSend359{position:fixed;inset-inline:10px;' +
-      'bottom:calc(env(safe-area-inset-bottom,0px) + 104px);' +
-      'z-index:1250;background:#052e22;color:#fff;border-radius:16px;' +
-      'padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.3);direction:rtl}' +
-      '#synergyAfterSend359 b{display:block;font-size:1rem;margin-bottom:4px}' +
-      '#synergyAfterSend359 p{margin:0 0 12px;font-size:.88rem;' +
-      'color:#bbf7d0;line-height:1.5}' +
-      '#synergyAfterSend359 .row{display:flex;gap:8px}' +
-      '#synergyAfterSend359 button{flex:1;min-height:48px;' +
-      'border-radius:12px;font:inherit;font-weight:900;cursor:pointer}' +
-      '#synergyAfterSend359 .clear{border:0;background:#16a34a;color:#fff}' +
-      '#synergyAfterSend359 .keep{border:1.5px solid #34d399;' +
-      'background:transparent;color:#fff}' +
       '#synergyCustomerNoteInput359{width:100%;min-height:44px;' +
       'box-sizing:border-box;border-radius:12px;margin-top:8px;' +
       'border:1.5px solid #86efac;background:var(--bg-body,#f8fafc);' +
@@ -17894,96 +17891,84 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       }
     }
 
-    /* ---------- 6) after-send bar on return, never auto-clear */
+    /* ---------- 6) v451: sent cart clears for good.
+       Owner 2026-12-27: «الطلبية عم ضل على جوال لزبون بس
+       ابعتلو موقع مرة تانية». Root: v359 bar never
+       auto-cleared and v443 persists the cart, so an ignored
+       «تصفير/خليها» bar restored the sent order on the next
+       link/open. Now the send itself clears the cart (saved
+       name untouched); an unsent cart still persists. A
+       legacy v359 marker means that exact cart was already
+       sent: subtract it once on return/open, keep anything
+       added since, and no bar ever again. */
     var AFTER_KEY = 'synergy_after_send_359';
-    function cartSig() {
-      return cartItems().map(function (p) {
-        return String(p.id) + ':' + Number(p.orderedQty);
-      }).join('|');
-    }
-    window.__synergyMarkAfterSend359 = function () {
+    function refreshCart451() {
       try {
-        var sig = cartSig();
-        if (!sig) return;
-        localStorage.setItem(AFTER_KEY, JSON.stringify({
-          at: Date.now(), sig: sig
-        }));
+        if (typeof saveOrders === 'function') saveOrders();
       } catch (_) {}
+      try {
+        if (typeof renderCatalog === 'function') renderCatalog();
+      } catch (_) {}
+      try {
+        if (typeof updateHubTotals === 'function') {
+          updateHubTotals();
+        }
+      } catch (_) {}
+      try {
+        if (typeof renderQuickCartDrawer === 'function') {
+          renderQuickCartDrawer();
+        }
+      } catch (_) {}
+    }
+    window.__synergyClearCartAfterSend451 = function () {
+      try {
+        products().forEach(function (p) {
+          p.orderedQty = 0;
+          p.flavorQuantities = {};
+        });
+        try { localStorage.removeItem(AFTER_KEY); } catch (_) {}
+        refreshCart451();
+      } catch (_) {}
+    };
+    /* Name kept: the draft auto-delete wrapper hooks this. */
+    window.__synergyMarkAfterSend359 = function () {
+      try { localStorage.removeItem(AFTER_KEY); } catch (_) {}
     };
     function hideAfterSend() {
       var bar = document.getElementById('synergyAfterSend359');
       if (bar) bar.remove();
     }
     function syncAfterSend() {
-      if (isRep()) { hideAfterSend(); return; }
+      hideAfterSend();
       var raw = null;
       try { raw = localStorage.getItem(AFTER_KEY); } catch (_) {}
-      if (!raw) { hideAfterSend(); return; }
+      if (!raw) return;
+      if (!products().length) return;
+      try { localStorage.removeItem(AFTER_KEY); } catch (_) {}
+      if (isRep()) return;
       var data = null;
       try { data = JSON.parse(raw); } catch (_) {}
-      var sig = cartSig();
-      if (!data || !sig || data.sig !== sig ||
-          Date.now() - (Number(data.at) || 0) > 24 * 3600000) {
-        try { localStorage.removeItem(AFTER_KEY); } catch (_) {}
-        hideAfterSend();
-        return;
-      }
-      /* Not over an open drawer/modal/name window. */
-      if (document.querySelector(
-          '.modal-overlay.active,.bottom-sheet-overlay.active')) {
-        hideAfterSend();
-        return;
-      }
-      if (document.getElementById('synergyAfterSend359')) return;
-      var bar = document.createElement('div');
-      bar.id = 'synergyAfterSend359';
-      bar.setAttribute('role', 'status');
-      var title = document.createElement('b');
-      title.textContent = '💬 فتحنا واتساب لطلبيتك';
-      var sub = document.createElement('p');
-      sub.textContent = 'إذا بعتّها، صفّر السلة منشان ما تنبعت ' +
-        'مرة تانية بالغلط. وإذا لسا ما بعتّها، خليها متل ما هي.';
-      var row = document.createElement('div');
-      row.className = 'row';
-      var clear = document.createElement('button');
-      clear.type = 'button';
-      clear.className = 'clear';
-      clear.textContent = '🧹 تصفير لطلب جديد';
-      clear.addEventListener('click', function () {
-        try {
-          products().forEach(function (p) {
-            p.orderedQty = 0;
-            p.flavorQuantities = {};
-          });
-          if (typeof saveOrders === 'function') saveOrders();
-          if (typeof renderCatalog === 'function') renderCatalog();
-          if (typeof updateHubTotals === 'function') {
-            updateHubTotals();
-          }
-          if (typeof renderQuickCartDrawer === 'function') {
-            renderQuickCartDrawer();
-          }
-          if (typeof showToast === 'function') {
-            showToast('🧹 تصفّرت السلة، جاهز لطلب جديد');
-          }
-        } catch (_) {}
-        try { localStorage.removeItem(AFTER_KEY); } catch (_) {}
-        hideAfterSend();
+      if (!data || !data.sig) return;
+      var sent451 = {};
+      String(data.sig).split('|').forEach(function (part) {
+        var kv = part.split(':');
+        if (kv[0]) sent451[kv[0]] = Number(kv[1]) || 0;
       });
-      var keep = document.createElement('button');
-      keep.type = 'button';
-      keep.className = 'keep';
-      keep.textContent = 'خليها';
-      keep.addEventListener('click', function () {
-        try { localStorage.removeItem(AFTER_KEY); } catch (_) {}
-        hideAfterSend();
+      var removed451 = 0;
+      products().forEach(function (p) {
+        var q = sent451[String(p.id)] || 0;
+        if (q > 0 && Number(p.orderedQty) > 0) {
+          removed451 += Math.min(q, Number(p.orderedQty));
+          p.orderedQty = Math.max(0, Number(p.orderedQty) - q);
+          if (!p.orderedQty) p.flavorQuantities = {};
+        }
       });
-      row.appendChild(clear);
-      row.appendChild(keep);
-      bar.appendChild(title);
-      bar.appendChild(sub);
-      bar.appendChild(row);
-      document.body.appendChild(bar);
+      if (removed451 > 0) {
+        refreshCart451();
+        if (typeof showToast === 'function') {
+          showToast('🧹 صفّرنا طلبية انبعتت قبل، سلتك جاهزة لطلب جديد');
+        }
+      }
     }
     ['visibilitychange', 'pageshow', 'focus'].forEach(function (ev) {
       window.addEventListener(ev, function () {
@@ -17993,6 +17978,12 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         }, 600);
       });
     });
+    setTimeout(function () {
+      try { syncAfterSend(); } catch (_) {}
+    }, 1500);
+    setTimeout(function () {
+      try { syncAfterSend(); } catch (_) {}
+    }, 4000);
 
     /* ---------- 23+30+33) dashboard lines, rep only.
        33) absent customers: ordered 2+ times in the cleaned
