@@ -496,12 +496,25 @@
       for (const payload of queue) {
         const tries = Number(payload._opaqueTries) || 0;
         const age = Date.now() - (Number(payload._opaqueAt) || 0);
+        /* v450 root fix (owner 2026-12-27 «بلش» duplicate Sheet
+           rows): a flush on returning from WhatsApp used to POST
+           again seconds after the capture POST. Two concurrent
+           doPost executions both passed the script's id check
+           before either appended (no lock there), so the same id
+           landed twice. The confirmation re-send now only goes
+           out >=60s after the first delivery, never concurrently
+           with it from this device. */
+        if (tries >= 1 && age < 60000) {
+          remaining.push(payload);
+          window.setTimeout(flushSheetQueue, 65000);
+          continue;
+        }
         try {
           await postSheetOrder(payload);
-          if (tries >= 1 && age >= 60000) {
+          if (tries >= 1) {
             /* second independent delivery: confirmed enough */
           } else {
-            payload._opaqueTries = tries + 1;
+            payload._opaqueTries = 1;
             payload._opaqueAt = Date.now();
             remaining.push(payload);
             window.setTimeout(flushSheetQueue, 65000);
@@ -518,15 +531,32 @@
       if (!payload || !payload.id || !payload.customer ||
           !Array.isArray(payload.items) || !payload.items.length) return;
       const queue = readSheetQueue();
-      if (!queue.some(q => q.id === payload.id)) {
-        queue.push(payload);
-        writeSheetQueue(queue);
-      }
-      postSheetOrder(payload).then(() => {
-        /* opaque success only: mark, keep queued, confirm later */
-        markSheetOpaque(payload.id);
+      const existing = queue.find(q => q.id === payload.id);
+      if (existing && (Number(existing._opaqueTries) || 0) >= 1) {
+        /* v450: same order captured again while its first Sheet
+           delivery is awaiting confirmation — do not POST a
+           second time concurrently (see flushSheetQueue). */
         window.setTimeout(flushSheetQueue, 65000);
-      }).catch(() => { /* stays queued for online/pageshow flush */ });
+        return;
+      }
+      if (!existing) {
+        queue.push(payload);
+      }
+      /* v450: mark BEFORE the fetch, persisted, so a flush
+         triggered by returning from WhatsApp cannot race this
+         first delivery. A real failure resets the mark below. */
+      const entry = existing || payload;
+      entry._opaqueTries = 1;
+      entry._opaqueAt = Date.now();
+      writeSheetQueue(queue);
+      postSheetOrder(payload).then(() => {
+        /* opaque success only: keep queued, confirm later */
+        window.setTimeout(flushSheetQueue, 65000);
+      }).catch(() => {
+        const q = readSheetQueue();
+        const e = q.find(p => p.id === payload.id);
+        if (e) { e._opaqueTries = 0; e._opaqueAt = 0; writeSheetQueue(q); }
+      });
     } catch (_) { /* never break ordering */ }
   }
   function captureSheetOrder(row) {
@@ -720,6 +750,33 @@
       return false;
     }
     lastCapturedOrder = { hash, at: now };
+    /* v450 root fix: the Bremo order (2026-12-27) was captured
+       twice 95s apart with two different web- ids — the cart is
+       intentionally not cleared after sending, the send guard is
+       3s and the hash guard above was 10s in-memory only, so a
+       second send tap after returning from WhatsApp minted a
+       brand-new order id and neither Supabase (PK) nor the Sheet
+       (id check) could dedupe it. The same cart+name captured
+       again within 10 minutes now reuses the first id and
+       timestamp (persisted, survives the WhatsApp round-trip),
+       so both stores dedupe it as the same order. A changed
+       cart, or the same cart after 10 minutes, is a new order. */
+    try {
+      const KEY450 = 'synergy_last_order_capture_v450';
+      const prev = JSON.parse(window.localStorage.getItem(KEY450) || 'null');
+      if (prev && prev.hash === hash && prev.id &&
+          now - (Number(prev.at) || 0) < 10 * 60 * 1000) {
+        row.id = prev.id;
+        if (prev.created_at) {
+          row.created_at = prev.created_at;
+          row.updated_at = prev.created_at;
+        }
+      } else {
+        window.localStorage.setItem(KEY450, JSON.stringify({
+          hash, id: row.id, created_at: row.created_at, at: now
+        }));
+      }
+    } catch (_) {}
     /* Write-ahead: persist BEFORE the fetch. Tapping send opens
        WhatsApp and backgrounds/kills this page on phones, so a
        queue-on-failure .catch may never run and the order would
