@@ -13031,10 +13031,18 @@
        the next batch in place. Counts/totals owners read
        attached+pool via __synergyLogPool453 (one scope), so
        banner/company/day/search sums never shrink to the
-       page. Any filter/search/tab change restores all,
-       lets the filter layers re-apply (their own queues),
-       then re-detaches after a quiet beat. Amount-sort
-       keeps all attached (its box owns card placement). */
+       page. Amount-sort keeps all attached (its box owns
+       card placement).
+       v454 root fix, owner «لا قصدي مربع البحث» + «ساعة
+       ابحث على زبون»: a search/filter change used to
+       restore ALL ~330 cards into the DOM and wait 800ms
+       before re-detaching — on the tablet every keystroke
+       laid out the whole list. Filter owners now toggle
+       their hide classes on attached+pool alike, so a
+       scope change with a live pool just rebalances in
+       place to the first PAGE visible (original order via
+       __idx453), never reattaching the rest. Only a fresh
+       render (pool empty) keeps the settle wait. */
     var pool453 = [], lastScope453 = null, detachAt453 = 0;
     window.__synergyLogPool453 = function () {
       return pool453.map(function (e) { return e.card; });
@@ -13084,30 +13092,40 @@
         pool453 = []; lastScope453 = null; limit = PAGE;
       }
       var scope = scopeSig453(modal, list);
+      var rebalance454 = false;
       if (scope !== lastScope453) {
         lastScope453 = scope;
-        restoreAll453();
         limit = PAGE;
-        /* filter layers re-apply on their 350ms queues +
-           v452 scheduler; detach only after they settle.
-           No active filter = nothing to settle, detach now
-           so first open never paints all ~330 cards. */
-        var scopeParts = scope.split('|');
-        var filterActive453 = !!(scopeParts[0] ||
-          (scopeParts[2] && scopeParts[2] !== '') ||
-          scopeParts[3] ||
-          (scopeParts[4] && scopeParts[4] !== 'all') ||
-          list.classList.contains('synergy-oldfilter370') ||
-          list.classList.contains('synergy-todayfilter390') ||
-          list.classList.contains(
-            'synergy-pendingfilter416'));
-        detachAt453 = filterActive453
-          ? Date.now() + 800 : 0;
-        if (filterActive453) {
-          window.setTimeout(queue, 840);
-          return 1;
+        if (pool453.length) {
+          /* v454: live pool = no re-render happened; the
+             filter owners already toggled hide classes on
+             attached+pool synchronously, so rebalance to
+             the first page in this same pass. */
+          rebalance454 = true;
+          detachAt453 = 0;
+        } else {
+          /* fresh render: filter layers re-apply on their
+             350ms queues + v452 scheduler; detach only
+             after they settle. No active filter = nothing
+             to settle, detach now so first open never
+             paints all ~330 cards. */
+          var scopeParts = scope.split('|');
+          var filterActive453 = !!(scopeParts[0] ||
+            (scopeParts[2] && scopeParts[2] !== '') ||
+            scopeParts[3] ||
+            (scopeParts[4] && scopeParts[4] !== 'all') ||
+            list.classList.contains('synergy-oldfilter370') ||
+            list.classList.contains('synergy-todayfilter390') ||
+            list.classList.contains(
+              'synergy-pendingfilter416'));
+          detachAt453 = filterActive453
+            ? Date.now() + 800 : 0;
+          if (filterActive453) {
+            window.setTimeout(queue, 840);
+            return 1;
+          }
+          /* fall through to detach in this same pass */
         }
-        /* fall through to detach in this same pass */
       }
       if (list.querySelector(':scope > .synergy-sort370-box')) {
         return restoreAll453();
@@ -13136,8 +13154,66 @@
         return !filterHidden420(e.card);
       });
       var visibleTotal = visAttached.length + visPool.length;
-      if (pool453.length === 0) {
+      if (rebalance454) {
+        /* v454: first PAGE filter-visible in original
+           order stay/return; every other attached card
+           pools, every other pooled card stays pooled. */
+        var all454 = attached.concat(pool453.map(
+          function (e) { return e.card; }));
+        all454.sort(function (a, b) {
+          return (a.__idx453 || 0) - (b.__idx453 || 0);
+        });
+        var keep454 = new Set(all454.filter(function (c) {
+          return !filterHidden420(c);
+        }).slice(0, limit));
+        var rest454 = [];
+        pool453.forEach(function (e) {
+          if (keep454.has(e.card)) {
+            e.card.classList.remove('synergy-card-hidden57');
+            if (e.parent && document.contains(e.parent)) {
+              if (e.next && e.next.parentNode === e.parent) {
+                e.parent.insertBefore(e.card, e.next);
+              } else { e.parent.appendChild(e.card); }
+            }
+            writes++;
+          } else { rest454.push(e); }
+        });
+        pool453 = rest454;
+        attached.forEach(function (card) {
+          if (keep454.has(card)) {
+            if (card.classList.contains(
+                'synergy-card-hidden57')) {
+              card.classList.remove('synergy-card-hidden57');
+              writes++;
+            }
+            return;
+          }
+          card.__poolGroup453 =
+            card.closest('.history-day-group');
+          pool453.push({ card: card,
+            parent: card.parentNode, next: card.nextSibling,
+            group: card.__poolGroup453 });
+          card.remove(); writes++;
+        });
+        /* kept cards back in original order per parent */
+        var byParent454 = new Map();
+        all454.forEach(function (card) {
+          if (!keep454.has(card) || !card.parentNode) return;
+          if (!byParent454.has(card.parentNode)) {
+            byParent454.set(card.parentNode, []);
+          }
+          byParent454.get(card.parentNode).push(card);
+        });
+        byParent454.forEach(function (cards, parent) {
+          cards.forEach(function (card) {
+            parent.appendChild(card);
+          });
+        });
+      } else if (pool453.length === 0) {
         /* first detach for this scope */
+        attached.forEach(function (card, i) {
+          card.__idx453 = i;
+        });
         var keep = {};
         visAttached.slice(0, limit).forEach(function (c) {
           keep[attached.indexOf(c)] = true;
@@ -13240,6 +13316,9 @@
         if (btn.textContent !== label) {
           btn.textContent = label; writes++;
         }
+        /* v454 rebalance may have appended kept cards
+           after the button; it always closes the list */
+        if (list.lastChild !== btn) list.appendChild(btn);
       } else if (btn) { btn.remove(); writes++; }
       return writes;
     }
@@ -16568,7 +16647,17 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       R + ' .modal-box.board392 > .synergy-log-tools370,' +
       R + ' .modal-box.board392 > .synergy-company-chips371,' +
       R + ' .modal-box.board392 > .synergy-drafts-bar371,' +
+      R + ' .modal-box.board392 > .history-search-bar,' +
+      R + ' .modal-box.board392 > .synergy-search-total379,' +
       R + ' .modal-box.board392 > .modal-body-content{display:none !important}',
+      /* v454 root fix, owner «لا قصدي مربع البحث»: the
+         search bar lived inside the scrolling body, so it
+         scrolled away under prep/tools and finding it on
+         the tablet took a scroll back to the top. It is a
+         fixed row under the switcher now (moved there by
+         tidy, one node), always visible, one tap. */
+      R + ' .modal-box > .history-search-bar{order:2 !important;flex:none !important;position:relative !important;margin:0 0 6px !important;background:var(--syn-log-modal) !important}',
+      R + ' .modal-box > .synergy-search-total379{order:2 !important;flex:none !important}',
       R + ' .synergy-log-summary{order:2 !important;background:var(--syn-log-card) !important;color:var(--syn-log-text) !important;border-radius:18px !important;box-shadow:0 2px 8px rgba(0,0,0,.06) !important;padding:14px 14px 14px 22px !important;margin:0 0 6px !important;display:flex !important;flex-wrap:wrap !important;align-items:flex-start !important;gap:8px !important;flex:1 1 0 !important;min-height:0 !important;overflow-y:auto !important;scrollbar-gutter:stable !important;scrollbar-width:thin !important;box-sizing:border-box !important}',
       R + ' .synergy-log-summary::-webkit-scrollbar{width:8px}',
       R + ' .synergy-log-summary::-webkit-scrollbar-thumb{background:rgba(100,116,139,.55);border-radius:99px}',
@@ -16686,7 +16775,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       R + ' .modal-bottom button{min-height:40px !important}',
       /* tabs gone: pending + done live in one list */
       R + ' .history-tabs-switcher,' + R + ' .synergy-log-hint{display:none !important}',
-      R + ' #orderHistorySearchInput{width:100% !important;min-height:40px !important;margin:0 !important;border-radius:12px !important;font-size:1rem !important;box-sizing:border-box !important}',
+      R + ' #orderHistorySearchInput{width:100% !important;min-height:48px !important;margin:0 !important;padding-inline-start:38px !important;border-radius:12px !important;font-size:1rem !important;box-sizing:border-box !important}',
       R + ' .history-day-group{border:0 !important;background:transparent !important;margin:0 !important;overflow:visible !important}',
       R + ' .history-day-header{display:none !important}',
       R + ' .history-day-body{padding:0 !important}',
@@ -16892,11 +16981,15 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          both live in one list with no tab switcher. Inline
          onclick actions keep working in the appended HTML. */
       if (merging) return;
-      var search = document.getElementById('orderHistorySearchInput');
+      /* v454: search text is NOT part of the merge
+         signature — the done set does not depend on it,
+         and including it re-rendered both tabs in full
+         on every keystroke. Search only toggles hide
+         classes on the merged cards (v416). */
       var sig = (list.querySelectorAll('.history-card').length +
         (typeof window.__synergyLogPool453 === 'function'
           ? window.__synergyLogPool453().length : 0)) +
-        '|' + (search ? search.value : '') + '|' +
+        '|' +
         (typeof orderHistoryPeriodFilter !== 'undefined'
           ? orderHistoryPeriodFilter : '');
       var existing = list.querySelector(':scope > .synergy-oc-done-wrap392');
@@ -17348,6 +17441,30 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           } else { modalBox.appendChild(sw); }
         }
         syncPane429(modal, modalBox);
+        /* v454: search bar out of the scrolling body into
+           the fixed rows under the switcher (see CSS);
+           the v379 results line follows it. One node each,
+           moved, never duplicated. */
+        if (modalBox) {
+          var searchBar454 = modal.querySelector(
+            '.history-search-bar');
+          var switcher454 = modalBox.querySelector(
+            '.synergy-log-switch392');
+          if (searchBar454 &&
+              searchBar454.parentNode !== modalBox) {
+            if (switcher454 && switcher454.nextSibling) {
+              modalBox.insertBefore(searchBar454,
+                switcher454.nextSibling);
+            } else { modalBox.appendChild(searchBar454); }
+          }
+          var searchTotal454 = modal.querySelector(
+            '.synergy-search-total379');
+          if (searchTotal454 && searchBar454 &&
+              searchTotal454.parentNode !== modalBox) {
+            modalBox.insertBefore(searchTotal454,
+              searchBar454.nextSibling);
+          }
+        }
         ensureClear421(modal);
         /* header one-liner from the summary's own numbers */
         var box = modal.querySelector('.synergy-log-summary');
@@ -19748,14 +19865,28 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       var m = maps(clean);
       var today = damascusDay(Date.now());
       if (!sortAmount) restoreSort(list);
+      /* v454: amount-sort's box owns placement, so it
+         restores the pool first (rare tap); the plain
+         filters toggle attached+pool in place instead of
+         forcing all ~330 cards back into the DOM. */
+      if (sortAmount &&
+          typeof window.__synergyLogRestore453 ===
+            'function') {
+        window.__synergyLogRestore453();
+      }
       var cards = Array.prototype.slice.call(
-        list.querySelectorAll('.history-card'));
+        list.querySelectorAll('.history-card')).concat(
+        sortAmount ? [] :
+        (typeof window.__synergyLogPool453 === 'function'
+          ? window.__synergyLogPool453() : []));
       var entries = cards.map(function (card) {
         var raw = cardOrder(card, m.byId);
         var o = raw
           ? (m.cleanById[String(raw.id)] || raw) : null;
         return { card: card, order: o,
           done: !!card.closest('.synergy-oc-done-wrap392') ||
+            card.classList.contains(
+              'synergy-oc-isdone392') ||
             !!(o && o.isCompleted) };
       });
       /* 64 old-pending + 75 today-only filters (exclusive) */
@@ -20250,7 +20381,11 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       rawOrders().forEach(function (o) {
         if (o && o.id != null) byId[String(o.id)] = o;
       });
-      list.querySelectorAll('.history-card').forEach(
+      /* v454: attached+pool, no full restore on chip tap */
+      Array.prototype.slice.call(
+        list.querySelectorAll('.history-card')).concat(
+        typeof window.__synergyLogPool453 === 'function'
+          ? window.__synergyLogPool453() : []).forEach(
         function (card) {
           if (!companyFilter) {
             card.classList.remove('synergy-hidden371');
@@ -21750,12 +21885,12 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         el.textContent = res.text;
       }
     }
-    document.addEventListener('input', function (ev) {
-      if (ev.target &&
-          ev.target.id === 'orderHistorySearchInput') {
-        syncSearchTotal();
-      }
-    }, true);
+    /* v454: no capture input listener here — it ran before
+       the search classes toggled and wrote a stale results
+       line that the correct write then replaced (visible
+       flicker on the tablet). The v416 render wrap is the
+       one caller after toggling; the observer below is
+       only a backstop and writes nothing when settled. */
     var timer = null;
     function queue() {
       if (timer) return;
@@ -21773,6 +21908,9 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     } catch (_) {}
     syncSearchTotal();
     window.__synergySearchTotal379 = searchTotal379;
+    /* v454: v416 calls this right after toggling search
+       classes in place, so the line never lags a keystroke */
+    window.__synergySearchTotalSync379 = syncSearchTotal;
   } catch (_) { /* never break the storefront */ }
 })();
 /* === v379 log-search total end === */
@@ -22629,6 +22767,78 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           });
         }
       }
+      /* v454 root fix, owner «ساعة ابحث على زبون»: the
+         search input's oninput called this render on every
+         keystroke, rebuilding all ~330 cards (and mergeDone
+         re-rendered both tabs on top). The cards already
+         exist merged in the list+pool, so when nothing but
+         the query changed, typing only toggles the search
+         hide class in place — no render at all. A real
+         change (period/tab/order set) still renders. */
+      var lastFullSig454 = null;
+      function fullSig454(orders) {
+        var done = 0, sum = 0, maxTs = 0;
+        orders.forEach(function (o) {
+          if (!o) return;
+          if (o.isCompleted) done++;
+          sum += Number(o.totalUSD) || 0;
+          var t = Number(o.timestamp) || 0;
+          if (t > maxTs) maxTs = t;
+        });
+        var period = '', tab = '';
+        try {
+          period = String(orderHistoryPeriodFilter || '');
+        } catch (_) {}
+        try {
+          tab = String(activeOrderHistoryTab || '');
+        } catch (_) {}
+        return period + '|' + tab + '|' + orders.length +
+          '|' + done + '|' + sum.toFixed(2) + '|' + maxTs;
+      }
+      function applySearch454(q, orders) {
+        var match = window.__synergyLogSearchMatch419;
+        var list = document.getElementById(
+          'orderHistoryListContainer');
+        if (!list || typeof match !== 'function') return;
+        var byId = {};
+        orders.forEach(function (o) {
+          if (o && o.id != null) byId[String(o.id)] = o;
+        });
+        var pool = (typeof window.__synergyLogPool453 ===
+          'function') ? window.__synergyLogPool453() : [];
+        Array.prototype.slice.call(
+          list.querySelectorAll('.history-card'))
+          .concat(pool).forEach(function (card) {
+            if (!q) {
+              card.classList.remove('syn-search416-hide');
+              return;
+            }
+            var order = null;
+            var onclicks =
+              window.__synergyCardOnclicks452(card);
+            for (var i = 0; i < onclicks.length && !order;
+                i++) {
+              var m = onclicks[i].match(
+                /copySingleHistoryOrder\('([^']+)'\)/);
+              if (m && byId[m[1]]) order = byId[m[1]];
+            }
+            card.classList.toggle('syn-search416-hide',
+              !(order && match(order, q)));
+          });
+        list.querySelectorAll('.history-day-group')
+          .forEach(function (g) {
+            var any = g.querySelector(
+              '.history-card:not(.syn-search416-hide)') ||
+              pool.some(function (c) {
+                return c.__poolGroup453 === g &&
+                  !c.classList.contains(
+                    'syn-search416-hide');
+              });
+            g.classList.toggle('syn-search416-hide', !any);
+          });
+        /* v420: done separator count/display is owned by
+           the v57 pager scope sync, not here — one writer. */
+      }
       var wrapped = function () {
         var input = document.getElementById(
           'orderHistorySearchInput');
@@ -22640,49 +22850,46 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
               'function') {
             window.__synergyLogTotals425();
           }
+          if (typeof window.__synergySearchTotalSync379 ===
+              'function') {
+            window.__synergySearchTotalSync379();
+          }
           return out;
         };
+        var orders = (typeof ordersHistoryList !== 'undefined'
+          ? ordersHistoryList : []);
+        var list = document.getElementById(
+          'orderHistoryListContainer');
+        var sig454 = fullSig454(orders);
+        var haveCards454 = !!(list &&
+          (list.querySelector('.history-card') ||
+           (typeof window.__synergyLogPool453 ===
+              'function' &&
+            window.__synergyLogPool453().length)));
+        if (haveCards454 && sig454 === lastFullSig454 &&
+            typeof window.__synergyLogSearchMatch419 ===
+              'function') {
+          /* query-only change: filter in place, then the
+             pager rebalances to the first page */
+          applySearch454(q, orders);
+          if (window.__synergyLogSpeed &&
+              window.__synergyLogSpeed.apply) {
+            window.__synergyLogSpeed.apply();
+          }
+          return finish425(undefined);
+        }
+        lastFullSig454 = sig454;
         if (!q) {
           return finish425(render423(this, arguments));
         }
-        var match = window.__synergyLogSearchMatch419;
-        if (typeof match !== 'function') {
+        if (typeof window.__synergyLogSearchMatch419 !==
+            'function') {
           return finish425(render423(this, arguments));
         }
-        var orders = (typeof ordersHistoryList !== 'undefined'
-          ? ordersHistoryList : []);
         input.value = '';
         var out = render423(this, arguments);
         input.value = q;
-        var byId = {};
-        orders.forEach(function (o) {
-          if (o && o.id != null) byId[String(o.id)] = o;
-        });
-        var list = document.getElementById(
-          'orderHistoryListContainer');
-        if (list) {
-          list.querySelectorAll('.history-card').forEach(
-            function (card) {
-              var order = null;
-              card.querySelectorAll('[onclick]').forEach(
-                function (el) {
-                  var m = String(
-                    el.getAttribute('onclick') || '')
-                    .match(/copySingleHistoryOrder\('([^']+)'\)/);
-                  if (m && byId[m[1]]) order = byId[m[1]];
-                });
-              card.classList.toggle('syn-search416-hide',
-                !(order && match(order, q)));
-            });
-          list.querySelectorAll('.history-day-group')
-            .forEach(function (g) {
-              var any = g.querySelector(
-                '.history-card:not(.syn-search416-hide)');
-              g.classList.toggle('syn-search416-hide', !any);
-            });
-          /* v420: done separator count/display is owned by
-             the v57 pager scope sync, not here — one writer. */
-        }
+        applySearch454(q, orders);
         return finish425(out);
       };
       wrapped.__syn416 = true;
@@ -22693,8 +22900,14 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       try {
         var si = document.getElementById(
           'orderHistorySearchInput');
-        if (si) si.placeholder =
+        /* v454: write only on change — rewriting the
+           placeholder on every mutation round repainted
+           the search box (tablet flicker) */
+        var ph454 =
           'ابحث باسم الزبون أو المادة أو رقم الطلبية أو الهاتف...';
+        if (si && si.placeholder !== ph454) {
+          si.placeholder = ph454;
+        }
         syncDrawer416(); syncRestore416();
       } catch (_) {}
     }
