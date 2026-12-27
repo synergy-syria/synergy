@@ -5723,7 +5723,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v464';
+    const SITE_VERSION = 'v465';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -13413,196 +13413,7 @@
 })();
 /* === order-log speed v57 end === */
 
-/* === route prep list v59 (rep only) ===
-   Aggregate today's تم الطلب quantities per item for loading.
-   One stable button+panel in log modal, signature-gated zero
-   writes when unchanged, no writes while scrolling. */
-(function () {
-  try {
-    function repMode(){try{return typeof isCustomerMode!=='undefined'&&isCustomerMode===false;}catch(_){return false;}}
-    function day(ts){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Damascus',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(ts));}catch(_){return new Date(ts).toDateString();}}
-    function ts(o){var t=Number(o&&o.timestamp);if(t>0)return t;var m=String((o&&o.id)||'').match(/^ord_(\d{13})/);return m?Number(m[1]):(Date.parse((o&&o.createdAt)||'')||0);}
-    function aggregate(list,now,includePending){
-      /* v361 #26/#27: rows carry brand + box size (from the
-         order line, else the live catalog by id/name) and are
-         grouped by company in the site's fixed company order
-         (first appearance in currentProducts); quantity order
-         stays inside each company. */
-      var today=day(now||Date.now()),byId={},map={},custMap={},orders=0,pendingToday=0;
-      var prods=[];try{if(typeof currentProducts!=='undefined'&&Array.isArray(currentProducts))prods=currentProducts;}catch(_){}
-      var prodById={},prodByName={},brandRank={};
-      prods.forEach(function(p){if(!p)return;prodById[String(p.id)]=p;
-        var pn=String(p.name||'').trim();if(pn&&!prodByName[pn])prodByName[pn]=p;
-        var b=String(p.brand||p.category||'').trim();if(b&&!(b in brandRank))brandRank[b]=Object.keys(brandRank).length;});
-      (list||[]).forEach(function(o){if(!o)return;var t=ts(o);if(!t||day(t)!==today)return;if(!o.isCompleted){pendingToday++;if(!includePending)return;}var id=String(o.id!=null?o.id:t);if(byId[id])return;byId[id]=1;orders++;
-        (Array.isArray(o.items)?o.items:[]).forEach(function(i){var q=Number(i&&(i.orderedQty!=null?i.orderedQty:i.qty))||0;var n=String((i&&i.name)||'').trim();if(!n||q<=0)return;
-          var p=(i&&i.id!=null&&prodById[String(i.id)])||prodByName[n]||null;
-          var brand=String((i&&i.brand)||(p&&(p.brand||p.category))||'').trim()||'أخرى';
-          var boxQty=Number(i&&(i.boxQty||i.customBoxQty||i.piecesBox))||0;
-          if(!boxQty&&p){try{if(typeof getBoxInfo==='function')boxQty=Number(getBoxInfo(p).qty)||0;}catch(_){}}
-          if(!boxQty&&p)boxQty=Number(p.customBoxQty)||Number(p.piecesBox)||0;
-          if(!map[n])map[n]={name:n,qty:0,brand:brand,boxQty:boxQty};
-          map[n].qty+=q;if(!map[n].boxQty&&boxQty)map[n].boxQty=boxQty;
-          /* v371 #46: same pass, per-customer rows */
-          var cname=String(o.name||'').replace(/^[^\p{L}\p{N}]+/u,'').trim()||'زبون بدون اسم';
-          if(!custMap[cname])custMap[cname]={name:cname,orders:0,map:{},seen:{}};
-          var cust=custMap[cname];
-          if(!cust.seen[id]){cust.seen[id]=1;cust.orders++;}
-          if(!cust.map[n])cust.map[n]={name:n,qty:0,brand:brand,boxQty:boxQty};
-          cust.map[n].qty+=q;if(!cust.map[n].boxQty&&boxQty)cust.map[n].boxQty=boxQty;});});
-      var rows=Object.keys(map).map(function(n){return map[n];}).sort(function(a,b){
-        var ra=(a.brand in brandRank)?brandRank[a.brand]:999,rb=(b.brand in brandRank)?brandRank[b.brand]:999;
-        return ra-rb||a.brand.localeCompare(b.brand,'ar')||b.qty-a.qty||a.name.localeCompare(b.name,'ar');});
-      var customers=Object.keys(custMap).map(function(k){var c=custMap[k];
-        return{name:c.name,orders:c.orders,rows:Object.keys(c.map).map(function(n){return c.map[n];}).sort(function(a,b){return b.qty-a.qty||a.name.localeCompare(b.name,'ar');})};})
-        .sort(function(a,b){return a.name.localeCompare(b.name,'ar');});
-      return{orders:orders,pendingToday:pendingToday,rows:rows,customers:customers,pieces:rows.reduce(function(s,r){return s+r.qty;},0)};
-    }
-    function prepQtyText(r){
-      /* v361 #26: «3 علب + 2 قطعة» from the pack size;
-         unknown pack keeps the plain piece count. */
-      var q=Number(r.qty)||0,b=Number(r.boxQty)||0;
-      if(!(b>1))return '× '+q;
-      var boxes=Math.floor(q/b),rem=q-boxes*b;
-      var pl=function(n,one,two,many){return n===1?one:n===2?two:n+' '+many;};
-      if(!boxes)return pl(rem,'قطعة واحدة','قطعتين','قطع');
-      return pl(boxes,'علبة واحدة','علبتين','علب')+(rem?' + '+pl(rem,'قطعة واحدة','قطعتين','قطع'):'');
-    }
-    function prepGroups(rows){
-      var groups=[],byBrand={};
-      (rows||[]).forEach(function(r){if(!byBrand[r.brand]){byBrand[r.brand]={brand:r.brand,rows:[]};groups.push(byBrand[r.brand]);}byBrand[r.brand].rows.push(r);});
-      return groups;
-    }
-    function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-    function apply(){
-      if(!repMode())return 0;
-      if(window.__synergyModalBusy&&window.__synergyModalBusy())return 0;
-      var modal=document.getElementById('orderHistoryModal');
-      if(!modal||!modal.classList.contains('active'))return 0;
-      var host=modal.querySelector('.modal-box,.modal-content')||modal;
-      var list=[];try{if(typeof ordersHistoryList!=='undefined'&&Array.isArray(ordersHistoryList))list=ordersHistoryList;}catch(_){}
-      /* v370 #43: same cleaned view as dashboard (tests/dupes out) */
-      try{if(typeof window.__synergyCleanOrders359==='function'){var cl=window.__synergyCleanOrders359();if(cl&&cl.length)list=cl;}}catch(_){}
-      var box0=host.querySelector(':scope > .synergy-prep');
-      var includePending=!!(box0&&box0.__includePending370);
-      var agg=aggregate(list,Date.now(),includePending),sig=(includePending?'P':'')+(box0?box0.__prepMode371||'company':'company')+'|'+agg.orders+'|'+agg.pendingToday+'|'+agg.pieces+'|'+agg.rows.map(function(r){return r.name+':'+r.qty;}).join(',')+'|'+(function(){try{return localStorage.getItem('synergy_prep_checked_371')||'';}catch(_){return '';}})();
-      var box=host.querySelector(':scope > .synergy-prep');
-      if(box&&box.__sig59===sig)return 0;
-      var writes=0;
-      if(!box){box=document.createElement('div');box.className='synergy-prep';box.style.cssText='direction:rtl;margin:8px 0';
-        var sum=host.querySelector(':scope > .synergy-log-summary');
-        if(sum&&sum.nextSibling)host.insertBefore(box,sum.nextSibling);else host.insertBefore(box,host.firstChild);writes++;}
-      var open=box.__open59?'flex':'none';
-      /* v374: host class drives the modal height budget below */
-      try{host.classList.toggle('prep-open374',!!box.__open59);}catch(_){}
-      /* v371 #22/#36/#46/#49: checklist (saved for today only),
-         total load, by-customer mode, most-boxes-first mode.
-         One aggregate above feeds every mode + copy/WhatsApp. */
-      var mode=box.__prepMode371||'company';
-      var CHECK_KEY='synergy_prep_checked_371';
-      var checked={};
-      try{var savedCheck=JSON.parse(localStorage.getItem(CHECK_KEY)||'null');
-        if(savedCheck&&savedCheck.day===day(Date.now())&&Array.isArray(savedCheck.keys))
-          savedCheck.keys.forEach(function(k){checked[k]=1;});}catch(_){}
-      function saveChecked(){try{localStorage.setItem(CHECK_KEY,
-        JSON.stringify({day:day(Date.now()),keys:Object.keys(checked)}));}catch(_){}}
-      function boxesOf(r){return r.boxQty>1?Math.floor(r.qty/r.boxQty):0;}
-      function remOf(r){return r.boxQty>1?(r.qty%r.boxQty):r.qty;}
-      var totalBoxes=agg.rows.reduce(function(sum,r){return sum+boxesOf(r);},0);
-      var totalRem=agg.rows.reduce(function(sum,r){return sum+remOf(r);},0);
-      var pl=function(n,one,two,many){return n===1?one:n===2?two:n+' '+many;};
-      var loadText='🚚 الحمل كله: '+(totalBoxes?pl(totalBoxes,'علبة واحدة','علبتين','علب'):'بلا علب كاملة')+(totalRem?' + '+pl(totalRem,'قطعة مفردة','قطعتين مفردتين','قطع مفردة'):'');
-      function rowHtml(r,num,key){
-        var done=!!checked[key];
-        return '<button type="button" class="synergy-prep-row" data-check-key="'+esc(key)+'" style="display:flex;justify-content:space-between;gap:8px;width:100%;text-align:right;background:transparent;border:0;border-bottom:1px solid rgba(148,163,184,.25);padding:7px 2px;font:inherit;color:inherit;cursor:pointer;min-height:40px;align-items:center;box-sizing:border-box"><span style="'+(done?'text-decoration:line-through;opacity:.55':'')+'">'+(done?'✓ ':'')+num+'. '+esc(r.name)+'</span><b style="white-space:nowrap;'+(done?'opacity:.55':'')+'">'+esc(prepQtyText(r))+'</b></button>';
-      }
-      var num=0,lineKeys=[];
-      var rowsHtml='';
-      if(mode==='customer'){
-        rowsHtml=agg.customers.map(function(c){
-          var cb=c.rows.reduce(function(sum,r){return sum+boxesOf(r);},0);
-          var cr=c.rows.reduce(function(sum,r){return sum+remOf(r);},0);
-          return '<div style="font-weight:900;margin:8px 0 2px">👤 '+esc(c.name)+' — '+(cb?pl(cb,'علبة واحدة','علبتين','علب'):'')+(cr?(cb?' + ':'')+pl(cr,'قطعة','قطعتين','قطع'):'')+'</div>'+
-            c.rows.map(function(r){num++;var key='cust|'+c.name+'|'+r.name;lineKeys.push(key);return rowHtml(r,num,key);}).join('');
-        }).join('');
-      }else if(mode==='boxes'){
-        var sorted=agg.rows.slice().sort(function(a,b){
-          return boxesOf(b)-boxesOf(a)||b.qty-a.qty||a.name.localeCompare(b.name,'ar');});
-        rowsHtml=sorted.map(function(r){num++;var key='item|'+r.name;lineKeys.push(key);return rowHtml(r,num,key);}).join('');
-      }else{
-        rowsHtml=prepGroups(agg.rows).map(function(g){
-          /* v404 preview 78: copy this company only */
-          return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0 2px"><span style="font-weight:900">🏭 '+esc(g.brand)+' ('+g.rows.length+')</span><button type="button" class="synergy-prep-copy-company404" data-brand="'+esc(g.brand)+'" style="border:0;background:#1d7a3a;color:#fff;border-radius:8px;padding:7px 13px;font:inherit;font-size:.85rem;font-weight:900;cursor:pointer;min-height:36px;white-space:nowrap">📋 نسخ '+esc(g.brand)+'</button></div>'+
-            g.rows.map(function(r){num++;var key='item|'+r.name;lineKeys.push(key);return rowHtml(r,num,key);}).join('');
-        }).join('');
-      }
-      var doneCount=lineKeys.filter(function(k){return checked[k];}).length;
-      var progressHtml=lineKeys.length?('<div class="synergy-prep-progress" style="margin-bottom:8px;font-weight:900">✅ انحمّل '+doneCount+' من '+lineKeys.length+'<div style="height:10px;border-radius:99px;background:rgba(148,163,184,.3);margin-top:5px;overflow:hidden"><div style="height:100%;width:'+Math.round(doneCount*100/lineKeys.length)+'%;background:#059669;border-radius:99px"></div></div></div>'):'';
-      var modeBtn=function(m,label){return '<button type="button" class="synergy-prep-mode" data-mode="'+m+'" style="flex:1;min-height:40px;border-radius:12px;border:1px solid rgba(15,118,110,.55);background:'+(mode===m?'#0f766e':'transparent')+';color:'+(mode===m?'#fff':'inherit')+';font:inherit;font-size:.82rem;font-weight:900;cursor:pointer;padding:6px 4px">'+label+'</button>';};
-      var modesHtml='<div style="display:flex;gap:6px;margin-bottom:8px">'+modeBtn('company','حسب الشركة')+modeBtn('customer','حسب الزبون')+modeBtn('boxes','الأكثر علبًا أولًا')+'</div>';
-      var loadHtml=agg.rows.length?('<div class="synergy-prep-load" style="font-weight:900;margin-bottom:8px">'+esc(loadText)+'</div>'):'';
-      var broken=agg.rows.filter(function(r){return r.boxQty>1&&(r.qty%r.boxQty)>0;});
-      var brokenHtml=broken.length?('<div class="synergy-prep-broken" style="background:rgba(245,158,11,.16);border:1px solid rgba(245,158,11,.55);color:#92400e;border-radius:10px;padding:8px 10px;font-weight:800;line-height:1.7;margin-bottom:8px">⚠️ '+broken.length+' مادة فيها كسر علبة اليوم:<br>'+broken.map(function(r){return esc(r.name)+' — '+esc(prepQtyText(r));}).join('<br>')+'</div>'):'';
-      var toggleHtml='<button type="button" class="synergy-prep-include" style="width:100%;min-height:42px;height:auto;line-height:1.6;padding:8px 10px;box-sizing:border-box;flex:none;margin-bottom:8px;border:1px solid rgba(245,158,11,.6);border-radius:12px;background:'+(includePending?'#f59e0b':'transparent')+';color:'+(includePending?'#fff':'inherit')+';font:inherit;font-weight:900;cursor:pointer">⏳ ضمّن «قيد الانتظار» بالتحضير: '+(includePending?'مشتغل':'مطفي')+(agg.pendingToday?' ('+agg.pendingToday+' عالقة اليوم)':'')+'</button>';
-      var title=includePending?'🧺 قائمة التحضير — اليوم مع قيد الانتظار':'🧺 قائمة التحضير — تم الطلب اليوم';
-      var html='<button type="button" class="synergy-prep-btn" style="width:100%;min-height:48px;height:auto;line-height:1.6;padding:10px 12px;box-sizing:border-box;border:0;border-radius:12px;background:#0f766e;color:#fff;font:inherit;font-weight:900;cursor:pointer">'+title+' ('+agg.orders+' طلب · '+agg.rows.length+' صنف)</button>'+
-        '<div class="synergy-prep-panel" style="display:'+open+';flex-direction:column;background:rgba(15,118,110,.12);border-radius:12px;padding:10px;margin-top:6px">'+toggleHtml+modesHtml+loadHtml+progressHtml+brokenHtml+
-        (agg.rows.length?rowsHtml:'<div>لا طلبات خالصة اليوم بعد</div>')+
-        '<div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="synergy-prep-copy" style="flex:1;min-height:44px;border:0;border-radius:12px;background:#fff;color:#065f46;font:inherit;font-weight:900;cursor:pointer">📋 انسخ قائمة التحضير</button>'+
-        '<button type="button" class="synergy-prep-wa" style="flex:1;min-height:44px;border:0;border-radius:12px;background:#22c55e;color:#fff;font:inherit;font-weight:900;cursor:pointer">💬 ابعتها واتساب</button></div></div>';
-      box.__sig59=sig;
-      if(box.__html59!==html){box.__html59=html;box.innerHTML=html;writes++;
-        box.querySelector('.synergy-prep-btn').addEventListener('click',function(){box.__open59=!box.__open59;box.__sig59=null;apply();});
-        box.querySelector('.synergy-prep-include').addEventListener('click',function(){box.__includePending370=!box.__includePending370;box.__open59=true;box.__sig59=null;apply();});
-        box.querySelectorAll('.synergy-prep-mode').forEach(function(btn){
-          btn.addEventListener('click',function(){box.__prepMode371=btn.getAttribute('data-mode');box.__open59=true;box.__sig59=null;apply();});});
-        box.querySelectorAll('.synergy-prep-row').forEach(function(row){
-          row.addEventListener('click',function(){
-            var key=row.getAttribute('data-check-key');
-            if(checked[key])delete checked[key];else checked[key]=1;
-            saveChecked();box.__open59=true;box.__sig59=null;apply();});});
-        function prepText(){
-          var n2=0,lines=[loadText];
-          if(mode==='customer'){
-            agg.customers.forEach(function(c){lines.push('👤 '+c.name);
-              c.rows.forEach(function(r){n2++;lines.push(n2+'. '+r.name+' — '+prepQtyText(r));});});
-          }else if(mode==='boxes'){
-            agg.rows.slice().sort(function(a,b){return boxesOf(b)-boxesOf(a)||b.qty-a.qty||a.name.localeCompare(b.name,'ar');})
-              .forEach(function(r){n2++;lines.push(n2+'. '+r.name+' — '+prepQtyText(r));});
-          }else{
-            prepGroups(agg.rows).forEach(function(g){lines.push('🏭 '+g.brand+' ('+g.rows.length+')');
-              g.rows.forEach(function(r){n2++;lines.push(n2+'. '+r.name+' — '+prepQtyText(r));});});
-          }
-          return '🧺 قائمة تحضير سينرجي — '+day(Date.now())+(includePending?' (مع قيد الانتظار)':'')+'\n'+lines.join('\n');
-        }
-        box.querySelectorAll('.synergy-prep-copy-company404').forEach(function(btn){
-          btn.addEventListener('click',function(){
-            var brand=btn.getAttribute('data-brand');
-            var g=prepGroups(agg.rows).filter(function(x){return x.brand===brand;})[0];
-            if(!g)return;
-            var n3=0,lines=['🏭 '+g.brand+' ('+g.rows.length+')'];
-            g.rows.forEach(function(r){n3++;lines.push(n3+'. '+r.name+' — '+prepQtyText(r));});
-            var txt='🧺 قائمة تحضير سينرجي — '+day(Date.now())+(includePending?' (مع قيد الانتظار)':'')+'\n'+lines.join('\n');
-            if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt);
-            try{if(typeof showToast==='function')showToast('📋 اننسخت مواد '+brand);}catch(_){}
-          });});
-        box.querySelector('.synergy-prep-copy').addEventListener('click',function(){
-          var txt=prepText();
-          if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt);
-          try{if(typeof showToast==='function')showToast('📋 اننسخت قائمة التحضير');}catch(_){}
-        });
-        /* v370 #50: WhatsApp share, owner picks recipient, no auto-send */
-        box.querySelector('.synergy-prep-wa').addEventListener('click',function(){
-          window.open('https://wa.me/?text='+encodeURIComponent(prepText()),'_blank','noopener');
-        });}
-      return writes;
-    }
-    var q=false;function queue(){if(q)return;q=true;window.setTimeout(function(){q=false;apply();},120);}
-    try{new MutationObserver(queue).observe(document.documentElement,{childList:true,subtree:true});}catch(_){}
-    window.__synergyPrep={apply:apply,aggregate:aggregate,qtyText:prepQtyText,groups:prepGroups};
-  }catch(_){}
-})();
-/* === route prep list v59 end === */
+
 
 /* === invoice save name+phone v60 (rep only) ===
    v59 bug: guard was !getElementById('invCustomerPhoneInput'),
@@ -13795,10 +13606,6 @@
       '#orderHistoryModal .synergy-log-summary .num span{display:inline !important;font-size:.66rem !important;margin-inline-start:3px !important}',
       '#orderHistoryModal .synergy-log-summary .acts{width:100% !important;margin-top:4px !important}',
       '#orderHistoryModal .synergy-log-summary .cloud{width:100% !important}',
-      '#orderHistoryModal .synergy-prep{margin:4px 0 !important}',
-      '#orderHistoryModal .synergy-prep-btn{min-height:36px !important;height:36px !important;padding:4px 10px !important;font-size:.82rem !important;border-radius:10px !important;white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important}',
-      '#orderHistoryModal .synergy-prep-panel{max-height:32vh !important;overflow:auto !important;margin-top:4px !important;padding:8px !important}',
-      '#orderHistoryModal .synergy-prep-copy{min-height:40px !important;margin-top:6px !important}',
       '#orderHistoryModal .synergy-log-hint{display:none !important}',
       '#orderHistoryModal #synergyHistSyncStatus{font-size:.68rem !important;line-height:1.2 !important;padding:0 !important;margin:0 !important;opacity:.7 !important}',
       '#orderHistoryModal .history-tabs-switcher{margin:6px 0 !important}',
@@ -16883,7 +16690,6 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       R + ' .synergy-log-switch392 button{flex:1 !important;min-height:42px !important;border:0 !important;border-radius:999px !important;background:var(--syn-log-card) !important;color:var(--syn-log-text) !important;font:inherit !important;font-weight:900 !important;cursor:pointer !important;box-shadow:0 1px 4px rgba(0,0,0,.08) !important}',
       R + ' .synergy-log-switch392 button.on{background:#14532d !important;color:#fff !important}',
       R + ' .modal-box:not(.board392) > .synergy-log-summary{display:none !important}',
-      R + ' .modal-box.board392 > .synergy-prep,' +
       R + ' .modal-box.board392 > .synergy-log-tools370,' +
       R + ' .modal-box.board392 > .synergy-company-chips371,' +
       R + ' .modal-box.board392 > .synergy-drafts-bar371,' +
@@ -16911,8 +16717,6 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       R + ' .synergy-log-summary>b{flex:1 !important;min-width:0 !important;font-size:.95rem !important;font-weight:900 !important;white-space:normal !important;line-height:1.6 !important}',
       R + ' .synergy-log-summary .acts{display:flex !important;margin:0 !important;flex:none !important}',
       R + ' .synergy-log-summary .acts button{min-height:36px !important;padding:4px 12px !important;font-size:.85rem !important;background:transparent !important;color:inherit !important;border:1px solid rgba(100,116,139,.4) !important;border-radius:10px !important}',
-      R + ' .synergy-prep{order:3 !important;margin:0 0 8px !important;flex:none !important}',
-      R + ' .synergy-prep-panel{max-height:34dvh !important;overflow-y:auto !important;scrollbar-gutter:stable !important;scrollbar-width:thin !important;padding-left:10px !important;box-sizing:border-box !important}',
       /* v374 root fix: fixed rows (board 26dvh + prep panel 16dvh
          + tools + wrapping company chips + drafts) summed past
          the 94dvh modal, so rows body hit 0 and modal-bottom
@@ -16925,10 +16729,6 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          its own visible internal scroll; panel children never
          flex-shrink (toggle cannot collapse to a strip). */
       R + ' .modal-box{overflow:hidden !important}',
-      R + ' .synergy-prep-panel>*{flex:none !important}',
-      R + ' .synergy-prep-panel::-webkit-scrollbar{width:8px}',
-      R + ' .synergy-prep-panel::-webkit-scrollbar-thumb{background:rgba(15,118,110,.55);border-radius:99px}',
-      R + ' .synergy-prep-include{min-height:42px !important;height:auto !important;line-height:1.6 !important}',
       /* v446 root fix, owner «السجل فيو شي متداخل»: the
          v374 single nowrap scrolling rows clipped the edge
          chip (سانتيفيري count hidden inside the modal edge)
@@ -16952,17 +16752,10 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       R + ' .synergy-company-chips371{order:3 !important;display:flex !important;flex-wrap:wrap !important;align-content:flex-start !important;gap:6px !important;margin:0 0 6px !important;flex:0 1 auto !important;min-height:0 !important;max-height:min(28dvh,168px) !important;overflow-y:auto !important;overflow-x:hidden !important;scrollbar-gutter:stable !important;width:100% !important;max-width:100% !important;box-sizing:border-box !important}',
       R + ' .synergy-company-chips371 button{flex:0 1 auto !important;max-width:100% !important;min-height:38px !important;padding:5px 12px !important;border-radius:999px !important;border:1px solid rgba(100,116,139,.45) !important;background:transparent !important;color:inherit !important;font:inherit !important;font-size:.8rem !important;font-weight:900 !important;cursor:pointer !important;line-height:1.5 !important;white-space:normal !important;overflow-wrap:anywhere !important;text-align:center !important}',
       R + ' .synergy-company-chips371 button.on{background:#059669 !important;border-color:#059669 !important;color:#fff !important}',
-      R + ' .modal-box.prep-open374 > .synergy-log-tools370,' +
-      R + ' .modal-box.prep-open374 > .synergy-company-chips371,' +
-      R + ' .modal-box.prep-open374 > .synergy-drafts-bar371{display:none !important}',
-      R + ' .modal-box.prep-open374 > .synergy-prep{display:block !important}',
-      '@media (max-height:640px){' +
-      R + ' .synergy-prep-panel{max-height:28dvh !important}}',
       /* v366: old compact layer pinned this button to height:36px
          + nowrap/ellipsis, squeezing its Arabic label (letters
          overlapped live). This layer is the single source now:
          auto height, normal wrap, roomy line-height. */
-      R + ' .synergy-prep-btn{height:auto !important;min-height:38px !important;padding:6px 10px !important;font-size:.88rem !important;line-height:1.6 !important;white-space:normal !important;overflow:visible !important;text-overflow:clip !important;background:transparent !important;color:inherit !important;border:1px solid rgba(100,116,139,.4) !important;border-radius:12px !important}',
       /* v364: body basis 0 so it takes only the leftover;
          summary/prep flex:none at their caps (v363 let flex
          shrink crush the summary to a 25px strip). */
@@ -16976,7 +16769,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          ends, so scrolled cards never slide half-cut under
          the switcher/prep rows or the export/copy/clear
          footer. */
-      R + ' .modal-top,' + R + ' .synergy-log-switch392,' + R + ' .synergy-prep,' + R + ' .synergy-log-tools370,' + R + ' .synergy-company-chips371,' + R + ' .synergy-drafts-bar371{background:var(--syn-log-modal) !important}',
+      R + ' .modal-top,' + R + ' .synergy-log-switch392,' + R + ' .synergy-log-tools370,' + R + ' .synergy-company-chips371,' + R + ' .synergy-drafts-bar371{background:var(--syn-log-modal) !important}',
       R + ' .modal-body-content{order:4 !important;padding:6px 2px 10px 10px !important;overflow-y:auto !important;overflow-x:hidden !important;scrollbar-gutter:stable !important;scroll-padding:8px 0 !important;flex:1 1 0 !important;min-height:0 !important;box-sizing:border-box !important}',
       R + ' .modal-bottom{order:5 !important;flex:none !important;background:var(--syn-log-modal) !important;border-top:1px solid rgba(100,116,139,.25) !important}',
       /* v421 root fix, owner «سجل صفحة بيضة» + «مبين طلب
@@ -16999,8 +16792,6 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       R + ' .modal-top{padding:2px 2px 0 !important}',
       R + ' .synergy-log-switch392{margin:6px 0 !important}',
       R + ' .synergy-log-switch392 button{min-height:38px !important}',
-      R + ' .synergy-prep{margin:0 0 6px !important}',
-      R + ' .synergy-prep-btn{min-height:38px !important;padding:6px 10px !important}',
       R + ' .synergy-log-tools370{margin:0 0 6px !important}',
       R + ' .synergy-log-tools370 button{min-height:38px !important;padding:4px 10px !important}',
       /* v422 root fix: synergy-tools-open lives on the
@@ -20047,12 +19838,11 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         tools.appendChild(todayBtn);
         tools.appendChild(oldBtn);
       }
-      /* sit after the prep box, before the scrolling body */
+      /* sit before the scrolling body */
       var box = modal.querySelector('.modal-box,.modal-content') ||
         modal;
       var body = box.querySelector('.modal-body-content');
-      var prep = box.querySelector(':scope > .synergy-prep');
-      var anchor = prep ? prep.nextSibling : body;
+      var anchor = body;
       if (tools.parentNode !== box ||
           tools.nextSibling !== anchor) {
         if (anchor) box.insertBefore(tools, anchor);
@@ -23712,14 +23502,6 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     'background:rgba(14,165,233,.20);color:#bae6fd;' +
     'border-color:rgba(56,189,248,.6);' +
     'border-inline-start-color:#38bdf8}' +
-    '.syn435-prepcount{font-size:.72rem;font-weight:900;' +
-    'color:#0f766e;margin-inline-start:6px;white-space:nowrap}' +
-    'body.dark-theme .syn435-prepcount{color:#5eead4}' +
-    '.syn435-hidedone{width:100%;min-height:40px;' +
-    'margin-bottom:8px;border:1px solid rgba(15,118,110,.55);' +
-    'border-radius:12px;background:transparent;color:inherit;' +
-    'font:inherit;font-weight:900;cursor:pointer}' +
-    '.syn435-hidedone.on{background:#0f766e;color:#fff}' +
     '.syn435-undo{position:fixed;left:12px;right:12px;' +
     'bottom:calc(96px + env(safe-area-inset-bottom));' +
     'z-index:99999;display:flex;justify-content:space-between;' +
@@ -23954,65 +23736,6 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       });
   }
 
-  function syncPrep435(clean, today) {
-    var panel = document.querySelector(
-      '#orderHistoryModal .synergy-prep-panel');
-    if (!panel) return;
-    var counts = {};
-    clean.forEach(function (o) {
-      if (day435(ts435(o)) !== today) return;
-      var seen = {};
-      (Array.isArray(o.items) ? o.items : [])
-        .forEach(function (i) {
-          var n = String((i && i.name) || '').trim();
-          if (n && !seen[n]) {
-            seen[n] = 1;
-            counts[n] = (counts[n] || 0) + 1;
-          }
-        });
-    });
-    panel.querySelectorAll('.synergy-prep-row').forEach(
-      function (row) {
-        var label = row.querySelector('span');
-        if (!label) return;
-        var raw = label.textContent.replace(/^✓\s*/, '')
-          .replace(/^\d+\.\s*/, '').trim();
-        var n = counts[raw] || 0;
-        var b = label.querySelector('.syn435-prepcount');
-        if (n > 1 && !b) {
-          b = document.createElement('span');
-          b.className = 'syn435-prepcount';
-          label.appendChild(b);
-        }
-        if (n > 1 && b) {
-          var t = '🧾 طالبينها ' + n + ' طلبيات';
-          if (b.textContent !== t) b.textContent = t;
-        } else if (b) b.remove();
-        if (panel.__hideDone435 &&
-            label.textContent.indexOf('✓') === 0) {
-          row.style.display = 'none';
-        } else if (row.style.display === 'none' &&
-            row.__syn435hid) {
-          row.style.display = '';
-        }
-        row.__syn435hid = !!panel.__hideDone435;
-      });
-    if (!panel.querySelector(':scope > .syn435-hidedone')) {
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'syn435-hidedone';
-      btn.textContent = '🙈 اخفي الجاهز';
-      btn.addEventListener('click', function () {
-        panel.__hideDone435 = !panel.__hideDone435;
-        btn.classList.toggle('on', panel.__hideDone435);
-        btn.textContent = panel.__hideDone435
-          ? '👀 رجّع الكل' : '🙈 اخفي الجاهز';
-        queue435();
-      });
-      panel.insertBefore(btn, panel.firstChild);
-    }
-  }
-
   function syncCart435() {
     var drawer = document.getElementById('quickCartDrawer');
     if (!drawer) return;
@@ -24113,8 +23836,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     if (!isRep435()) {
       document.querySelectorAll(
         '.syn435-badge,.syn435-call,.syn435-dash,' +
-        '.syn435-topline,.syn435-prepcount,' +
-        '.syn435-hidedone,.syn435-undo').forEach(
+        '.syn435-topline,.syn435-undo').forEach(
         function (el) { el.remove(); });
       return;
     }
@@ -24130,7 +23852,6 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     try { syncDashboard435(clean, today); } catch (_) {}
     if (logOpen435) {
       try { syncLogCards435(clean); } catch (_) {}
-      try { syncPrep435(clean, today); } catch (_) {}
     } else {
       try { syncCards435(clean, today); } catch (_) {}
     }
@@ -24300,10 +24021,6 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     'border:1px solid rgba(245,158,11,.55);color:#92400e;' +
     'font-size:.76rem;font-weight:900;line-height:1.6}' +
     'body.dark-theme .syn460-hidden{color:#fcd34d}' +
-    '.syn460-notes{margin:0 0 8px;padding:8px 10px;' +
-    'border-radius:10px;background:rgba(59,130,246,.12);' +
-    'border:1px solid rgba(59,130,246,.45);color:inherit;' +
-    'font-weight:800;line-height:1.7;font-size:.85rem}' +
     '.syn460-subtotals{margin:0 0 8px;padding:8px 12px;' +
     'border-radius:12px;background:#fff7ed;color:#9a3412;' +
     'border:1px solid #fdba74;font-weight:900;line-height:1.8}' +
@@ -24405,34 +24122,6 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         } else if (warn) warn.remove();
       });
   }
-  function syncPrep460(clean, today) {
-    var panel = document.querySelector(
-      '#orderHistoryModal .synergy-prep-panel');
-    if (!panel) return;
-    var noted = clean.filter(function (o) {
-      return day460(ts460(o)) === today &&
-        String(o.notes || o._syncNotes || '').trim();
-    });
-    var host = panel.querySelector(':scope > .syn460-notes');
-    if (!noted.length) { if (host) host.remove(); return; }
-    var html = noted.map(function (o) {
-      var name = String(o.name || 'زبون')
-        .replace(/^[^\p{L}\p{N}]+/u, '').trim() || 'زبون';
-      return '📝 ملاحظة ' + esc460(name) + ': ' +
-        esc460(String(o.notes || o._syncNotes).trim());
-    }).join('<br>');
-    if (!host) {
-      host = document.createElement('div');
-      host.className = 'syn460-notes';
-      var firstRow = panel.querySelector('.synergy-prep-row');
-      if (firstRow) panel.insertBefore(host, firstRow);
-      else panel.appendChild(host);
-    }
-    if (host.__html460 !== html) {
-      host.__html460 = html;
-      host.innerHTML = html;
-    }
-  }
   function syncCart460() {
     var drawer = document.getElementById('quickCartDrawer');
     if (!drawer) return;
@@ -24478,7 +24167,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   function apply460() {
     if (!isRep460()) {
       document.querySelectorAll(
-        '.syn460-age,.syn460-hidden,.syn460-notes,' +
+        '.syn460-age,.syn460-hidden,' +
         '.syn460-subtotals').forEach(
         function (el) { el.remove(); });
       return;
@@ -24487,8 +24176,6 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     var modal = document.getElementById('orderHistoryModal');
     if (modal && modal.classList.contains('active')) {
       try { syncLog460(clean); } catch (_) {}
-      try { syncPrep460(clean, day460(Date.now())); }
-      catch (_) {}
     }
     try { syncCart460(); } catch (_) {}
   }
