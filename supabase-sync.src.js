@@ -14177,6 +14177,129 @@
           localStorage.removeItem('synergy_order_name_v1');
         } catch (_) {}
       }
+      /* v455 owner 2026-12-27: «التكملة التلقائية بالحفظ
+         مو شغالة». Root: v330 autocomplete was wired only
+         to the «شو اسمك؟» modal input; the rep save-name
+         field (#currentOrderNameInput, «💾 حفظ بالسجل»)
+         never had it. One engine now serves both inputs,
+         names from this device's order history only. */
+      function normName455(v) {
+        return String(v || '').toLowerCase()
+          .replace(/[ً-ٰٟ]/g, '')
+          .replace(/[إأآ]/g, 'ا').replace(/ة/g, 'ه')
+          .replace(/ى/g, 'ي').replace(/[._\-،,]/g, ' ')
+          .replace(/\s+/g, ' ').trim();
+      }
+      function knownNames455() {
+        var seen = {}, out = [];
+        function add(v) {
+          var n = cleanName(String(v || '')
+            .replace(/^[^\p{L}\p{N}]+/u, ''));
+          var k = normName455(n);
+          if (!n || !k || seen[k] || n === 'زبون الموقع' ||
+              n === 'زبون بدون اسم' || n === '.' ||
+              /^طلب #/.test(n) ||
+              /اختبار|test/i.test(n)) return;
+          seen[k] = 1; out.push(n);
+        }
+        function addList(list) {
+          if (!Array.isArray(list)) return;
+          for (var i = list.length - 1; i >= 0; i--) {
+            var o = list[i];
+            if (o) add(o.name || o.customer_name);
+          }
+        }
+        try {
+          if (typeof ordersHistoryList !== 'undefined') {
+            addList(ordersHistoryList);
+          }
+        } catch (_) {}
+        try {
+          var raw = JSON.parse(localStorage.getItem(
+            'synergy_orders_history_log_v1') || 'null');
+          addList(Array.isArray(raw) ? raw
+            : (raw && Array.isArray(raw.orders)
+              ? raw.orders : []));
+        } catch (_) {}
+        add(savedName());
+        return out;
+      }
+      function attachNameSuggest455(input, box, onPick) {
+        function render() {
+          var q = normName455(input.value);
+          box.innerHTML = '';
+          box.classList.remove('active');
+          if (q.length < 2) return;
+          var hits = knownNames455().filter(function (n) {
+            var k = normName455(n);
+            return k !== q && (k.indexOf(q) === 0 ||
+              k.indexOf(' ' + q) > -1);
+          }).slice(0, 5);
+          hits.forEach(function (n) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = n;
+            b.addEventListener('click', function () {
+              input.value = n;
+              if (onPick) onPick(n);
+              render();
+              try {
+                input.focus({preventScroll:true});
+              } catch (_) {}
+            });
+            box.appendChild(b);
+          });
+          if (hits.length) box.classList.add('active');
+        }
+        input.addEventListener('input', render);
+        return render;
+      }
+      function ensureDrawerSuggest455() {
+        try {
+          var input = document.getElementById(
+            'currentOrderNameInput');
+          if (!input || input.dataset.synergySuggest455) {
+            return !!input;
+          }
+          input.dataset.synergySuggest455 = '1';
+          input.setAttribute('autocomplete', 'off');
+          if (!document.getElementById(
+                'synergyDrawerSuggestStyles455')) {
+            var st = document.createElement('style');
+            st.id = 'synergyDrawerSuggestStyles455';
+            st.textContent =
+              '#synergyDrawerNameSuggest455{display:none;' +
+              'flex-wrap:nowrap;overflow-x:auto;' +
+              'overflow-y:hidden;gap:6px;margin-top:6px;' +
+              'padding-bottom:2px;scrollbar-width:none}' +
+              '#synergyDrawerNameSuggest455.active' +
+              '{display:flex}' +
+              '#synergyDrawerNameSuggest455 button' +
+              '{flex:0 0 auto;min-height:38px;' +
+              'border-radius:999px;border:1.5px solid ' +
+              'var(--border-color,#cbd5e1);background:' +
+              'var(--bg-body,#f8fafc);color:' +
+              'var(--text-primary,#0f172a);font:inherit;' +
+              'font-size:.9rem;font-weight:800;' +
+              'padding:6px 12px;cursor:pointer;' +
+              'max-width:100%;overflow:hidden;' +
+              'text-overflow:ellipsis;white-space:nowrap}';
+            document.head.appendChild(st);
+          }
+          var box = document.createElement('div');
+          box.id = 'synergyDrawerNameSuggest455';
+          var row = input.closest('.order-name-input-row') ||
+            input.parentNode;
+          row.parentNode.insertBefore(box, row.nextSibling);
+          attachNameSuggest455(input, box, function () {
+            input.dispatchEvent(
+              new Event('input', {bubbles: true}));
+            input.dispatchEvent(
+              new Event('change', {bubbles: true}));
+          });
+          return true;
+        } catch (_) { return false; }
+      }
       var nameModal = null, nameInput = null, nameError = null;
       var nameConfirmBtn = null, pendingNameCb = null;
       /* v444: one modal, two purposes. Change-name must never
@@ -14314,72 +14437,17 @@
             nameConfirmBtn.click();
           }
         });
-        /* v330: autocomplete from this device's order history
-           (ordersHistoryList + its localStorage log + saved
-           name). Read-only, nothing leaves the device. */
+        /* v330/v455: shared autocomplete engine (above)
+           serves this modal and the rep save-name field. */
         var nameSuggest = nameModal.querySelector(
           '#synergyCustomerNameSuggest');
-        function normName(v) {
-          return String(v || '').toLowerCase()
-            .replace(/[ً-ٰٟ]/g, '')
-            .replace(/[إأآ]/g, 'ا').replace(/ة/g, 'ه')
-            .replace(/ى/g, 'ي').replace(/[._\-،,]/g, ' ')
-            .replace(/\s+/g, ' ').trim();
-        }
-        function knownNames() {
-          var seen = {}, out = [];
-          function add(v) {
-            var n = cleanName(v), k = normName(n);
-            if (!n || !k || seen[k] || n === 'زبون الموقع' ||
-                n === '.' || /اختبار|test/i.test(n)) return;
-            seen[k] = 1; out.push(n);
-          }
-          try {
-            if (typeof ordersHistoryList !== 'undefined' &&
-                Array.isArray(ordersHistoryList)) {
-              ordersHistoryList.forEach(function (o) {
-                if (o) add(o.name);
-              });
-            }
-          } catch (_) {}
-          try {
-            var raw = JSON.parse(localStorage.getItem(
-              'synergy_orders_history_log_v1') || 'null');
-            var list = Array.isArray(raw) ? raw
-              : (raw && Array.isArray(raw.orders) ? raw.orders : []);
-            list.forEach(function (o) { if (o) add(o.name); });
-          } catch (_) {}
-          add(savedName());
-          return out;
-        }
-        function renderNameSuggest() {
-          var q = normName(nameInput.value);
-          nameSuggest.innerHTML = '';
-          nameSuggest.classList.remove('active');
-          if (q.length < 2) return;
-          var hits = knownNames().filter(function (n) {
-            var k = normName(n);
-            return k !== q && (k.indexOf(q) === 0 ||
-              k.indexOf(' ' + q) > -1);
-          }).slice(0, 5);
-          hits.forEach(function (n) {
-            var b = document.createElement('button');
-            b.type = 'button';
-            b.textContent = n;
-            b.addEventListener('click', function () {
-              nameInput.value = n;
-              nameError.style.display = 'none';
-              renderNameSuggest();
-              try { nameInput.focus({preventScroll:true}); } catch (_) {}
-            });
-            nameSuggest.appendChild(b);
+        var renderNameSuggest = attachNameSuggest455(
+          nameInput, nameSuggest, function () {
+            nameError.style.display = 'none';
           });
-          if (hits.length) nameSuggest.classList.add('active');
-        }
         nameModal._renderSuggest = renderNameSuggest;
         nameInput.addEventListener('input', function () {
           nameError.style.display = 'none';
-          renderNameSuggest();
         });
         nameConfirmBtn.addEventListener('click', function () {
           var name = cleanName(nameInput.value);
@@ -14857,6 +14925,17 @@
         };
         wrappedDirect.__synergyTextSend = true;
         window.sendOrderDirectlyToWhatsApp = wrappedDirect;
+      }
+      /* v455: rep save-name autocomplete, retry until the
+         drawer input exists in the template DOM. */
+      if (!ensureDrawerSuggest455()) {
+        var drawerTries455 = 0;
+        var drawerTimer455 = setInterval(function () {
+          if (ensureDrawerSuggest455() ||
+              ++drawerTries455 > 40) {
+            clearInterval(drawerTimer455);
+          }
+        }, 500);
       }
       return true;
     }
