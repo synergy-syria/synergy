@@ -13020,78 +13020,182 @@
         card.classList.contains('synergy-hidden371');
     }
     window.__synergyLogFilterHidden420 = filterHidden420;
-    function apply() {
-      if (!repMode()) return;
-      var modal = document.getElementById('orderHistoryModal');
-      if (!modal || !modal.classList.contains('active')) return;
-      var list = document.getElementById('orderHistoryListContainer');
-      if (!list) return;
-      var search = document.getElementById('orderHistorySearchInput');
+    /* v453 root fix: tablet still froze after v452 — the
+       shell renders ~330 cards (~3,000 nodes) into the DOM
+       and the old pager only display:none'd past 30, so a
+       tablet WebView without content-visibility laid out /
+       painted the whole tall list on open and every scroll.
+       Now only the first PAGE filter-visible cards stay in
+       the DOM; the rest live in this pool (detached nodes,
+       original parent/group kept) and «عرض المزيد» reattaches
+       the next batch in place. Counts/totals owners read
+       attached+pool via __synergyLogPool453 (one scope), so
+       banner/company/day/search sums never shrink to the
+       page. Any filter/search/tab change restores all,
+       lets the filter layers re-apply (their own queues),
+       then re-detaches after a quiet beat. Amount-sort
+       keeps all attached (its box owns card placement). */
+    var pool453 = [], lastScope453 = null, detachAt453 = 0;
+    window.__synergyLogPool453 = function () {
+      return pool453.map(function (e) { return e.card; });
+    };
+    function restoreAll453() {
+      if (!pool453.length) return 0;
+      var entries = pool453; pool453 = [];
+      entries.forEach(function (e) {
+        e.card.classList.remove('synergy-card-hidden57');
+        if (e.parent && document.contains(e.parent)) {
+          if (e.next && e.next.parentNode === e.parent) {
+            e.parent.insertBefore(e.card, e.next);
+          } else { e.parent.appendChild(e.card); }
+        }
+      });
+      return entries.length;
+    }
+    window.__synergyLogRestore453 = function () {
+      limit = 99999; detachAt453 = 0;
+      return restoreAll453();
+    };
+    function scopeSig453(modal, list) {
+      var search = document.getElementById(
+        'orderHistorySearchInput');
       var tab = modal.querySelector('.history-tab-btn.active,' +
         '.history-tab-btn[aria-selected="true"]');
-      /* v452: cheap signature first (live class collections,
-         no card scan). Unchanged scope+limit = the pager
-         already applied; rescanning 330 cards on every
-         class mutation anywhere was pure freeze. */
-      var cheapSig452 =
-        list.getElementsByClassName('history-card').length +
-        '|' + list.getElementsByClassName(
-          'syn-search416-hide').length +
-        '|' + list.getElementsByClassName(
-          'synergy-hidden370').length +
-        '|' + list.getElementsByClassName(
-          'synergy-hidden371').length +
-        '|' + (search ? search.value : '') +
-        '|' + (tab ? tab.textContent.trim() : '') +
-        '|' + limit;
-      var first452 = list.querySelector('.history-card');
-      if (cheapSig452 === apply.__sig452 &&
-          first452 === apply.__first452) return 0;
-      apply.__sig452 = cheapSig452;
-      apply.__first452 = first452;
-      var cards = list.querySelectorAll('.history-card');
-      /* v420 root fix: pagination scope is the FILTER-VISIBLE
-         cards only. Live v419 search «322» narrowed the list
-         to 1 card while the summary counted 4 and «عرض المزيد
-         (293)» / «تم الطلب (320)» stayed unfiltered: this
-         pager counted every card in DOM order, so matching
-         completed cards (appended after all pending) sat past
-         the 30 limit and never showed. One scope now: cards
-         no filter hides (search 416, chips 370/371); the
-         pager, the remaining count and the done separator
-         all derive from that same set. */
-      var visible420 = [];
-      cards.forEach(function (card) {
-        if (!filterHidden420(card)) visible420.push(card);
-      });
-      var sig = cards.length + '|' + visible420.length + '|' +
-        (search ? search.value : '') + '|' +
-        (tab ? tab.textContent.trim() : '');
-      if (sig !== lastSig) { lastSig = sig; limit = PAGE; apply.__sig452 = ''; }
-      var writes = 0;
-      var rank420 = new Map();
-      visible420.forEach(function (card, i) {
-        rank420.set(card, i);
-      });
-      for (var i = 0; i < cards.length; i++) {
-        var r = rank420.get(cards[i]);
-        var hide = r == null || r >= limit;
-        var has = cards[i].classList.contains('synergy-card-hidden57');
-        if (hide && !has) { cards[i].classList.add('synergy-card-hidden57'); writes++; }
-        else if (!hide && has) { cards[i].classList.remove('synergy-card-hidden57'); writes++; }
+      var chip = modal.querySelector(
+        '.synergy-company-chips371 button.on');
+      var sortOn = modal.querySelector(
+        '.synergy-sort370.on') ? 'sort' : '';
+      return (search ? search.value : '') + '|' +
+        (tab ? tab.textContent.trim() : '') + '|' +
+        (chip ? chip.getAttribute('data-company') : '') +
+        '|' + sortOn + '|' +
+        (typeof orderHistoryPeriodFilter !== 'undefined'
+          ? orderHistoryPeriodFilter : '');
+    }
+    function apply() {
+      if (!repMode()) return 0;
+      var modal = document.getElementById('orderHistoryModal');
+      if (!modal || !modal.classList.contains('active')) return 0;
+      var list = document.getElementById('orderHistoryListContainer');
+      if (!list) return 0;
+      /* stale pool from a re-rendered list: parents gone */
+      if (pool453.length && pool453[0].parent &&
+          !document.contains(pool453[0].parent)) {
+        pool453 = []; lastScope453 = null; limit = PAGE;
       }
-      /* hide day groups with no card left visible */
-      list.querySelectorAll('.history-day-group').forEach(function (g) {
-        var vis = g.querySelector(
-          '.history-card:not(.synergy-card-hidden57)' +
-          ':not(.syn-search416-hide)' +
-          ':not(.synergy-hidden370):not(.synergy-hidden371)');
-        var hideG = !vis && g.querySelector('.history-card');
-        var hasG = g.classList.contains('synergy-card-hidden57');
-        if (hideG && !hasG) { g.classList.add('synergy-card-hidden57'); writes++; }
-        else if (!hideG && hasG) { g.classList.remove('synergy-card-hidden57'); writes++; }
+      var scope = scopeSig453(modal, list);
+      if (scope !== lastScope453) {
+        lastScope453 = scope;
+        restoreAll453();
+        limit = PAGE;
+        /* filter layers re-apply on their 350ms queues +
+           v452 scheduler; detach only after they settle.
+           No active filter = nothing to settle, detach now
+           so first open never paints all ~330 cards. */
+        var scopeParts = scope.split('|');
+        var filterActive453 = !!(scopeParts[0] ||
+          (scopeParts[2] && scopeParts[2] !== '') ||
+          scopeParts[3] ||
+          (scopeParts[4] && scopeParts[4] !== 'all') ||
+          list.classList.contains('synergy-oldfilter370') ||
+          list.classList.contains('synergy-todayfilter390') ||
+          list.classList.contains(
+            'synergy-pendingfilter416'));
+        detachAt453 = filterActive453
+          ? Date.now() + 800 : 0;
+        if (filterActive453) {
+          window.setTimeout(queue, 840);
+          return 1;
+        }
+        /* fall through to detach in this same pass */
+      }
+      if (list.querySelector(':scope > .synergy-sort370-box')) {
+        return restoreAll453();
+      }
+      var attached = Array.prototype.slice.call(
+        list.querySelectorAll('.history-card'));
+      var totalCards = attached.length + pool453.length;
+      if (!totalCards) return 0;
+      if (pool453.length === 0 && attached.length <= limit &&
+          !list.querySelector(':scope > .synergy-log-more-cards')) {
+        return 0;
+      }
+      if (Date.now() < detachAt453 && pool453.length === 0) {
+        window.setTimeout(queue, detachAt453 - Date.now() + 30);
+        return 0;
+      }
+      var writes = 0;
+      /* filter-visible across attached+pool, document order:
+         pool entries were detached in order after the kept
+         page, so attached-visible then pool-visible is the
+         original order until a filter change restores all */
+      var visAttached = attached.filter(function (c) {
+        return !filterHidden420(c);
       });
-      /* done separator counts the same filter-visible scope */
+      var visPool = pool453.filter(function (e) {
+        return !filterHidden420(e.card);
+      });
+      var visibleTotal = visAttached.length + visPool.length;
+      if (pool453.length === 0) {
+        /* first detach for this scope */
+        var keep = {};
+        visAttached.slice(0, limit).forEach(function (c) {
+          keep[attached.indexOf(c)] = true;
+        });
+        attached.forEach(function (card, i) {
+          if (keep[i]) {
+            if (card.classList.contains(
+                'synergy-card-hidden57')) {
+              card.classList.remove('synergy-card-hidden57');
+              writes++;
+            }
+            return;
+          }
+          card.__poolGroup453 =
+            card.closest('.history-day-group');
+          pool453.push({ card: card,
+            parent: card.parentNode, next: card.nextSibling,
+            group: card.__poolGroup453 });
+          card.remove(); writes++;
+        });
+      } else if (visAttached.length < Math.min(limit,
+          visibleTotal)) {
+        /* show-more: reattach next filter-visible batch */
+        var need = Math.min(limit, visibleTotal) -
+          visAttached.length;
+        var rest = [];
+        pool453.forEach(function (e) {
+          if (need > 0 && !filterHidden420(e.card)) {
+            need--;
+            e.card.classList.remove('synergy-card-hidden57');
+            if (e.parent && document.contains(e.parent)) {
+              if (e.next && e.next.parentNode === e.parent) {
+                e.parent.insertBefore(e.card, e.next);
+              } else { e.parent.appendChild(e.card); }
+            }
+            writes++;
+          } else { rest.push(e); }
+        });
+        pool453 = rest;
+      }
+      /* day groups with no attached visible card hide */
+      list.querySelectorAll('.history-day-group').forEach(
+        function (g) {
+          var vis = g.querySelector(
+            '.history-card:not(.syn-search416-hide)' +
+            ':not(.synergy-hidden370)' +
+            ':not(.synergy-hidden371)');
+          var hideG = !vis;
+          var hasG = g.classList.contains(
+            'synergy-card-hidden57');
+          if (hideG && !hasG) {
+            g.classList.add('synergy-card-hidden57'); writes++;
+          } else if (!hideG && hasG) {
+            g.classList.remove('synergy-card-hidden57');
+            writes++;
+          }
+        });
+      /* done separator counts attached+pool filter-visible */
       var doneWrap420 = list.querySelector(
         ':scope > .synergy-oc-done-wrap392');
       if (doneWrap420) {
@@ -13100,6 +13204,10 @@
           .forEach(function (card) {
             if (!filterHidden420(card)) doneVisible420++;
           });
+        pool453.forEach(function (e) {
+          if (e.parent && doneWrap420.contains(e.parent) &&
+              !filterHidden420(e.card)) doneVisible420++;
+        });
         var sep420 = doneWrap420.querySelector(
           '.synergy-oc-sep392');
         if (sep420) {
@@ -13114,8 +13222,10 @@
           }
         }
       }
-      var btn = list.querySelector(':scope > .synergy-log-more-cards');
-      var remaining = visible420.length - limit;
+      var btn = list.querySelector(
+        ':scope > .synergy-log-more-cards');
+      var remaining = visibleTotal - Math.min(limit,
+        visibleTotal);
       if (remaining > 0) {
         if (!btn) {
           btn = document.createElement('button');
@@ -13127,7 +13237,9 @@
           list.appendChild(btn); writes++;
         }
         var label = 'عرض المزيد (' + remaining + ' طلب)';
-        if (btn.textContent !== label) { btn.textContent = label; writes++; }
+        if (btn.textContent !== label) {
+          btn.textContent = label; writes++;
+        }
       } else if (btn) { btn.remove(); writes++; }
       return writes;
     }
@@ -16781,7 +16893,9 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          onclick actions keep working in the appended HTML. */
       if (merging) return;
       var search = document.getElementById('orderHistorySearchInput');
-      var sig = list.querySelectorAll('.history-card').length +
+      var sig = (list.querySelectorAll('.history-card').length +
+        (typeof window.__synergyLogPool453 === 'function'
+          ? window.__synergyLogPool453().length : 0)) +
         '|' + (search ? search.value : '') + '|' +
         (typeof orderHistoryPeriodFilter !== 'undefined'
           ? orderHistoryPeriodFilter : '');
@@ -16911,8 +17025,22 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       if (!list || typeof filterHidden !== 'function') {
         return null;
       }
-      var cards = cardsIn ||
-        list.querySelectorAll('.history-card');
+      /* v453: scope is attached+pool cards (pager keeps
+         only first page in DOM); day-group scope adds its
+         pooled cards via their saved group */
+      var poolCards453 = (typeof window.__synergyLogPool453 ===
+        'function') ? window.__synergyLogPool453() : [];
+      var cards = cardsIn
+        ? Array.prototype.slice.call(cardsIn).concat(
+            poolCards453.filter(function (c) {
+              return c.__poolGroup453 &&
+                cardsIn.length &&
+                c.__poolGroup453 ===
+                  cardsIn[0].closest('.history-day-group');
+            }))
+        : Array.prototype.slice.call(
+            list.querySelectorAll('.history-card'))
+            .concat(poolCards453);
       if (!cards.length) return [];
       var raw = [];
       try {
@@ -19250,6 +19378,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     function openOrder(id, name, retry) {
       var list = document.getElementById('orderHistoryListContainer');
       if (!list) return;
+      if (typeof window.__synergyLogRestore453 ===
+          'function') window.__synergyLogRestore453();
       var m = maps(cleanOrders());
       var cards = list.querySelectorAll('.history-card');
       for (var i = 0; i < cards.length; i++) {
@@ -21241,6 +21371,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       var list = document.getElementById(
         'orderHistoryListContainer');
       if (!list) return;
+      if (typeof window.__synergyLogRestore453 ===
+          'function') window.__synergyLogRestore453();
       var byId = {};
       rawOrders().forEach(function (o) {
         if (o && o.id != null) byId[String(o.id)] = o;
@@ -21534,7 +21666,10 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       if (!list || typeof filterHidden !== 'function') {
         return null;
       }
-      var cards = list.querySelectorAll('.history-card');
+      var cards = Array.prototype.slice.call(
+        list.querySelectorAll('.history-card')).concat(
+        (typeof window.__synergyLogPool453 === 'function')
+          ? window.__synergyLogPool453() : []);
       if (!cards.length) return null;
       var raw = [];
       try {
