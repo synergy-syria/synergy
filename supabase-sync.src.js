@@ -15062,6 +15062,14 @@
       for (var i = 0; i < els.length; i++) {
         var el = els[i];
         if (el.children.length || el.dataset.synIc) continue;
+        /* v457: log company-stats writer rewrites its
+           🏢 label every tidy pass; swapping it to SVG
+           here made the two owners fight (emoji<->svg
+           flicker/overlap on the tablet). Native emoji
+           stays in that button, one owner. */
+        if (el.closest && el.closest(
+          '#orderHistoryModal .history-company-toggle-btn'))
+          continue;
         var t = el.textContent || '';
         for (var k = 0; k < keys.length; k++) {
           if (t.indexOf(keys[k]) !== -1 && t.length < 90) {
@@ -15098,7 +15106,10 @@
                 for (var k = 0; k < keys.length; k++) {
                   if (t.indexOf(keys[k]) !== -1 && t.length < 90 &&
                       /^(BUTTON|A|SPAN|DIV|H1|H2|H3|LI|LABEL)$/
-                        .test(n.tagName)) {
+                        .test(n.tagName) &&
+                      !(n.closest && n.closest(
+                        '#orderHistoryModal ' +
+                        '.history-company-toggle-btn'))) {
                     n.innerHTML =
                       t.split(keys[k]).join(svg(keys[k]));
                     n.dataset.synIc = '1';
@@ -16846,8 +16857,22 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          The rows wrap inside the box instead — no clipped
          chip, no horizontal scrollbar; ⋯ open is deliberate,
          and the list body is the one vertical scroller. */
-      R + ' .synergy-log-tools370,' + R + ' .synergy-company-chips371{display:flex !important;flex-wrap:wrap !important;overflow:visible !important;width:100% !important;max-width:100% !important;box-sizing:border-box !important}',
-      R + ' .synergy-log-tools370 button,' + R + ' .synergy-company-chips371 button{flex:none !important;white-space:nowrap !important}',
+      R + ' .synergy-log-tools370{display:flex !important;flex-wrap:wrap !important;overflow:visible !important;width:100% !important;max-width:100% !important;box-sizing:border-box !important}',
+      R + ' .synergy-log-tools370 button{flex:none !important;white-space:nowrap !important}',
+      /* v457 root fix, owner «الرمز تبع شركات» +
+         «ايموجي شكل شركة»: company chips had two
+         layout owners (v371 flex:none row + this budget)
+         and ~17 wrapped chips on a short tablet screen
+         summed past the 94dvh box, squeezing the list
+         body to 0 and spilling over the footer. One
+         owner here: the row wraps inside the box, caps
+         its height and scrolls internally, shrinks
+         instead of overflowing; a chip never exceeds
+         the box width and its full name wraps inside
+         it, so no chip overlaps or clips another. */
+      R + ' .synergy-company-chips371{order:3 !important;display:flex !important;flex-wrap:wrap !important;align-content:flex-start !important;gap:6px !important;margin:0 0 6px !important;flex:0 1 auto !important;min-height:0 !important;max-height:min(28dvh,168px) !important;overflow-y:auto !important;overflow-x:hidden !important;scrollbar-gutter:stable !important;width:100% !important;max-width:100% !important;box-sizing:border-box !important}',
+      R + ' .synergy-company-chips371 button{flex:0 1 auto !important;max-width:100% !important;min-height:38px !important;padding:5px 12px !important;border-radius:999px !important;border:1px solid rgba(100,116,139,.45) !important;background:transparent !important;color:inherit !important;font:inherit !important;font-size:.8rem !important;font-weight:900 !important;cursor:pointer !important;line-height:1.5 !important;white-space:normal !important;overflow-wrap:anywhere !important;text-align:center !important}',
+      R + ' .synergy-company-chips371 button.on{background:#059669 !important;border-color:#059669 !important;color:#fff !important}',
       R + ' .modal-box.prep-open374 > .synergy-log-tools370,' +
       R + ' .modal-box.prep-open374 > .synergy-company-chips371,' +
       R + ' .modal-box.prep-open374 > .synergy-drafts-bar371{display:none !important}',
@@ -20277,15 +20302,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       'background:transparent;color:inherit;' +
       'border:1px solid rgba(100,116,139,.45);min-height:42px}' +
       'body.dark-theme #orderHistoryModal .synergy-dash371 .line{color:#6ee7b7}' +
-      '#orderHistoryModal .synergy-company-chips371{order:3;' +
-      'display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;flex:none}' +
-      '#orderHistoryModal .synergy-company-chips371 button{' +
-      'min-height:38px;padding:5px 12px;border-radius:999px;' +
-      'border:1px solid rgba(100,116,139,.45);background:transparent;' +
-      'color:inherit;font:inherit;font-size:.8rem;font-weight:900;' +
-      'cursor:pointer;line-height:1.5}' +
-      '#orderHistoryModal .synergy-company-chips371 button.on{' +
-      'background:#059669;border-color:#059669;color:#fff}' +
+      /* v457: company-chips layout lives in the one
+         log budget owner (v392 style), not here. */
       '#orderHistoryModal .synergy-drafts-bar371{order:3;' +
       'margin:0 0 8px;flex:none}' +
       '#orderHistoryModal .synergy-drafts-bar371 button{width:100%;' +
