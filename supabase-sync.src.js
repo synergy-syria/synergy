@@ -4,7 +4,10 @@
   const SB_KEY = 'sb_publishable_Uz4sLkMCZQACedWAHDoTmg_rSTxwt1e';
   const SESSION_KEY = 'synergy_supabase_admin_session_v1';
   const BUCKET = 'synergy-catalog';
-  /* v325 owner 2026-12-23: dollar is 14600 exactly.
+  /* v449 owner 2026-12-27: dollar is 14300. RATE_DEFAULT is
+     ONLY the pre-first-sync display fallback; it must never
+     ride a catalog publish (see __synergyPublishRate).
+     v325 owner 2026-12-23: dollar was 14600 exactly.
      v293 owner 2026-12-22: dollar was 15000.
      v275 owner 2026-12-21 12:41: dollar was 15500.
      v238 owner 2026-12-20 20:08: dollar was 14800. v246 root fix:
@@ -17,7 +20,7 @@
      only a deliberate «تعديل الدولار» edit (manual v9) or the
      owner's rate, and rateVersion<8 payloads are ignored so the
      previous 15000 cannot overwrite 14600. */
-  const RATE_DEFAULT = 14600;
+  const RATE_DEFAULT = 14300;
   const RATE_VERSION = 8;
   window.__synergyRateDefault = RATE_DEFAULT;
   window.__synergyRateVersion = RATE_VERSION;
@@ -102,17 +105,32 @@
     }
     try { exchangeRate = v; } catch (_) {}
   };
-  /* The only rate a catalog publish may carry: a deliberate rep
-     edit from the «تعديل الدولار» button, else the owner's
-     14600. Never the device's current global, which can be a
-     stale template/stored value (15900/15000) the rep never
-     chose — stamping that as authoritative was the root bug. */
+  /* v449 root fix (owner 2026-12-27: rate kept reverting
+     14300 -> 14600 on routine publishes): a deliberate rep
+     edit lived only in the transient manual_v9 key, which
+     applyPublishedRate deletes once the cloud confirms it;
+     the next hide/show publish then fell back to the
+     hardcoded RATE_DEFAULT (14600, the 2026-12-23 rate) and
+     stamped it rateVersion 8 over the published 14300.
+     The only rates a catalog publish may carry now: a
+     deliberate «تعديل الدولار» edit still pending, else the
+     last published rate applied on this device
+     (rate_version_applied>=8). No published rate known ->
+     0, and the publish omits the rate fields entirely
+     instead of inventing one. Never RATE_DEFAULT, never the
+     device's current global. */
   window.__synergyPublishRate = function () {
     try {
       var m = Number(localStorage.getItem('synergy_rate_manual_v9'));
       if (isFinite(m) && m > 0) return m;
+      if (Number(localStorage.getItem(
+            'synergy_rate_version_applied') || 0) >= 8) {
+        var v = Number(localStorage.getItem(
+          'synergy_exchange_rate_val'));
+        if (isFinite(v) && v > 0) return v;
+      }
     } catch (_) {}
-    return RATE_DEFAULT;
+    return 0;
   };
   /* v410 owner «لسعتو جنب سعر بالبطاقة»: ONE formatter for
      every SYP value surface — the «ل.س» abbreviation sits
@@ -267,15 +285,43 @@
       });
       try { window.__synergyMigrateBalloonImages && window.__synergyMigrateBalloonImages(products); } catch (_) {}
       const imageCount = await externalizeImages(products);
+      /* v449: a routine catalog publish must not change the
+         published rate. Only a pending deliberate rep edit
+         sets a new rate; otherwise carry the cloud's current
+         published rate exactly as read back, so a device that
+         has not synced the latest rate cannot revert it.
+         If neither is known, omit the rate fields — never
+         stamp a hardcoded default. */
+      let publishRate = 0;
+      try {
+        const m = Number(localStorage.getItem(
+          'synergy_rate_manual_v9'));
+        if (isFinite(m) && m > 0) publishRate = m;
+      } catch (_) {}
+      if (!publishRate) {
+        try {
+          const rows = await request(
+            '/rest/v1/catalog_state?select=payload&id=eq.main');
+          const cloud = rows && rows[0] && rows[0].payload;
+          const cr = Number(cloud && cloud.exchangeRate);
+          if (isFinite(cr) && cr > 0 &&
+              Number(cloud.rateVersion || 0) >= 8) {
+            publishRate = cr;
+          }
+        } catch (_) {}
+      }
+      if (!publishRate) publishRate = window.__synergyPublishRate();
       const payload = {
         products,
         minBuild: 322,
-        exchangeRate: window.__synergyPublishRate(),
-        rateVersion: RATE_VERSION,
         version: 2,
         source: 'synergy-catalog',
         savedAt: new Date().toISOString()
       };
+      if (publishRate > 0) {
+        payload.exchangeRate = publishRate;
+        payload.rateVersion = RATE_VERSION;
+      }
       await request('/rest/v1/catalog_state?on_conflict=id', {
         method: 'POST',
         headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
@@ -15907,7 +15953,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       var msg = document.getElementById('synergyRateEditorMsg');
       var v = field ? Number(String(field.value).replace(/[^\d.]/g, '')) : 0;
       if (!isFinite(v) || v < 100 || v > 1000000) {
-        if (msg) msg.textContent = 'اكتب سعر صرف صحيح، متل 14600';
+        if (msg) msg.textContent = 'اكتب سعر صرف صحيح، متل 14300';
         if (field) field.focus();
         return;
       }
@@ -21040,7 +21086,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           return window.__synergyRateValue();
         }
       } catch (_) {}
-      return 14600;
+      return window.__synergyRateDefault || 14300;
     }
 
     /* 41 tap opens the order in the log (same card lookup
