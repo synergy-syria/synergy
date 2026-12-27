@@ -47,6 +47,19 @@
   /* v278: the static Cairo head stylesheet was deleted from
      the template itself (it blocked first paint and held the
      PWA splash on S); the template re-adds Cairo deferred. */
+  /* v448 root fix (owner 2026-12-27 «كيف طلب زبون 3دي مع انو
+     خافيها»): the template's applySavedHiddenIds() imposed a
+     device-local hidden-id list over the cloud flags — its
+     else-branch DELETED p.isHidden for every id not in the
+     stale local list, so items the owner hid on 2026-12-24
+     came back visible/orderable on a customer device whose
+     list predated the hiding, and a real order went out with
+     five hidden Mentos items. The cloud flag is the single
+     visibility source (normalizeVisibility + rep toggle);
+     the local list is deleted here in <head>, before the
+     template init can read it, so it can never override the
+     cloud again. Rep offline keeps flags from catalog cache. */
+  try { window.localStorage.removeItem('synergy_hidden_product_ids_v1'); } catch (e) {}
   if (window.__synergyCloudCatalogPromise) return;
 
   /* MUST match VERSION in sw.js, bump both together. A stale BUILD
@@ -264,7 +277,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v447';
+  var BUILD = 'synergy-sw-v448';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.

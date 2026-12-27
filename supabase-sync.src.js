@@ -10243,6 +10243,23 @@
         }
       } catch (_) {}
       var sig = signature(products);
+      /* v448: even when the catalog is unchanged, a restored
+         saved cart can still carry a hidden item — purge it
+         here too, not only on a full catalog swap below. */
+      try {
+        if (typeof isCustomerMode !== 'undefined' &&
+            isCustomerMode &&
+            typeof currentProducts !== 'undefined' &&
+            Array.isArray(currentProducts)) {
+          currentProducts.forEach(function (p) {
+            if (p && p.isHidden && Number(p.orderedQty) > 0) {
+              p.orderedQty = 0;
+              p.flavorQuantities = {};
+              p.selectedFlavor = null;
+            }
+          });
+        }
+      } catch (_) {}
       if (sig === lastSignature) return false;
       var old = [];
       try {
@@ -14139,7 +14156,83 @@
       }, 900);
       /* v87: tidy order text, one item per two lines so Arabic
          names and USD prices do not scramble in WhatsApp bidi. */
+      /* v448 root fix (owner 2026-12-27: a customer order went
+         out with five items hidden since 2026-12-24). Every
+         builder already filtered !p.isHidden — but on that
+         device the flag itself was false: stale catalog cache
+         / stale local hidden list (dual source, deleted in
+         catalog-loader v448). So before the first send of a
+         session, wait briefly for the loader's FRESH catalog,
+         merge its hidden flags by id into the live list, then
+         purge hidden items from the cart with a clear toast.
+         Later sends purge again (catalog may sync mid-session).
+         If the fresh fetch fails/offline we cannot know newer
+         hiding; the purge still runs on known flags and the
+         order proceeds (availability), never silently. */
+      var hiddenGate448Done = false;
+      function purgeHidden448() {
+        var removed = [];
+        try {
+          currentProducts.forEach(function (p) {
+            if (p && p.isHidden && Number(p.orderedQty) > 0) {
+              removed.push(String(p.name || ''));
+              p.orderedQty = 0;
+              p.flavorQuantities = {};
+              p.selectedFlavor = null;
+            }
+          });
+        } catch (_) {}
+        if (removed.length) {
+          try {
+            if (typeof renderCatalog === 'function') renderCatalog();
+            if (typeof updateHubTotals === 'function') updateHubTotals();
+          } catch (_) {}
+          if (typeof showToast === 'function') {
+            showToast('⚠️ شلنا من سلتك مواد صارت غير متوفرة: ' +
+              removed.join('، '));
+          }
+        }
+        return removed;
+      }
       function sendTidyText() {
+        if (!hiddenGate448Done) {
+          hiddenGate448Done = true;
+          var fresh448 = window.__synergyCloudCatalogFreshPromise;
+          if (fresh448 && typeof fresh448.then === 'function' &&
+              navigator.onLine) {
+            if (typeof showToast === 'function') {
+              showToast('⏳ عم نتحقق من المواد المتوفرة…');
+            }
+            var settled448 = false;
+            var proceed448 = function (products) {
+              if (settled448) return;
+              settled448 = true;
+              try {
+                if (Array.isArray(products) && products.length) {
+                  if (window.__synergyNormalizeVisibility) {
+                    window.__synergyNormalizeVisibility(products);
+                  }
+                  var flag448 = {};
+                  products.forEach(function (p) {
+                    if (p) flag448[String(p.id)] = !!p.isHidden;
+                  });
+                  currentProducts.forEach(function (p) {
+                    if (p && String(p.id) in flag448) {
+                      p.isHidden = flag448[String(p.id)];
+                    }
+                  });
+                }
+              } catch (_) {}
+              sendTidyText();
+            };
+            fresh448.then(proceed448).catch(function () {
+              proceed448(null);
+            });
+            setTimeout(function () { proceed448(null); }, 5000);
+            return;
+          }
+        }
+        purgeHidden448();
         var items = currentProducts.filter(function (p) {
           return p.orderedQty > 0 && !p.isHidden;
         });
@@ -14154,6 +14247,7 @@
         });
       }
       function doSendTidyText(orderTitle) {
+        purgeHidden448();
         var items = currentProducts.filter(function (p) {
           return p.orderedQty > 0 && !p.isHidden;
         });
@@ -14915,7 +15009,10 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   function flush(){
     try{
       if(typeof currentProducts==='undefined'||!Array.isArray(currentProducts))return;
-      var toSave=currentProducts.filter(function(p){return p&&(p.orderedQty>0||p.orderUnitMode);})
+      /* v448: a customer's saved cart must never persist a
+         hidden item (restored later it could be sent). */
+      var cust448=(typeof isCustomerMode!=='undefined'&&isCustomerMode);
+      var toSave=currentProducts.filter(function(p){return p&&(p.orderedQty>0||p.orderUnitMode)&&!(cust448&&p.isHidden);})
         .map(function(p){return{id:p.id,orderedQty:p.orderedQty||0,flavorQuantities:p.flavorQuantities,selectedFlavor:p.selectedFlavor,orderUnitMode:p.orderUnitMode};});
       localStorage.setItem(KEY,JSON.stringify(toSave));
     }catch(_){}
