@@ -5712,22 +5712,18 @@
          (catalog cache, order record, queues, session), then
          reload with a cache-busting ?v= stamp. */
     /* === site update start === */
-    /* Visible version stamp: derived from the build stamp
-       catalog-loader.js sets in <head> (window.__synergyBuild,
-       e.g. 'synergy-sw-v67' -> 'v67'), so the number the
-       customer sees always matches the deployed build and
-       never goes stale again (owner 2026-12-18: «وغير رقم
-       الاصدار بالموقع» — it still read 2026-12-16.20 on v65).
-       The stamp + «أحدث نسخة» pill is public (no rep tools);
-       the rep-panel button shares the same refresh core. */
-    const SITE_VERSION = (function () {
-      try {
-        const m = String(window.__synergyBuild || '')
-          .match(/v(\d+)\s*$/);
-        if (m) return 'v' + m[1];
-      } catch (_) {}
-      return 'v67';
-    })();
+    /* Visible version stamp: v459 root fix — the stamp was
+       derived from catalog-loader.js (window.__synergyBuild),
+       a SEPARATE cache-first shell file, so a mixed shell
+       (cached v457 loader + fresh v458 sync layer, or the
+       reverse) displayed the loader's number while this
+       layer ran another version. The running layer is the
+       single owner of its own version: bump with sw.js
+       VERSION + loader BUILD (prepublish guard enforces
+       all three agree). The stamp + «أحدث نسخة» pill is
+       public (no rep tools); the rep-panel button shares
+       the same refresh core. */
+    const SITE_VERSION = 'v459';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -10634,11 +10630,9 @@
    sync without reload is untouched. Build stamp only: */
 (function () {
   try {
-    /* Keep the loader's current build stamp; never overwrite
-       it with a stale hardcoded one (it read v61 on v65). */
-    if (!window.__synergyBuild) {
-      window.__synergyBuild = 'synergy-sw-v285';
-    }
+    /* v459: stale hardcoded fallback stamp (v285) deleted —
+       a second version owner. The loader sets its BUILD;
+       the visible stamp is SITE_VERSION in this layer. */
   } catch (_) { /* never break the storefront */ }
 })();
 /* === no force-update end === */
@@ -17855,13 +17849,13 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
             : 'ما لقيت اللي بدك ياه؟ تصفّح الشركات.';
           if (sub.textContent !== want) sub.textContent = want;
         }
-        var search = document.getElementById(
-          'orderHistorySearchInput');
-        if (search &&
-            search.placeholder !== 'دوّر باسم الزبون…') {
-          search.placeholder = 'دوّر باسم الزبون…';
-          search.setAttribute('aria-label', 'بحث بسجل الطلبات');
-        }
+        /* v459: log search placeholder has ONE owner — the
+           template itself renders «دوّر باسم الزبون…» from
+           first paint. This syncChrome writer (v358) used
+           to swap the template's long text to the short one
+           after load, so first paint showed long text then
+           repainted short (overlap/flicker on tablet).
+           Writer deleted at root, not covered. */
       } catch (_) {}
     }
     var chromeQueued = false;
