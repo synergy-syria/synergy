@@ -277,7 +277,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v463';
+  var BUILD = 'synergy-sw-v464';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1517,6 +1517,22 @@
         products[0]._salesOrderV315 = 1;
         products[0]._salesOrderV463 = 1;
       }
+    }
+    /* v464 owner «بس اكل الحيوانات خليا اخر شي»: pet food
+       is always the last company, one fixed exception inside
+       this same ordering owner; every other company/item
+       keeps its v463 sales order (stable partition). */
+    var _pet464 = products.filter(function (p) {
+      return p && String(p.brand || '') === 'أغذية حيوانات';
+    });
+    if (_pet464.length && _pet464.length < products.length) {
+      var _rest464 = products.filter(function (p) {
+        return !p || String(p.brand || '') !== 'أغذية حيوانات';
+      });
+      _rest464.concat(_pet464).forEach(function (p, rank) {
+        products[rank] = p;
+        if (p) p.sortOrder = rank;
+      });
     }
     return products;
   };

@@ -5723,7 +5723,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v463';
+    const SITE_VERSION = 'v464';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -10834,7 +10834,41 @@
       return /^طلب\s+#32[13](\s|$)/.test(
         normOrderName339(o && o.name));
     }
-    function todayOrders() {
+    /* v464 owner «لوحة اليوم بدي منها بس للشهر» + «انا فيني
+       غير وقتها»: one period owner for the board. Mode
+       day|month|custom(from,to) saved on his device; default
+       day, لوحة اليوم stays. */
+    var PERIOD_KEY464 = 'synergyBoardPeriod464';
+    function boardPeriod464() {
+      var today = damascusDay(Date.now());
+      var def = { mode: 'day', from: today, to: today };
+      try {
+        var raw = JSON.parse(
+          window.localStorage.getItem(PERIOD_KEY464) || 'null');
+        if (!raw) return def;
+        if (raw.mode === 'month') {
+          return { mode: 'month', from: today.slice(0, 8) + '01',
+            to: today };
+        }
+        if (raw.mode === 'custom' &&
+            /^\d{4}-\d{2}-\d{2}$/.test(raw.from || '') &&
+            /^\d{4}-\d{2}-\d{2}$/.test(raw.to || '')) {
+          return { mode: 'custom',
+            from: raw.from <= raw.to ? raw.from : raw.to,
+            to: raw.from <= raw.to ? raw.to : raw.from };
+        }
+      } catch (_) {}
+      return def;
+    }
+    function setBoardPeriod464(mode, from, to) {
+      try {
+        window.localStorage.setItem(PERIOD_KEY464,
+          JSON.stringify({ mode: mode, from: from, to: to }));
+      } catch (_) {}
+      document.querySelectorAll('.synergy-log-summary')
+        .forEach(function (b) { b.__sig57 = ''; b.__html = ''; });
+    }
+    function periodOrders464(from, to) {
       /* v372: one cleaned source for every dashboard line —
          the v359 cleaned view (id + content-fingerprint dedupe,
          tests/anonymous companions out) filtered to today.
@@ -10842,10 +10876,10 @@
       try {
         if (typeof window.__synergyCleanOrders359 ===
             'function') {
-          var today359 = damascusDay(Date.now());
           return window.__synergyCleanOrders359()
             .filter(function (o) {
-              return damascusDay(orderTs(o)) === today359;
+              var d = damascusDay(orderTs(o));
+              return d >= from && d <= to;
             });
         }
       } catch (_) {}
@@ -10854,8 +10888,7 @@
         if (typeof ordersHistoryList !== 'undefined' &&
             Array.isArray(ordersHistoryList)) list = ordersHistoryList;
       } catch (_) {}
-      var today = damascusDay(Date.now());
-      var cutoff = Date.now() - 48 * 3600000; /* v57 prefilter */
+      var cutoff = Date.parse(from + 'T00:00:00Z') - 86400000;
       /* Dedupe by id (keep the completed copy): a duplicated
          local row must not double-count orders or totals. */
       var byId = {};
@@ -10867,7 +10900,7 @@
       list.forEach(function (o) {
         var ts = o && orderTs(o);
         if (!o || !ts || ts < cutoff ||
-            damascusDay(ts) !== today) return;
+            damascusDay(ts) < from || damascusDay(ts) > to) return;
         if (isTestOrder338(o)) {
           testKeys339[(Number(o.totalUSD) || 0).toFixed(2) +
             '|' + Math.floor(ts / 60000)] = true;
@@ -10876,7 +10909,7 @@
       list.forEach(function (o) {
         var ts = o && orderTs(o);
         if (!o || !ts || ts < cutoff ||
-            damascusDay(ts) !== today ||
+            damascusDay(ts) < from || damascusDay(ts) > to ||
             isTestOrder338(o)) return;
         if (normOrderName339(o.name) === 'زبون بدون اسم' &&
             testKeys339[(Number(o.totalUSD) || 0).toFixed(2) +
@@ -10903,6 +10936,10 @@
       });
       return Object.keys(byKey).map(function (k) { return byKey[k]; });
     }
+    function todayOrders() {
+      var t = damascusDay(Date.now());
+      return periodOrders464(t, t);
+    }
     function totals(orders) {
       var usd = 0;
       orders.forEach(function (o) {
@@ -10913,16 +10950,21 @@
         syp: window.__synergySypFromUsd424(usd) };
     }
     function summaryText() {
-      var orders = todayOrders();
+      var per464 = boardPeriod464();
+      var orders = periodOrders464(per464.from, per464.to);
       var done = orders.filter(function (o) { return o.isCompleted; });
       /* v338: «تم الطلب» is a manual rep move, customer orders
          never reach it alone, so sales = all of today's orders
          (deduped, tests out); done stays a labelled subset. */
       var t = totals(orders);
       var td = totals(done);
-      var lines = ['📒 سجل طلبات سينرجي — اليوم ' + damascusDay(Date.now()),
+      var lines = ['📒 سجل طلبات سينرجي — ' +
+          (per464.mode === 'day' ? 'اليوم ' + per464.from
+            : per464.mode === 'month'
+              ? 'الشهر ' + per464.from.slice(0, 8).slice(0, 7)
+              : 'من ' + per464.from + ' إلى ' + per464.to),
         'الطلبات: ' + orders.length + ' (تم الطلب: ' + done.length + ')',
-        'مجموع طلبات اليوم: $' + t.usd.toFixed(2) + ' | ' +
+        'مجموع طلبات الفترة: $' + t.usd.toFixed(2) + ' | ' +
           Math.round(t.syp).toLocaleString('en-US') + ' ل.س',
         'منها تم الطلب: $' + td.usd.toFixed(2)];
       try {
@@ -10943,7 +10985,8 @@
       if (!host) return;
       /* v338: signature from the deduped, test-free today list
          itself, so a duplicate/test row cannot stale the box. */
-      var __orders0 = todayOrders();
+      var per464 = boardPeriod464();
+      var __orders0 = periodOrders464(per464.from, per464.to);
       var __done = 0, __sum = 0;
       __orders0.forEach(function (o) {
         __sum += Number(o.totalUSD) || 0;
@@ -10961,7 +11004,7 @@
       } catch (_) {}
       var __sig = __orders0.length + '|' + __done + '|' +
         __sum.toFixed(2) + '|' + __unsent + '|' +
-        damascusDay(Date.now());
+        per464.mode + per464.from + per464.to;
       var __box0 = host.querySelector(':scope > .synergy-log-summary');
       if (__box0 && __box0.__sig57 === __sig) return;
       var orders = __orders0;
@@ -10999,17 +11042,42 @@
       });
       var topHtml337 = top337.length
         ? '<div class="synergy-daily-top" style="margin-top:8px;' +
-          'font-size:.85rem;line-height:1.7">🏆 أكبر طلبات اليوم: ' +
+          'font-size:.85rem;line-height:1.7">🏆 أكبر طلبات الفترة: ' +
           top337.map(function (o) {
             return esc337(String(o.name || 'زبون').trim() ||
               'زبون') + ' $' +
               (Number(o.totalUSD) || 0).toFixed(2);
           }).join(' · ') + '</div>'
         : '';
-      var html = '<b style="font-size:1.05rem">📊 لوحة اليوم: ' +
-        orders.length + ' طلبات · تم الطلب ' + done.length + '</b>' +
+      var perLabel464 = per464.mode === 'day' ? 'لوحة اليوم'
+        : per464.mode === 'month' ? 'لوحة الشهر' : 'لوحة الفترة';
+      var btn464 = function (mode, label) {
+        return '<button type="button" data-period464="' + mode +
+          '" style="min-height:40px;border:0;border-radius:999px;' +
+          'padding:8px 14px;font:inherit;font-weight:900;' +
+          'cursor:pointer;background:' +
+          (per464.mode === mode ? '#fff;color:#065f46'
+            : 'rgba(255,255,255,.2);color:#fff') + '">' +
+          label + '</button>';
+      };
+      var date464 = function (cls, val) {
+        return '<input type="date" class="' + cls + '" value="' +
+          val + '" style="min-height:40px;border:0;' +
+          'border-radius:10px;padding:6px;font:inherit">';
+      };
+      var html = '<b style="font-size:1.05rem">📊 ' + perLabel464 +
+        ': ' + orders.length + ' طلبات · تم الطلب ' +
+        done.length + '</b>' +
+        '<div class="synergy-period464" style="display:flex;' +
+        'gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px">' +
+        btn464('day', 'اليوم') + btn464('month', 'الشهر') +
+        '<label style="font-size:.85rem">من ' +
+        date464('synergy-period-from464', per464.from) + '</label>' +
+        '<label style="font-size:.85rem">إلى ' +
+        date464('synergy-period-to464', per464.to) + '</label>' +
+        btn464('custom', 'طبّق الفترة') + '</div>' +
         '<div class="nums">' +
-        '<div class="num"><b>$' + t.usd.toFixed(2) + '</b><span>مجموع طلبات اليوم</span></div>' +
+        '<div class="num"><b>$' + t.usd.toFixed(2) + '</b><span>مجموع طلبات الفترة</span></div>' +
         '<div class="num"><b>' + sypShort + '</b><span>بالليرة</span></div>' +
         '<div class="num"><b>' +
         (__unsent ? '⚠️ ' + __unsent : '✅ 0') +
@@ -11037,6 +11105,17 @@
         __dashHosts.forEach(function (h) {
           box.appendChild(h);
         });
+        box.querySelectorAll('[data-period464]').forEach(
+          function (btn) {
+            btn.addEventListener('click', function () {
+              var f = box.querySelector('.synergy-period-from464');
+              var tt = box.querySelector('.synergy-period-to464');
+              setBoardPeriod464(
+                btn.getAttribute('data-period464'),
+                f ? f.value : '', tt ? tt.value : '');
+              renderSummary(host);
+            });
+          });
         var wa = box.querySelector('.synergy-log-wa');
         if (wa) wa.href = 'https://wa.me/?text=' +
           encodeURIComponent(summaryText());
@@ -17654,7 +17733,10 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           var nums = box.querySelectorAll('.nums .num b');
           if (b && nums.length >= 3) {
             var m = b.textContent.match(/(\d+)\s*طلبات/);
-            var line = 'اليوم ' + (m ? m[1] : '0') +
+            var lbl464 = /لوحة الشهر|^الشهر /.test(b.textContent)
+              ? 'الشهر ' : /لوحة الفترة|^الفترة /.test(b.textContent)
+              ? 'الفترة ' : 'اليوم ';
+            var line = lbl464 + (m ? m[1] : '0') +
               ' طلبات · ' + nums[0].textContent.trim() +
               ' · ما انبعت ' +
               nums[2].textContent.replace(/[⚠️✅]/g, '').trim();
