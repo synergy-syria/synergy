@@ -10226,7 +10226,7 @@
       /* Visibility normalization: single source in
          catalog-loader.js (داريلو hidden 2026-12-17, إيتي
          بسكويت سادة بالحليب 200غ shown 2026-12-22, كراكس
-         أصابع مملحة hidden 2026-12-23 out of stock), so live
+         أصابع مملحة force-hide removed v447, owner unhide wins), so live
          sync agrees with cloud fetch/cache on every device.
          A later rep publish writes the flags to the cloud. */
       if (window.__synergyNormalizeVisibility) {
@@ -10235,7 +10235,6 @@
         products.forEach(function (p) {
           if (p && String(p.id) === '1795526297792') p.isHidden = true;
           if (p && String(p.id) === '1796402466335') p.isHidden = false;
-          if (p && String(p.id) === '38') p.isHidden = true;
         });
       }
       try {

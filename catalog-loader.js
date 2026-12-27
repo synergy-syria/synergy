@@ -264,7 +264,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v446';
+  var BUILD = 'synergy-sw-v447';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1224,9 +1224,11 @@
      - إيتي بسكويت سادة بالحليب 200غ shown by owner 2026-12-22
        («وصلتنا بسكوت سادة» / «اي معناتاة بس اظهار»); cloud
        flag still true.
-     - إيتي كراكس أصابع مملحة 32غ (المالح) hidden by owner
-       2026-12-23 («اخفي المالح من الموقع لانه ما عنا
-       بالمستودع»); shown 2026-12-22, now out of stock.
+     - v447: إيتي كراكس أصابع مملحة 32غ (المالح) force-hide
+       REMOVED at the root: owner pressed «👁️ إظهار» 2026-12-27
+       and every normalize/publish re-hid id 38, so unhide could
+       never stick. Its visibility now follows the cloud flag
+       and the rep toggle only, like every other product.
        Nothing else is force-shown/hidden. */
   window.__synergyNormalizeVisibility = function (products) {
     if (!Array.isArray(products)) return products;
@@ -1241,7 +1243,6 @@
       }
       if (String(p.id) === '1795526297792') p.isHidden = true;
       if (String(p.id) === '1796402466335') p.isHidden = false;
-      if (String(p.id) === '38') p.isHidden = true;
     });
 
     /* v312 owner 2026-12-22 «ضيف الجديد»: tablet-photo Mentos
