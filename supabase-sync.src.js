@@ -540,6 +540,37 @@
      WhatsApp or the Supabase record. */
   const SHEET_ENDPOINT = 'https://script.google.com/macros/s/AKfycbwBfkUPLRfjQRaqbjFO8YZTXp2fDYu-H2e4SHyiaUMv-wvQMaANVd3IJ_MObf0tT_fjVg/exec';
   const SHEET_QUEUE_KEY = 'synergy_sheet_order_queue_v1';
+  /* v470 root fix (owner 2026-12-27 «صلّح المزامنة من الجذر»):
+     the Sheet copy used to be captured ONLY on the device that
+     sent/completed the order, at that moment. An order that
+     reached the rep's record from the cloud (or whose local
+     queue was lost) was never re-sent, so the Sheet silently
+     fell behind the record (147 rows vs 335 orders; نضال
+     360.01$ missing). One owner now: the rep device reconciles
+     its whole history against this confirmed-id set and
+     re-sends whatever is unconfirmed to the same endpoint
+     (which dedupes by id), sequentially in small batches.
+     An id enters this set only after the v334 second delivery
+     succeeds, so a confirmed order is never re-sent on reopen,
+     and nothing is ever deleted from the Sheet. */
+  const SHEET_CONFIRMED_KEY = 'synergy_sheet_confirmed_ids_v470';
+  let sheetReconcilePosting470 = false;
+  function readSheetConfirmed470() {
+    try {
+      const ids = JSON.parse(
+        window.localStorage.getItem(SHEET_CONFIRMED_KEY) || '[]');
+      return new Set(Array.isArray(ids) ? ids.map(String) : []);
+    } catch (_) { return new Set(); }
+  }
+  function markSheetConfirmed470(id) {
+    try {
+      const ids = readSheetConfirmed470();
+      if (ids.has(String(id))) return;
+      ids.add(String(id));
+      window.localStorage.setItem(SHEET_CONFIRMED_KEY,
+        JSON.stringify(Array.from(ids)));
+    } catch (_) { /* re-send later is safe: endpoint dedupes */ }
+  }
   let lastCapturedOrder = { hash: '', at: 0 };
   function readSheetQueue() {
     try {
@@ -596,6 +627,16 @@
   let sheetFlushInFlight = false;
   async function flushSheetQueue() {
     if (sheetFlushInFlight || !navigator.onLine) return;
+    /* v470: one Sheet POST at a time from this device, ever.
+       The Apps Script has no LockService, so two concurrent
+       doPost executions can both pass its id check (the v450
+       duplicates) or race appendRow. While the history
+       reconciliation is posting its batch, the confirmation
+       flush waits its turn instead of racing it. */
+    if (sheetReconcilePosting470) {
+      window.setTimeout(flushSheetQueue, 20000);
+      return;
+    }
     const queue = readSheetQueue();
     if (!queue.length) return;
     sheetFlushInFlight = true;
@@ -620,7 +661,10 @@
         try {
           await postSheetOrder(payload);
           if (tries >= 1) {
-            /* second independent delivery: confirmed enough */
+            /* second independent delivery: confirmed enough.
+               v470: remember it, so history reconciliation on
+               the rep device never re-sends this id again. */
+            markSheetConfirmed470(payload.id);
           } else {
             payload._opaqueTries = 1;
             payload._opaqueAt = Date.now();
@@ -634,10 +678,12 @@
       writeSheetQueue(remaining.concat(arrived));
     } finally { sheetFlushInFlight = false; }
   }
-  function captureSheetPayload(payload) {
+  function captureSheetPayload(payload, fromReconcile470) {
     try {
       if (!payload || !payload.id || !payload.customer ||
-          !Array.isArray(payload.items) || !payload.items.length) return;
+          !Array.isArray(payload.items) || !payload.items.length) {
+        return Promise.resolve(false);
+      }
       const queue = readSheetQueue();
       const existing = queue.find(q => q.id === payload.id);
       if (existing && (Number(existing._opaqueTries) || 0) >= 1) {
@@ -645,10 +691,22 @@
            delivery is awaiting confirmation — do not POST a
            second time concurrently (see flushSheetQueue). */
         window.setTimeout(flushSheetQueue, 65000);
-        return;
+        return Promise.resolve(false);
       }
       if (!existing) {
         queue.push(payload);
+      }
+      if (sheetReconcilePosting470 && !fromReconcile470) {
+        /* v470: reconciliation owns the single Sheet POST slot
+           right now. Queue only (unmarked); the confirmation
+           flush delivers it once the batch finishes, so a live
+           capture never races a backfill POST. */
+        const queued = existing || payload;
+        queued._opaqueTries = 0;
+        queued._opaqueAt = 0;
+        writeSheetQueue(queue);
+        window.setTimeout(flushSheetQueue, 20000);
+        return Promise.resolve(false);
       }
       /* v450: mark BEFORE the fetch, persisted, so a flush
          triggered by returning from WhatsApp cannot race this
@@ -657,15 +715,17 @@
       entry._opaqueTries = 1;
       entry._opaqueAt = Date.now();
       writeSheetQueue(queue);
-      postSheetOrder(payload).then(() => {
+      return postSheetOrder(payload).then(() => {
         /* opaque success only: keep queued, confirm later */
         window.setTimeout(flushSheetQueue, 65000);
+        return true;
       }).catch(() => {
         const q = readSheetQueue();
         const e = q.find(p => p.id === payload.id);
         if (e) { e._opaqueTries = 0; e._opaqueAt = 0; writeSheetQueue(q); }
+        return false;
       });
-    } catch (_) { /* never break ordering */ }
+    } catch (_) { /* never break ordering */ return Promise.resolve(false); }
   }
   function captureSheetOrder(row) {
     captureSheetPayload(sheetPayload(row));
@@ -675,36 +735,186 @@
      as any storefront copy, so the Sheet dedupes and a sale is
      never counted twice. Time is the completion moment (the
      order's completedAt is an Arabic locale string). */
+  /* v470: ONE builder for a history order's Sheet payload, used
+     by completion capture (time = completion moment) and by
+     history reconciliation (time = the order's own time, so a
+     backfilled old order lands in the Sheet with its real date,
+     not the backfill date). */
+  function sheetPayloadFromHistoryOrder470(order, timeIso) {
+    if (!order || order.id == null) return null;
+    const items = (Array.isArray(order.items) ? order.items : [])
+      .filter(i => i && (Number(i.orderedQty) || Number(i.qty)) > 0)
+      .slice(0, 200)
+      .map(i => ({
+        name: String(i.name || '').slice(0, 200),
+        qty: Number(i.orderedQty) || Number(i.qty) || 0
+      }));
+    if (!items.length) return null;
+    const sum = key => (Array.isArray(order.items) ? order.items : [])
+      .reduce((total, i) => total + (Number(i && i[key]) || 0), 0);
+    const totalUsd = Number(order.totalUSD) || sum('lineUSD');
+    let totalSyp = Number(order.totalSYP) || sum('lineSYP');
+    if (!totalSyp && totalUsd) {
+      totalSyp = totalUsd * (Number(order.exchangeRate) || RATE_DEFAULT);
+    }
+    /* Strip the 🌐/📴 source prefix (surrogate-pair emoji:
+       the old character class never matched it, so backfilled
+       web orders would land in the Sheet named «🌐 فلان»). */
+    const customer = String(order.name || '')
+      .replace(/^[^\p{L}\p{N}]+/u, '').trim().slice(0, 120) ||
+      'زبون';
+    return {
+      id: String(order.id),
+      customer,
+      items,
+      totalUsd: Math.round(totalUsd * 100) / 100,
+      totalSyp: Math.round(totalSyp),
+      time: timeIso || new Date().toISOString()
+    };
+  }
   function captureCompletedSheetOrder(order) {
     try {
-      if (!order || order.id == null) return;
-      const items = (Array.isArray(order.items) ? order.items : [])
-        .filter(i => i && (Number(i.orderedQty) || Number(i.qty)) > 0)
-        .slice(0, 200)
-        .map(i => ({
-          name: String(i.name || '').slice(0, 200),
-          qty: Number(i.orderedQty) || Number(i.qty) || 0
-        }));
-      if (!items.length) return;
-      const sum = key => (Array.isArray(order.items) ? order.items : [])
-        .reduce((total, i) => total + (Number(i && i[key]) || 0), 0);
-      const totalUsd = Number(order.totalUSD) || sum('lineUSD');
-      let totalSyp = Number(order.totalSYP) || sum('lineSYP');
-      if (!totalSyp && totalUsd) {
-        totalSyp = totalUsd * (Number(order.exchangeRate) || RATE_DEFAULT);
-      }
-      const customer = String(order.name || '')
-        .replace(/^[🌐📴]\s*/, '').trim().slice(0, 120) || 'زبون';
-      captureSheetPayload({
-        id: String(order.id),
-        customer,
-        items,
-        totalUsd: Math.round(totalUsd * 100) / 100,
-        totalSyp: Math.round(totalSyp),
-        time: new Date().toISOString()
-      });
+      const payload = sheetPayloadFromHistoryOrder470(
+        order, new Date().toISOString());
+      if (payload) captureSheetPayload(payload);
     } catch (_) { /* never break completion */ }
   }
+
+  /* ===== v470 Sheet history reconciliation (rep device) =====
+     Root fix for the Sheet falling behind the record: capture
+     at send/completion time on one device is no longer the
+     only path. On a logged-in rep device, every order in
+     ordersHistoryList whose id is neither confirmed in the
+     Sheet nor already queued is re-sent to the same endpoint
+     (dedupe by id there), oldest first, ONE POST at a time in
+     batches of 40 — the Apps Script has no LockService, so
+     concurrency is what created duplicate rows before (v450).
+     First run backfills the whole missing past automatically;
+     the confirmed-id set (filled by the v334 second delivery)
+     means later opens only send genuinely new orders. Test
+     orders (طلب #321/#323, test- ids) and deleted orders are
+     never sent; nothing is deleted from the Sheet, ever. */
+  let sheetReconcileTimer470 = null;
+  let sheetReconcileState470 = {
+    lastRunAt: 0, sent: 0, remaining: null, confirmed: 0
+  };
+  function sheetOrderTime470(order) {
+    const ts = Number(order && order.timestamp);
+    if (ts > 0) return ts;
+    const parsed = Date.parse((order && order.createdAt) || '');
+    return parsed > 0 ? parsed : 0;
+  }
+  function isSheetTestOrder470(order) {
+    const id = String((order && order.id) || '');
+    if (/^test[-_]/i.test(id)) return true;
+    const name = String((order && order.name) || '')
+      .replace(/[^\p{L}\p{N}#\s]/gu, ' ')
+      .replace(/\s+/g, ' ').trim().toLowerCase();
+    return /^طلب\s+#32[13](\s|$)/.test(name);
+  }
+  function sheetMissingOrders470() {
+    if (typeof ordersHistoryList === 'undefined' ||
+        !Array.isArray(ordersHistoryList)) return null;
+    const confirmed = readSheetConfirmed470();
+    const queued = new Set(readSheetQueue()
+      .map(p => p && String(p.id)).filter(Boolean));
+    const seen = new Set();
+    return ordersHistoryList
+      .filter(order => {
+        if (!order || order.id == null || order.deleted) return false;
+        const id = String(order.id);
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return !confirmed.has(id) && !queued.has(id) &&
+          !isSheetTestOrder470(order);
+      })
+      .sort((a, b) => sheetOrderTime470(a) - sheetOrderTime470(b));
+  }
+  async function reconcileSheetHistory470() {
+    if (sheetReconcilePosting470 || sheetFlushInFlight ||
+        !navigator.onLine) {
+      scheduleSheetReconcile470(30000);
+      return;
+    }
+    try {
+      const rep = window.__synergyRepLogin;
+      if (!rep || typeof rep.isLoggedIn !== 'function' ||
+          !rep.isLoggedIn()) {
+        /* Session may restore after first paint; keep polling
+           slowly — a customer device simply never passes. */
+        scheduleSheetReconcile470(60000);
+        return;
+      }
+    } catch (_) { scheduleSheetReconcile470(60000); return; }
+    const missing = sheetMissingOrders470();
+    if (!missing) { scheduleSheetReconcile470(30000); return; }
+    sheetReconcileState470.confirmed =
+      readSheetConfirmed470().size;
+    sheetReconcileState470.remaining = missing.length;
+    sheetReconcileState470.lastRunAt = Date.now();
+    if (!missing.length) {
+      scheduleSheetReconcile470(180000);
+      return;
+    }
+    const batch = missing.slice(0, 40);
+    sheetReconcilePosting470 = true;
+    try {
+      for (const order of batch) {
+        if (!navigator.onLine) break;
+        const at = sheetOrderTime470(order);
+        const payload = sheetPayloadFromHistoryOrder470(order,
+          at ? new Date(at).toISOString()
+             : new Date().toISOString());
+        if (!payload) continue;
+        /* Await each POST before the next: sequential delivery
+           is the whole point (no lock on the script side).
+           captureSheetPayload queues it first, so a killed tab
+           mid-batch loses nothing — the queue + confirmation
+           flush finish the job, and unconfirmed ids are picked
+           up again by the next reconciliation. */
+        await captureSheetPayload(payload, true);
+        sheetReconcileState470.sent++;
+        await new Promise(resolve => setTimeout(resolve, 350));
+      }
+    } catch (_) { /* queue keeps whatever did not land */ }
+    finally {
+      sheetReconcilePosting470 = false;
+      const left = sheetMissingOrders470();
+      sheetReconcileState470.remaining =
+        left ? left.length : null;
+      /* Backlog left: next batch soon. Caught up: slow poll so
+         orders merged from the cloud later still reach the
+         Sheet without reopening the page. */
+      scheduleSheetReconcile470(
+        sheetReconcileState470.remaining ? 90000 : 180000);
+      window.setTimeout(flushSheetQueue, 5000);
+    }
+  }
+  function scheduleSheetReconcile470(delayMs) {
+    if (sheetReconcileTimer470) {
+      window.clearTimeout(sheetReconcileTimer470);
+    }
+    sheetReconcileTimer470 = window.setTimeout(() => {
+      sheetReconcileTimer470 = null;
+      reconcileSheetHistory470();
+    }, delayMs);
+  }
+  /* First run shortly after open (history sync merges the
+     cloud record first), then the self-scheduling poll above;
+     returning online / to the tab re-checks promptly. */
+  scheduleSheetReconcile470(20000);
+  window.addEventListener('online', () =>
+    scheduleSheetReconcile470(10000));
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) scheduleSheetReconcile470(15000);
+  });
+  window.__synergySheetReconcile470 = {
+    run: reconcileSheetHistory470,
+    status: () => Object.assign({}, sheetReconcileState470, {
+      confirmed: readSheetConfirmed470().size,
+      queued: readSheetQueue().length
+    })
+  };
 
   function readOrderQueue() {
     try {
@@ -5736,7 +5946,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v469';
+    const SITE_VERSION = 'v470';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -11010,6 +11220,28 @@
           ? window.__synergyUnsentOrders.count() || 0 : 0;
         lines.push('طلبات ما انبعتت: ' + unsent337);
       } catch (_) {}
+      /* v470: company values ride the copy/WhatsApp text too,
+         same period orders, sorted by value descending. */
+      try {
+        if (typeof computeCompanySalesBreakdown ===
+            'function') {
+          var comp470 = computeCompanySalesBreakdown(orders)
+            .filter(function (c) { return c && c.brand; })
+            .sort(function (a, b) {
+              return (Number(b.totalUSD) || 0) -
+                (Number(a.totalUSD) || 0);
+            });
+          if (comp470.length) {
+            lines.push('', '🏢 إحصاءات الشركات (قيمة المبيع):');
+            comp470.forEach(function (c) {
+              lines.push('- ' + c.brand + ': $' +
+                (Number(c.totalUSD) || 0).toFixed(2) +
+                ' (' + (Number(c.orderCount) || 0) +
+                ' طلبات)');
+            });
+          }
+        }
+      } catch (_) {}
       lines.push('');
       orders.forEach(function (o, i) {
         lines.push((i + 1) + '. ' + String(o.name || 'زبون') +
@@ -11039,8 +11271,23 @@
           __unsent = window.__synergyUnsentOrders.count() || 0;
         }
       } catch (_) {}
+      /* v470: fingerprint the lines too — editing an order's
+         items can move value between companies while count
+         and period total stay identical, and the company
+         section must not go stale behind the old signature. */
+      var __fp470 = 0;
+      __orders0.forEach(function (o) {
+        __fp470 += String(o.id).length +
+          (Array.isArray(o.items) ? o.items.length : 0);
+        (Array.isArray(o.items) ? o.items : [])
+          .forEach(function (i) {
+            __fp470 += (Number(i && i.lineUSD) || 0) * 100 +
+              String((i && (i.brand || i.name)) || '').length;
+          });
+      });
       var __sig = __orders0.length + '|' + __done + '|' +
         __sum.toFixed(2) + '|' + __unsent + '|' +
+        Math.round(__fp470) + '|' +
         per464.mode + per464.from + per464.to;
       var __box0 = host.querySelector(':scope > .synergy-log-summary');
       if (__box0 && __box0.__sig57 === __sig) return;
@@ -11086,6 +11333,83 @@
               (Number(o.totalUSD) || 0).toFixed(2);
           }).join(' · ') + '</div>'
         : '';
+      /* v470: «إحصاءات الشركات» قيمةً لا عدًّا فقط. The board
+         showed company order/box counts but never the sales
+         VALUE per company for the chosen period. Same period
+         orders + same totals as the headline above (one
+         owner), companies sorted by USD value descending,
+         footer reconciles their sum against the period total
+         and names any rounding/line-price difference instead
+         of hiding it. Rep-only: this box never renders in
+         customer mode (scan removes it), so no cart/company
+         value can leak to a customer. */
+      var compHtml470 = '';
+      try {
+        if (orders.length &&
+            typeof computeCompanySalesBreakdown ===
+              'function') {
+          var companies470 = computeCompanySalesBreakdown(orders)
+            .filter(function (c) { return c && c.brand; })
+            .sort(function (a, b) {
+              return (Number(b.totalUSD) || 0) -
+                (Number(a.totalUSD) || 0);
+            });
+          if (companies470.length) {
+            var compSum470 = companies470.reduce(
+              function (s, c) {
+                return s + (Number(c.totalUSD) || 0);
+              }, 0);
+            var compDiff470 = t.usd - compSum470;
+            var compRows470 = companies470.map(function (c) {
+              var v = Number(c.totalUSD) || 0;
+              var pct = t.usd > 0
+                ? Math.round(v / t.usd * 1000) / 10 : 0;
+              return '<div style="display:flex;gap:8px;' +
+                'align-items:baseline;min-width:0;' +
+                'padding:5px 0;border-top:1px solid ' +
+                'rgba(100,116,139,.25)">' +
+                '<span style="flex:1 1 auto;min-width:0;' +
+                'overflow-wrap:anywhere;font-weight:800">' +
+                esc337(c.brand) +
+                ' <span style="font-weight:600;opacity:.75;' +
+                'font-size:.82em;white-space:nowrap">' +
+                (Number(c.orderCount) || 0) + ' طلبات</span>' +
+                '</span>' +
+                '<span style="flex:0 0 auto;white-space:nowrap;' +
+                'font-weight:900">$' + v.toFixed(2) +
+                ' <span style="font-weight:600;opacity:.75;' +
+                'font-size:.82em">(' + pct + '%)</span>' +
+                '</span></div>';
+            }).join('');
+            compHtml470 =
+              '<div class="synergy-companies470" ' +
+              'style="flex:1 1 100%;min-width:0;' +
+              'box-sizing:border-box;margin-top:10px;' +
+              'font-size:.92rem;line-height:1.5">' +
+              '<b>🏢 إحصاءات الشركات — قيمة المبيع بالفترة</b>' +
+              compRows470 +
+              '<div style="display:flex;gap:8px;' +
+              'align-items:baseline;min-width:0;padding:6px 0 0;' +
+              'border-top:2px solid rgba(100,116,139,.45);' +
+              'font-weight:900">' +
+              '<span style="flex:1 1 auto;min-width:0;' +
+              'overflow-wrap:anywhere">مجموع الشركات</span>' +
+              '<span style="flex:0 0 auto;white-space:nowrap">$' +
+              compSum470.toFixed(2) + '</span></div>' +
+              '<div style="font-size:.82rem;opacity:.8;' +
+              'overflow-wrap:anywhere">مجموع طلبات الفترة $' +
+              t.usd.toFixed(2) +
+              (Math.abs(compDiff470) < 0.005
+                ? ' — مطابق لمجموع الشركات'
+                : ' — الفرق $' +
+                  Math.abs(compDiff470).toFixed(2) +
+                  (Math.abs(compDiff470) < 0.05
+                    ? ' (تقريب سنتات بأسعار الأسطر)'
+                    : ' (أسطر قديمة بلا سعر سطر محفوظ)')) +
+              '</div></div>';
+          }
+        }
+      } catch (_) { compHtml470 = ''; }
       var perLabel464 = per464.mode === 'day' ? 'لوحة اليوم'
         : per464.mode === 'month' ? 'لوحة الشهر' : 'لوحة الفترة';
       /* v468 root fix: buttons were coloured for the old
@@ -11148,7 +11472,7 @@
         '<div class="num"><b>' +
         (__unsent ? '⚠️ ' + __unsent : '✅ 0') +
         '</b><span>طلبات ما انبعتت</span></div>' +
-        '</div>' + topHtml337 +
+        '</div>' + topHtml337 + compHtml470 +
         '<div class="cloud">☁️ السجل بينحفظ وبينزامن بالسحابة لحاله</div>' +
         '<div class="acts"><button type="button" class="synergy-log-copy">📋 انسخ الأرقام</button>' +
         '<a class="synergy-log-wa" target="_blank" rel="noopener">💬 ابعت واتساب</a></div>';
