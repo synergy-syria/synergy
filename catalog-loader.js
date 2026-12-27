@@ -277,7 +277,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v468';
+  var BUILD = 'synergy-sw-v469';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1548,6 +1548,19 @@
       var parsed = JSON.parse(raw);
       var products = parsed && parsed.products;
       if (!Array.isArray(products) || !products.length) return null;
+      /* v469 root fix (owner: «طلبية بريمو بترجع بلا اسم بعد
+         التصفير»): the catalog cache carried cart quantities
+         (applyProducts preserved the cart, then cached those
+         same objects), so a cleared cart came back unnamed on
+         reopen — name meta was cleared, cache qty was not.
+         Cart has ONE owner (synergy_piece_orders_v10); catalog
+         cache/cloud copies never carry cart fields. */
+      products.forEach(function (p) {
+        if (!p) return;
+        p.orderedQty = 0;
+        p.flavorQuantities = {};
+        p.selectedFlavor = null;
+      });
       window.__synergyNormalizeVisibility(products);
       window.__synergyMigrateBalloonImages(products);
       applyCastaniaImages(products);
@@ -1587,7 +1600,12 @@
       writeCache.stamp = undefined;
       if (!pending) return;
       try {
-        var productsJson = JSON.stringify(pending);
+        var productsJson = JSON.stringify(pending,
+          function (k, v) {
+            return (k === 'orderedQty' ||
+              k === 'flavorQuantities' ||
+              k === 'selectedFlavor') ? undefined : v;
+          });
         if (productsJson === cachedProductsJson) {
           if (stamp) try {
             window.localStorage.setItem(STAMP_KEY, stamp);

@@ -451,19 +451,32 @@
       const parsed = JSON.parse(window.localStorage.getItem(CACHE_KEY) || 'null');
       if (parsed && Array.isArray(parsed.products) && parsed.products.length) {
         cached = parsed.products;
+        /* v469: catalog cache never carries cart (see loader). */
+        cached.forEach(p => {
+          if (!p) return;
+          p.orderedQty = 0;
+          p.flavorQuantities = {};
+          p.selectedFlavor = null;
+        });
         try { window.__synergyMigrateBalloonImages && window.__synergyMigrateBalloonImages(cached); } catch (_) {}
       }
     } catch (_) {}
     const writeCache = products => {
       try {
-        window.localStorage.setItem(CACHE_KEY, JSON.stringify({ savedAt: Date.now(), products }));
+        window.localStorage.setItem(CACHE_KEY, JSON.stringify({ savedAt: Date.now(), products },
+          (k, v) => (k === 'orderedQty' ||
+            k === 'flavorQuantities' ||
+            k === 'selectedFlavor') ? undefined : v));
       } catch (_) {
         try {
           const slim = products.map(p => (
             p && typeof p.image === 'string' && p.image.startsWith('data:')
               ? { ...p, image: '' } : p
           ));
-          window.localStorage.setItem(CACHE_KEY, JSON.stringify({ savedAt: Date.now(), products: slim }));
+          window.localStorage.setItem(CACHE_KEY, JSON.stringify({ savedAt: Date.now(), products: slim },
+            (k, v) => (k === 'orderedQty' ||
+              k === 'flavorQuantities' ||
+              k === 'selectedFlavor') ? undefined : v));
         } catch (__) {}
       }
     };
@@ -5723,7 +5736,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v468';
+    const SITE_VERSION = 'v469';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -10388,7 +10401,12 @@
     function writeCacheNow(products) {
       try {
         window.localStorage.setItem(CACHE_KEY,
-          JSON.stringify({ savedAt: Date.now(), products: products }));
+          JSON.stringify({ savedAt: Date.now(), products: products },
+            function (k, v) {
+              return (k === 'orderedQty' ||
+                k === 'flavorQuantities' ||
+                k === 'selectedFlavor') ? undefined : v;
+            }));
       } catch (_) {
         try {
           var slim = products.map(function (p) {
@@ -10483,6 +10501,12 @@
           p.orderedQty = prev.orderedQty;
           p.flavorQuantities = prev.flavorQuantities;
           p.selectedFlavor = prev.selectedFlavor;
+        } else {
+          /* v469: no live cart item = no cart. A catalog copy
+             must never resurrect a cleared order. */
+          p.orderedQty = 0;
+          p.flavorQuantities = {};
+          p.selectedFlavor = null;
         }
       });
       try { currentProducts = products; } catch (_) { return false; }
@@ -15515,15 +15539,26 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
 (function(){try{
   if(window.__synergyCartSync)return;window.__synergyCartSync=true;
   var KEY='synergy_piece_orders_v10';
+  /* v469: a stale second window/tab flushing on pagehide
+     overwrote a cart cleared in the active window, and the
+     storage event then restored it unnamed. Flush only when
+     storage still holds what this window last saw/wrote. */
+  var lastSeen469=null;
+  try{lastSeen469=localStorage.getItem(KEY);}catch(_){}
   function flush(){
     try{
+      var cur469=null;
+      try{cur469=localStorage.getItem(KEY);}catch(_){}
+      if(cur469!==lastSeen469){lastSeen469=cur469;return;}
       if(typeof currentProducts==='undefined'||!Array.isArray(currentProducts))return;
       /* v448: a customer's saved cart must never persist a
          hidden item (restored later it could be sent). */
       var cust448=(typeof isCustomerMode!=='undefined'&&isCustomerMode);
       var toSave=currentProducts.filter(function(p){return p&&(p.orderedQty>0||p.orderUnitMode)&&!(cust448&&p.isHidden);})
         .map(function(p){return{id:p.id,orderedQty:p.orderedQty||0,flavorQuantities:p.flavorQuantities,selectedFlavor:p.selectedFlavor,orderUnitMode:p.orderUnitMode};});
-      localStorage.setItem(KEY,JSON.stringify(toSave));
+      var out469=JSON.stringify(toSave);
+      localStorage.setItem(KEY,out469);
+      lastSeen469=out469;
     }catch(_){}
   }
   window.addEventListener('pagehide',flush);
@@ -15531,6 +15566,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   window.addEventListener('storage',function(e){
     try{
       if(!e||e.key!==KEY)return;
+      lastSeen469=e.newValue;
       if(typeof currentProducts==='undefined'||!Array.isArray(currentProducts))return;
       var list=JSON.parse(e.newValue||'[]');
       if(!Array.isArray(list))return;
