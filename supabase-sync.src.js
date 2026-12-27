@@ -16823,7 +16823,13 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          the tablet took a scroll back to the top. It is a
          fixed row under the switcher now (moved there by
          tidy, one node), always visible, one tap. */
-      R + ' .modal-box > .history-search-bar{order:2 !important;flex:none !important;position:relative !important;margin:0 0 6px !important;background:var(--syn-log-modal) !important}',
+      R + ' .modal-box > .history-search-bar{order:2 !important;flex:none !important;position:relative !important;display:block !important;width:100% !important;box-sizing:border-box !important;margin:0 0 6px !important;background:var(--syn-log-modal) !important}',
+      /* v458: search icon + text geometry lives only in
+         this log budget (template inline span style and
+         template input padding were the other owners):
+         icon pinned at inline-start, text starts clear
+         of it, RTL, short placeholder fits whole. */
+      R + ' .history-search-bar>span{position:absolute !important;inset-inline-start:12px !important;right:12px !important;left:auto !important;top:50% !important;transform:translateY(-50%) !important;width:20px !important;height:20px !important;display:flex !important;align-items:center !important;justify-content:center !important;pointer-events:none !important;line-height:1 !important}',
       R + ' .modal-box > .synergy-search-total379{order:2 !important;flex:none !important}',
       R + ' .synergy-log-summary{order:2 !important;background:var(--syn-log-card) !important;color:var(--syn-log-text) !important;border-radius:18px !important;box-shadow:0 2px 8px rgba(0,0,0,.06) !important;padding:14px 14px 14px 22px !important;margin:0 0 6px !important;display:flex !important;flex-wrap:wrap !important;align-items:flex-start !important;gap:8px !important;flex:1 1 0 !important;min-height:0 !important;overflow-y:auto !important;scrollbar-gutter:stable !important;scrollbar-width:thin !important;box-sizing:border-box !important}',
       R + ' .synergy-log-summary::-webkit-scrollbar{width:8px}',
@@ -16956,7 +16962,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       R + ' .modal-bottom button{min-height:40px !important}',
       /* tabs gone: pending + done live in one list */
       R + ' .history-tabs-switcher,' + R + ' .synergy-log-hint{display:none !important}',
-      R + ' #orderHistorySearchInput{width:100% !important;min-height:48px !important;margin:0 !important;padding-inline-start:38px !important;border-radius:12px !important;font-size:1rem !important;box-sizing:border-box !important}',
+      R + ' #orderHistorySearchInput{width:100% !important;min-height:48px !important;margin:0 !important;padding:10px 14px !important;padding-inline-start:42px !important;border-radius:12px !important;font-size:1rem !important;line-height:1.5 !important;direction:rtl !important;text-align:right !important;box-sizing:border-box !important}',
       R + ' .history-day-group{border:0 !important;background:transparent !important;margin:0 !important;overflow:visible !important}',
       R + ' .history-day-header{display:none !important}',
       R + ' .history-day-body{padding:0 !important}',
@@ -23072,16 +23078,15 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     var timer = null;
     function sync() {
       try {
-        var si = document.getElementById(
-          'orderHistorySearchInput');
-        /* v454: write only on change — rewriting the
-           placeholder on every mutation round repainted
-           the search box (tablet flicker) */
-        var ph454 =
-          'ابحث باسم الزبون أو المادة أو رقم الطلبية أو الهاتف...';
-        if (si && si.placeholder !== ph454) {
-          si.placeholder = ph454;
-        }
+        /* v458 root fix, owner «مربع بحث مكتوب دور باسم
+           زبون كمان متداخلة» + «تاكد ليش مو ترقيع»:
+           this sync() was the SECOND placeholder owner,
+           rewriting the long template text every mutation
+           round while v358 syncChrome rewrote the short
+           «دوّر باسم الزبون…» — the two fought forever,
+           repainting/overlapping the box text on the
+           tablet. Writer deleted here; v358 is the sole
+           placeholder owner now. */
         syncDrawer416(); syncRestore416();
       } catch (_) {}
     }
