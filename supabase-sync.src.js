@@ -5723,7 +5723,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v465';
+    const SITE_VERSION = 'v466';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -11055,6 +11055,7 @@
         return '<button type="button" data-period464="' + mode +
           '" style="min-height:40px;border:0;border-radius:999px;' +
           'padding:8px 14px;font:inherit;font-weight:900;' +
+          'flex:none;white-space:nowrap;' +
           'cursor:pointer;background:' +
           (per464.mode === mode ? '#fff;color:#065f46'
             : 'rgba(255,255,255,.2);color:#fff') + '">' +
@@ -11062,18 +11063,27 @@
       };
       var date464 = function (cls, val) {
         return '<input type="date" class="' + cls + '" value="' +
-          val + '" style="min-height:40px;border:0;' +
+          val + '" style="min-height:40px;border:0;flex:1 1 auto;' +
+          'min-width:0;width:100%;box-sizing:border-box;' +
           'border-radius:10px;padding:6px;font:inherit">';
       };
       var html = '<b style="font-size:1.05rem">📊 ' + perLabel464 +
         ': ' + orders.length + ' طلبات · تم الطلب ' +
         done.length + '</b>' +
+        /* v466 root fix: period row is a flex item beside
+           the flex:1 title in the summary box, so its
+           min-content width (2 buttons + 2 date inputs)
+           overflowed and «الشهر» clipped. Own full row,
+           buttons never shrink, date labels shrink/wrap. */
         '<div class="synergy-period464" style="display:flex;' +
+        'flex:1 1 100%;min-width:0;box-sizing:border-box;' +
         'gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px">' +
         btn464('day', 'اليوم') + btn464('month', 'الشهر') +
-        '<label style="font-size:.85rem">من ' +
+        '<label style="font-size:.85rem;display:flex;' +
+        'align-items:center;gap:4px;flex:1 1 150px;min-width:0">من ' +
         date464('synergy-period-from464', per464.from) + '</label>' +
-        '<label style="font-size:.85rem">إلى ' +
+        '<label style="font-size:.85rem;display:flex;' +
+        'align-items:center;gap:4px;flex:1 1 150px;min-width:0">إلى ' +
         date464('synergy-period-to464', per464.to) + '</label>' +
         btn464('custom', 'طبّق الفترة') + '</div>' +
         '<div class="nums">' +
