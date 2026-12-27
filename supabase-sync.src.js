@@ -599,14 +599,27 @@
   }
   function postSheetOrder(payload) {
     /* text/plain + no-cors avoids CORS preflight; opaque response,
-       endpoint dedupes by id so retries are safe. */
+       endpoint dedupes by id so retries are safe.
+       v471: hard 25s timeout. Live evidence 2026-12-27: the
+       v470 backfill landed its first 40 rows then stalled —
+       one hung Apps Script fetch (no timeout) held
+       sheetFlushInFlight/sheetReconcilePosting470 forever and
+       every later batch deferred behind it. An aborted POST
+       may still land server-side; the queue retry + id dedupe
+       make that safe, a hung slot never is. */
+    const ctrl = window.AbortController
+      ? new AbortController() : null;
+    const timer = ctrl
+      ? window.setTimeout(() => ctrl.abort(), 25000) : null;
     return fetch(SHEET_ENDPOINT, {
       method: 'POST',
       mode: 'no-cors',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(payload),
-      keepalive: true
-    }).then(() => true);
+      keepalive: true,
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(() => true)
+      .finally(() => { if (timer) window.clearTimeout(timer); });
   }
   /* v334: a no-cors response is opaque — it proves the request
      left, not that the Sheet saved it. So an entry is NOT deleted
@@ -825,8 +838,15 @@
         const id = String(order.id);
         if (seen.has(id)) return false;
         seen.add(id);
-        return !confirmed.has(id) && !queued.has(id) &&
-          !isSheetTestOrder470(order);
+        /* v471: an order with no positive-qty line can never
+           become a Sheet row (payload builder returns null);
+           counting it as missing would pin «remaining» above
+           zero and re-scan it in every batch forever. */
+        const sendable = (Array.isArray(order.items)
+          ? order.items : []).some(i => i &&
+            (Number(i.orderedQty) || Number(i.qty)) > 0);
+        return sendable && !confirmed.has(id) &&
+          !queued.has(id) && !isSheetTestOrder470(order);
       })
       .sort((a, b) => sheetOrderTime470(a) - sheetOrderTime470(b));
   }
@@ -885,8 +905,13 @@
       /* Backlog left: next batch soon. Caught up: slow poll so
          orders merged from the cloud later still reach the
          Sheet without reopening the page. */
+      /* v471: 20s between backlog batches, not 90s — a
+         335-order backfill is 9 batches and the owner was
+         watching it stall; sequential POSTs + dedupe keep
+         it safe, the confirmation flush still owns its slot
+         between batches (reconcile defers while it runs). */
       scheduleSheetReconcile470(
-        sheetReconcileState470.remaining ? 90000 : 180000);
+        sheetReconcileState470.remaining ? 20000 : 180000);
       window.setTimeout(flushSheetQueue, 5000);
     }
   }
@@ -5946,7 +5971,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v470';
+    const SITE_VERSION = 'v471';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
