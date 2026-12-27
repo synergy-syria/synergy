@@ -1,3 +1,98 @@
+/* === v452 order-log freeze root fix (owner 2026-12-27:
+   «السجل حلو بس فيو تعليق كتير») ===
+   Measured: 64 MutationObservers in this file (53 on
+   body/documentElement, 43 subtree), 21 full
+   querySelectorAll('.history-card') scans and 9 passes
+   re-parsing every card's [onclick] attributes. Opening
+   the log renders ~330 cards (~3000 nodes); every layer
+   wakes, rescans all cards and writes classes/nodes,
+   which wakes the others again — cascade rounds of
+   ~90-130ms each on a mid-range phone (jsdom measure:
+   21 scans + 4 onclick passes = 21.5ms desktop CPU).
+   Root fix, one owner: while the log modal is open,
+   ALL observer callbacks coalesce here — records merge
+   per observer, flush after 160ms quiet (700ms max),
+   sliced one callback per task so scroll frames
+   interleave. Log closed = native immediate delivery,
+   guards unchanged. Card onclick strings are parsed
+   once per card element and cached. */
+(function () {
+  try {
+    if (window.__synergyLogMutation452 ||
+        !window.MutationObserver) return;
+    var Native452 = window.MutationObserver;
+    var pending452 = new Map();
+    var timer452 = null, firstAt452 = 0;
+    function logOpen452() {
+      var m = document.getElementById('orderHistoryModal');
+      return !!(m && m.classList.contains('active'));
+    }
+    function flush452() {
+      /* v452: never run layer work mid-scroll — defer until
+         the finger stops (ModalBusy = scroll in last 700ms),
+         capped so a long scroll cannot starve updates. */
+      if (window.__synergyModalBusy &&
+          window.__synergyModalBusy() &&
+          Date.now() - firstAt452 < 3000) {
+        timer452 = setTimeout(flush452, 200);
+        return;
+      }
+      timer452 = null; firstAt452 = 0;
+      var entries = Array.from(pending452.entries());
+      pending452.clear();
+      var i = 0;
+      (function step452() {
+        if (i >= entries.length) return;
+        var e = entries[i++];
+        try { e[0].__cb452(e[1], e[0]); } catch (_) {}
+        if (i < entries.length) setTimeout(step452, 0);
+      })();
+    }
+    function schedule452() {
+      var now = Date.now();
+      if (!firstAt452) firstAt452 = now;
+      if (timer452) clearTimeout(timer452);
+      var wait = (now - firstAt452 >= 700) ? 0 : 160;
+      timer452 = setTimeout(flush452, wait);
+    }
+    function Coalesced452(cb) {
+      var self = this;
+      this.__cb452 = cb;
+      this.__native452 = new Native452(function (records) {
+        if (!logOpen452()) { cb(records, self); return; }
+        var prev = pending452.get(self);
+        pending452.set(self,
+          prev ? prev.concat(records) : records.slice());
+        schedule452();
+      });
+    }
+    Coalesced452.prototype.observe = function (t, o) {
+      this.__native452.observe(t, o);
+    };
+    Coalesced452.prototype.disconnect = function () {
+      pending452.delete(this);
+      this.__native452.disconnect();
+    };
+    Coalesced452.prototype.takeRecords = function () {
+      return this.__native452.takeRecords();
+    };
+    window.MutationObserver = Coalesced452;
+    window.__synergyLogMutation452 = {
+      pending: function () { return pending452.size; }
+    };
+    window.__synergyCardOnclicks452 = function (card) {
+      if (card.__oc452) return card.__oc452;
+      var a = [];
+      card.querySelectorAll('[onclick]').forEach(
+        function (el) {
+          a.push(el.getAttribute('onclick') || '');
+        });
+      card.__oc452 = a;
+      return a;
+    };
+  } catch (_) { /* never break the storefront */ }
+})();
+
 (function () {
   'use strict';
   const SB_URL = 'https://bxnthcgjqmfsbclgnohc.supabase.co';
@@ -12931,10 +13026,30 @@
       if (!modal || !modal.classList.contains('active')) return;
       var list = document.getElementById('orderHistoryListContainer');
       if (!list) return;
-      var cards = list.querySelectorAll('.history-card');
       var search = document.getElementById('orderHistorySearchInput');
       var tab = modal.querySelector('.history-tab-btn.active,' +
         '.history-tab-btn[aria-selected="true"]');
+      /* v452: cheap signature first (live class collections,
+         no card scan). Unchanged scope+limit = the pager
+         already applied; rescanning 330 cards on every
+         class mutation anywhere was pure freeze. */
+      var cheapSig452 =
+        list.getElementsByClassName('history-card').length +
+        '|' + list.getElementsByClassName(
+          'syn-search416-hide').length +
+        '|' + list.getElementsByClassName(
+          'synergy-hidden370').length +
+        '|' + list.getElementsByClassName(
+          'synergy-hidden371').length +
+        '|' + (search ? search.value : '') +
+        '|' + (tab ? tab.textContent.trim() : '') +
+        '|' + limit;
+      var first452 = list.querySelector('.history-card');
+      if (cheapSig452 === apply.__sig452 &&
+          first452 === apply.__first452) return 0;
+      apply.__sig452 = cheapSig452;
+      apply.__first452 = first452;
+      var cards = list.querySelectorAll('.history-card');
       /* v420 root fix: pagination scope is the FILTER-VISIBLE
          cards only. Live v419 search «322» narrowed the list
          to 1 card while the summary counted 4 and «عرض المزيد
@@ -12952,7 +13067,7 @@
       var sig = cards.length + '|' + visible420.length + '|' +
         (search ? search.value : '') + '|' +
         (tab ? tab.textContent.trim() : '');
-      if (sig !== lastSig) { lastSig = sig; limit = PAGE; }
+      if (sig !== lastSig) { lastSig = sig; limit = PAGE; apply.__sig452 = ''; }
       var writes = 0;
       var rank420 = new Map();
       visible420.forEach(function (card, i) {
@@ -16815,11 +16930,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       var seen = {}, orders = [], mapped = 0;
       cards.forEach(function (card) {
         if (filterHidden(card)) return;
-        var onclicks = [];
-        card.querySelectorAll('[onclick]').forEach(
-          function (el) {
-            onclicks.push(el.getAttribute('onclick') || '');
-          });
+        var onclicks = window.__synergyCardOnclicks452(card);
         var cands = onclicks.join(' ')
           .match(/'([^']{3,90})'/g) || [];
         for (var i = 0; i < cands.length; i++) {
@@ -18189,10 +18300,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         var row = card.querySelector('.synergy-oc392');
         if (!row) return;
         var order = null;
-        var onclicks = [];
-        card.querySelectorAll('[onclick]').forEach(function (el) {
-          onclicks.push(el.getAttribute('onclick') || '');
-        });
+        var onclicks = window.__synergyCardOnclicks452(card);
         var joined = onclicks.join(' ');
         var cands = joined.match(/'([^']{3,90})'/g) || [];
         for (var i = 0; i < cands.length && !order; i++) {
@@ -18779,10 +18887,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       });
 
       function cardOrder(card) {
-        var onclicks = [];
-        card.querySelectorAll('[onclick]').forEach(function (el) {
-          onclicks.push(el.getAttribute('onclick') || '');
-        });
+        var onclicks = window.__synergyCardOnclicks452(card);
         var cands = onclicks.join(' ')
           .match(/'([^']{3,90})'/g) || [];
         for (var i = 0; i < cands.length; i++) {
@@ -19118,10 +19223,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       return raw.length >= 9 ? { wa: raw, label: raw } : null;
     }
     function cardOrder(card, byId) {
-      var onclicks = [];
-      card.querySelectorAll('[onclick]').forEach(function (el) {
-        onclicks.push(el.getAttribute('onclick') || '');
-      });
+      var onclicks = window.__synergyCardOnclicks452(card);
       var cands = onclicks.join(' ').match(/'([^']{3,90})'/g) || [];
       for (var i = 0; i < cands.length; i++) {
         var id = cands[i].slice(1, -1);
@@ -20024,11 +20126,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
             card.classList.remove('synergy-hidden371');
             return;
           }
-          var onclicks = [];
-          card.querySelectorAll('[onclick]').forEach(
-            function (el) {
-              onclicks.push(el.getAttribute('onclick') || '');
-            });
+          var onclicks = window.__synergyCardOnclicks452(card);
           var cands = onclicks.join(' ')
             .match(/'([^']{3,90})'/g) || [];
           var order = null;
@@ -21149,11 +21247,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       });
       var cards = list.querySelectorAll('.history-card');
       for (var i = 0; i < cards.length; i++) {
-        var onclicks = [];
-        cards[i].querySelectorAll('[onclick]').forEach(
-          function (el) {
-            onclicks.push(el.getAttribute('onclick') || '');
-          });
+        var onclicks = window.__synergyCardOnclicks452(cards[i]);
         var cands = onclicks.join(' ')
           .match(/'([^']{3,90})'/g) || [];
         var found = null;
@@ -21458,11 +21552,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       var seen = {}, hits = [];
       cards.forEach(function (card) {
         if (filterHidden(card)) return;
-        var onclicks = [];
-        card.querySelectorAll('[onclick]').forEach(
-          function (el) {
-            onclicks.push(el.getAttribute('onclick') || '');
-          });
+        var onclicks = window.__synergyCardOnclicks452(card);
         var cands = onclicks.join(' ')
           .match(/'([^']{3,90})'/g) || [];
         for (var i = 0; i < cands.length; i++) {
