@@ -5723,7 +5723,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v467';
+    const SITE_VERSION = 'v468';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -11064,14 +11064,24 @@
         : '';
       var perLabel464 = per464.mode === 'day' ? 'لوحة اليوم'
         : per464.mode === 'month' ? 'لوحة الشهر' : 'لوحة الفترة';
+      /* v468 root fix: buttons were coloured for the old
+         green-gradient summary (white / translucent-white),
+         but the board392 summary card is white, so the
+         unselected اليوم/الشهر and طبّق الفترة were white
+         on white — present and clickable, invisible live.
+         Theme colours now: selected green, rest outlined
+         with inherited text, all three always visible. */
       var btn464 = function (mode, label) {
         return '<button type="button" data-period464="' + mode +
-          '" style="min-height:40px;border:0;border-radius:999px;' +
+          '" style="min-height:40px;border-radius:999px;' +
           'padding:8px 14px;font:inherit;font-weight:900;' +
           'flex:1 1 84px;min-width:0;white-space:nowrap;' +
-          'cursor:pointer;background:' +
-          (per464.mode === mode ? '#fff;color:#065f46'
-            : 'rgba(255,255,255,.2);color:#fff') + '">' +
+          'cursor:pointer;' +
+          (per464.mode === mode
+            ? 'background:#14532d;color:#fff;' +
+              'border:1px solid #14532d'
+            : 'background:transparent;color:inherit;' +
+              'border:1px solid rgba(100,116,139,.55)') + '">' +
           label + '</button>';
       };
       var date464 = function (cls, val) {
