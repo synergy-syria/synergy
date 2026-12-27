@@ -14268,13 +14268,13 @@
             var st = document.createElement('style');
             st.id = 'synergyDrawerSuggestStyles455';
             st.textContent =
-              '#synergyDrawerNameSuggest455{display:none;' +
+              '.synergy-name-suggest455{display:none;' +
               'flex-wrap:nowrap;overflow-x:auto;' +
               'overflow-y:hidden;gap:6px;margin-top:6px;' +
               'padding-bottom:2px;scrollbar-width:none}' +
-              '#synergyDrawerNameSuggest455.active' +
+              '.synergy-name-suggest455.active' +
               '{display:flex}' +
-              '#synergyDrawerNameSuggest455 button' +
+              '.synergy-name-suggest455 button' +
               '{flex:0 0 auto;min-height:38px;' +
               'border-radius:999px;border:1.5px solid ' +
               'var(--border-color,#cbd5e1);background:' +
@@ -14288,6 +14288,7 @@
           }
           var box = document.createElement('div');
           box.id = 'synergyDrawerNameSuggest455';
+          box.className = 'synergy-name-suggest455';
           var row = input.closest('.order-name-input-row') ||
             input.parentNode;
           row.parentNode.insertBefore(box, row.nextSibling);
@@ -14297,6 +14298,79 @@
             input.dispatchEvent(
               new Event('change', {bubbles: true}));
           });
+          return true;
+        } catch (_) { return false; }
+      }
+      /* v456: the actual save-name surface is the generic
+         prompt modal (#customDialogInput, «💾 حفظ الطلبية
+         بالسجل» prefilled «طلب زبون N»), not the drawer
+         field v455 wired. Same engine, gated to name
+         save/rename prompts so barcode entry stays clean.
+         Chips sit in normal flow under the input inside
+         the modal body, wrapping, so nothing clips them. */
+      function ensureDialogSuggest456() {
+        try {
+          var input = document.getElementById(
+            'customDialogInput');
+          var wrap = document.getElementById(
+            'customDialogInputWrap');
+          if (!input || !wrap ||
+              input.dataset.synergySuggest456) {
+            return !!input;
+          }
+          input.dataset.synergySuggest456 = '1';
+          input.setAttribute('autocomplete', 'off');
+          var box = document.createElement('div');
+          box.id = 'synergyDialogNameSuggest456';
+          box.className = 'synergy-name-suggest455';
+          box.style.flexWrap = 'wrap';
+          box.style.overflowX = 'visible';
+          wrap.appendChild(box);
+          function isNameDialog() {
+            var t = (document.getElementById(
+              'customDialogTitle') || {}).textContent || '';
+            var m = (document.getElementById(
+              'customDialogMessage') || {}).textContent || '';
+            return /حفظ|تسمية/.test(t) ||
+              /اسم الطلب|اسم الزبون|تعديل اسم/.test(m);
+          }
+          var render = attachNameSuggest455(
+            input, box, function () {
+              input.dispatchEvent(
+                new Event('input', {bubbles: true}));
+              input.dispatchEvent(
+                new Event('change', {bubbles: true}));
+            });
+          input.addEventListener('input', function () {
+            if (!isNameDialog()) {
+              box.innerHTML = '';
+              box.classList.remove('active');
+            }
+          }, true);
+          var modal = document.getElementById(
+            'customSystemDialogModal');
+          if (modal && window.MutationObserver) {
+            /* Observe title/message/modal only, never the
+               chips box: rendering chips must not retrigger. */
+            var obs456 = new MutationObserver(function () {
+              if (isNameDialog()) render();
+              else {
+                box.innerHTML = '';
+                box.classList.remove('active');
+              }
+            });
+            obs456.observe(modal, {
+              attributes: true, attributeFilter: ['class','style']
+            });
+            ['customDialogTitle','customDialogMessage']
+              .forEach(function (id) {
+                var el = document.getElementById(id);
+                if (el) obs456.observe(el, {
+                  childList: true, characterData: true,
+                  subtree: true
+                });
+              });
+          }
           return true;
         } catch (_) { return false; }
       }
@@ -14928,10 +15002,13 @@
       }
       /* v455: rep save-name autocomplete, retry until the
          drawer input exists in the template DOM. */
-      if (!ensureDrawerSuggest455()) {
+      if (!ensureDrawerSuggest455() ||
+          !ensureDialogSuggest456()) {
         var drawerTries455 = 0;
         var drawerTimer455 = setInterval(function () {
-          if (ensureDrawerSuggest455() ||
+          var okDrawer = ensureDrawerSuggest455();
+          var okDialog = ensureDialogSuggest456();
+          if ((okDrawer && okDialog) ||
               ++drawerTries455 > 40) {
             clearInterval(drawerTimer455);
           }
