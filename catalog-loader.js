@@ -277,7 +277,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v475';
+  var BUILD = 'synergy-sw-v476';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1321,6 +1321,9 @@
          image on بوب كيك ميني 144غ - ليمون only (new URL in the
          separated-images bundle, never embedded). */
       '11_0_1': 'assets/images/popkek-mini-lemon-v475.webp',
+      /* v476 owner 2026-12-28 «تمام حطا بالموقع»: Chupa Chups
+         stand photo replaces bag image on بيست أوف 120 only. */
+      '183': 'assets/images/chupa-stand120-v476.webp',
       'mentos-white-mint': 'assets/images/mentos-white-mint-v313.webp',
       'mentos-white-tutti': 'assets/images/mentos-white-tutti-v328.webp',
       'mentos-blast-fruit': 'assets/images/mentos-blast-fruit-v328.webp',
