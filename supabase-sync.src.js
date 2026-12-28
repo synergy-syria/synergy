@@ -340,14 +340,24 @@
     const jobs = [];
     products.forEach((product, index) => {
       const id = String(product.id == null ? index : product.id).replace(/[^a-zA-Z0-9_-]/g, '_');
-      if (typeof product.image === 'string' && product.image.startsWith('data:image/')) {
-        jobs.push(async () => { product.image = await uploadImage(product.image, 'products/' + id + '/main'); });
+      /* v479 root fix (owner «على تاب مبينة، على جوال مو
+         مبينة»): publish seals the real fields into realV322
+         and blanks product.image BEFORE externalizeImages ran,
+         so this scan saw only '' and never uploaded the rep
+         photo — the data: URI rode inside the cloud catalog
+         itself, visible on the tablet that held it and stripped
+         from the phone cache on quota. Scan the sealed owner. */
+      const holder479 = (product.realV322 &&
+        typeof product.realV322 === 'object')
+        ? product.realV322 : product;
+      if (typeof holder479.image === 'string' && holder479.image.startsWith('data:image/')) {
+        jobs.push(async () => { holder479.image = await uploadImage(holder479.image, 'products/' + id + '/main'); });
       }
-      if (product.flavorImages && typeof product.flavorImages === 'object') {
-        Object.keys(product.flavorImages).forEach(flavor => {
-          if (typeof product.flavorImages[flavor] === 'string' && product.flavorImages[flavor].startsWith('data:image/')) {
+      if (holder479.flavorImages && typeof holder479.flavorImages === 'object') {
+        Object.keys(holder479.flavorImages).forEach(flavor => {
+          if (typeof holder479.flavorImages[flavor] === 'string' && holder479.flavorImages[flavor].startsWith('data:image/')) {
             const slug = String(flavor).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 70) || 'flavor';
-            jobs.push(async () => { product.flavorImages[flavor] = await uploadImage(product.flavorImages[flavor], 'products/' + id + '/flavors/' + slug); });
+            jobs.push(async () => { holder479.flavorImages[flavor] = await uploadImage(holder479.flavorImages[flavor], 'products/' + id + '/flavors/' + slug); });
           }
         });
       }
@@ -483,8 +493,11 @@
           const byId477 = {};
           products.forEach(pr => {
             const real = (pr && pr.realV322) || pr;
-            if (real && real.id != null) {
-              byId477[String(real.id)] = real;
+            /* v479: id lives on the sealed shell, not inside
+               realV322 — keying by real.id made this map empty
+               and the tablet never got the storage URL back. */
+            if (real && pr && pr.id != null) {
+              byId477[String(pr.id)] = real;
             }
           });
           let wrote477 = false;
@@ -2463,6 +2476,9 @@
             const snap = catalogSnapshot();
             if (snap) baselineCatalogText = snap.text;
           }
+          /* v479: migrate any embedded rep photo to storage
+             automatically on rep open (caramel case). */
+          if (hasEmbeddedImage479()) scheduleAutoPublish(true);
         } catch (_) {}
       }
       return repModeActive;
@@ -3015,11 +3031,29 @@
       }
       return ok;
     }
-    function scheduleAutoPublish() {
+        /* v479: a data: image still sitting in the rep catalog
+       (e.g. caramel photo uploaded before the externalize fix)
+       must migrate to storage by itself on rep open — no
+       button, no fresh edit needed. Baseline equality would
+       otherwise call it «no change» forever. */
+    function hasEmbeddedImage479() {
+      try {
+        return typeof currentProducts !== 'undefined' &&
+          Array.isArray(currentProducts) &&
+          currentProducts.some(cp => cp && (
+            (typeof cp.image === 'string' &&
+              cp.image.indexOf('data:image/') === 0) ||
+            (cp.flavorImages &&
+              Object.values(cp.flavorImages).some(v =>
+                typeof v === 'string' &&
+                v.indexOf('data:image/') === 0))));
+      } catch (_) { return false; }
+    }
+    function scheduleAutoPublish(force479) {
       if (!repLoggedIn() || !repModeActive) return false;
       const snap = catalogSnapshot();
       if (!snap) return false;
-      if (baselineCatalogText !== null &&
+      if (!force479 && baselineCatalogText !== null &&
           snap.text === baselineCatalogText) {
         const pending = readPublishPending();
         if (pending && pending.hash === snap.hash) {
@@ -3056,7 +3090,8 @@
       if (!repModeActive && !fromPendingRetry) return false;
       const snap = catalogSnapshot();
       if (!snap) return false;
-      if (baselineCatalogText !== null &&
+      if (!hasEmbeddedImage479() &&
+          baselineCatalogText !== null &&
           snap.text === baselineCatalogText) {
         const pending = readPublishPending();
         if (pending && pending.hash === snap.hash) {
@@ -6097,7 +6132,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v478';
+    const SITE_VERSION = 'v479';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
