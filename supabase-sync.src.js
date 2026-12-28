@@ -272,7 +272,51 @@
     if (!response.ok) throw new Error((data && (data.message || data.msg || data.error)) || raw || ('HTTP ' + response.status));
     return data;
   }
+  /* v477 owner «اي تلقائي بلا زر»: tablet uploads publish
+     themselves; shrink before upload (max 800px, webp q.8)
+     so customer phones on weak net stay fast. Never embedded
+     in the page (v277 lesson): storage file + URL only. */
+  function shrinkImage477(data) {
+    return new Promise(resolve => {
+      try {
+        if (typeof Image === 'undefined' ||
+            typeof document === 'undefined') {
+          resolve(data); return;
+        }
+        const img = new Image();
+        const timer = setTimeout(() => resolve(data), 8000);
+        img.onload = () => {
+          clearTimeout(timer);
+          try {
+            const maxDim = 800;
+            const scale = Math.min(1, maxDim /
+              Math.max(img.naturalWidth, img.naturalHeight));
+            if (scale >= 1 && data.length < 180000) {
+              resolve(data); return;
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1,
+              Math.round(img.naturalWidth * scale));
+            canvas.height = Math.max(1,
+              Math.round(img.naturalHeight * scale));
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            let out = canvas.toDataURL('image/webp', 0.8);
+            if (!out.startsWith('data:image/webp')) {
+              out = canvas.toDataURL('image/jpeg', 0.8);
+            }
+            resolve(out && out.length < data.length ? out : data);
+          } catch (_) { resolve(data); }
+        };
+        img.onerror = () => { clearTimeout(timer); resolve(data); };
+        img.src = data;
+      } catch (_) { resolve(data); }
+    });
+  }
   async function uploadImage(data, path) {
+    data = await shrinkImage477(data);
     if (typeof data !== 'string' || !/^data:image\/[a-z0-9.+-]+;base64,/i.test(data)) return data;
     const match = data.match(/^data:(image\/[a-z0-9.+-]+);base64,([\s\S]+)$/i);
     if (!match) return data;
@@ -427,6 +471,51 @@
           updated_by: session.user.id
         })
       });
+      /* v477 root fix: the published storage URL becomes the
+         image on THIS device too (single source). Before, the
+         tablet kept the data: copy, so the pending hash never
+         matched the cloud copy, retries stalled, and every
+         routine publish re-uploaded the same photo. Persist
+         as system sync so it does not trigger another publish. */
+      try {
+        if (typeof currentProducts !== 'undefined' &&
+            Array.isArray(currentProducts)) {
+          const byId477 = {};
+          products.forEach(pr => {
+            const real = (pr && pr.realV322) || pr;
+            if (real && real.id != null) {
+              byId477[String(real.id)] = real;
+            }
+          });
+          let wrote477 = false;
+          currentProducts.forEach(cp => {
+            const real = cp && byId477[String(cp.id)];
+            if (!real) return;
+            if (typeof real.image === 'string' && real.image &&
+                real.image.indexOf('data:') !== 0 &&
+                cp.image !== real.image &&
+                typeof cp.image === 'string' &&
+                cp.image.indexOf('data:') === 0) {
+              cp.image = real.image; wrote477 = true;
+            }
+            if (real.flavorImages && cp.flavorImages) {
+              Object.keys(real.flavorImages).forEach(f => {
+                const v = real.flavorImages[f];
+                if (typeof v === 'string' && v &&
+                    v.indexOf('data:') !== 0 &&
+                    typeof cp.flavorImages[f] === 'string' &&
+                    cp.flavorImages[f].indexOf('data:') === 0) {
+                  cp.flavorImages[f] = v; wrote477 = true;
+                }
+              });
+            }
+          });
+          if (wrote477 &&
+              typeof saveProductsList === 'function') {
+            saveProductsList(true);
+          }
+        }
+      } catch (_) {}
       say('تم النشر ✅ ' + products.length + ' مادة، ومعالجة ' +
         imageCount + ' صورة. النسخة أصبحت متاحة للزوار.');
       return true;
@@ -2993,14 +3082,19 @@
       } catch (_) { ok = false; }
       autoPublishInFlight = false;
       if (ok) {
-        baselineCatalogText = snap.text;
+        /* v477: publish rewrote data: images to storage URLs
+           on this device, so the baseline is the catalog as it
+           stands NOW, not the pre-publish snapshot; otherwise
+           every photo upload looked like a fresh edit forever.
+           An edit made during publish already queued/timered
+           itself via scheduleAutoPublish and still publishes. */
         const now = catalogSnapshot();
-        if (now && now.text === baselineCatalogText) {
+        baselineCatalogText = now ? now.text : snap.text;
+        if (!autoPublishQueued && !autoPublishTimer) {
           clearPublishPending();
           repStatus('✅ اننشرت التعديلات');
           repToast('✅ اننشرت التعديلات');
         } else {
-          /* Another edit landed while publishing: publish again. */
           scheduleAutoPublish();
         }
       } else {
@@ -3111,6 +3205,13 @@
       if (isSystemSync) return;
       scheduleAutoPublish();
     }
+    /* v477: weak-net upload stays pending locally and retries
+       itself when the net returns — no publish button. */
+    try {
+      window.addEventListener('online', () => {
+        if (readPublishPending()) attemptPendingPublish();
+      });
+    } catch (_) {}
     function installCatalogHooks() {
       if (!catalogHookInstalled) {
         try {

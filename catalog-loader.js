@@ -277,7 +277,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v476';
+  var BUILD = 'synergy-sw-v477';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1211,10 +1211,21 @@
       }
       var img = BALLOON_IMAGES[String(prod.id)];
       if (!img) return;
-      if (prod.image !== img) { prod.image = img; changed = true; }
+      /* v477: a rep-published server image (storage URL or a
+         fresh data: upload pending publish) is the single
+         source of truth and beats the bundle balloon file;
+         the bundle only fills empty/bundle-asset slots. */
+      var repImg477 = function (v) {
+        return typeof v === 'string' && v &&
+          v.indexOf('assets/') !== 0;
+      };
+      if (!repImg477(prod.image) && prod.image !== img) {
+        prod.image = img; changed = true;
+      }
       if (prod.flavorImages && typeof prod.flavorImages === 'object') {
         Object.keys(prod.flavorImages).forEach(function (f) {
-          if (prod.flavorImages[f] !== img) {
+          if (!repImg477(prod.flavorImages[f]) &&
+              prod.flavorImages[f] !== img) {
             prod.flavorImages[f] = img; changed = true;
           }
         });
@@ -1337,7 +1348,14 @@
       'ahab-dog-turkey-415': 'assets/images/ahab-dog-turkey-v328.webp'
     };
     products.forEach(function (p) {
-      if (p && _imageFix[String(p.id)]) {
+      /* v477 owner «اي تلقائي بلا زر»: rep-uploaded image
+         published to the server wins over the bundle fix map
+         forever; fix map only replaces empty/bundle images,
+         so a tablet upload is never reverted by normalize
+         or by the next routine publish. */
+      if (p && _imageFix[String(p.id)] &&
+          !(typeof p.image === 'string' && p.image &&
+            p.image.indexOf('assets/') !== 0)) {
         p.image = _imageFix[String(p.id)];
       }
     });
