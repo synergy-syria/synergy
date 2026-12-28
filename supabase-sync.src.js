@@ -433,6 +433,49 @@
         return copy;
       });
       try { window.__synergyMigrateBalloonImages && window.__synergyMigrateBalloonImages(products); } catch (_) {}
+      /* v480 root fix (owner «ما مشي الحال»): the caramel photo
+         uploaded to storage fine, then a publish from a copy
+         whose image slot was empty (slim cache / stale device)
+         overwrote the cloud URL with '' and the card went blank
+         everywhere. A publish must never blank a server image:
+         carry the cloud's storage URL into any empty slot.
+         Embedded data: stays untouched until upload succeeds —
+         externalizeImages throws on failure and nothing posts. */
+      try {
+        const rows480 = await request(
+          '/rest/v1/catalog_state?select=payload&id=eq.main');
+        const cloud480 = rows480 && rows480[0] &&
+          rows480[0].payload;
+        const cloudById480 = {};
+        ((cloud480 && cloud480.products) || []).forEach(cp => {
+          if (cp && cp.id != null) {
+            cloudById480[String(cp.id)] = cp.realV322 || cp;
+          }
+        });
+        products.forEach(pr => {
+          const holder = (pr && pr.realV322) || pr;
+          const cloudReal = pr && cloudById480[String(pr.id)];
+          if (!holder || !cloudReal) return;
+          if (!holder.image &&
+              typeof cloudReal.image === 'string' &&
+              cloudReal.image &&
+              cloudReal.image.indexOf('data:') !== 0) {
+            holder.image = cloudReal.image;
+          }
+          if (cloudReal.flavorImages &&
+              typeof cloudReal.flavorImages === 'object') {
+            holder.flavorImages = holder.flavorImages || {};
+            Object.keys(cloudReal.flavorImages).forEach(f => {
+              const v = cloudReal.flavorImages[f];
+              if (!holder.flavorImages[f] &&
+                  typeof v === 'string' && v &&
+                  v.indexOf('data:') !== 0) {
+                holder.flavorImages[f] = v;
+              }
+            });
+          }
+        });
+      } catch (_) {}
       const imageCount = await externalizeImages(products);
       /* v449: a routine catalog publish must not change the
          published rate. Only a pending deliberate rep edit
@@ -507,8 +550,9 @@
             if (typeof real.image === 'string' && real.image &&
                 real.image.indexOf('data:') !== 0 &&
                 cp.image !== real.image &&
-                typeof cp.image === 'string' &&
-                cp.image.indexOf('data:') === 0) {
+                (!cp.image ||
+                 (typeof cp.image === 'string' &&
+                  cp.image.indexOf('data:') === 0))) {
               cp.image = real.image; wrote477 = true;
             }
             if (real.flavorImages && cp.flavorImages) {
@@ -6132,7 +6176,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v479';
+    const SITE_VERSION = 'v480';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 

@@ -277,7 +277,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v479';
+  var BUILD = 'synergy-sw-v480';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1335,6 +1335,15 @@
       /* v476 owner 2026-12-28 «تمام حطا بالموقع»: Chupa Chups
          stand photo replaces bag image on بيست أوف 120 only. */
       '183': 'assets/images/chupa-stand120-v476.webp',
+      /* v480 owner «ما مشي الحال»: his caramel photo DID upload
+         to storage (file verified live) but the catalog link was
+         lost — a later publish from a copy whose image slot was
+         empty overwrote the URL, so the card went blank. Point
+         the empty slot at the uploaded storage file itself; the
+         next rep publish stores this URL in the cloud, and the
+         publish guard in supabase-sync now refuses to blank a
+         server image ever again. */
+      '1792001432286_0': 'https://bxnthcgjqmfsbclgnohc.supabase.co/storage/v1/object/public/synergy-catalog/products/1792001432286_0/main.webp',
       'mentos-white-mint': 'assets/images/mentos-white-mint-v313.webp',
       'mentos-white-tutti': 'assets/images/mentos-white-tutti-v328.webp',
       'mentos-blast-fruit': 'assets/images/mentos-blast-fruit-v328.webp',
