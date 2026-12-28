@@ -277,7 +277,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v473';
+  var BUILD = 'synergy-sw-v474';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1538,6 +1538,27 @@
         return !p || _headRank473[String(p.brand || '')] === undefined;
       });
       _headItems473.concat(_rest473).forEach(function (p, rank) {
+        products[rank] = p;
+        if (p) p.sortOrder = rank;
+      });
+    }
+    /* v474 owner 2026-12-28 «كراكس خليون ناح بعض»: every
+       Crax item sits next to the others inside ETI, at the
+       slot of the first Crax in the current order, keeping
+       their relative order. Stable partition inside this same
+       ordering owner; no visibility/price/name change. */
+    var _crax474 = products.filter(function (p) {
+      return p && String(p.brand || '') === 'ETI' &&
+        /كراكس/.test(String(p.name || ''));
+    });
+    if (_crax474.length > 1) {
+      var _firstCrax474 = products.indexOf(_crax474[0]);
+      var _withoutCrax474 = products.filter(function (p) {
+        return _crax474.indexOf(p) === -1;
+      });
+      var _grouped474 = _withoutCrax474.slice(0, _firstCrax474)
+        .concat(_crax474, _withoutCrax474.slice(_firstCrax474));
+      _grouped474.forEach(function (p, rank) {
         products[rank] = p;
         if (p) p.sortOrder = rank;
       });
