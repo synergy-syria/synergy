@@ -277,7 +277,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v474';
+  var BUILD = 'synergy-sw-v475';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1316,6 +1316,11 @@
        cache cannot keep serving the wrong pack. Single map:
        supabase-sync ensureAhabFlavors reads it for clones. */
     var _imageFix = window.__synergyImageFix = {
+      /* v475 owner 2026-12-28 «بدّلها بالموقع»: his own cleaned
+         photo of the lemon mini bag replaces the shared pack
+         image on بوب كيك ميني 144غ - ليمون only (new URL in the
+         separated-images bundle, never embedded). */
+      '11_0_1': 'assets/images/popkek-mini-lemon-v475.webp',
       'mentos-white-mint': 'assets/images/mentos-white-mint-v313.webp',
       'mentos-white-tutti': 'assets/images/mentos-white-tutti-v328.webp',
       'mentos-blast-fruit': 'assets/images/mentos-blast-fruit-v328.webp',
@@ -1345,6 +1350,46 @@
         image: _imageFix[n[0]] ||
           'assets/images/' + n[0].replace('-297','') + '.webp' });
     });
+    /* v475 owner 2026-12-28 «واجانا الكراميل» + «ضيف مادة
+       جديدة»: ETI بوب كيك محشي صوص كراميل 60غ was absent from
+       the catalog (only in old order lines, id
+       1792001432286_0). Added visible next to its بوب كيك 60غ
+       sisters, box 24 at the owner's 7.42$, piece 0.3092$ —
+       the exact fixed pattern of every 60غ sister. No real
+       caramel pack photo exists in the repo/site, so image
+       stays empty rather than borrowing a sister's pack;
+       append-only when absent (by id or name), so a later
+       rep publish stores it in the cloud and a later owner
+       hide is never overridden. */
+    if (!products.some(function (p) {
+      return p && (String(p.id) === '1792001432286_0' ||
+        (/بوب كيك/.test(String(p.name || '')) &&
+         /كراميل/.test(String(p.name || ''))));
+    })) {
+      var _caramel475 = {
+        id: '1792001432286_0',
+        name: 'إيتي / بوب كيك محشي صوص كراميل 60 غ',
+        brand: 'ETI', category: 'ETI', code: '',
+        pack: 'العلبة: 24 قطعة',
+        unitPriceUSD: 0.3092, customBoxPriceUSD: 7.42,
+        customBoxQty: 24, orderUnitMode: 'box',
+        minSaleQty: 24, minSaleNote: '24 قطعة', flavors: [],
+        flavorQuantities: {}, selectedFlavor: null, orderedQty: 0,
+        image: ''
+      };
+      var _sister475 = -1;
+      products.forEach(function (p, i) {
+        if (p && String(p.brand || '') === 'ETI' &&
+            /بوب كيك 60/.test(String(p.name || ''))) {
+          _sister475 = i;
+        }
+      });
+      if (_sister475 >= 0) {
+        products.splice(_sister475 + 1, 0, _caramel475);
+      } else {
+        products.push(_caramel475);
+      }
+    }
     /* v315 owner 2026-12-22 «رتب المواد بترتيب بتحسو ممكن
        يساعدني بالبيع»: sales order for EVERY brand in the
        single normalization source (replaces the v314
