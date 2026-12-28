@@ -277,7 +277,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v472';
+  var BUILD = 'synergy-sw-v473';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1517,6 +1517,30 @@
         products[0]._salesOrderV315 = 1;
         products[0]._salesOrderV463 = 1;
       }
+    }
+    /* v473 owner 2026-12-28 «بدي المينتوس اول شي بعدا سمينت
+       بعدا ايتي بترتيب شركات»: fixed head of the company
+       order inside this same ordering owner — Mentos, then
+       سمينت, then ETI; every other company/item keeps its
+       current order (stable partition), pet food still last
+       by the v464 rule below. */
+    var _head473 = ['Mentos', 'سمينت', 'ETI'];
+    var _headRank473 = {};
+    _head473.forEach(function (b, i) { _headRank473[b] = i; });
+    var _headItems473 = products.filter(function (p) {
+      return p && _headRank473[String(p.brand || '')] !== undefined;
+    }).sort(function (a, b) {
+      return _headRank473[String(a.brand || '')] -
+        _headRank473[String(b.brand || '')];
+    });
+    if (_headItems473.length && _headItems473.length < products.length) {
+      var _rest473 = products.filter(function (p) {
+        return !p || _headRank473[String(p.brand || '')] === undefined;
+      });
+      _headItems473.concat(_rest473).forEach(function (p, rank) {
+        products[rank] = p;
+        if (p) p.sortOrder = rank;
+      });
     }
     /* v464 owner «بس اكل الحيوانات خليا اخر شي»: pet food
        is always the last company, one fixed exception inside
