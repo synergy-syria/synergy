@@ -6176,7 +6176,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v485';
+    const SITE_VERSION = 'v486';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -10307,17 +10307,17 @@
 
     var SCHEDULE = [
       { day: 0, name: 'الأحد', areas: 'دوما، حرستا',
-        short: 'دوما وحرستا' },
+        short: 'دوما وحرستا', delivery: 'بنفس اليوم' },
       { day: 2, name: 'الثلاثاء',
         areas: 'التل، منين، صيدنايا، معرة، حلبون، دريج، حرنة، معربا',
-        short: 'التل وحواليها' },
+        short: 'التل وحواليها', delivery: 'بنفس اليوم' },
       { day: 3, name: 'الأربعاء',
         areas: 'جيرود — طلبات اليوم، التوصيل السبت',
-        short: 'جيرود (طلبات اليوم، توصيل السبت)' },
+        short: 'جيرود', delivery: 'يوم السبت' },
       { day: 4, name: 'الخميس', areas: 'النبك، دير عطية، قارة، يبرود',
-        short: 'النبك ودير عطية وقارة ويبرود' },
+        short: 'النبك ودير عطية وقارة ويبرود', delivery: 'بنفس اليوم' },
       { day: 6, name: 'السبت', areas: 'قطيفة وما حولها + توصيل جيرود',
-        short: 'قطيفة وما حولها' }
+        short: 'قطيفة وما حولها', delivery: 'بنفس اليوم' }
     ];
 
     function installCss() {
@@ -10390,16 +10390,25 @@
           !!isCustomerMode;
       } catch (_) { return false; }
     }
+    /* v486 owner «وموعد الوصول حسب سيارة توزيع» +
+       «مافي وقت محدد»: delivery rides the distribution
+       car on the route day, never a promised hour. */
     function bannerText481(next) {
+      var car = ' والتوصيل مع سيارة التوزيع ';
       if (next.offset === 0) {
-        return '🚚 اليوم خط ' + next.route.short + ' — اطلب اليوم';
+        return '🚚 اليوم خط ' + next.route.short +
+          ' — اطلب اليوم' + car + next.route.delivery;
       }
       if (next.offset === 1) {
         return '🚚 بكرا خط ' + next.route.short +
-          ' — جهّز طلبيتك من هلق';
+          ' — اطلب اليوم' + car +
+          (next.route.delivery === 'بنفس اليوم'
+            ? 'بكرا' : next.route.delivery);
       }
       return '🚚 أقرب خط ' + next.route.name + ': ' +
-        next.route.short + ' — جهّز طلبيتك';
+        next.route.short + ' — اطلب من هلق' + car +
+        (next.route.delivery === 'بنفس اليوم'
+          ? 'يوم ' + next.route.name : next.route.delivery);
     }
     function syncBanner481(next) {
       var banner = document.getElementById('synergyRouteBanner481');
