@@ -277,7 +277,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v481';
+  var BUILD = 'synergy-sw-v482';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1333,8 +1333,22 @@
          separated-images bundle, never embedded). */
       '11_0_1': 'assets/images/popkek-mini-lemon-v475.webp',
       /* v476 owner 2026-12-28 «تمام حطا بالموقع»: Chupa Chups
-         stand photo replaces bag image on بيست أوف 120 only. */
-      '183': 'assets/images/chupa-stand120-v476.webp',
+         stand photo replaces bag image on بيست أوف 120 only.
+         v482: same stand photo, Canva-upscaled (owner saw
+         before/after and approved «اي»); new URL so the fixed
+         image cache cannot keep serving the softer copy. */
+      '183': 'assets/images/chupa-stand120-v482.webp',
+      /* v482 owner 2026-12-29 «يحسن دقة صور الموقع» + «على كل
+         الصور» + saw before/after «اي»: Canva-upscaled pack
+         photos (Leonardo for mini144), white background, pack
+         shapes/colors unchanged, separate bundle files. */
+      '1796660758786_0': 'assets/images/chupa-cola-v482.webp',
+      '1796660758786_1': 'assets/images/chupa-strawberry-v482.webp',
+      '26': 'assets/images/adicto-gold-v482.webp',
+      '27': 'assets/images/adicto-200g-v482.webp',
+      '25': 'assets/images/adicto-180g-v482.webp',
+      '29': 'assets/images/adicto-brownie35-v482.webp',
+      '28': 'assets/images/adicto-mini144-v482.webp',
       /* v480 owner «ما مشي الحال»: his caramel photo DID upload
          to storage (file verified live) but the catalog link was
          lost — a later publish from a copy whose image slot was
