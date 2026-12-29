@@ -1617,6 +1617,7 @@
           /* --- price column colours (owner 2026-12-17, dark
              preview approved; light twin for saved-light users).
              Presentation only: prices untouched. --- */
+          /* v488 owner approved card format batch + square image stage */.catalog-grid:not(.list-view):not(.xl-feed-view) .card-hero-image-stage{aspect-ratio:1/1 !important;height:auto !important;min-height:0 !important;max-height:var(--syn-card-image,258px) !important;width:100% !important}.catalog-grid:not(.list-view):not(.xl-feed-view){gap:10px !important}.catalog-grid:not(.list-view):not(.xl-feed-view) .product-card{height:100% !important}.catalog-grid:not(.list-view):not(.xl-feed-view) .card-meta-badges-row{min-height:22px !important;margin:8px 12px 0 !important;display:flex !important;align-items:center !important;flex-wrap:wrap !important;gap:4px !important}.catalog-grid:not(.list-view):not(.xl-feed-view) .product-card-body>div:last-child{margin-top:auto !important;padding:8px 12px 12px !important}.price-col-unit.active-unit-col .price-usd-val,.price-col-box.active-unit-col .box-usd-val,.price-col-unit.active-unit-col .price-syp-val,.price-col-box.active-unit-col .box-syp-val{font-size:clamp(13px,min(var(--syn-card-price,17px),4.6vw),17px) !important}@media (max-width:640px){body .catalog-grid:not(.xl-feed-view):not(.list-view) .stepper-bar{height:44px !important;min-height:44px !important;gap:2px !important}body .catalog-grid:not(.xl-feed-view):not(.list-view) .btn-stepper{width:38px !important;height:44px !important;min-width:38px !important;min-height:44px !important;flex:0 0 38px !important;font-size:1.25rem !important}body .catalog-grid:not(.xl-feed-view):not(.list-view) .stepper-input-wrap{gap:2px !important}body .catalog-grid:not(.xl-feed-view):not(.list-view) .stepper-input-wrap .input-qty-box,body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card.has-order .input-qty-box{height:44px !important;min-height:44px !important;min-width:30px !important;font-size:1.05rem !important;font-weight:900 !important}}
         `;
         document.head.appendChild(uxStyle);
       }
@@ -6176,7 +6177,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v487';
+    const SITE_VERSION = 'v488';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -15808,8 +15809,8 @@
       /* v418 owner «عرض الخط» (price font): weight already
          900, so wider = bigger clamp + letter-spacing +
          font-stretch, same single rule loader+sync. */
-      '.price-col-unit .price-usd-val,.price-col-box .box-usd-val{color:inherit !important;font-family:ui-rounded,"SF Pro Rounded",Cairo,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif !important;font-size:clamp(12px,3.4vw,15px) !important;font-weight:900 !important;line-height:1.3 !important;letter-spacing:.01em !important;font-stretch:112% !important;font-variant-numeric:tabular-nums !important;white-space:nowrap !important;text-align:center !important;max-width:100% !important}' +
-      '.price-col-unit .price-syp-val,.price-col-box .box-syp-val{color:inherit !important;font-family:ui-rounded,"SF Pro Rounded",Cairo,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif !important;font-weight:900 !important;font-size:clamp(12px,3.4vw,15px) !important;line-height:1.3 !important;letter-spacing:.01em !important;font-stretch:112% !important;font-variant-numeric:tabular-nums !important;white-space:pre-line !important;text-align:center !important;max-width:100% !important}' +
+      '.price-col-unit .price-usd-val,.price-col-box .box-usd-val{color:inherit !important;font-family:ui-rounded,"SF Pro Rounded",Cairo,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif !important;font-size:clamp(12px,min(calc(var(--syn-card-price,17px)*0.88),3.8vw),15px) !important;font-weight:900 !important;line-height:1.3 !important;letter-spacing:.01em !important;font-stretch:112% !important;font-variant-numeric:tabular-nums !important;white-space:nowrap !important;text-align:center !important;max-width:100% !important}' +
+      '.price-col-unit .price-syp-val,.price-col-box .box-syp-val{color:inherit !important;font-family:ui-rounded,"SF Pro Rounded",Cairo,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif !important;font-weight:900 !important;font-size:clamp(12px,min(calc(var(--syn-card-price,17px)*0.88),3.8vw),15px) !important;line-height:1.3 !important;letter-spacing:.01em !important;font-stretch:112% !important;font-variant-numeric:tabular-nums !important;white-space:pre-line !important;text-align:center !important;max-width:100% !important}' +
       'body.dark-theme .price-badge-block{background:transparent !important;border:none !important}body.dark-theme .price-col-unit,body.dark-theme .price-col-box{background:#1e293b !important;border-color:#334155 !important;color:#f8fafc !important;box-shadow:none !important}' +
       'body.dark-theme .price-col-unit::before,body.dark-theme .price-col-box::before{border-color:#64748b !important}' +
       'body.dark-theme .price-col-unit.active-unit-col,body.dark-theme .price-col-box.active-unit-col{background:#166534 !important;border-color:#22c55e !important;color:#ffffff !important;box-shadow:0 2px 8px rgba(0,0,0,.35) !important}' +
@@ -16262,8 +16263,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   st.textContent=
     /* card display:flex lives ONLY in loader critical CSS; no duplicate here. */
     '.catalog-grid .product-card>.card-name-block{order:-1 !important;position:static !important;display:block !important;flex:0 0 auto !important;width:100% !important;box-sizing:border-box !important;margin:0 !important;padding:8px 8px 6px !important;text-align:center !important;z-index:auto !important;transform:none !important}'+
-    '.catalog-grid .product-card .card-name-block .card-title{display:block !important;margin:0 !important;padding:0 !important;text-align:center !important;text-wrap:balance;font-family:"Noto Naskh Arabic","Traditional Arabic","Amiri",serif !important;font-size:calc(var(--syn-card-title,10px)*1.5) !important;font-weight:600 !important;line-height:1.5 !important;letter-spacing:0 !important;color:#0f172a !important;overflow:visible !important}'+
-    '.catalog-grid .product-card .card-name-block .card-subtitle{display:block !important;margin:0 0 1px !important;padding:0 !important;text-align:center !important;font-size:calc(var(--syn-card-title,10px)*0.92) !important;font-weight:500 !important;line-height:1.35 !important;color:#64748b !important}'+
+    '.catalog-grid .product-card .card-name-block .card-title{display:block !important;margin:0 !important;padding:0 !important;text-align:center !important;text-wrap:balance;min-height:3em;display:flex !important;align-items:center;justify-content:center;font-family:"Noto Naskh Arabic","Traditional Arabic","Amiri",serif !important;font-size:calc(var(--syn-card-title,10px)*1.5) !important;font-weight:600 !important;line-height:1.5 !important;letter-spacing:0 !important;color:#0f172a !important;overflow:visible !important}'+
+    '.catalog-grid .product-card .card-name-block .card-subtitle{display:block !important;min-height:1.35em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0 0 1px !important;padding:0 !important;text-align:center !important;font-size:calc(var(--syn-card-title,10px)*0.92) !important;font-weight:500 !important;line-height:1.35 !important;color:#64748b !important}'+
     'body.dark-theme .catalog-grid .product-card .card-name-block .card-title{color:#ffffff !important}'+
     'body.dark-theme .catalog-grid .product-card .card-name-block .card-subtitle{color:#94a3b8 !important}'+
     '.catalog-grid .product-card>.card-hero-image-stage{flex:0 0 auto !important;margin-top:0 !important}'+
@@ -25194,7 +25195,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
               img = getProductDisplayImage(p) || '';
             }
           } catch (_) {}
-          return '<div style="min-width:0;text-align:center;' +
+          return '<div style="min-width:0;text-align:center;display:flex;flex-direction:column;height:100%;box-sizing:border-box;' +
             'border:1px solid var(--border-color);' +
             'border-radius:12px;padding:4px 3px;' +
             'background:var(--bg-body,#fff);">' +
@@ -25205,17 +25206,18 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
                 'object-fit:contain;border-radius:9px;' +
                 'background:#fff;">'
               : '<div style="height:40px"></div>') +
+            '<div style="min-height:18px;display:flex;' +
+            'align-items:center;justify-content:center;">' +
+            '<span style="padding:1px 6px;border-radius:999px;' +
+            'background:#fef3c7;color:#92400e;font-size:.58rem;' +
+            'font-weight:900;white-space:nowrap;">' +
+            '🔥 الأسرع بيعًا</span></div>' +
             '<div style="font-size:.62rem;font-weight:800;' +
             'line-height:1.25;height:2.5em;margin:2px 0 0;' +
             'display:-webkit-box;-webkit-line-clamp:2;' +
             '-webkit-box-orient:vertical;overflow:hidden;">' +
             esc462(p.name) + '</div>' +
-            '<div style="display:inline-block;margin-top:2px;' +
-            'padding:1px 6px;border-radius:999px;' +
-            'background:#fef3c7;color:#92400e;font-size:.58rem;' +
-            'font-weight:900;white-space:nowrap;">' +
-            '🔥 الأسرع بيعًا</div>' +
-            '<div style="font-size:.68rem;font-weight:900;' +
+            '<div style="margin-top:auto;font-size:.68rem;font-weight:900;' +
             'color:var(--success);white-space:nowrap;">' +
             esc462(bi.unitTitle) + ': ' + esc462(price) +
             '</div>' +
