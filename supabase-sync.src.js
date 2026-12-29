@@ -1617,7 +1617,7 @@
           /* --- price column colours (owner 2026-12-17, dark
              preview approved; light twin for saved-light users).
              Presentation only: prices untouched. --- */
-          /* v488 owner approved card format batch + square image stage */.catalog-grid:not(.list-view):not(.xl-feed-view) .card-hero-image-stage{aspect-ratio:1/1 !important;height:auto !important;min-height:0 !important;max-height:var(--syn-card-image,258px) !important;width:100% !important}.catalog-grid:not(.list-view):not(.xl-feed-view){gap:10px !important}.catalog-grid:not(.list-view):not(.xl-feed-view) .product-card{height:100% !important}.catalog-grid:not(.list-view):not(.xl-feed-view) .card-meta-badges-row{min-height:22px !important;margin:8px 12px 0 !important;display:flex !important;align-items:center !important;flex-wrap:wrap !important;gap:4px !important}.catalog-grid:not(.list-view):not(.xl-feed-view) .product-card-body>div:last-child{margin-top:auto !important;padding:8px 12px 12px !important}.price-col-unit.active-unit-col .price-usd-val,.price-col-box.active-unit-col .box-usd-val,.price-col-unit.active-unit-col .price-syp-val,.price-col-box.active-unit-col .box-syp-val{font-size:clamp(13px,min(var(--syn-card-price,17px),4.6vw),17px) !important}@media (max-width:640px){body .catalog-grid:not(.xl-feed-view):not(.list-view) .stepper-bar{height:44px !important;min-height:44px !important;gap:2px !important}body .catalog-grid:not(.xl-feed-view):not(.list-view) .btn-stepper{width:38px !important;height:44px !important;min-width:38px !important;min-height:44px !important;flex:0 0 38px !important;font-size:1.25rem !important}body .catalog-grid:not(.xl-feed-view):not(.list-view) .stepper-input-wrap{gap:2px !important}body .catalog-grid:not(.xl-feed-view):not(.list-view) .stepper-input-wrap .input-qty-box,body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card.has-order .input-qty-box{height:44px !important;min-height:44px !important;min-width:30px !important;font-size:1.05rem !important;font-weight:900 !important}}
+          /* v488 owner approved card format batch + square image stage */.catalog-grid:not(.list-view):not(.xl-feed-view) .card-hero-image-stage{aspect-ratio:1/1 !important;height:auto !important;min-height:0 !important;max-height:var(--syn-card-image,258px) !important;width:100% !important}.catalog-grid:not(.list-view):not(.xl-feed-view){gap:10px !important}.catalog-grid:not(.list-view):not(.xl-feed-view) .product-card{height:100% !important}.catalog-grid:not(.list-view):not(.xl-feed-view) .card-meta-badges-row{min-height:22px !important;margin:8px 12px 0 !important;display:flex !important;align-items:center !important;flex-wrap:wrap !important;gap:4px !important}.catalog-grid:not(.list-view):not(.xl-feed-view) .product-card-body>div:last-child{margin-top:auto !important;padding:8px 12px 12px !important}/* v489 root fix: label+USD one line (grid row), SYP under, ل.س under number; v488 17px/4.6vw stacked column broke it */.catalog-grid .product-card .price-col-unit,.catalog-grid .product-card .price-col-box{display:grid !important;grid-template-columns:minmax(0,auto) minmax(0,1fr) !important;align-items:center !important;column-gap:3px !important;row-gap:1px !important;padding:6px 2px 5px !important}.catalog-grid .product-card .price-col-unit .price-small-label{grid-column:1 !important;white-space:nowrap !important;font-size:9px !important}.catalog-grid .product-card .price-col-box .box-header-top{grid-column:1 !important;width:auto !important;flex-wrap:nowrap !important}.catalog-grid .product-card .price-col-box .box-small-label{font-size:9px !important;white-space:nowrap !important}.catalog-grid .product-card .price-col-unit .price-usd-val,.catalog-grid .product-card .price-col-box .box-usd-val{grid-column:2 !important;white-space:nowrap !important;font-size:clamp(10.5px,min(calc(var(--syn-card-price,17px)*0.78),3.4vw),13.5px) !important}.catalog-grid .product-card .price-col-box .synergy-box-syp380{grid-column:1/-1 !important;white-space:pre !important;font-size:clamp(9px,2.5vw,11px) !important;line-height:1.25 !important}.catalog-grid .product-card .price-col-unit .price-syp-val,.catalog-grid .product-card .price-col-box .box-syp-val{grid-column:1/-1 !important;white-space:pre !important;font-size:clamp(11px,3.4vw,14px) !important}.catalog-grid .product-card .btn-edit-box-inline{padding:1px 3px !important;font-size:9px !important;white-space:nowrap !important}@media (max-width:640px){body .catalog-grid:not(.xl-feed-view):not(.list-view) .stepper-bar{height:44px !important;min-height:44px !important;gap:2px !important}body .catalog-grid:not(.xl-feed-view):not(.list-view) .btn-stepper{width:38px !important;height:44px !important;min-width:38px !important;min-height:44px !important;flex:0 0 38px !important;font-size:1.25rem !important}body .catalog-grid:not(.xl-feed-view):not(.list-view) .stepper-input-wrap{gap:2px !important}body .catalog-grid:not(.xl-feed-view):not(.list-view) .stepper-input-wrap .input-qty-box,body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card.has-order .input-qty-box{height:44px !important;min-height:44px !important;min-width:30px !important;font-size:1.05rem !important;font-weight:900 !important}}
         `;
         document.head.appendChild(uxStyle);
       }
@@ -6177,7 +6177,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v488';
+    const SITE_VERSION = 'v489';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -15790,7 +15790,7 @@
       '.card-hero-image-stage{position:relative !important}' +
       /* v199 owner preferred previous badge: calm pill on image,
          soft background, light border, static soft glow. */
-      '.synergy-syp-badge{position:absolute;top:8px;inset-inline-end:8px;z-index:5;background:rgba(15,23,42,.88);color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border:1px solid rgba(255,255,255,.85);border-radius:14px;white-space:pre-line;text-align:center;line-height:1.25;max-width:calc(100% - 16px);box-shadow:0 0 8px rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.3);pointer-events:none;transform-origin:center;animation:synergySypBadgePulse 1.8s ease-in-out infinite}@keyframes synergySypBadgePulse{0%,100%{transform:scale(1);box-shadow:0 0 8px rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.3)}50%{transform:scale(1.12);box-shadow:0 0 16px rgba(255,255,255,.75),0 3px 10px rgba(0,0,0,.35)}}@media (prefers-reduced-motion:reduce){.synergy-syp-badge{animation:none}}@media (min-width:600px){.synergy-syp-badge{top:10px;inset-inline-end:10px;font-size:15px;line-height:1.25;padding:5px 12px;white-space:pre-line;max-width:calc(100% - 20px)}}' +
+      '.synergy-syp-badge{grid-column:1/-1 !important;position:static !important;display:block !important;justify-self:center !important;background:rgba(15,23,42,.88);color:#fff;font-size:10px;font-weight:800;padding:2px 8px;border-radius:12px;white-space:pre !important;text-align:center;line-height:1.25;max-width:100%;pointer-events:none}' +
       '.card-hero-image-stage{transition:none !important;overflow:hidden;height:258px !important;max-height:258px !important;min-height:258px !important;aspect-ratio:auto !important}' +
       '.product-hero-img{transition:none !important;animation:none !important;width:100% !important;height:100% !important;object-fit:contain !important}' +
       /* v255 owner chose preview shape 4 «بطاقتان براديو»
@@ -15948,9 +15948,14 @@
             txt = formatSYP(roundSYP(usdVal * rate));
           }
         }
-        if (img && txt) {
-          var badge = img.querySelector('.synergy-syp-badge');
-          if (!badge) { badge = document.createElement('span'); badge.className = 'synergy-syp-badge'; img.appendChild(badge); }
+        /* v489 owner: balloon covered product after square
+           stage — badge lives under piece USD in price column,
+           never on image. */
+        var unitCol = card.querySelector('.price-col-unit');
+        if (unitCol && txt) {
+          var badge = card.querySelector('.synergy-syp-badge');
+          if (!badge) { badge = document.createElement('span'); badge.className = 'synergy-syp-badge'; }
+          if (badge.parentNode !== unitCol) unitCol.appendChild(badge);
           if (window.__synergySypUnder410)
             txt = window.__synergySypUnder410(txt);
           if (badge.textContent !== txt) badge.textContent = txt;
