@@ -6176,7 +6176,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v484';
+    const SITE_VERSION = 'v485';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -25020,6 +25020,55 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           Array.isArray(currentProducts)) ? currentProducts : [];
       } catch (_) { return []; }
     }
+    /* v485 owner «1 فنذ»: «الأكثر طلبًا» ranked from ALL
+       shops' orders via get_top_products RPC (ranked ids
+       only, no names/values). Cached 6h; until it lands or
+       if it fails, the old device-history ranking below is
+       the fallback, so the strip never breaks. */
+    var rank485 = null;
+    try {
+      var cached485 = JSON.parse(localStorage.getItem(
+        'synergy_top485') || 'null');
+      if (cached485 && Array.isArray(cached485.ids) &&
+          Date.now() - cached485.at < 21600000) {
+        rank485 = {};
+        cached485.ids.forEach(function (id, i) {
+          rank485[String(id)] = i;
+        });
+      }
+    } catch (_) {}
+    if (!rank485) {
+      try {
+        fetch('https://bxnthcgjqmfsbclgnohc.supabase.co' +
+          '/rest/v1/rpc/get_top_products', {
+          method: 'POST',
+          headers: {
+            apikey: 'sb_publishable_Uz4sLkMCZQACedWAHDoTmg_rSTxwt1e',
+            Authorization: 'Bearer ' +
+              'sb_publishable_Uz4sLkMCZQACedWAHDoTmg_rSTxwt1e',
+            'Content-Type': 'application/json'
+          },
+          body: '{}'
+        }).then(function (r) {
+          return r.ok ? r.json() : null;
+        }).then(function (rows) {
+          if (!Array.isArray(rows) || !rows.length) return;
+          var ids = rows.map(function (x) {
+            return String(x.product_id);
+          });
+          rank485 = {};
+          ids.forEach(function (id, i) { rank485[id] = i; });
+          try {
+            localStorage.setItem('synergy_top485',
+              JSON.stringify({ at: Date.now(), ids: ids }));
+          } catch (_) {}
+          document.querySelectorAll(
+            '#synergyBest462,#synergyDrawerCross462')
+            .forEach(function (h) { h.dataset.sig462 = ''; });
+          sync462();
+        }).catch(function () {});
+      } catch (_) {}
+    }
     function suggestions462() {
       var prods = products462();
       var inCart = {};
@@ -25051,6 +25100,14 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         return !inCart[String(p.id)] && !(p.orderedQty > 0) &&
           !p.isHidden;
       }).sort(function (a, b) {
+        if (rank485) {
+          var ra = rank485[String(a.id)];
+          var rb = rank485[String(b.id)];
+          if (ra != null || rb != null) {
+            return (ra == null ? 999 : ra) -
+              (rb == null ? 999 : rb);
+          }
+        }
         return ((score[String(b.id)] || 0) -
             (score[String(a.id)] || 0)) ||
           ((popularity[String(b.id)] || 0) -
@@ -25133,6 +25190,11 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
             'display:-webkit-box;-webkit-line-clamp:2;' +
             '-webkit-box-orient:vertical;overflow:hidden;">' +
             esc462(p.name) + '</div>' +
+            '<div style="display:inline-block;margin-top:2px;' +
+            'padding:1px 6px;border-radius:999px;' +
+            'background:#fef3c7;color:#92400e;font-size:.58rem;' +
+            'font-weight:900;white-space:nowrap;">' +
+            '🔥 الأسرع بيعًا</div>' +
             '<div style="font-size:.68rem;font-weight:900;' +
             'color:var(--success);white-space:nowrap;">' +
             esc462(bi.unitTitle) + ': ' + esc462(price) +
