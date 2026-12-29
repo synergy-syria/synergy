@@ -6176,7 +6176,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v486';
+    const SITE_VERSION = 'v487';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -10390,25 +10390,36 @@
           !!isCustomerMode;
       } catch (_) { return false; }
     }
-    /* v486 owner «وموعد الوصول حسب سيارة توزيع» +
-       «مافي وقت محدد»: delivery rides the distribution
-       car on the route day, never a promised hour. */
+    /* v487 owner «الطلب قبل بيوم ليوصل»: order a day
+       before the route day, delivery rides the car on
+       the route day; never a promised hour. Jroud:
+       Wednesday orders, Saturday delivery. */
     function bannerText481(next) {
-      var car = ' والتوصيل مع سيارة التوزيع ';
-      if (next.offset === 0) {
-        return '🚚 اليوم خط ' + next.route.short +
-          ' — اطلب اليوم' + car + next.route.delivery;
+      var car = ' ليوصل مع سيارة التوزيع ';
+      if (next.route.delivery !== 'بنفس اليوم') {
+        if (next.offset === 0) {
+          return '🚚 اليوم طلبات ' + next.route.short +
+            ' — اطلب اليوم' + car + next.route.delivery;
+        }
+        if (next.offset === 1) {
+          return '🚚 بكرا طلبات ' + next.route.short +
+            ' — اطلب اليوم' + car + next.route.delivery;
+        }
+        return '🚚 أقرب خط ' + next.route.name + ': ' +
+          next.route.short + ' — اطلب قبل بيوم' + car +
+          next.route.delivery;
       }
       if (next.offset === 1) {
         return '🚚 بكرا خط ' + next.route.short +
-          ' — اطلب اليوم' + car +
-          (next.route.delivery === 'بنفس اليوم'
-            ? 'بكرا' : next.route.delivery);
+          ' — اطلب اليوم' + car + 'بكرا';
+      }
+      if (next.offset === 0) {
+        return '🚚 اليوم خط ' + next.route.short +
+          ' — اطلب قبل بيوم' + car + 'بيوم خطك';
       }
       return '🚚 أقرب خط ' + next.route.name + ': ' +
-        next.route.short + ' — اطلب من هلق' + car +
-        (next.route.delivery === 'بنفس اليوم'
-          ? 'يوم ' + next.route.name : next.route.delivery);
+        next.route.short + ' — اطلب قبل بيوم' + car +
+        'بيوم خطك';
     }
     function syncBanner481(next) {
       var banner = document.getElementById('synergyRouteBanner481');
