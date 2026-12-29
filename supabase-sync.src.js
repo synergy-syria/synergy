@@ -6176,7 +6176,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v482';
+    const SITE_VERSION = 'v483';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -6743,8 +6743,9 @@
           if (repModeActive) closeRepPanel();
         });
       /* v298/v305: owner 2026-12-22 share-link feature inside
-         the site itself: rep generates a one-session link (no
-         time expiry — burns only on refresh/leave) and copies
+         the site itself: rep shares ONE permanent link (v483
+         owner «الغي المؤقت رابط خلي داىم»: no expiry, no burn
+         on refresh/leave/order, any device) and copies
          it to send. Signature key must match catalog-loader.js
          validation. */
       generateShareLink = function () {
@@ -6759,8 +6760,16 @@
           /* v333 price protection: the token is minted by the
              server (mint_share_link, admin only) — no signing key
              in client code anymore. A spare is pre-minted so the
-             tap still shares synchronously; after use, mint next. */
+             tap still shares synchronously; stored and reused forever. */
           const mintSpare = () => {
+            try {
+              const _perm = window.localStorage.getItem(
+                'synergy_share_permanent_v483') || '';
+              if (_perm) {
+                window.__synergySpareShareToken = _perm;
+                return;
+              }
+            } catch (_) {}
             const tok = (typeof repSession !== 'undefined' &&
               repSession && repSession.access_token) ||
               (window.__synergyCatalogAuth &&
@@ -6776,15 +6785,23 @@
               .then(t => {
                 if (typeof t === 'string' && t.includes('.')) {
                   window.__synergySpareShareToken = t;
+                  try { window.localStorage.setItem('synergy_share_permanent_v483', t); } catch (_) {}
                 }
               }).catch(() => {});
           };
           window.__synergyMintSpareShare = mintSpare;
-          const token = window.__synergySpareShareToken || '';
-          window.__synergySpareShareToken = '';
-          mintSpare();
+          /* v483: one permanent link — reuse the stored token
+             forever, mint only the first time. */
+          let token = '';
+          try { token = window.localStorage.getItem(
+            'synergy_share_permanent_v483') || ''; } catch (_) {}
+          if (!token) token = window.__synergySpareShareToken || '';
+          if (token) {
+            try { window.localStorage.setItem(
+              'synergy_share_permanent_v483', token); } catch (_) {}
+          } else mintSpare();
           if (!token) {
-            repToast('⏳ عم جهّز رابط مؤقت آمن، كبس مرة تانية بعد ثانية');
+            repToast('⏳ عم جهّز رابط دائم آمن، كبس مرة تانية بعد ثانية');
             return null;
           }
           const link = window.location.origin +
@@ -6818,8 +6835,8 @@
             const text = message +
               (copied ? ' وانسخ، ابعته. ' :
                 ' انسخه من الخانة. ') +
-              'بيشتغل بجلسة وحدة وما بينتهي بالوقت: ' +
-              'إذا طلع أو حدّث بينحرق.';
+              'رابط دائم: بيضل شغال على أي جهاز ' +
+              'وما بينحرق لا بالتحديث ولا بعد الطلبية.';
             repStatus(text);
             repToast('🔗 ' + text);
             return link;
@@ -6830,18 +6847,26 @@
               text: 'كتالوج سينرجي للتوزيع',
               url: link
             }).then(() => {
-              repToast('✅ انبعت الرابط المؤقت');
+              repToast('✅ انبعت الرابط الدائم');
               return link;
             }).catch(error => showFallback(
               error && error.name === 'AbortError'
-                ? 'الرابط المؤقت جاهز بالخانة مع QR'
-                : 'الرابط المؤقت جاهز بالخانة مع QR'));
+                ? 'الرابط الدائم جاهز بالخانة مع QR'
+                : 'الرابط الدائم جاهز بالخانة مع QR'));
           }
           return showFallback(
-            'الرابط المؤقت جاهز بالخانة مع QR');
+            'الرابط الدائم جاهز بالخانة مع QR');
       };
       /* v333: spare share-token minter (server-signed). */
       window.__synergyMintSpareShare = function () {
+        try {
+          const _perm = window.localStorage.getItem(
+            'synergy_share_permanent_v483') || '';
+          if (_perm) {
+            window.__synergySpareShareToken = _perm;
+            return;
+          }
+        } catch (_) {}
         const tok = (typeof repSession !== 'undefined' &&
           repSession && repSession.access_token) ||
           (window.__synergyCatalogAuth &&
@@ -6857,6 +6882,7 @@
           .then(t => {
             if (typeof t === 'string' && t.includes('.')) {
               window.__synergySpareShareToken = t;
+              try { window.localStorage.setItem('synergy_share_permanent_v483', t); } catch (_) {}
             }
           }).catch(() => {});
       };
@@ -8170,20 +8196,21 @@
       if (!overlay) return;
       /* v442 root fix: this QR encoded the plain stopped
          link, so a customer scanning it got the white page.
-         QR carries a one-session share link like every other
+         QR carries a permanent share link like every other
          share surface, never the plain link. */
-      const token = window.__synergySpareShareToken || '';
+      let token = '';
+      try { token = window.localStorage.getItem(
+        'synergy_share_permanent_v483') || ''; } catch (_) {}
+      if (!token) token = window.__synergySpareShareToken || '';
       if (!token) {
         if (window.__synergyMintSpareShare) {
           try { window.__synergyMintSpareShare(); } catch (_) {}
         }
-        toast('⏳ عم جهّز رابط مؤقت آمن، كبس QR مرة تانية بعد ثانية');
+        toast('⏳ عم جهّز رابط دائم آمن، كبس QR مرة تانية بعد ثانية');
         return;
       }
-      window.__synergySpareShareToken = '';
-      if (window.__synergyMintSpareShare) {
-        try { window.__synergyMintSpareShare(); } catch (_) {}
-      }
+      try { window.localStorage.setItem(
+        'synergy_share_permanent_v483', token); } catch (_) {}
       const link = window.location.origin +
         window.location.pathname + '?share=' + token;
       try {
@@ -8235,7 +8262,7 @@
     async function shareSite() {
       /* v303: the plain link is stopped for customers, so a
          logged-in rep sharing from the header must generate
-         the one-session link (and see its QR), never copy the
+         the permanent link (and see its QR), never copy the
          stopped plain link. */
       try {
         const rep = window.__synergyRepLogin;
@@ -8246,13 +8273,13 @@
       } catch (_) {}
       /* v442: plain link is stopped for customers — never
          share it. No rep session = no share surface. */
-      toast('⏳ سجّل دخول المندوب أول ليجهز رابط مؤقت');
+      toast('⏳ سجّل دخول المندوب أول ليجهز رابط دائم');
       return 'rep-login';
     }
     function downloadQr() {
       try {
         if (!currentQr) {
-        toast('⏳ افتح QR أول ليجهز الرابط المؤقت');
+        toast('⏳ افتح QR أول ليجهز الرابط الدائم');
         return 'failed';
       }
       const qr = currentQr;
@@ -8467,7 +8494,7 @@
          customer-reach module, whose shareSite was a second
          plain-link source v303 missed (it fixed only the QR
          module copy). A logged-in rep must always generate
-         the one-session share link + QR, never copy the
+         the permanent share link + QR, never copy the
          stopped plain link. */
       const rep = window.__synergyRepLogin;
       if (rep && rep.isLoggedIn && rep.isLoggedIn() &&
@@ -8481,7 +8508,7 @@
       }
       /* v442: plain link is stopped for customers — never
          share it. No rep session = no share surface. */
-      toast('⏳ سجّل دخول المندوب أول ليجهز رابط مؤقت');
+      toast('⏳ سجّل دخول المندوب أول ليجهز رابط دائم');
       return 'rep-login';
     }
     try { injectMeta(); } catch (_) {}
@@ -15470,12 +15497,8 @@
             window.__synergyCaptureOrder(orderTitle);
           }
         } catch (_) {}
-        /* v443: share link burns after the order is sent. */
-        try {
-          if (window.__synergyBurnShareAfterOrder443) {
-            window.__synergyBurnShareAfterOrder443();
-          }
-        } catch (_) {}
+        /* v483: permanent share link — sending an order
+           never burns it; only the cart clears (v451). */
         /* v244 owner: send goes straight out, cart is not
            opened/reopened; if it was already open, close it. */
         try {
@@ -18340,7 +18363,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       stopped plain link, receiver sees a blank page. Header,
       end-of-catalog and footer share buttons hidden in
       customer mode (critical CSS in catalog-loader.js too);
-      rep keeps generating the one-session link.
+      rep keeps generating the permanent link.
    2) order-log search by customer name already exists in the
       template (#orderHistorySearchInput, filters pending and
       done via renderOrderHistoryList + v345 merge); only its
@@ -21609,7 +21632,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
    from the document for customers (nothing to show, tap or
    focus — no CSS hiding anywhere) and re-inserted at their
    original spot for the rep. Rep footer/end taps route
-   through the header share control (one-session link),
+   through the header share control (permanent link),
    never the stopped plain link. */
 (function synergyShareGuard386() {
   try {

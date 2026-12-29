@@ -1,4 +1,7 @@
 -- Synergy price protection, step 1 of 2 (additive only).
+-- v483: share link is PERMANENT (owner 2026-12-29 «الغي
+-- المؤقت رابط خلي داىم») — get_catalog/stamp below never
+-- expire or burn a minted nonce and check no device.
 -- Run in Supabase Dashboard > SQL Editor.
 -- This does NOT close public read yet: the site client switches to
 -- these functions first (v333), gets verified in rep + share mode,
@@ -59,17 +62,11 @@ grant execute on function public.mint_share_link() to authenticated;
 
 create or replace function public.get_catalog(p_token text default null)
 returns table (payload jsonb, updated_at timestamptz)
-language plpgsql
-security definer
+language plpgsql security definer
 set search_path = public, private, extensions
 as $$
-declare
-  v_nonce text;
-  v_sig text;
-  v_secret text;
-  v_used timestamptz;
+declare v_nonce text; v_sig text; v_secret text;
 begin
-  -- Rep/admin session: full catalog, no token needed.
   if auth.uid() is not null and exists (
     select 1 from public.catalog_admins a where a.user_id = auth.uid()
   ) then
@@ -77,8 +74,6 @@ begin
       from public.catalog_state c where c.id = 'main';
     return;
   end if;
-
-  -- Share link: valid signature + nonce minted by the rep button.
   if p_token is null or position('.' in p_token) = 0 then
     raise exception 'no access';
   end if;
@@ -88,18 +83,15 @@ begin
   if v_sig <> left(encode(hmac(v_nonce, v_secret, 'sha256'), 'hex'), 32) then
     raise exception 'no access';
   end if;
-
-  -- First use burns the nonce. A short grace window lets the same
-  -- open session refetch (live sync); a refresh is already blocked
-  -- by the site gate + per-device burn.
+  if not exists (
+    select 1 from public.share_nonces n where n.nonce = v_nonce
+  ) then
+    raise exception 'no access';
+  end if;
+  -- Permanent: record first use only, never expire/burn.
   update public.share_nonces
     set used_at = coalesce(used_at, now())
-    where nonce = v_nonce
-    returning used_at into v_used;
-  if v_used is null or v_used < now() - interval '6 hours' then
-    raise exception 'link expired';
-  end if;
-
+    where nonce = v_nonce;
   return query select c.payload, c.updated_at
     from public.catalog_state c where c.id = 'main';
 end;
@@ -107,19 +99,12 @@ $$;
 revoke all on function public.get_catalog(text) from public;
 grant execute on function public.get_catalog(text) to anon, authenticated;
 
--- Stamp-only check for live sync polling, same access rules,
--- never burns a fresh nonce.
 create or replace function public.get_catalog_stamp(p_token text default null)
 returns timestamptz
-language plpgsql
-security definer
+language plpgsql security definer
 set search_path = public, private, extensions
 as $$
-declare
-  v_nonce text;
-  v_sig text;
-  v_secret text;
-  v_used timestamptz;
+declare v_nonce text; v_sig text; v_secret text;
 begin
   if auth.uid() is not null and exists (
     select 1 from public.catalog_admins a where a.user_id = auth.uid()
@@ -135,9 +120,10 @@ begin
   if v_sig <> left(encode(hmac(v_nonce, v_secret, 'sha256'), 'hex'), 32) then
     raise exception 'no access';
   end if;
-  select used_at into v_used from public.share_nonces where nonce = v_nonce;
-  if v_used is null or v_used < now() - interval '6 hours' then
-    raise exception 'link expired';
+  if not exists (
+    select 1 from public.share_nonces n where n.nonce = v_nonce
+  ) then
+    raise exception 'no access';
   end if;
   return (select c.updated_at from public.catalog_state c where c.id = 'main');
 end;
