@@ -6176,7 +6176,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v480';
+    const SITE_VERSION = 'v481';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -10049,7 +10049,8 @@
   var WA_LINK = 'https://wa.me/963937281077?text=' +
     encodeURIComponent('يسعد أوقاتكم، بدي أطلب من كتالوج سينرجي');
   var DAYS = [
-    ['الثلاثاء', 'التل، منين، صيدنايا، معرة، حلبون، دريج'],
+    ['الثلاثاء', 'التل، منين، صيدنايا، معرة، حلبون، دريج، حرنة، معربا'],
+    ['الأربعاء', 'جيرود — طلبات اليوم، التوصيل السبت'],
     ['الخميس', 'النبك، دير عطية، قارة، يبرود'],
     ['السبت', 'قطيفة وما حولها'],
     ['الأحد', 'دوما، حرستا']
@@ -10278,10 +10279,18 @@
     window.__synergyNextDistribution = true;
 
     var SCHEDULE = [
-      { day: 0, name: 'الأحد', areas: 'دوما، حرستا' },
-      { day: 2, name: 'الثلاثاء', areas: 'التل، منين، صيدنايا، معرة، حلبون، دريج' },
-      { day: 4, name: 'الخميس', areas: 'النبك، دير عطية، قارة، يبرود' },
-      { day: 6, name: 'السبت', areas: 'قطيفة وما حولها' }
+      { day: 0, name: 'الأحد', areas: 'دوما، حرستا',
+        short: 'دوما وحرستا' },
+      { day: 2, name: 'الثلاثاء',
+        areas: 'التل، منين، صيدنايا، معرة، حلبون، دريج، حرنة، معربا',
+        short: 'التل وحواليها' },
+      { day: 3, name: 'الأربعاء',
+        areas: 'جيرود — طلبات اليوم، التوصيل السبت',
+        short: 'جيرود (طلبات اليوم، توصيل السبت)' },
+      { day: 4, name: 'الخميس', areas: 'النبك، دير عطية، قارة، يبرود',
+        short: 'النبك ودير عطية وقارة ويبرود' },
+      { day: 6, name: 'السبت', areas: 'قطيفة وما حولها + توصيل جيرود',
+        short: 'قطيفة وما حولها' }
     ];
 
     function installCss() {
@@ -10294,6 +10303,12 @@
         'background:rgba(34,197,94,0.14);' +
         'border:1px solid rgba(34,197,94,0.4);font-size:0.95rem;' +
         'font-weight:900;line-height:1.7;text-align:center}' +
+        '#synergyRouteBanner481{box-sizing:border-box;max-width:600px;' +
+        'margin:8px auto 2px;padding:8px 12px;border-radius:12px;' +
+        'background:rgba(34,197,94,0.14);' +
+        'border:1px solid rgba(34,197,94,0.4);font-size:0.88rem;' +
+        'font-weight:900;line-height:1.6;text-align:center;' +
+        'overflow-wrap:anywhere}' +
         '#synergyContact .sc-day.sc-next-day{box-sizing:border-box;' +
         'padding:2px 8px;border-radius:10px;' +
         'background:rgba(34,197,94,0.14);font-weight:900}';
@@ -10338,8 +10353,53 @@
         next.route.areas;
     }
 
+    function customer481() {
+      try {
+        if (document.body &&
+            document.body.classList.contains('customer-mode')) {
+          return true;
+        }
+        return typeof isCustomerMode !== 'undefined' &&
+          !!isCustomerMode;
+      } catch (_) { return false; }
+    }
+    function bannerText481(next) {
+      if (next.offset === 0) {
+        return '🚚 اليوم خط ' + next.route.short + ' — اطلب اليوم';
+      }
+      if (next.offset === 1) {
+        return '🚚 بكرا خط ' + next.route.short +
+          ' — جهّز طلبيتك من هلق';
+      }
+      return '🚚 أقرب خط ' + next.route.name + ': ' +
+        next.route.short + ' — جهّز طلبيتك';
+    }
+    function syncBanner481(next) {
+      var banner = document.getElementById('synergyRouteBanner481');
+      if (!customer481()) {
+        if (banner) banner.remove();
+        return;
+      }
+      var grid = document.getElementById('productsGrid');
+      if (!grid || !grid.parentNode) return;
+      installCss();
+      if (!banner) {
+        banner = document.createElement('div');
+        banner.id = 'synergyRouteBanner481';
+        banner.setAttribute('role', 'status');
+      }
+      var best = document.getElementById('synergyBest462');
+      var anchor = (best && best.parentNode === grid.parentNode)
+        ? best : grid;
+      if (banner.nextElementSibling !== anchor) {
+        grid.parentNode.insertBefore(banner, anchor);
+      }
+      var text = bannerText481(next);
+      if (banner.textContent !== text) banner.textContent = text;
+    }
     function tick() {
       try {
+        syncBanner481(nearestRoute());
         var card = document.getElementById('synergyContact');
         if (!card) return;
         installCss();
@@ -10379,7 +10439,8 @@
     } else {
       tick();
     }
-    try{var _obs=new MutationObserver(function(){tick();if(document.querySelector('.sc-next'))_obs.disconnect();});if(document.body)_obs.observe(document.body,{childList:true,subtree:true});}catch(_){}
+    try{var _obs=new MutationObserver(function(){tick();if(document.querySelector('.sc-next')&&document.getElementById('synergyRouteBanner481'))_obs.disconnect();});if(document.body)_obs.observe(document.body,{childList:true,subtree:true});}catch(_){}
+    try{new MutationObserver(function(){tick();}).observe(document.body,{attributes:true,attributeFilter:['class']});}catch(_){}
     (function(){var now=new Date();var mid=new Date(now);mid.setHours(24,0,5,0);setTimeout(tick,mid-now);})();
     window.__synergyNextDistributionTick = tick;
   } catch (_) { /* never break the storefront */ }
@@ -24985,10 +25046,10 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         .replace(/&/g, '&amp;').replace(/</g, '&lt;')
         .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
-    function renderStrip462(host, title) {
+    function renderStrip462(host, title, addAll481) {
       if (!host) return;
       var list = suggestions462();
-      var sig = title + '|' + list.map(function (p) {
+      var sig = title + '|' + (addAll481 ? 'all|' : '') + list.map(function (p) {
         return p.id;
       }).join(',');
       if (host.dataset.sig462 === sig && host.innerHTML) return;
@@ -25000,8 +25061,18 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         '<div style="margin-top:5px;padding:5px;border:1px ' +
         'solid var(--border-color);border-radius:14px;' +
         'background:var(--bg-card);">' +
-        '<div style="font-weight:900;font-size:.8rem;' +
-        'margin-bottom:3px;">' + esc462(title) + '</div>' +
+        '<div style="display:flex;align-items:center;gap:8px;' +
+        'margin-bottom:3px;">' +
+        '<div style="font-weight:900;font-size:.8rem;flex:1;' +
+        'min-width:0;">' + esc462(title) + '</div>' +
+        (addAll481
+          ? '<button type="button" data-add-all481="1" style="' +
+            'flex:none;min-height:32px;border:0;border-radius:10px;' +
+            'background:#14532d;color:#fff;font:inherit;' +
+            'font-size:.78rem;font-weight:900;padding:4px 10px;' +
+            'cursor:pointer;">أضف الأكثر طلبًا</button>'
+          : '') +
+        '</div>' +
         '<div style="display:grid;grid-template-columns:' +
         'repeat(3,minmax(0,1fr));gap:6px;">' +
         list.map(function (p) {
@@ -25074,6 +25145,31 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
             } catch (_) {}
           });
         });
+      var allBtn = host.querySelector('[data-add-all481]');
+      if (allBtn) {
+        allBtn.addEventListener('click', function () {
+          var added = 0;
+          list.forEach(function (p) {
+            try {
+              if (typeof selectUnitAndAdd === 'function' &&
+                  !p.isHidden) {
+                selectUnitAndAdd(p.id, 'box');
+                added += 1;
+              }
+            } catch (_) {}
+          });
+          try {
+            if (added && typeof showToast === 'function') {
+              showToast('✅ انضاف ' + added +
+                ' مواد الأكثر طلبًا — علبة من كل وحدة');
+            }
+          } catch (_) {}
+          document.querySelectorAll(
+            '#synergyBest462,#synergyDrawerCross462')
+            .forEach(function (h) { h.dataset.sig462 = ''; });
+          sync462();
+        });
+      }
     }
     function ensureHosts462() {
       var best = document.getElementById('synergyBest462');
@@ -25116,7 +25212,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           if (customer462() && totalPieces <= 0 &&
               prods.length) {
             renderStrip462(hosts.best,
-              '🔥 الأكثر طلبًا — بلّش منها');
+              '🔥 الأكثر طلبًا — بلّش منها', true);
           } else if (hosts.best.innerHTML) {
             hosts.best.innerHTML = '';
             hosts.best.dataset.sig462 = '';
