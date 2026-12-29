@@ -277,7 +277,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v483';
+  var BUILD = 'synergy-sw-v484';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1298,6 +1298,18 @@
       '25': 'assets/images/adicto-180g-v482.webp',
       '29': 'assets/images/adicto-brownie35-v482.webp',
       '28': 'assets/images/adicto-mini144-v482.webp',
+      /* v484 owner «وين تحسينات الموقع» + «وكمل» all images:
+         next 8 weakest pack photos upscaled 1.5x + sharpened
+         from the originals, shapes/colors unchanged, separate
+         bundle webp files, new URLs beat the image cache. */
+      '197': 'assets/images/chupa-sourbelt10-v484.webp',
+      '1795185048828_1': 'assets/images/chupa-bubble-strawberry-v484.webp',
+      '1795185048828_0': 'assets/images/chupa-bubble-tutti-v484.webp',
+      '23_1': 'assets/images/waveup-extra-cacao29-v484.webp',
+      '1794645022971': 'assets/images/eti-wanted-caramel32-v484.webp',
+      '1796647618590': 'assets/images/eti-biscuit-hazelnut270-v484.webp',
+      '166_4': 'assets/images/davidoff-decaf90-v484.webp',
+      '166_1': 'assets/images/davidoff-cream90-v484.webp',
       /* v480 owner «ما مشي الحال»: his caramel photo DID upload
          to storage (file verified live) but the catalog link was
          lost — a later publish from a copy whose image slot was
