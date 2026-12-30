@@ -6302,7 +6302,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v521';
+    const SITE_VERSION = 'v522';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -25240,18 +25240,11 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           document.querySelectorAll(
             '#synergyBest462,#synergyDrawerCross462')
             .forEach(function (h) { h.dataset.sig462 = ''; });
-          /* v509: fresh all-shops rank re-applies the shelf
-             order (loader ordering owner; rank is a signal),
-             then one re-render; no reload. */
-          try {
-            if (window.__synergyShelfOrder509 &&
-                products462().length) {
-              window.__synergyShelfOrder509(products462(), rank485);
-              if (typeof renderCatalog === 'function') {
-                renderCatalog();
-              }
-            }
-          } catch (_) {}
+          /* v522: fresh rank drives the strip only. It used
+             to re-apply the shelf order per device/timing,
+             so phone and tablet arranged materials
+             differently; shelf order is deterministic in the
+             loader normalize owner now. */
           sync462();
         }).catch(function () {});
       } catch (_) {}
@@ -25488,17 +25481,6 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
             opt505.textContent = '🛒 ترتيب الرف (الافتراضي)';
           }
         } catch (_) {}
-        if (rank485 && rankKey505 && prods.length &&
-            window.__synergyShelfOrder509 &&
-            (appliedArr505 !== prods ||
-             appliedKey505 !== rankKey505)) {
-          appliedArr505 = prods;
-          appliedKey505 = rankKey505;
-          window.__synergyShelfOrder509(prods, rank485);
-          if (typeof renderCatalog === 'function') {
-            renderCatalog();
-          }
-        }
         var totalPieces = 0;
         prods.forEach(function (p) {
           if (p.orderedQty > 0 && !p.isHidden) {

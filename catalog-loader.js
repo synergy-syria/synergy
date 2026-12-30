@@ -289,7 +289,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v521';
+  var BUILD = 'synergy-sw-v522';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1737,6 +1737,19 @@
       }
       if (String(p.id) === '1795526297792') p.isHidden = true;
     });
+    /* v522 canonical input before every ordering partition
+       below (sales/head/crax/pet/shelf all stable partitions
+       of this order), so cache-vs-cloud array order can
+       never arrange devices differently. */
+      products.sort(function (a, b) {
+        var sa = (a && typeof a.sortOrder === 'number')
+          ? a.sortOrder : 1e6;
+        var sb = (b && typeof b.sortOrder === 'number')
+          ? b.sortOrder : 1e6;
+        if (sa !== sb) return sa - sb;
+        return String((a && a.id) || '') <
+          String((b && b.id) || '') ? -1 : 1;
+      });
     /* v517 owner «راحت الكستانيا ال170غ»: a publish from a
        device whose catalog copy lacked these three tins
        replaced the whole cloud payload and deleted them
@@ -2206,17 +2219,19 @@
         if (p) p.sortOrder = rank;
       });
     }
+    /* v522 owner «على جوال مبينة مينتوس 3دي فريز وغير
+       ترتيبة التاب»: shelf order must be identical on every
+       device. It used each device's own cached top-products
+       rank (synergy_top485, up to 6h old, different per
+       device) and the input array order (cache vs cloud),
+       so phone and tablet arranged the same catalog
+       differently. One deterministic owner now: canonical
+       input by cloud sortOrder then id, and NO device-local
+       rank signal in the shelf order (the rank still drives
+       the «الأكثر طلبًا» strip only). Same cloud = same
+       order everywhere. */
     try {
-      var _top509 = JSON.parse(localStorage.getItem(
-        'synergy_top485') || 'null');
-      var _rank509 = {};
-      if (_top509 && Array.isArray(_top509.ids) &&
-          Date.now() - _top509.at < 21600000) {
-        _top509.ids.forEach(function (id, i) {
-          _rank509[String(id)] = i;
-        });
-      }
-      window.__synergyShelfOrder509(products, _rank509);
+      window.__synergyShelfOrder509(products, {});
     } catch (_) {}
     return products;
   };
@@ -2438,31 +2453,17 @@
      raises 'link expired' for it and the catch silently kept
      the stale cache without ever consuming/validating the
      token. Share opens fetch the full catalog first. */
-  var fresh = window.__synergyShareToken ? fetchFull()
-    : (cached && cachedStamp)
-    ? window.__synergyCatalogRpc('get_catalog_stamp', 4000)
-      .then(function (r) {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.json();
-      }).then(function (rows) {
-        var stamp = (typeof rows === 'string') ? rows
-          : (rows && rows[0] && rows[0].updated_at);
-        if (stamp && stamp === cachedStamp) {
-          window.__synergyCloudCatalogFreshStamp = stamp;
-          return cached;
-        }
-        return fetchFull();
-      }).catch(function () {
-        /* v197: stamp check failed (weak net/server error) but the
-           cached catalog is already shown — do NOT fire a full
-           download at the same failing server. Record the cached
-           stamp so instant-sync compares correctly and fetches the
-           full catalog only if it actually changed. */
-        window.__synergyCloudCatalogFreshStamp = cachedStamp;
-        return cached;
-      })
-    : fetchFull();
-
+  /* v522: always fetch the full cloud catalog on open.
+     The stamp shortcut trusted that the device cache still
+     equalled the cloud copy for that stamp; a locally
+     mutated/stale cache (owner phone still showing hidden
+     3D strawberry, cloud flag hidden) then never refreshed
+     because the stamp matched and instant-sync saw nothing
+     to fetch. Cache still renders first (300ms race below)
+     and instant-sync swaps the fresh copy in, so speed and
+     offline behaviour are unchanged; only the shortcut is
+     gone. */
+  var fresh = fetchFull();
   function after(ms, value) {
     return new Promise(function (resolve) {
       setTimeout(function () { resolve(value); }, ms);
