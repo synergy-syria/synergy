@@ -289,7 +289,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v509';
+  var BUILD = 'synergy-sw-v510';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1235,9 +1235,12 @@
      publish then stores the split brands in the cloud itself.
      Names/prices/packs/visibility untouched; the two remaining
      «قهوة ومشروبات» items (sugar-free coffee candy, Oatly) stay. */
+  /* v510 owner «ادمج دافيدوف وتشيبو»: one coffee section
+     «قهوة» for Tchibo + Davidoff; Kopiko is coffee candy,
+     not drinking coffee, and stays «سكاكر كوبيكو» apart. */
   var COFFEE_BRAND_SPLIT = [
-    [/^تشيبو\s*\//, 'تشيبو'],
-    [/^دافيدوف\s*\//, 'دافيدوف'],
+    [/^تشيبو\s*\//, 'قهوة'],
+    [/^دافيدوف\s*\//, 'قهوة'],
     [/^كوبيكو\s*\//, 'سكاكر كوبيكو']
   ];
   window.__synergyMigrateBalloonImages = function (products) {
@@ -1392,7 +1395,9 @@
         if (/قشاط|ساور بيلت/.test(n)) return 'sourbelt';
         return 'other';
       }
-      if (b === 'Erko') {
+      if (b === 'جيليه ومارشميلو' || b === 'Erko') {
+        if (/جيليه/.test(n)) return 'jelly';
+        if (/قشاط|ساور بيلت/.test(n)) return 'sourbelt';
         if (/مستطيل|مجدولة/.test(n)) return 'rect';
         if (/حبيبات/.test(n)) return 'granules';
         if (/بوظة/.test(n)) return 'icecream';
@@ -1416,6 +1421,11 @@
       }
       if (b === 'سكاكر كوبيكو') {
         return /كابوتشينو/.test(n) ? 'cappuccino' : 'coffee';
+      }
+      if (b === 'قهوة') {
+        if (/تشيبو/.test(n)) return 'tchibo';
+        if (/دافيدوف/.test(n)) return 'davidoff';
+        return 'coffee-other';
       }
       if (b === 'أغذية حيوانات') {
         if (/أحب قطتي/.test(n)) return 'cattin';
@@ -1561,6 +1571,31 @@
             String(p.category || '') === 'Smint' ||
             String(p.category || '') === 'Chupa Chups') {
           p.category = 'Mentos';
+        }
+      }
+      /* v510 owner «ادمج دافيدوف وتشيبو»: already-split
+         cloud brands merge into the one «قهوة» section here
+         in the single normalization source; Kopiko candy
+         (سكاكر كوبيكو) is not drinking coffee, untouched. */
+      if (String(p.brand || '') === 'تشيبو' ||
+          String(p.brand || '') === 'دافيدوف') {
+        p.brand = 'قهوة';
+        if (String(p.category || '') === 'تشيبو' ||
+            String(p.category || '') === 'دافيدوف') {
+          p.category = 'قهوة';
+        }
+      }
+      /* v510 owner «مارشميلو مع جيليه احسن»: Erko marshmallow
+         and Chupa jelly (incl. sour-belt gummy strips) share
+         one «جيليه ومارشميلو» section in the single
+         normalization source; names/prices/hidden untouched. */
+      if (String(p.brand || '') === 'Erko' ||
+          (String(p.brand || '') === 'Chupa Chups' &&
+           /جيليه|قشاط|ساور/.test(String(p.name || '')))) {
+        p.brand = 'جيليه ومارشميلو';
+        if (String(p.category || '') === 'Erko' ||
+            String(p.category || '') === 'Chupa Chups') {
+          p.category = 'جيليه ومارشميلو';
         }
       }
       if (String(p.id) === '1795526297792') p.isHidden = true;
@@ -1868,8 +1903,10 @@
           if (/مصاص/.test(n)) return ['lollipop', 4];
           return ['other', 5];
         }
-        if (b === 'Erko') {
-          if (/مستطيل|مجدولة/.test(n)) return ['rect', 1];
+        if (b === 'جيليه ومارشميلو' || b === 'Erko') {
+          if (/جيليه/.test(n)) return ['jelly', 1];
+          if (/قشاط|ساور بيلت/.test(n)) return ['sourbelt', 2];
+          if (/مستطيل|مجدولة/.test(n)) return ['rect', 3];
           if (/حبيبات/.test(n)) return ['granules', 2];
           if (/بوظة/.test(n)) return ['icecream', 3];
           if (/محشي/.test(n)) return ['stuffed', 4];
@@ -1894,6 +1931,11 @@
         if (b === 'سكاكر كوبيكو') {
           if (/كابوتشينو/.test(n)) return ['cappuccino', 2];
           return ['coffee', 1];
+        }
+        if (b === 'قهوة') {
+          if (/تشيبو/.test(n)) return ['tchibo', 1];
+          if (/دافيدوف/.test(n)) return ['davidoff', 2];
+          return ['coffee-other', 3];
         }
         if (b === 'أغذية حيوانات') {
           if (/أحب قطتي/.test(n)) return ['cattin', 1];
