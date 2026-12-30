@@ -1556,7 +1556,7 @@
           .brand-box{gap:8px !important;min-width:0}
           .brand-logo-icon{width:34px !important;height:34px !important;border-radius:10px !important;font-size:1.1rem !important;flex:0 0 34px}
           .brand-title{white-space:nowrap}
-          .brand-subtitle{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+          .brand-subtitle{white-space:normal;overflow:visible;text-overflow:clip;max-width:52vw;line-height:1.35}
           .header-actions{gap:5px !important;flex-wrap:wrap;justify-content:flex-end}
           .btn-header{padding:6px 9px !important;min-height:36px}
           body:not(.dark-theme) .app-header{background:linear-gradient(135deg,#ffffff,#fff7ed) !important;color:#0f172a !important;box-shadow:0 2px 14px rgba(15,23,42,0.10) !important}
@@ -1617,7 +1617,7 @@
           /* --- price column colours (owner 2026-12-17, dark
              preview approved; light twin for saved-light users).
              Presentation only: prices untouched. --- */
-          /* v488 owner approved card format batch + square image stage */html body .catalog-grid:not(.list-view):not(.xl-feed-view) .product-card .card-hero-image-stage{aspect-ratio:2/3 !important;height:auto !important;min-height:0 !important;max-height:calc(var(--syn-card-image,258px) * 1.65) !important;width:100% !important}.catalog-grid:not(.list-view):not(.xl-feed-view){gap:10px !important}.catalog-grid:not(.list-view):not(.xl-feed-view) .product-card{height:100% !important}.catalog-grid:not(.list-view):not(.xl-feed-view) .card-meta-badges-row{min-height:22px !important;margin:8px 12px 0 !important;display:flex !important;align-items:center !important;flex-wrap:wrap !important;gap:4px !important}.catalog-grid:not(.list-view):not(.xl-feed-view) .product-card-body>div:last-child{margin-top:auto !important;padding:8px 12px 12px !important}/* v492: price geometry single owner in card panel block; duplicate v491 rules deleted */@media (max-width:640px){body .catalog-grid:not(.xl-feed-view):not(.list-view) .stepper-bar{height:44px !important;min-height:44px !important;gap:2px !important}body .catalog-grid:not(.xl-feed-view):not(.list-view) .btn-stepper{width:38px !important;height:44px !important;min-width:38px !important;min-height:44px !important;flex:0 0 38px !important;font-size:1.25rem !important}body .catalog-grid:not(.xl-feed-view):not(.list-view) .stepper-input-wrap{gap:2px !important}body .catalog-grid:not(.xl-feed-view):not(.list-view) .stepper-input-wrap .input-qty-box,body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card.has-order .input-qty-box{height:44px !important;min-height:44px !important;min-width:30px !important;font-size:1.05rem !important;font-weight:900 !important}}/* v499 owner «طول صورة كمان» + «بالون سعر على صورة كبرو شوي وسرع النبضة»: stage lengthened 2/3, reserved 68px white strip above + 40px white below, product centred, bigger badge top-left in strip never over product, pulse 1.6s */html body .catalog-grid:not(.list-view):not(.xl-feed-view) .product-card .card-hero-image-stage{padding-top:68px !important;padding-bottom:40px !important;box-sizing:border-box !important;background:#fff !important}.catalog-grid:not(.list-view):not(.xl-feed-view) .card-hero-image-stage .product-hero-img{height:100% !important;max-height:100% !important}.catalog-grid:not(.list-view):not(.xl-feed-view) .card-hero-image-stage .synergy-syp-badge{position:absolute !important;top:8px !important;left:8px !important;right:auto !important;z-index:2 !important;white-space:pre !important;line-height:1.25 !important}
+          /* v488 owner approved card format batch + square image stage */html body .catalog-grid:not(.list-view):not(.xl-feed-view) .product-card .card-hero-image-stage{aspect-ratio:2/3 !important;height:auto !important;min-height:0 !important;max-height:calc(var(--syn-card-image,258px) * 1.65) !important;width:100% !important}.catalog-grid:not(.list-view):not(.xl-feed-view){gap:10px !important}.catalog-grid:not(.list-view):not(.xl-feed-view) .product-card{height:100% !important}.catalog-grid:not(.list-view):not(.xl-feed-view) .card-meta-badges-row{min-height:22px !important;margin:8px 12px 0 !important;display:flex !important;align-items:center !important;flex-wrap:wrap !important;gap:4px !important}.catalog-grid:not(.list-view):not(.xl-feed-view) .product-card-body>div:last-child{margin-top:auto !important;padding:8px 12px 12px !important}/* v492: price geometry single owner in card panel block; duplicate v491 rules deleted */@media (max-width:640px){body .catalog-grid:not(.xl-feed-view):not(.list-view) .stepper-bar{height:44px !important;min-height:44px !important;gap:2px !important}body .catalog-grid:not(.xl-feed-view):not(.list-view) .btn-stepper{width:38px !important;height:44px !important;min-width:38px !important;min-height:44px !important;flex:0 0 38px !important;font-size:1.25rem !important}body .catalog-grid:not(.xl-feed-view):not(.list-view) .stepper-input-wrap{gap:2px !important}body .catalog-grid:not(.xl-feed-view):not(.list-view) .stepper-input-wrap .input-qty-box,body .catalog-grid:not(.xl-feed-view):not(.list-view) .product-card.has-order .input-qty-box{height:44px !important;min-height:44px !important;min-width:34px !important;font-size:1.05rem !important;font-weight:900 !important}@media (max-width:430px){body .catalog-grid:not(.xl-feed-view):not(.list-view) .btn-stepper{width:30px !important;min-width:30px !important;flex:0 0 30px !important}body .catalog-grid:not(.xl-feed-view):not(.list-view) .stepper-input-wrap{flex:1 1 auto !important;min-width:0 !important}body .catalog-grid:not(.xl-feed-view):not(.list-view) .stepper-unit-tag{font-size:0.55rem !important;padding:1px 2px !important}body .catalog-grid:not(.xl-feed-view):not(.list-view) .min-sale-badge{display:inline-flex !important;flex-wrap:wrap !important;white-space:normal !important;line-height:1.4 !important;gap:2px !important}}}/* v499 owner «طول صورة كمان» + «بالون سعر على صورة كبرو شوي وسرع النبضة»: stage lengthened 2/3, reserved 68px white strip above + 40px white below, product centred, bigger badge top-left in strip never over product, pulse 1.6s */html body .catalog-grid:not(.list-view):not(.xl-feed-view) .product-card .card-hero-image-stage{padding-top:68px !important;padding-bottom:40px !important;box-sizing:border-box !important;background:#fff !important}.catalog-grid:not(.list-view):not(.xl-feed-view) .card-hero-image-stage .product-hero-img{height:100% !important;max-height:100% !important}.catalog-grid:not(.list-view):not(.xl-feed-view) .card-hero-image-stage .synergy-syp-badge{position:absolute !important;top:8px !important;left:8px !important;right:auto !important;z-index:2 !important;white-space:pre !important;line-height:1.25 !important}
         `;
         document.head.appendChild(uxStyle);
       }
@@ -6177,7 +6177,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v501';
+    const SITE_VERSION = 'v502';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -9148,7 +9148,7 @@
       const style = document.createElement('style');
       style.id = 'synergyHowtoStyle';
       style.textContent = `
-#synergyHowtoBtn{position:fixed;inset-inline-start:calc(12px + var(--synergy-safe-right,env(safe-area-inset-right,0px)));bottom:92px;z-index:95;border:none;border-radius:999px;background:linear-gradient(135deg,#ff7828,#ea580c);color:#fff;font:inherit;font-size:0.92rem;font-weight:900;padding:11px 18px;box-shadow:0 8px 22px rgba(234,88,12,0.45);cursor:pointer;touch-action:manipulation}
+#synergyHowtoBtn{position:static;display:block;margin:10px auto;border:none;border-radius:999px;background:linear-gradient(135deg,#ff7828,#ea580c);color:#fff;font:inherit;font-size:0.92rem;font-weight:900;padding:11px 18px;box-shadow:0 8px 22px rgba(234,88,12,0.45);cursor:pointer;touch-action:manipulation}
 #synergyHowtoBtn:active{transform:scale(0.96)}
 #synergyHowtoBtn.synergy-howto-pulse{animation:synergyHowtoPulse 1.6s ease-in-out infinite}
 @keyframes synergyHowtoPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
@@ -9218,7 +9218,11 @@
       function mount() {
         if (!document.body) return false;
         if (!document.getElementById('synergyHowtoBtn')) {
-          document.body.appendChild(btn);
+          /* v502: in-flow above the grid, never floating over
+             a card price while scrolling (team check). */
+          const grid = document.getElementById('productsGrid');
+          if (grid && grid.parentNode) grid.parentNode.insertBefore(btn, grid);
+          else document.body.appendChild(btn);
           document.body.appendChild(overlay);
           const closeBtn =
             document.getElementById('synergyHowtoClose');
@@ -15813,7 +15817,7 @@
       '@keyframes synergyPricePulse495{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}' +
       '@keyframes synergyPriceBoxPulse495{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}' +
       '@media (prefers-reduced-motion:reduce){.synergy-syp-badge,.price-col-unit,.price-col-box{animation:none !important}}' +
-      '.price-col-box .synergy-box-syp380{white-space:pre !important;font-size:clamp(12px,3.4vw,15px) !important;line-height:1.25 !important}' +
+      '.price-col-box .synergy-box-syp380{white-space:pre !important;font-size:clamp(12px,3.4vw,15px) !important;line-height:1.5 !important;padding-bottom:2px !important}' +
       'body.dark-theme .price-badge-block{background:transparent !important;border:none !important}body.dark-theme .price-col-unit,body.dark-theme .price-col-box{background:#1e293b !important;border-color:#334155 !important;color:#f8fafc !important;box-shadow:none !important}' +
       'body.dark-theme .price-col-unit::before,body.dark-theme .price-col-box::before{border-color:#64748b !important}' +
       'body.dark-theme .price-col-unit.active-unit-col,body.dark-theme .price-col-box.active-unit-col{background:#166534 !important;border-color:#22c55e !important;color:#ffffff !important;box-shadow:0 2px 8px rgba(0,0,0,.35) !important}' +
@@ -17274,7 +17278,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       '.synergy-company-grid .tab-badge:empty{display:none !important}' +
       '.synergy-company-grid .company-tab.active{background:linear-gradient(135deg,#10b981,#059669) !important;border-color:#059669 !important;color:#ffffff !important;box-shadow:0 3px 10px rgba(5,150,105,0.35) !important}' +
       'body.dark-theme .synergy-companies-toggle{background:#1e293b !important;border-color:#334155 !important;color:#e2e8f0 !important}' +
-      '@media (max-width:380px){.synergy-company-grid{grid-template-columns:repeat(3,minmax(0,1fr)) !important}}' +
+      '@media (max-width:430px){.synergy-company-grid{grid-template-columns:repeat(3,minmax(0,1fr)) !important}}' +
       '@media (min-width:641px){.synergy-company-grid{grid-template-columns:repeat(6,minmax(0,1fr)) !important}}' +
       '@media (min-width:1024px){.synergy-company-grid{grid-template-columns:repeat(8,minmax(0,1fr)) !important}}';
     (document.head || document.documentElement).appendChild(style);
