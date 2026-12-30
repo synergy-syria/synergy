@@ -6177,7 +6177,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v493';
+    const SITE_VERSION = 'v494';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -15804,17 +15804,17 @@
       '.price-col-unit::before,.price-col-box::before{content:none !important;display:none !important}' +
       '.price-col-unit.active-unit-col,.price-col-box.active-unit-col{background:#14532d !important;border-color:#14532d !important;color:#ffffff !important;box-shadow:0 4px 12px rgba(20,83,45,.28) !important}' +
       '.price-col-unit.active-unit-col::before,.price-col-box.active-unit-col::before{content:none !important;display:none !important}' +
-      '.price-col-unit .price-small-label,.price-col-box .box-small-label{font-size:clamp(6.5px,2.1vw,9px) !important;font-size:clamp(6.5px,11cqw,9px) !important;white-space:nowrap !important;font-weight:800 !important;letter-spacing:.02em !important;line-height:1.25 !important;color:#7c8aa0 !important;text-align:center !important;max-width:100% !important;white-space:nowrap !important}' +
+      '.price-col-unit .price-small-label,.price-col-box .box-small-label{font-size:clamp(7.5px,2.5vw,10.5px) !important;font-size:clamp(7.5px,13cqw,10.5px) !important;white-space:nowrap !important;font-weight:800 !important;letter-spacing:.02em !important;line-height:1.25 !important;color:#7c8aa0 !important;text-align:center !important;max-width:100% !important;white-space:nowrap !important}' +
       '.price-col-box .box-header-top{display:flex !important;align-items:center !important;justify-content:center !important;flex-wrap:nowrap !important;gap:2px !important;width:auto !important;margin:0 !important}' +
       /* v418 owner «عرض الخط» (price font): weight already
          900, so wider = bigger clamp + letter-spacing +
          font-stretch, same single rule loader+sync. */
-      '.price-col-unit .price-usd-val,.price-col-box .box-usd-val{color:inherit !important;font-family:ui-rounded,"SF Pro Rounded",Cairo,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif !important;font-size:clamp(7.5px,min(calc(var(--syn-card-price,17px)*0.78),2.6vw),13.5px) !important;font-size:clamp(7.5px,min(calc(var(--syn-card-price,17px)*0.78),13.5cqw),13.5px) !important;font-weight:900 !important;line-height:1.3 !important;letter-spacing:.01em !important;font-stretch:112% !important;font-variant-numeric:tabular-nums !important;white-space:nowrap !important;text-align:center !important;max-width:100% !important}' +
-      '.price-col-unit .price-syp-val,.price-col-box .box-syp-val{color:inherit !important;font-family:ui-rounded,"SF Pro Rounded",Cairo,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif !important;font-weight:900 !important;font-size:clamp(9px,2.8vw,12px) !important;font-size:clamp(9px,14cqw,12px) !important;line-height:1.25 !important;letter-spacing:.01em !important;font-stretch:112% !important;font-variant-numeric:tabular-nums !important;white-space:pre-line !important;text-align:center !important;max-width:100% !important}' +
-      /* v492 single price owner: label+USD row 1 nowrap, SYP row 2, ل.س under number; font scales with column width (cqw) */
+      '.price-col-unit .price-usd-val,.price-col-box .box-usd-val{color:inherit !important;font-family:ui-rounded,"SF Pro Rounded",Cairo,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif !important;font-size:clamp(9px,min(calc(var(--syn-card-price,17px)*0.95),3.1vw),16px) !important;font-size:clamp(9px,min(calc(var(--syn-card-price,17px)*0.95),16cqw),16px) !important;font-weight:900 !important;line-height:1.3 !important;letter-spacing:.01em !important;font-stretch:112% !important;font-variant-numeric:tabular-nums !important;white-space:nowrap !important;text-align:center !important;max-width:100% !important}' +
+      '.price-col-unit .price-syp-val,.price-col-box .box-syp-val{color:inherit !important;font-family:ui-rounded,"SF Pro Rounded",Cairo,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif !important;font-weight:900 !important;font-size:clamp(10px,3.3vw,14px) !important;font-size:clamp(10px,16.5cqw,14px) !important;line-height:1.25 !important;letter-spacing:.01em !important;font-stretch:112% !important;font-variant-numeric:tabular-nums !important;white-space:pre-line !important;text-align:center !important;max-width:100% !important}' +
+      /* v494 owner bigger price-box font, still one line; v492 single price owner: label+USD row 1 nowrap, SYP row 2, ل.س under number; font scales with column width (cqw) */
       '.price-col-unit .price-small-label,.price-col-box .box-header-top{grid-column:1 !important;grid-row:1 !important}' +
       '.price-col-unit .price-usd-val,.price-col-box .box-usd-val{grid-column:2 !important;grid-row:1 !important}' +
-      '.price-col-box .synergy-box-syp380{grid-column:1/-1 !important;grid-row:2 !important;white-space:pre !important;font-size:clamp(9px,2.8vw,11px) !important;font-size:clamp(9px,14cqw,11px) !important;line-height:1.25 !important}' +
+      '.price-col-box .synergy-box-syp380{grid-column:1/-1 !important;grid-row:2 !important;white-space:pre !important;font-size:clamp(10px,3.3vw,13px) !important;font-size:clamp(10px,16.5cqw,13px) !important;line-height:1.25 !important}' +
       '.price-col-unit .price-syp-val,.price-col-box .box-syp-val{grid-column:1/-1 !important;grid-row:2 !important;white-space:pre !important}' +
       'body.dark-theme .price-badge-block{background:transparent !important;border:none !important}body.dark-theme .price-col-unit,body.dark-theme .price-col-box{background:#1e293b !important;border-color:#334155 !important;color:#f8fafc !important;box-shadow:none !important}' +
       'body.dark-theme .price-col-unit::before,body.dark-theme .price-col-box::before{border-color:#64748b !important}' +
