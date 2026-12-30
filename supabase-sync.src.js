@@ -37,8 +37,13 @@
        re-render, flagged by setRepMode) coalesces observer
        callbacks exactly like the open log — merged per
        observer, flushed sliced after the burst settles. */
+    var flushing520 = false;
     function burst512() {
-      return logOpen452() ||
+      /* v520: flush runs after burst expiry, so its own DOM
+         writes were delivered native to all ~64 observers in
+         microtask rounds — slicing defeated, cascade back.
+         Keep coalescing alive for the whole flush. */
+      return flushing520 || logOpen452() ||
         (window.__synergyCatalogBurst512 || 0) > Date.now();
     }
     function flush452() {
@@ -54,12 +59,26 @@
       timer452 = null; firstAt452 = 0;
       var entries = Array.from(pending452.entries());
       pending452.clear();
-      var i = 0;
+      var i = 0, rounds520 = 0;
+      flushing520 = true;
       (function step452() {
-        if (i >= entries.length) return;
+        if (i >= entries.length) {
+          /* writes during flush merged into pending452;
+             one more sliced round, capped, then release */
+          if (pending452.size && rounds520 < 4) {
+            rounds520++;
+            entries = Array.from(pending452.entries());
+            pending452.clear();
+            i = 0;
+          } else {
+            flushing520 = false;
+            pending452.clear();
+            return;
+          }
+        }
         var e = entries[i++];
         try { e[0].__cb452(e[1], e[0]); } catch (_) {}
-        if (i < entries.length) setTimeout(step452, 0);
+        setTimeout(step452, 0);
       })();
     }
     function schedule452() {
@@ -2529,6 +2548,13 @@
          file) merges the cascade instead of freezing. */
       try {
         window.__synergyCatalogBurst512 = Date.now() + 1200;
+        /* v520: remember hidden-view before applyCustomerModeUI
+           resets the tab, so rebuild512 knows the set changed. */
+        window.__synergyWasHidden520 =
+          (typeof activeCompanyTab !== 'undefined' &&
+            activeCompanyTab === 'hidden') ||
+          (typeof activeQuickFilter !== 'undefined' &&
+            activeQuickFilter === 'hidden');
       } catch (_) {}
       repModeActive = Boolean(on);
       try { isCustomerMode = !repModeActive; } catch (_) {}
@@ -2575,7 +2601,28 @@
           }
         } catch (_) {}
         try {
-          if (typeof renderCatalog === 'function') renderCatalog();
+          /* v520 owner «لسعتو»: v519 only delayed the observer
+             cascade; the freeze itself is the full catalog
+             rebuild on every toggle — grid.innerHTML destroys
+             every rendered card and decoded image, the page
+             height collapses, chunk sentinel refires batch
+             after batch re-decoding images, and ~64 observers
+             rescan the new cards. Card HTML is identical in
+             both modes (edit tools hide by body.customer-mode
+             CSS, already flipped above), so a toggle needs no
+             rebuild at all. Rebuild only when the item set
+             actually changes: leaving the hidden view (tab
+             reset to all by applyCustomerModeUI) or empty grid. */
+          var grid520 = document.getElementById('productsGrid');
+          var wasHidden520 = false;
+          try {
+            wasHidden520 = window.__synergyWasHidden520 === true;
+          } catch (_) {}
+          if (typeof renderCatalog === 'function' &&
+              (wasHidden520 || !grid520 ||
+               !grid520.querySelector('.product-card'))) {
+            renderCatalog();
+          }
         } catch (_) {}
         try {
           window.__synergyCatalogBurst512 = Date.now() + 500;
@@ -6255,7 +6302,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v519';
+    const SITE_VERSION = 'v520';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
