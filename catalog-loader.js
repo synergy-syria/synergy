@@ -288,7 +288,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v503';
+  var BUILD = 'synergy-sw-v504';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1440,6 +1440,11 @@
          photo of the lemon mini bag replaces the shared pack
          image on بوب كيك ميني 144غ - ليمون only (new URL in the
          separated-images bundle, never embedded). */
+      /* v504 owner 2026-12-30 «فريز اعتمدها»: approved web
+         photo of Mentos 3D strawberry-apple-raspberry box,
+         white bg, excess white trimmed, pack shape/colors
+         unchanged, separate bundle webp, never embedded. */
+      '152_1': 'assets/images/mentos-3d-strawberry-v504.webp',
       '11_0_1': 'assets/images/popkek-mini-lemon-v475.webp',
       /* v476 owner 2026-12-28 «تمام حطا بالموقع»: Chupa Chups
          stand photo replaces bag image on بيست أوف 120 only.
