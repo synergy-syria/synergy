@@ -2579,6 +2579,20 @@
             'customer-mode', !repModeActive);
         } catch (__) {}
       }
+      /* v524 periodic-check fix: share/QR surfaces lingered
+         visible in customer preview after the flip — the
+         share guard (v386) only heard about the mode change
+         through its MutationObserver, and the v512 burst
+         coalescer holds observer callbacks ~1.2s during a
+         mode switch. The flip owner now notifies the guard
+         owner synchronously, same tick as the class flip,
+         so surfaces detach before first customer paint.
+         No CSS hiding (v386 rule stands). */
+      try {
+        if (window.__synergyShareGuard386) {
+          window.__synergyShareGuard386.sync();
+        }
+      } catch (_) {}
       /* v512: the full catalog rebuild leaves the tap handler
          — class flip + panel close paint first, then one
          deferred rebuild (last toggle wins). */
@@ -6338,7 +6352,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v523';
+    const SITE_VERSION = 'v524';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
