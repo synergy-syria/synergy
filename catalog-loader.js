@@ -289,7 +289,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v514';
+  var BUILD = 'synergy-sw-v515';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1029,6 +1029,11 @@
     var _scrub501 = function (s) {
       if (typeof s !== 'string' || s.indexOf('سينرجي') === -1) return s;
       return s
+        /* v515: «كتالوج سينرجي (للتوزيع)» must collapse to the one
+           neutral word, not «كتالوج الكتالوج» (welcome banner,
+           share titles). Split-node case handled in _scrubNode501. */
+        .replace(/لكتالوج سينرجي(?: للتوزيع)?/g, 'للكتالوج')
+        .replace(/كتالوج سينرجي(?: للتوزيع)?/g, 'الكتالوج')
         .replace(/شكراً لتعاملكم مع سينرجي للتوزيع/g, 'شكراً لتعاملكم معنا')
         .replace(/برتقالي سينرجي/g, 'برتقالي')
         .replace(/\s*•\s*سينرجي(?![\u0600-\u06FF])/g, '')
@@ -1107,11 +1112,22 @@
         if (v && v.indexOf('سينرجي') !== -1) root.setAttribute(a, _scrub501(v));
       });
       var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      var n;
+      var n, prevText = '';
       while ((n = walker.nextNode())) {
         if (n.textContent.indexOf('سينرجي') !== -1) {
-          n.textContent = _scrub501(n.textContent);
+          /* v515: welcome banner splits «في كتالوج » and the brand
+             into separate text nodes (<strong>), so per-node scrub
+             produced «كتالوج الكتالوج». If the previous text node
+             already ends with «كتالوج» and this node is only the
+             brand, drop it instead of repeating the word. */
+          if (/^\s*سينرجي(?: للتوزيع)?\s*$/.test(n.textContent) &&
+              /كتالوج\s*$/.test(prevText)) {
+            n.textContent = '';
+          } else {
+            n.textContent = _scrub501(n.textContent);
+          }
         }
+        if (n.textContent.trim()) prevText = n.textContent;
       }
       root.querySelectorAll && root.querySelectorAll('.brand-logo-icon').forEach(function (el) { el.remove(); });
     };
