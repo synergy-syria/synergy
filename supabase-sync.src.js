@@ -466,6 +466,26 @@
             cloudById480[String(cp.id)] = cp.realV322 || cp;
           }
         });
+        /* v517 root fix (owner «راحت الكستانيا ال170غ»):
+           publish replaces the whole cloud payload with this
+           device's copy, so a stale/slim device silently
+           deleted cloud products it lacked. A publish must
+           never delete: carry every cloud product missing
+           from this device back into the payload unchanged.
+           Hiding stays the only way to remove from sale. */
+        const deviceIds517 = {};
+        products.forEach(pr => {
+          if (pr && pr.id != null) deviceIds517[String(pr.id)] = true;
+        });
+        ((cloud480 && cloud480.products) || []).forEach(cp => {
+          if (cp && cp.id != null &&
+              !deviceIds517[String(cp.id)]) {
+            const carried = JSON.parse(JSON.stringify(cp));
+            carried.orderedQty = 0;
+            carried.flavorQuantities = {};
+            products.push(carried);
+          }
+        });
         products.forEach(pr => {
           const holder = (pr && pr.realV322) || pr;
           const cloudReal = pr && cloudById480[String(pr.id)];
@@ -6219,7 +6239,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v516';
+    const SITE_VERSION = 'v517';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 

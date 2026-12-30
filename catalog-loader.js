@@ -289,7 +289,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v516';
+  var BUILD = 'synergy-sw-v517';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1731,6 +1731,42 @@
         }
       }
       if (String(p.id) === '1795526297792') p.isHidden = true;
+    });
+    /* v517 owner «راحت الكستانيا ال170غ»: a publish from a
+       device whose catalog copy lacked these three tins
+       replaced the whole cloud payload and deleted them
+       everywhere (publish had no merge). Restore absent-only
+       with their exact pre-loss cloud data, and only on the
+       full product set (hidden items present) so a customer
+       visible-only subset can never resurrect a later owner
+       hide (v513). Next rep publish writes them back to
+       cloud; publish merge below stops any repeat. */
+    if (products.some(function (p) { return p && p.isHidden; })) {
+      var _castania170 = [
+        ['1797135223045','كاستانيا / علبة تنك فستق حلبي 170 غ',4.2083,101],
+        ['1797135223046','كاستانيا / علبة تنك قلوبات مشكلة 170 غ',3.6979,88.75],
+        ['1797135223047','كاستانيا / علبة تنك كاجو 170 غ',3.6979,88.75]
+      ];
+      _castania170.forEach(function (c) {
+        if (products.some(function (p) {
+          return p && String(p.id) === c[0];
+        })) return;
+        products.push({
+          id: c[0], name: c[1], brand: 'Castania',
+          category: 'Castania', code: '',
+          pack: 'الطرد: 24 علبة تنك',
+          unitPriceUSD: c[2], customBoxPriceUSD: c[3],
+          customBoxQty: 24, minSaleQty: 1,
+          image: 'https://bxnthcgjqmfsbclgnohc.supabase.co' +
+            '/storage/v1/object/public/synergy-catalog' +
+            '/products/' + c[0] + '/main.webp',
+          flavors: [], flavorImages: {}, isHidden: false,
+          orderedQty: 0, flavorQuantities: {}
+        });
+      });
+    }
+    products.forEach(function (p) {
+      if (!p) return;
       if (String(p.id) === '1796402466335') p.isHidden = false;
     });
 
