@@ -289,7 +289,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v512';
+  var BUILD = 'synergy-sw-v513';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1793,58 +1793,18 @@
         p.image = _imageFix[String(p.id)];
       }
     });
-    _newMentos.forEach(function (n) {
-      if (products.some(function (p) { return p && String(p.id) === n[0]; })) return;
-      products.push({ id: n[0], name: n[1], brand: 'Mentos',
-        category: 'Mentos', code: '',
-        pack: 'العلبة: ' + n[2] + ' قطعة',
-        unitPriceUSD: n[3], customBoxPriceUSD: n[4],
-        customBoxQty: n[2], orderUnitMode: 'box',
-        minSaleQty: n[2], minSaleNote: '1 علبة', flavors: [],
-        flavorQuantities: {}, selectedFlavor: null, orderedQty: 0,
-        image: _imageFix[n[0]] ||
-          'assets/images/' + n[0].replace('-297','') + '.webp' });
-    });
-    /* v475 owner 2026-12-28 «واجانا الكراميل» + «ضيف مادة
-       جديدة»: ETI بوب كيك محشي صوص كراميل 60غ was absent from
-       the catalog (only in old order lines, id
-       1792001432286_0). Added visible next to its بوب كيك 60غ
-       sisters, box 24 at the owner's 7.42$, piece 0.3092$ —
-       the exact fixed pattern of every 60غ sister. No real
-       caramel pack photo exists in the repo/site, so image
-       stays empty rather than borrowing a sister's pack;
-       append-only when absent (by id or name), so a later
-       rep publish stores it in the cloud and a later owner
-       hide is never overridden. */
-    if (!products.some(function (p) {
-      return p && (String(p.id) === '1792001432286_0' ||
-        (/بوب كيك/.test(String(p.name || '')) &&
-         /كراميل/.test(String(p.name || ''))));
-    })) {
-      var _caramel475 = {
-        id: '1792001432286_0',
-        name: 'إيتي / بوب كيك محشي صوص كراميل 60 غ',
-        brand: 'ETI', category: 'ETI', code: '',
-        pack: 'العلبة: 24 قطعة',
-        unitPriceUSD: 0.3092, customBoxPriceUSD: 7.42,
-        customBoxQty: 24, orderUnitMode: 'box',
-        minSaleQty: 24, minSaleNote: '24 قطعة', flavors: [],
-        flavorQuantities: {}, selectedFlavor: null, orderedQty: 0,
-        image: ''
-      };
-      var _sister475 = -1;
-      products.forEach(function (p, i) {
-        if (p && String(p.brand || '') === 'ETI' &&
-            /بوب كيك 60/.test(String(p.name || ''))) {
-          _sister475 = i;
-        }
-      });
-      if (_sister475 >= 0) {
-        products.splice(_sister475 + 1, 0, _caramel475);
-      } else {
-        products.push(_caramel475);
-      }
-    }
+    /* v513 root fix (periodic check 2026-12-30): customer
+       preview counted Mentos 30 vs rep 20. All ten _newMentos
+       ARE in the live cloud now (verified by id 2026-12-30,
+       all hidden by the owner's flags), but normalize also
+       runs on the customer visible-only subset, where hidden
+       ids are absent - so the old append re-added all ten as
+       visible copies in customer view only. Append deleted at
+       the root: the cloud is the one product-set source for
+       both modes; pack normalization above stays. Same for
+       the v475 caramel append (in cloud, visible): if the
+       owner hides it later it must stay hidden, not be
+       re-appended visible to the customer subset. */
     /* v315 owner 2026-12-22 «رتب المواد بترتيب بتحسو ممكن
        يساعدني بالبيع»: sales order for EVERY brand in the
        single normalization source (replaces the v314
