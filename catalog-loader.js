@@ -288,7 +288,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v504';
+  var BUILD = 'synergy-sw-v505';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1319,13 +1319,16 @@
      the rules below), visible items rank by the all-shops
      get_top_products order (cached synergy_top485); unranked
      keep current sales order after ranked; hidden last in
-     their company, never shown; Crax stays one adjacent
-     block inside ETI keyed by its best rank. One ordering
+     their company, never shown. v505 strict: every item
+     ranks by its OWN most-bought rank only — the v503 Crax
+     block key pulled unranked Crax ahead of higher-ranked
+     ETI items, breaking strict order; Crax adjacency (v474)
+     now survives only where ranks do not conflict. One ordering
      owner: normalize calls this with the cache, sync calls
      it again when the fresh rank lands. */
   window.__synergySortTop503 = function (products, rank) {
     if (!Array.isArray(products) || !rank) return products;
-    var brandAt = {}, craxKey = null, any = false;
+    var brandAt = {}, any = false;
     var keyOf = function (p, i) {
       var r = rank[String(p && p.id)];
       return r == null ? 1000 + i / 100000 : r;
@@ -1334,10 +1337,6 @@
       var b = String((p && p.brand) || '');
       if (brandAt[b] === undefined) brandAt[b] = i;
       if (rank[String(p && p.id)] != null) any = true;
-      if (b === 'ETI' && /كراكس/.test(String((p && p.name) || ''))) {
-        var k = keyOf(p, i);
-        if (craxKey === null || k < craxKey) craxKey = k;
-      }
     });
     if (!any) return products;
     var sorted = products.map(function (p, i) {
@@ -1350,10 +1349,6 @@
       var ha = pa.isHidden ? 1 : 0, hb = pb.isHidden ? 1 : 0;
       if (ha !== hb) return ha - hb;
       var ka = keyOf(pa, a.i), kb = keyOf(pb, b.i);
-      if (String(pa.brand || '') === 'ETI' &&
-          /كراكس/.test(String(pa.name || ''))) ka = craxKey;
-      if (String(pb.brand || '') === 'ETI' &&
-          /كراكس/.test(String(pb.name || ''))) kb = craxKey;
       if (ka !== kb) return ka - kb;
       var ra = keyOf(pa, a.i), rb = keyOf(pb, b.i);
       if (ra !== rb) return ra - rb;

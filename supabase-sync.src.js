@@ -6177,7 +6177,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v504';
+    const SITE_VERSION = 'v505';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -25055,7 +25055,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
        only, no names/values). Cached 6h; until it lands or
        if it fails, the old device-history ranking below is
        the fallback, so the strip never breaks. */
-    var rank485 = null;
+    var rank485 = null, rankKey505 = '', appliedArr505 = null, appliedKey505 = '';
     try {
       var cached485 = JSON.parse(localStorage.getItem(
         'synergy_top485') || 'null');
@@ -25067,7 +25067,10 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         });
       }
     } catch (_) {}
-    if (!rank485) {
+    /* v505 strict most-bought: always fetch the fresh rank
+       (cache only seeds first paint); a stale 6h cache made
+       the default order lag the real ranking. */
+    {
       try {
         fetch('https://bxnthcgjqmfsbclgnohc.supabase.co' +
           '/rest/v1/rpc/get_top_products', {
@@ -25087,6 +25090,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
             return String(x.product_id);
           });
           rank485 = {};
+          rankKey505 = ids.join(',');
           ids.forEach(function (id, i) { rank485[id] = i; });
           try {
             localStorage.setItem('synergy_top485',
@@ -25330,6 +25334,30 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       try {
         var hosts = ensureHosts462();
         var prods = products462();
+        /* v505: if the fresh rank landed before the catalog
+           array existed (or the array was replaced), apply
+           strict most-bought order to the rendered array
+           once per rank+array, then one re-render. Flag is
+           set before renderCatalog so its wrap cannot loop. */
+        try {
+          var opt505 = document.querySelector(
+            'option[value="default"]');
+          if (opt505 && opt505.textContent.indexOf(
+              'الأكثر شراءً') < 0) {
+            opt505.textContent = '🔥 الأكثر شراءً (الافتراضي)';
+          }
+        } catch (_) {}
+        if (rank485 && rankKey505 && prods.length &&
+            window.__synergySortTop503 &&
+            (appliedArr505 !== prods ||
+             appliedKey505 !== rankKey505)) {
+          appliedArr505 = prods;
+          appliedKey505 = rankKey505;
+          window.__synergySortTop503(prods, rank485);
+          if (typeof renderCatalog === 'function') {
+            renderCatalog();
+          }
+        }
         var totalPieces = 0;
         prods.forEach(function (p) {
           if (p.orderedQty > 0 && !p.isHidden) {
