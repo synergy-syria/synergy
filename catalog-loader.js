@@ -289,7 +289,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v507';
+  var BUILD = 'synergy-sw-v508';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1445,6 +1445,53 @@
          white trimmed, pack shape/colors unchanged, separate
          bundle webp, never embedded. */
       '152_0': 'assets/images/mentos-3d-watermelon-v506.webp',
+      /* v508 owner «وزبط الباقي» images like Mentos 3D:
+         41 pack photos whitened to pure white, excess white
+         trimmed, upscaled+sharpened from originals, pack
+         shape/colors unchanged, separate bundle webp files,
+         never embedded. Cloud checked first (no storage-image
+         override on these ids; rep tablet image would win). */
+      '28': 'assets/images/adicto-mini144-v508.webp',
+      '16_3': 'assets/images/waveup-classic-cacao40-v508.webp',
+      '1795183324939_1': 'assets/images/light-original190-v508.webp',
+      '1795183253097_0': 'assets/images/light-cacao200-v508.webp',
+      '164': 'assets/images/tchibo-gold50-v508.webp',
+      '163': 'assets/images/tchibo-gold100-v508.webp',
+      '162': 'assets/images/tchibo-gold180-v508.webp',
+      '165': 'assets/images/tchibo-decaf100-v508.webp',
+      '3': 'assets/images/kombo44-v508.webp',
+      '111_2': 'assets/images/erko-mallow-choco80-v508.webp',
+      '111_0': 'assets/images/erko-mallow-strawberry80-v508.webp',
+      '111_1': 'assets/images/erko-mallow-grape80-v508.webp',
+      '114_0': 'assets/images/pectol-vitc-orange-v508.webp',
+      '114_1': 'assets/images/pectol-vitc-cherry-v508.webp',
+      '114_2': 'assets/images/pectol-vitc-lemon-v508.webp',
+      '114_3': 'assets/images/pectol-vitc-mint-v508.webp',
+      '118_0': 'assets/images/pectol38-mint-v508.webp',
+      '118_1': 'assets/images/pectol38-lemon-v508.webp',
+      '41_0': 'assets/images/londontea-chamomile-v508.webp',
+      '41_1': 'assets/images/londontea-mixed-v508.webp',
+      '41_2': 'assets/images/londontea-redfruit-v508.webp',
+      '41_3': 'assets/images/londontea-green-v508.webp',
+      '41_4': 'assets/images/londontea-greencinnamon-v508.webp',
+      '41_5': 'assets/images/londontea-greenginger-v508.webp',
+      '41_6': 'assets/images/londontea-greenlemon-v508.webp',
+      '41_7': 'assets/images/londontea-greenmint-v508.webp',
+      '41_8': 'assets/images/londontea-mint-v508.webp',
+      '31_0': 'assets/images/gong-plain32-v508.webp',
+      '31_1': 'assets/images/gong-honeymustard34-v508.webp',
+      '31_2': 'assets/images/gong-herbs34-v508.webp',
+      '32': 'assets/images/gong-cheesehot34-v508.webp',
+      '16_0': 'assets/images/waveup-classic-milk40-v508.webp',
+      '16_1': 'assets/images/waveup-classic-strawberry40-v508.webp',
+      '16_2': 'assets/images/waveup-classic-hazelnut40-v508.webp',
+      '23_0': 'assets/images/waveup-extra-hazelnut29-v508.webp',
+      '20_0': 'assets/images/waveup-wafer-milk142-v508.webp',
+      '20_1': 'assets/images/waveup-wafer-cacao142-v508.webp',
+      '20_2': 'assets/images/waveup-wafer-hazelnut142-v508.webp',
+      '174_1': 'assets/images/kopiko-coffee17-v508.webp',
+      '174_0': 'assets/images/kopiko-cappuccino17-v508.webp',
+      '173': 'assets/images/oatly1000-v508.webp',
       '152_1': 'assets/images/mentos-3d-strawberry-v504.webp',
       '11_0_1': 'assets/images/popkek-mini-lemon-v475.webp',
       /* v476 owner 2026-12-28 «تمام حطا بالموقع»: Chupa Chups
@@ -1463,7 +1510,6 @@
       '27': 'assets/images/adicto-200g-v482.webp',
       '25': 'assets/images/adicto-180g-v482.webp',
       '29': 'assets/images/adicto-brownie35-v482.webp',
-      '28': 'assets/images/adicto-mini144-v482.webp',
       /* v484 owner «وين تحسينات الموقع» + «وكمل» all images:
          next 8 weakest pack photos upscaled 1.5x + sharpened
          from the originals, shapes/colors unchanged, separate
