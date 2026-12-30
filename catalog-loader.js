@@ -288,7 +288,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v505';
+  var BUILD = 'synergy-sw-v506';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1439,6 +1439,11 @@
          photo of Mentos 3D strawberry-apple-raspberry box,
          white bg, excess white trimmed, pack shape/colors
          unchanged, separate bundle webp, never embedded. */
+      /* v506 owner 2026-12-30 «اعتمد صورة بطيخ»: approved web
+         photo of Mentos 3D watermelon box, white bg, excess
+         white trimmed, pack shape/colors unchanged, separate
+         bundle webp, never embedded. */
+      '152_0': 'assets/images/mentos-3d-watermelon-v506.webp',
       '152_1': 'assets/images/mentos-3d-strawberry-v504.webp',
       '11_0_1': 'assets/images/popkek-mini-lemon-v475.webp',
       /* v476 owner 2026-12-28 «تمام حطا بالموقع»: Chupa Chups
