@@ -289,7 +289,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v517';
+  var BUILD = 'synergy-sw-v518';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1380,6 +1380,11 @@
     var family509 = function (p) {
       var b = String((p && p.brand) || '');
       var n = String((p && p.name) || '');
+      /* v518 owner «رتب علك مطربان ناح بعض»: jar gum is one
+         family first — nano/3D/smint/chupa wording in a jar
+         name used to pull it into those families and split
+         the jars. Size blocks inside keep 10/32/50 together. */
+      if (/علك/.test(n) && /مرطبان|مطربان/.test(n)) return 'jar';
       if (/سمينت|Smint/i.test(n)) return 'smint';
       if (/تشوبا|Chupa/i.test(n) && /علكة|بابل/.test(n)) {
         return 'chupa-gum';
@@ -1523,7 +1528,7 @@
       if (b === 'Castania' && /تنك/.test(n)) {
         return 'tin-' + size514(p);
       }
-      if (b === 'Mentos' && /مرطبان|مطربان/.test(n)) {
+      if (/علك/.test(n) && /مرطبان|مطربان/.test(n)) {
         return 'jar-' + size514(p);
       }
       if (/لندن تي/.test(n) &&
