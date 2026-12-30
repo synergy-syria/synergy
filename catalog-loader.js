@@ -289,7 +289,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v510';
+  var BUILD = 'synergy-sw-v511';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1324,13 +1324,20 @@
      the root — one ordering owner, old function deleted.
      Company head stays Mentos (now including سمينت and Chupa
      Chups gum/lollipop, merged in normalize below) then ETI,
-     pet food last. Inside a company: a hero row first (best
-     known seller of up to 3 different families, when the
-     all-shops rank is known) to catch the eye, then whole
-     families/flavours adjacent so the customer sees the full
-     assortment and adds sisters, family order by hero
-     strength + family breadth with a price-tier variety
-     penalty so expensive/cheap families do not cluster.
+     pet food last. Inside a company whole families adjacent
+     so the customer sees the full assortment and adds
+     sisters, family order by hero strength + family breadth
+     with a price-tier variety penalty so expensive/cheap
+     families do not cluster.
+     v511 owner «يلي نفس مادة غير نكهات حطون ورا بعض مو
+     كل وحدة بديرة»: the v509 hero row pulled the best
+     flavour of up to 3 families away from its sisters, and
+     in-family price-tier alternation scattered same-product
+     flavours — both deleted at the root. The hero now stays
+     first inside its own flavour block, and inside a family
+     items group by product stem (name minus flavour/size)
+     so every flavour of one product sits directly behind
+     the next, never split by another product.
      get_top_products rank is a signal inside the score, not
      a strict ruler; unranked keep the prior sales order.
      Hidden last in their company, never shown. */
@@ -1363,15 +1370,12 @@
         return 'chupa-lollipop';
       }
       if (b === 'ETI') {
-        if (/بوب كيك ميني/.test(n)) return 'popmini';
         if (/بوب كيك/.test(n)) return 'pop';
         if (/كومبو/.test(n)) return 'combo';
         if (/كراكس/.test(n)) return 'crax';
         if (/أديكتو/.test(n)) return 'addicto';
         if (/وانتد/.test(n)) return 'wanted';
-        if (/ويف أب كلاسيك/.test(n)) return 'waveclassic';
-        if (/ويف أب إكسترا/.test(n)) return 'waveextra';
-        if (/ويف أب ويفر/.test(n)) return 'wavewafer';
+        if (/ويف أب/.test(n)) return 'wave';
         if (/غونغ/.test(n)) return 'gong';
         if (/باف/.test(n)) return 'puff';
         if (/دايجستيف/.test(n)) return 'digestive';
@@ -1388,7 +1392,7 @@
         if (/حلوى/.test(n)) return 'candy';
         if (/بلاست/.test(n)) return 'blast';
         if (/ستاند/.test(n)) return 'stand';
-        return 'purefresh';
+        return 'nano';
       }
       if (b === 'Chupa Chups') {
         if (/جيليه/.test(n)) return 'jelly';
@@ -1406,10 +1410,8 @@
         return 'other';
       }
       if (b === 'Castania') {
-        if (/تنك/.test(n)) return 'tin';
-        if (/دوار الشمس/.test(n)) return 'sunflower';
-        if (/يقطين/.test(n)) return 'pumpkin';
-        return 'mixedbag';
+        if (/دوار الشمس|يقطين/.test(n)) return 'seeds';
+        return 'nuts';
       }
       if (b === 'سانتيفيري') {
         if (/كعك الارز/.test(n)) return 'ricecake';
@@ -1417,10 +1419,10 @@
         return 'light';
       }
       if (b === 'Damel Pectol') {
-        return /ظرف/.test(n) ? 'envelope' : 'head';
+        return 'pectol';
       }
       if (b === 'سكاكر كوبيكو') {
-        return /كابوتشينو/.test(n) ? 'cappuccino' : 'coffee';
+        return 'kopiko';
       }
       if (b === 'قهوة') {
         if (/تشيبو/.test(n)) return 'tchibo';
@@ -1440,6 +1442,18 @@
         .replace(/\s+/g, ' ').trim();
       var words = stem.split(' ');
       return words.slice(0, 2).join(' ') || 'all';
+    };
+    /* v511: product stem = same product, flavours/sizes
+       stripped, for grouping sisters inside a family. */
+    var stem511 = function (p) {
+      var n = String((p && p.name) || '');
+      n = n.split(' - ')[0].split(' بنكهة')[0];
+      n = n.replace(/^(ايتي|إيتي|مينتوس|تشوبا تشوبس|أركو|اركو|دامل|لندن تي|ماريتي|كاستانيا|تشيبو|دافيدوف|كوبيكو|أوتلي|سمينت|كيدز مينيا|كيدز|وانبي|طعام حيوانات)\s*\/?\s*/, '');
+      n = n.replace(/[^\s]*(شوكولا|شوكلا|بندق|كارميل|كراميل)[^\s]*/g, ' ');
+      n = n.replace(/(^|\s)(نعنع|نعناع|فريز|توت|توتي|فروتي|بابل|كولا|بطيخ|ليمون|موز|كاكاو|دارك|داكنة|حليب|جبنة|حار|حر|أعشاب|عسل|خردل|عادي|مملحة|مملح|ازرق|أزرق|اخضر|أخضر|اسود|أسود|برتقال|كرز|عنب|بابونج|زنجبيل|قرفة|صغيرة|صغير|كبيرة|كبير|حبة|حبات|قطعة|ظرف|غ|غرام|مل|و)(?=\s|$)/g, ' ');
+      n = n.replace(/[0-9٠-٩]+([.,][0-9]+)?/g, ' ');
+      n = n.replace(/[().،/\-]/g, ' ').replace(/\s+/g, ' ').trim();
+      return n || 'all';
     };
     var brandOrder = [], byBrand = {};
     products.forEach(function (p, i) {
@@ -1490,26 +1504,15 @@
         var d = c.strength - a.strength;
         return d !== 0 ? d : a.first - c.first;
       });
-      /* Hero row: best known seller of up to 3 families. */
-      var heroes = [];
-      if (visible.length > 8) {
-        byStrength.forEach(function (fam) {
-          if (heroes.length >= 3) return;
-          var hero = fam.items[0];
-          if (hero && score509(hero.p) > 0) {
-            heroes.push(hero);
-            fam.items = fam.items.slice(1);
-          }
-        });
-      }
-      heroes.forEach(function (e) { out.push(e.p); });
+      /* v511: no hero row — the hero stays first inside its
+         own flavour block (strongest family still opens the
+         company, so the eye-catcher is still first). */
       /* Family blocks: strongest first, then greedy with a
          same-price-tier penalty for shelf variety. */
       var remaining = byStrength.filter(function (fam) {
         return fam.items.length;
       });
-      var prevTier = heroes.length
-        ? tier509(price509(heroes[heroes.length - 1].p)) : null;
+      var prevTier = null;
       while (remaining.length) {
         var pick = 0, pickVal = -Infinity;
         remaining.forEach(function (fam, idx) {
@@ -1519,22 +1522,31 @@
         });
         var fam = remaining.splice(pick, 1)[0];
         prevTier = fam.tier;
-        /* Inside the family: ranked sisters first, price
-           tiers alternated where scores are close. */
-        var pool = fam.items.slice(), lastTier = null;
-        while (pool.length) {
-          var pi = 0, pv = -Infinity;
-          pool.forEach(function (e, idx) {
-            var t = tier509(price509(e.p));
-            var val = score509(e.p) * 2 -
-              (lastTier !== null && t === lastTier ? 3 : 0) -
-              idx * 0.01;
-            if (val > pv) { pv = val; pi = idx; }
-          });
-          var chosen = pool.splice(pi, 1)[0];
-          lastTier = tier509(price509(chosen.p));
-          out.push(chosen.p);
-        }
+        /* v511 inside the family: product-stem blocks —
+           every flavour/size of one product directly behind
+           the next. Blocks order by their best seller (hero
+           first inside its block), flavours inside a block
+           by rank then prior sales order. No tier alternation
+           here: it scattered sisters. */
+        var groups511 = {}, groupList511 = [];
+        fam.items.forEach(function (e, idx) {
+          var key = stem511(e.p);
+          if (!groups511[key]) {
+            groups511[key] = { items: [], first: idx, best: 0 };
+            groupList511.push(groups511[key]);
+          }
+          groups511[key].items.push(e);
+          if (score509(e.p) > groups511[key].best) {
+            groups511[key].best = score509(e.p);
+          }
+        });
+        groupList511.sort(function (a, c) {
+          var d = c.best - a.best;
+          return d !== 0 ? d : a.first - c.first;
+        });
+        groupList511.forEach(function (g) {
+          g.items.forEach(function (e) { out.push(e.p); });
+        });
       }
       hidden.forEach(function (e) { out.push(e.p); });
     });
