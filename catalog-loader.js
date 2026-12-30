@@ -289,7 +289,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v513';
+  var BUILD = 'synergy-sw-v514';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1241,7 +1241,9 @@
   var COFFEE_BRAND_SPLIT = [
     [/^تشيبو\s*\//, 'قهوة'],
     [/^دافيدوف\s*\//, 'قهوة'],
-    [/^كوبيكو\s*\//, 'سكاكر كوبيكو']
+    [/^كوبيكو\s*\//, 'سكاكر كوبيكو'],
+    /* v514: oat-milk barista joins the coffee section. */
+    [/حليب شوفان|أوتلي/, 'قهوة']
   ];
   window.__synergyMigrateBalloonImages = function (products) {
     var changed = false;
@@ -1378,13 +1380,17 @@
         if (/ويف أب/.test(n)) return 'wave';
         if (/غونغ/.test(n)) return 'gong';
         if (/باف/.test(n)) return 'puff';
-        if (/دايجستيف/.test(n)) return 'digestive';
-        if (/نيرو/.test(n)) return 'nero';
+        /* v514: digestive/nero ARE biscuits — own families let
+           gong land between biscuit blocks. One biscuit family. */
+        if (/دايجستيف|نيرو/.test(n)) return 'biscuit';
         if (/داريلو/.test(n)) return 'darilo';
         return 'biscuit';
       }
       if (b === 'Mentos') {
-        if (/نانو/.test(n)) return 'nano';
+        /* v514: pure-fresh (with or without نانو in the name)
+           is one nano family — the smint tin landed between
+           its flavours when they split across families. */
+        if (/بيور فريش|نانو/.test(n)) return 'nano';
         if (/3D|٣د/i.test(n)) return '3d';
         if (/مرطبان|مطربان/.test(n)) return 'jar';
         if (/وايت|فليب توب/.test(n)) return 'white';
@@ -1400,17 +1406,22 @@
         return 'other';
       }
       if (b === 'جيليه ومارشميلو' || b === 'Erko') {
-        if (/جيليه/.test(n)) return 'jelly';
-        if (/قشاط|ساور بيلت/.test(n)) return 'sourbelt';
-        if (/مستطيل|مجدولة/.test(n)) return 'rect';
-        if (/حبيبات/.test(n)) return 'granules';
-        if (/بوظة/.test(n)) return 'icecream';
-        if (/محشي/.test(n)) return 'stuffed';
-        if (/عصا/.test(n)) return 'stick';
-        return 'other';
+        /* v514: two blocks only — jelly (incl. sour belt)
+           together, marshmallow together. Sub-families let
+           the strength/tier order interleave them. Stem
+           blocks inside keep each product's flavours adjacent. */
+        if (/جيليه|قشاط|ساور بيلت/.test(n)) return 'jelly';
+        return 'marshmallow';
       }
       if (b === 'Castania') {
-        if (/دوار الشمس|يقطين/.test(n)) return 'seeds';
+        /* v514: tins are one family (450 block then 170 block
+           inside it), never split by other nut blocks. */
+        if (/تنك/.test(n)) return 'tin';
+        /* v514: عباد الشمس is sunflower seed too — it sat in
+           nuts, split from its دوار الشمس sisters. */
+        if (/دوار الشمس|عباد الشمس|يقطين|بزر|بذور/.test(n)) {
+          return 'seeds';
+        }
         return 'nuts';
       }
       if (b === 'سانتيفيري') {
@@ -1449,11 +1460,78 @@
       var n = String((p && p.name) || '');
       n = n.split(' - ')[0].split(' بنكهة')[0];
       n = n.replace(/^(ايتي|إيتي|مينتوس|تشوبا تشوبس|أركو|اركو|دامل|لندن تي|ماريتي|كاستانيا|تشيبو|دافيدوف|كوبيكو|أوتلي|سمينت|كيدز مينيا|كيدز|وانبي|طعام حيوانات)\s*\/?\s*/, '');
+      /* v514: same product, wording variants must not split
+         the stem block — pop caramel «محشي صوص» joins the
+         60غ flavours, pure-fresh نانو joins pure-fresh,
+         sunflower عباد/بزر joins دوار/بذر, jar spelling one. */
+      n = n.replace(/محشي صوص/g, ' ')
+        .replace(/(^|\s)نانو(?=\s|$)/g, ' ')
+        .replace(/عباد الشمس/g, 'دوار الشمس')
+        .replace(/(^|\s)بزر(?=\s|$)/g, ' بذر')
+        .replace(/(^|\s)منكه(?=\s|$)/g, ' ')
+        .replace(/مطربان/g, 'مرطبان');
       n = n.replace(/[^\s]*(شوكولا|شوكلا|بندق|كارميل|كراميل)[^\s]*/g, ' ');
       n = n.replace(/(^|\s)(نعنع|نعناع|فريز|توت|توتي|فروتي|بابل|كولا|بطيخ|ليمون|موز|كاكاو|دارك|داكنة|حليب|جبنة|حار|حر|أعشاب|عسل|خردل|عادي|مملحة|مملح|ازرق|أزرق|اخضر|أخضر|اسود|أسود|برتقال|كرز|عنب|بابونج|زنجبيل|قرفة|صغيرة|صغير|كبيرة|كبير|حبة|حبات|قطعة|ظرف|غ|غرام|مل|و)(?=\s|$)/g, ' ');
       n = n.replace(/[0-9٠-٩]+([.,][0-9]+)?/g, ' ');
       n = n.replace(/[().،/\-]/g, ' ').replace(/\s+/g, ' ').trim();
       return n || 'all';
+    };
+    /* v514 team check «في شي مو زباط بترتيب المواد»: stem
+       alone still split sisters by size/flavour wording —
+       tin 450 cut by tin 170, jar 32 cut by jar 50, pop
+       caramel after mini, green tea cut by red, Kopiko
+       flavours alternating, Tchibo sizes 50/180/100.
+       One block key + intra-block order in this same owner:
+       size blocks where size is the shelf divider (tin, jar,
+       pop), flavour blocks where flavour repeats across
+       sizes (Kopiko, green tea), sizes ascending inside a
+       block (Tchibo gold 50/100/180). */
+    var size514 = function (p) {
+      var m = String((p && p.name) || '')
+        .match(/([0-9]+(?:[.,][0-9]+)?)\s*(غ|غرام|مل|حبة|حبات)/);
+      return m ? parseFloat(m[1].replace(',', '.')) : 0;
+    };
+    var flavour514 = function (p) {
+      var n = String((p && p.name) || '');
+      var parts = n.split(' - ');
+      if (parts.length > 1) return parts[parts.length - 1].trim();
+      var m = n.match(/بنكهة\s+(.+)$/);
+      return m ? m[1].trim() : '';
+    };
+    var block514 = function (p) {
+      var n = String((p && p.name) || '');
+      var b = String((p && p.brand) || '');
+      if (/بوب كيك/.test(n)) {
+        return 'pop-' + (/ميني/.test(n) ? 'mini' : '60');
+      }
+      if (b === 'Castania' && /تنك/.test(n)) {
+        return 'tin-' + size514(p);
+      }
+      if (b === 'Mentos' && /مرطبان|مطربان/.test(n)) {
+        return 'jar-' + size514(p);
+      }
+      if (/لندن تي/.test(n) &&
+          /شاي أخضر/.test(flavour514(p))) {
+        return 'london-green';
+      }
+      if (b === 'سكاكر كوبيكو') {
+        return 'kopiko-' +
+          (/كابوتشينو/.test(n) ? 'cappuccino' : 'coffee');
+      }
+      return stem511(p);
+    };
+    /* Explicit block order where score order would re-split
+       a size run; everything else keeps best-seller order. */
+    var blockRank514 = function (key) {
+      if (key === 'pop-60') return 0;
+      if (key === 'pop-mini') return 1;
+      if (key.indexOf('tin-') === 0) {
+        return 100 - parseFloat(key.slice(4)) / 1000;
+      }
+      if (key.indexOf('jar-') === 0) {
+        return 200 + parseFloat(key.slice(4)) / 1000;
+      }
+      return null;
     };
     var brandOrder = [], byBrand = {};
     products.forEach(function (p, i) {
@@ -1530,9 +1608,10 @@
            here: it scattered sisters. */
         var groups511 = {}, groupList511 = [];
         fam.items.forEach(function (e, idx) {
-          var key = stem511(e.p);
+          var key = block514(e.p);
           if (!groups511[key]) {
-            groups511[key] = { items: [], first: idx, best: 0 };
+            groups511[key] = { key: key, items: [],
+              first: idx, best: 0 };
             groupList511.push(groups511[key]);
           }
           groups511[key].items.push(e);
@@ -1541,10 +1620,23 @@
           }
         });
         groupList511.sort(function (a, c) {
+          var ra = blockRank514(a.key);
+          var rc = blockRank514(c.key);
+          if (ra !== null && rc !== null) return ra - rc;
           var d = c.best - a.best;
           return d !== 0 ? d : a.first - c.first;
         });
         groupList511.forEach(function (g) {
+          /* v514: sizes ascending inside the block (Tchibo
+             gold 50/100/180, Kopiko flavour sizes), then
+             rank, then prior sales order. Same-size flavours
+             keep their seller order. */
+          g.items.sort(function (a, c) {
+            var sa = size514(a.p), sc = size514(c.p);
+            if (sa && sc && sa !== sc) return sa - sc;
+            var d = score509(c.p) - score509(a.p);
+            return d !== 0 ? d : a.i - c.i;
+          });
           g.items.forEach(function (e) { out.push(e.p); });
         });
       }
@@ -1594,6 +1686,18 @@
         p.brand = 'قهوة';
         if (String(p.category || '') === 'تشيبو' ||
             String(p.category || '') === 'دافيدوف') {
+          p.category = 'قهوة';
+        }
+      }
+      /* v514 team check: oat-milk barista sat alone in
+         «قهوة ومشروبات» (1) far from «قهوة» (9) — it is the
+         coffee section's milk, merge it and the spare
+         section goes. Names/prices/hidden untouched. */
+      if (/حليب شوفان|أوتلي|Oatly/i.test(String(p.name || '')) ||
+          /أوتلي|Oatly/i.test(String(p.brand || ''))) {
+        p.brand = 'قهوة';
+        if (String(p.category || '') === 'قهوة ومشروبات' ||
+            /أوتلي|Oatly/i.test(String(p.category || ''))) {
           p.category = 'قهوة';
         }
       }
