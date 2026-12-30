@@ -1874,7 +1874,7 @@
         const welcome = document.getElementById('customerWelcomeStrip');
         if (welcome && welcome.children.length >= 2) {
           welcome.children[0].innerHTML =
-            '✨ أهلاً بك في كتالوج <strong>الكتالوج</strong> — اختر الكميات من البطاقات';
+            '✨ أهلاً بك في <strong>الكتالوج</strong> — اختر الكميات من البطاقات';
           welcome.children[1].textContent = '🛒 ثم أرسل طلبك واتساب';
         }
       } catch (_) {}
@@ -6219,7 +6219,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v515';
+    const SITE_VERSION = 'v516';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
