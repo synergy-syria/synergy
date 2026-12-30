@@ -289,7 +289,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v508';
+  var BUILD = 'synergy-sw-v509';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1314,50 +1314,223 @@
        never stick. Its visibility now follows the cloud flag
        and the rep toggle only, like every other product.
        Nothing else is force-shown/hidden. */
-  /* v503 owner «بدي لحالو يرتبلي مواد يلي عم تنشرا اكتر
-     شي اول شي»: inside each company block (company order
-     itself untouched — Mentos/سمينت/ETI head + pet last by
-     the rules below), visible items rank by the all-shops
-     get_top_products order (cached synergy_top485); unranked
-     keep current sales order after ranked; hidden last in
-     their company, never shown. v505 strict: every item
-     ranks by its OWN most-bought rank only — the v503 Crax
-     block key pulled unranked Crax ahead of higher-ranked
-     ETI items, breaking strict order; Crax adjacency (v474)
-     now survives only where ranks do not conflict. One ordering
-     owner: normalize calls this with the cache, sync calls
-     it again when the fresh rank lands. */
-  window.__synergySortTop503 = function (products, rank) {
-    if (!Array.isArray(products) || !rank) return products;
-    var brandAt = {}, any = false;
-    var keyOf = function (p, i) {
+  /* v509 owner «ماعجبني الاكثر شراء» + «لاقي ترتيب يخدم
+     هدفنا» + «وادمج سمينت مع مينتوس» + «وتشبا شوبس علكة
+     ومصاص مع مينتوس»: shelf order that makes the customer
+     order more, replacing strict most-bought (v503/v505) at
+     the root — one ordering owner, old function deleted.
+     Company head stays Mentos (now including سمينت and Chupa
+     Chups gum/lollipop, merged in normalize below) then ETI,
+     pet food last. Inside a company: a hero row first (best
+     known seller of up to 3 different families, when the
+     all-shops rank is known) to catch the eye, then whole
+     families/flavours adjacent so the customer sees the full
+     assortment and adds sisters, family order by hero
+     strength + family breadth with a price-tier variety
+     penalty so expensive/cheap families do not cluster.
+     get_top_products rank is a signal inside the score, not
+     a strict ruler; unranked keep the prior sales order.
+     Hidden last in their company, never shown. */
+  window.__synergyShelfOrder509 = function (products, rank) {
+    if (!Array.isArray(products)) return products;
+    rank = rank || {};
+    var score509 = function (p) {
       var r = rank[String(p && p.id)];
-      return r == null ? 1000 + i / 100000 : r;
+      return r == null ? 0 : Math.max(1, 36 - r);
     };
+    var price509 = function (p) {
+      var v = Number(p && (p.customBoxPriceUSD || p.boxUSD)) || 0;
+      if (!(v > 0)) {
+        v = (Number(p && p.unitPriceUSD) || 0) *
+          (Number(p && p.customBoxQty) || 1);
+      }
+      return v;
+    };
+    var tier509 = function (v) {
+      return v > 0 && v < 7 ? 0 : (v <= 12 ? 1 : 2);
+    };
+    var family509 = function (p) {
+      var b = String((p && p.brand) || '');
+      var n = String((p && p.name) || '');
+      if (/سمينت|Smint/i.test(n)) return 'smint';
+      if (/تشوبا|Chupa/i.test(n) && /علكة|بابل/.test(n)) {
+        return 'chupa-gum';
+      }
+      if (/تشوبا|Chupa/i.test(n) && /مصاص/.test(n)) {
+        return 'chupa-lollipop';
+      }
+      if (b === 'ETI') {
+        if (/بوب كيك ميني/.test(n)) return 'popmini';
+        if (/بوب كيك/.test(n)) return 'pop';
+        if (/كومبو/.test(n)) return 'combo';
+        if (/كراكس/.test(n)) return 'crax';
+        if (/أديكتو/.test(n)) return 'addicto';
+        if (/وانتد/.test(n)) return 'wanted';
+        if (/ويف أب كلاسيك/.test(n)) return 'waveclassic';
+        if (/ويف أب إكسترا/.test(n)) return 'waveextra';
+        if (/ويف أب ويفر/.test(n)) return 'wavewafer';
+        if (/غونغ/.test(n)) return 'gong';
+        if (/باف/.test(n)) return 'puff';
+        if (/دايجستيف/.test(n)) return 'digestive';
+        if (/نيرو/.test(n)) return 'nero';
+        if (/داريلو/.test(n)) return 'darilo';
+        return 'biscuit';
+      }
+      if (b === 'Mentos') {
+        if (/نانو/.test(n)) return 'nano';
+        if (/3D|٣د/i.test(n)) return '3d';
+        if (/مرطبان|مطربان/.test(n)) return 'jar';
+        if (/وايت|فليب توب/.test(n)) return 'white';
+        if (/آيس|ايس/.test(n)) return 'ice';
+        if (/حلوى/.test(n)) return 'candy';
+        if (/بلاست/.test(n)) return 'blast';
+        if (/ستاند/.test(n)) return 'stand';
+        return 'purefresh';
+      }
+      if (b === 'Chupa Chups') {
+        if (/جيليه/.test(n)) return 'jelly';
+        if (/قشاط|ساور بيلت/.test(n)) return 'sourbelt';
+        return 'other';
+      }
+      if (b === 'Erko') {
+        if (/مستطيل|مجدولة/.test(n)) return 'rect';
+        if (/حبيبات/.test(n)) return 'granules';
+        if (/بوظة/.test(n)) return 'icecream';
+        if (/محشي/.test(n)) return 'stuffed';
+        if (/عصا/.test(n)) return 'stick';
+        return 'other';
+      }
+      if (b === 'Castania') {
+        if (/تنك/.test(n)) return 'tin';
+        if (/دوار الشمس/.test(n)) return 'sunflower';
+        if (/يقطين/.test(n)) return 'pumpkin';
+        return 'mixedbag';
+      }
+      if (b === 'سانتيفيري') {
+        if (/كعك الارز/.test(n)) return 'ricecake';
+        if (/مغطس/.test(n)) return 'coated';
+        return 'light';
+      }
+      if (b === 'Damel Pectol') {
+        return /ظرف/.test(n) ? 'envelope' : 'head';
+      }
+      if (b === 'سكاكر كوبيكو') {
+        return /كابوتشينو/.test(n) ? 'cappuccino' : 'coffee';
+      }
+      if (b === 'أغذية حيوانات') {
+        if (/أحب قطتي/.test(n)) return 'cattin';
+        if (/للقطط/.test(n)) return 'catwanpy';
+        if (/أحب كلبي/.test(n)) return 'dogtin';
+        if (/للكلاب/.test(n)) return 'dogwanpy';
+        return 'other';
+      }
+      var stem = n.split(' - ')[0]
+        .replace(/^(تشيبو|دافيدوف|لندن تي|ماريتي|دامل|كاستانيا|أركو|اركو|تشوبا تشوبس|كيدز مينيا|وانبي|طعام حيوانات)\s*\/?\s*/, '')
+        .replace(/[0-9٠-٩]+([.,][0-9]+)?\s*(غ|غرام|مل|حبة|حبات|قطعة|ظرف)?/g, '')
+        .replace(/\s+/g, ' ').trim();
+      var words = stem.split(' ');
+      return words.slice(0, 2).join(' ') || 'all';
+    };
+    var brandOrder = [], byBrand = {};
     products.forEach(function (p, i) {
       var b = String((p && p.brand) || '');
-      if (brandAt[b] === undefined) brandAt[b] = i;
-      if (rank[String(p && p.id)] != null) any = true;
+      if (!byBrand[b]) { byBrand[b] = []; brandOrder.push(b); }
+      byBrand[b].push({ p: p, i: i });
     });
-    if (!any) return products;
-    var sorted = products.map(function (p, i) {
-      return { p: p, i: i };
-    }).sort(function (a, b) {
-      var pa = a.p || {}, pb = b.p || {};
-      var ba = brandAt[String(pa.brand || '')] || 0;
-      var bb = brandAt[String(pb.brand || '')] || 0;
-      if (ba !== bb) return ba - bb;
-      var ha = pa.isHidden ? 1 : 0, hb = pb.isHidden ? 1 : 0;
-      if (ha !== hb) return ha - hb;
-      var ka = keyOf(pa, a.i), kb = keyOf(pb, b.i);
-      if (ka !== kb) return ka - kb;
-      var ra = keyOf(pa, a.i), rb = keyOf(pb, b.i);
-      if (ra !== rb) return ra - rb;
-      return a.i - b.i;
+    var out = [];
+    brandOrder.forEach(function (b) {
+      var entries = byBrand[b];
+      var visible = entries.filter(function (e) {
+        return !(e.p && e.p.isHidden);
+      });
+      var hidden = entries.filter(function (e) {
+        return e.p && e.p.isHidden;
+      });
+      var fams = {}, famList = [];
+      visible.forEach(function (e, local) {
+        var key = family509(e.p);
+        if (!fams[key]) {
+          fams[key] = { key: key, items: [], first: local,
+            strength: 0, tier: 1 };
+          famList.push(fams[key]);
+        }
+        fams[key].items.push(e);
+      });
+      famList.forEach(function (fam) {
+        fam.items.sort(function (a, c) {
+          var d = score509(c.p) - score509(a.p);
+          return d !== 0 ? d : a.i - c.i;
+        });
+        var hero = score509(fam.items[0].p);
+        var rest = 0;
+        fam.items.slice(1).forEach(function (e) {
+          rest += score509(e.p);
+        });
+        fam.strength = hero * 2 + Math.min(20, rest) +
+          Math.min(6, fam.items.length) * 0.5 +
+          Math.max(0, 10 - fam.first * 0.3);
+        var prices = fam.items.map(function (e) {
+          return price509(e.p);
+        }).filter(function (v) { return v > 0; })
+          .sort(function (a, c) { return a - c; });
+        fam.tier = prices.length
+          ? tier509(prices[Math.floor(prices.length / 2)]) : 1;
+      });
+      var byStrength = famList.slice().sort(function (a, c) {
+        var d = c.strength - a.strength;
+        return d !== 0 ? d : a.first - c.first;
+      });
+      /* Hero row: best known seller of up to 3 families. */
+      var heroes = [];
+      if (visible.length > 8) {
+        byStrength.forEach(function (fam) {
+          if (heroes.length >= 3) return;
+          var hero = fam.items[0];
+          if (hero && score509(hero.p) > 0) {
+            heroes.push(hero);
+            fam.items = fam.items.slice(1);
+          }
+        });
+      }
+      heroes.forEach(function (e) { out.push(e.p); });
+      /* Family blocks: strongest first, then greedy with a
+         same-price-tier penalty for shelf variety. */
+      var remaining = byStrength.filter(function (fam) {
+        return fam.items.length;
+      });
+      var prevTier = heroes.length
+        ? tier509(price509(heroes[heroes.length - 1].p)) : null;
+      while (remaining.length) {
+        var pick = 0, pickVal = -Infinity;
+        remaining.forEach(function (fam, idx) {
+          var val = fam.strength -
+            (prevTier !== null && fam.tier === prevTier ? 6 : 0);
+          if (val > pickVal) { pickVal = val; pick = idx; }
+        });
+        var fam = remaining.splice(pick, 1)[0];
+        prevTier = fam.tier;
+        /* Inside the family: ranked sisters first, price
+           tiers alternated where scores are close. */
+        var pool = fam.items.slice(), lastTier = null;
+        while (pool.length) {
+          var pi = 0, pv = -Infinity;
+          pool.forEach(function (e, idx) {
+            var t = tier509(price509(e.p));
+            var val = score509(e.p) * 2 -
+              (lastTier !== null && t === lastTier ? 3 : 0) -
+              idx * 0.01;
+            if (val > pv) { pv = val; pi = idx; }
+          });
+          var chosen = pool.splice(pi, 1)[0];
+          lastTier = tier509(price509(chosen.p));
+          out.push(chosen.p);
+        }
+      }
+      hidden.forEach(function (e) { out.push(e.p); });
     });
-    sorted.forEach(function (entry, rank503) {
-      products[rank503] = entry.p;
-      if (entry.p) entry.p.sortOrder = rank503;
+    out.forEach(function (p, i) {
+      products[i] = p;
+      if (p) p.sortOrder = i;
     });
     return products;
   };
@@ -1371,6 +1544,24 @@
       if (p.realV322 && typeof p.realV322 === 'object') {
         Object.assign(p, p.realV322);
         delete p.realV322;
+      }
+      /* v509 owner «وادمج سمينت مع مينتوس» + «وتشبا شوبس
+         علكة ومصاص مع مينتوس»: سمينت and Chupa Chups gum/
+         lollipop live in the Mentos section (one section, no
+         separate company between Mentos and ETI); Chupa jelly/
+         sour-belt stay Chupa Chups. Single normalization
+         source, so every path and a rep publish agree; names,
+         prices and hidden flags untouched. */
+      if (String(p.brand || '') === 'سمينت' ||
+          String(p.brand || '') === 'Smint' ||
+          (String(p.brand || '') === 'Chupa Chups' &&
+           /علكة|مصاص/.test(String(p.name || '')))) {
+        p.brand = 'Mentos';
+        if (String(p.category || '') === 'سمينت' ||
+            String(p.category || '') === 'Smint' ||
+            String(p.category || '') === 'Chupa Chups') {
+          p.category = 'Mentos';
+        }
       }
       if (String(p.id) === '1795526297792') p.isHidden = true;
       if (String(p.id) === '1796402466335') p.isHidden = false;
@@ -1657,6 +1848,9 @@
           return ['biscuit', 15];
         }
         if (b === 'Mentos') {
+          if (/سمينت|Smint/i.test(n)) return ['smint', 8];
+          if (/تشوبا|Chupa/i.test(n) && /علكة|بابل/.test(n)) return ['chupa-gum', 10];
+          if (/تشوبا|Chupa/i.test(n) && /مصاص/.test(n)) return ['chupa-lollipop', 11];
           if (/ستاند/.test(n)) return ['stand', 9];
           if (/نانو/.test(n)) return ['nano', 1];
           if (/وايت|فليب توب/.test(n)) return ['white', 2];
@@ -1700,10 +1894,6 @@
         if (b === 'سكاكر كوبيكو') {
           if (/كابوتشينو/.test(n)) return ['cappuccino', 2];
           return ['coffee', 1];
-        }
-        if (b === 'سمينت') {
-          if (/معدن/.test(n)) return ['metal', 1];
-          return ['plastic', 2];
         }
         if (b === 'أغذية حيوانات') {
           if (/أحب قطتي/.test(n)) return ['cattin', 1];
@@ -1782,11 +1972,11 @@
     }
     /* v473 owner 2026-12-28 «بدي المينتوس اول شي بعدا سمينت
        بعدا ايتي بترتيب شركات»: fixed head of the company
-       order inside this same ordering owner — Mentos, then
-       سمينت, then ETI; every other company/item keeps its
+       order inside this same ordering owner — Mentos (سمينت + Chupa gum/lollipop
+       merged in v509), then ETI; every other company/item keeps its
        current order (stable partition), pet food still last
        by the v464 rule below. */
-    var _head473 = ['Mentos', 'سمينت', 'ETI'];
+    var _head473 = ['Mentos', 'ETI'];
     var _headRank473 = {};
     _head473.forEach(function (b, i) { _headRank473[b] = i; });
     var _headItems473 = products.filter(function (p) {
@@ -1842,16 +2032,16 @@
       });
     }
     try {
-      var _top503 = JSON.parse(localStorage.getItem(
+      var _top509 = JSON.parse(localStorage.getItem(
         'synergy_top485') || 'null');
-      if (_top503 && Array.isArray(_top503.ids) &&
-          Date.now() - _top503.at < 21600000) {
-        var _rank503 = {};
-        _top503.ids.forEach(function (id, i) {
-          _rank503[String(id)] = i;
+      var _rank509 = {};
+      if (_top509 && Array.isArray(_top509.ids) &&
+          Date.now() - _top509.at < 21600000) {
+        _top509.ids.forEach(function (id, i) {
+          _rank509[String(id)] = i;
         });
-        window.__synergySortTop503(products, _rank503);
       }
+      window.__synergyShelfOrder509(products, _rank509);
     } catch (_) {}
     return products;
   };

@@ -6177,7 +6177,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v508';
+    const SITE_VERSION = 'v509';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -25115,13 +25115,13 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           document.querySelectorAll(
             '#synergyBest462,#synergyDrawerCross462')
             .forEach(function (h) { h.dataset.sig462 = ''; });
-          /* v503: fresh all-shops rank re-sorts each company
-             block most-bought first (loader ordering owner),
+          /* v509: fresh all-shops rank re-applies the shelf
+             order (loader ordering owner; rank is a signal),
              then one re-render; no reload. */
           try {
-            if (window.__synergySortTop503 &&
+            if (window.__synergyShelfOrder509 &&
                 products462().length) {
-              window.__synergySortTop503(products462(), rank485);
+              window.__synergyShelfOrder509(products462(), rank485);
               if (typeof renderCatalog === 'function') {
                 renderCatalog();
               }
@@ -25350,26 +25350,26 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       try {
         var hosts = ensureHosts462();
         var prods = products462();
-        /* v505: if the fresh rank landed before the catalog
+        /* v509: if the fresh rank landed before the catalog
            array existed (or the array was replaced), apply
-           strict most-bought order to the rendered array
+           the shelf order to the rendered array
            once per rank+array, then one re-render. Flag is
            set before renderCatalog so its wrap cannot loop. */
         try {
           var opt505 = document.querySelector(
             'option[value="default"]');
           if (opt505 && opt505.textContent.indexOf(
-              'الأكثر شراءً') < 0) {
-            opt505.textContent = '🔥 الأكثر شراءً (الافتراضي)';
+              'ترتيب الرف') < 0) {
+            opt505.textContent = '🛒 ترتيب الرف (الافتراضي)';
           }
         } catch (_) {}
         if (rank485 && rankKey505 && prods.length &&
-            window.__synergySortTop503 &&
+            window.__synergyShelfOrder509 &&
             (appliedArr505 !== prods ||
              appliedKey505 !== rankKey505)) {
           appliedArr505 = prods;
           appliedKey505 = rankKey505;
-          window.__synergySortTop503(prods, rank485);
+          window.__synergyShelfOrder509(prods, rank485);
           if (typeof renderCatalog === 'function') {
             renderCatalog();
           }
