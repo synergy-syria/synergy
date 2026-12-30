@@ -6177,7 +6177,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v506';
+    const SITE_VERSION = 'v507';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -15787,6 +15787,7 @@
          soft background, light border, static soft glow. */
       '.synergy-syp-badge{display:block !important;background:rgba(15,23,42,.88);color:#fff;font-size:12px;font-weight:800;padding:3px 10px;border-radius:14px;white-space:pre !important;text-align:center;line-height:1.25;max-width:100%;pointer-events:none}' +
       '.card-hero-image-stage{transition:none !important;overflow:hidden}' +
+      '.synergy-gram-badge507{position:absolute !important;top:8px !important;right:8px !important;left:auto !important;z-index:3 !important;display:flex !important;align-items:center !important;justify-content:center !important;min-width:46px !important;height:46px !important;padding:0 6px !important;box-sizing:border-box !important;border-radius:999px !important;background:#b45309 !important;color:#fff !important;border:2px solid #fff !important;box-shadow:0 2px 8px rgba(0,0,0,.25) !important;font-size:15px !important;font-weight:900 !important;line-height:1 !important;white-space:nowrap !important;pointer-events:none !important}' +
       '.product-hero-img{transition:none !important;animation:none !important;width:100% !important;height:100% !important;object-fit:contain !important}' +
       /* v255 owner chose preview shape 4 «بطاقتان براديو»
          after rejecting segmented-strip colours twice: two
@@ -15965,6 +15966,20 @@
             txt = window.__synergySypUnder410(txt);
           if (badge.textContent !== txt) badge.textContent = txt;
         }
+        /* v507 owner «تشبو حط كم غرام متل عدد الحبات
+           بالمينتوس»: gram badge top-right in the reserved
+           white strip (price balloon stays top-left), so the
+           50g/100g jars sharing one photo are told apart.
+           Weight from the product name, keyed by id. */
+        var _gram507 = { '162': '180غ', '163': '100غ',
+          '164': '50غ', '165': '100غ' }[pid];
+        if (img && _gram507) {
+          var gb = card.querySelector('.synergy-gram-badge507');
+          if (!gb) { gb = document.createElement('span');
+            gb.className = 'synergy-gram-badge507'; }
+          if (gb.parentNode !== img) img.appendChild(gb);
+          if (gb.textContent !== _gram507) gb.textContent = _gram507;
+        }
       });
     }
     var _panelSig='';
@@ -15978,7 +15993,8 @@
       var _badges=document.querySelectorAll('.product-card .synergy-syp-badge').length;
       var _rate=window.__synergyRateValue();
       var _badgeSig=_cards+'|'+_rate;
-      var _needBadge=_badges<_cards||_badgeSig!==window.__synergyBadgeSig;
+      var _gramCards=0;document.querySelectorAll('.product-card').forEach(function(c){if(['card-p-162','card-p-163','card-p-164','card-p-165'].indexOf(c.id)>=0)_gramCards++;});
+      var _needBadge=_badges<_cards||document.querySelectorAll('.synergy-gram-badge507').length<_gramCards||_badgeSig!==window.__synergyBadgeSig;
       window.__synergyBadgeSig=_badgeSig;
       apply(cfg(), _needBadge);
       var _sb=document.getElementById('bulkReorderBar');
