@@ -149,7 +149,7 @@ grep -q "ensureActs396" supabase-sync.src.js && grep -q "existingRow" supabase-s
 for f in catalog-loader.js supabase-sync.src.js; do
   grep -q "background:#14532d !important;border-color:#14532d" "$f" && grep -q "clamp(12px,3.4vw,15px)" "$f" && grep -q "ui-rounded" "$f" && grep -q "border:2px solid #d7dee8" "$f" && ! grep -q "background:#eef4ee" "$f" && ! grep -q "clamp(11px,3vw,13.5px)" "$f" && ! grep -q "clamp(12.5px,3.6vw,15.5px)" "$f" || { echo "FAIL v405 price cards/font missing in $f"; fail=1; }
 done
-grep -q "price-col-box .synergy-box-syp380{white-space:pre" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v405 separate price cards, smaller rounded numeric font, one line" || { echo "FAIL v405 box-SYP/version"; fail=1; }
+grep -q "price-col-box .synergy-box-syp380{white-space:pre" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v405 separate price cards, smaller rounded numeric font, one line" || { echo "FAIL v405 box-SYP/version"; fail=1; }
 # v407 owner «وعرض الخط مدري غمقو»: price numerals heavier
 # (font-weight 900, box-SYP line 800) at the same smaller size,
 # SYP line stays under the number, loader+sync one source.
@@ -202,23 +202,23 @@ grep -q "hubTotalSYP{display:inline-block !important" supabase-sync.src.js && gr
 # flex-shrink under flex-shrink:0 send button. Hide-USD
 # rep meta row is a column, uncapped, unclipped, summary
 # never shrinks; identical rule in loader+sync.
-grep -q "body:not(.customer-mode) #mainCartFloatingBar .cart-meta-row{display:flex !important;flex-direction:column !important" supabase-sync.src.js && grep -q "body:not(.customer-mode) #mainCartFloatingBar .cart-meta-row{display:flex !important;flex-direction:column !important" catalog-loader.js && grep -q "body:not(.customer-mode) #mainCartFloatingBar .cart-summary-col{flex:0 0 auto !important}" supabase-sync.src.js && grep -q "body:not(.customer-mode) #mainCartFloatingBar .cart-summary-col{flex:0 0 auto !important}" catalog-loader.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v412 hide-USD cart bar no clip/overlap" || { echo "FAIL v412 cart bar geometry"; fail=1; }
+grep -q "body:not(.customer-mode) #mainCartFloatingBar .cart-meta-row{display:flex !important;flex-direction:column !important" supabase-sync.src.js && grep -q "body:not(.customer-mode) #mainCartFloatingBar .cart-meta-row{display:flex !important;flex-direction:column !important" catalog-loader.js && grep -q "body:not(.customer-mode) #mainCartFloatingBar .cart-summary-col{flex:0 0 auto !important}" supabase-sync.src.js && grep -q "body:not(.customer-mode) #mainCartFloatingBar .cart-summary-col{flex:0 0 auto !important}" catalog-loader.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v412 hide-USD cart bar no clip/overlap" || { echo "FAIL v412 cart bar geometry"; fail=1; }
 # v413 owner voice: send button vanished while typing the
 # name — suggest row (v330, wrapped) + note row (v359)
 # outgrew keyboard-height sheet, send fell below fold;
 # compact max-height media read layout viewport so never
 # fired under keyboard. One-row suggest, sticky buttons,
 # short class from visualViewport height.
-grep -q "synergy-name-short413" supabase-sync.src.js && grep -q "#synergyCustomerNameSuggest{flex:0 0 auto;display:none;flex-wrap:nowrap;overflow-x:auto" supabase-sync.src.js && grep -q "#synergyCustomerNameBtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:7px;position:sticky;bottom:0" supabase-sync.src.js && ! grep -q "@media (max-height:560px){#synergyCustomerNameHint" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v413 name-window send always visible" || { echo "FAIL v413 name window"; fail=1; }
+grep -q "synergy-name-short413" supabase-sync.src.js && grep -q "#synergyCustomerNameSuggest{flex:0 0 auto;display:none;flex-wrap:nowrap;overflow-x:auto" supabase-sync.src.js && grep -q "#synergyCustomerNameBtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:7px;position:sticky;bottom:0" supabase-sync.src.js && ! grep -q "@media (max-height:560px){#synergyCustomerNameHint" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v413 name-window send always visible" || { echo "FAIL v413 name window"; fail=1; }
 # v414: anonymous companion copy of a named order (same
 # total+items within 2 minutes) collapses in the cleaned
 # dashboard source; prep-list title button wraps with
 # line-height/padding instead of crowding glyphs.
-grep -q "namedPrints414" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v414 anonymous companion dedupe" || { echo "FAIL v414 dedupe/prep"; fail=1; }
+grep -q "namedPrints414" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v414 anonymous companion dedupe" || { echo "FAIL v414 dedupe/prep"; fail=1; }
 # v415: log day header counts only cleaned-source orders,
 # so it reconciles with the today board (v414 left header
 # 3/$135.41 vs board 2/$84.42 on the anonymous companion).
-grep -q "counted: !!(order" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v415 day header reconciles with board" || { echo "FAIL v415 day header"; fail=1; }
+grep -q "counted: !!(order" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v415 day header reconciles with board" || { echo "FAIL v415 day header"; fail=1; }
 # v416 owner suitable batch 80/82/84/85/90/93/95/97/100/115.
 grep -q "synergyV416" supabase-sync.src.js && grep -q "syn-copy416" supabase-sync.src.js && grep -q "synergy-pending416" supabase-sync.src.js && grep -q "syn-restore416" supabase-sync.src.js && grep -q "anonToday416" supabase-sync.src.js && grep -q "historyOrderExtraMatch416" index.html && grep -q "logSearchMatch419" supabase-sync.src.js && grep -q "body:not(.customer-mode) #quickCartDrawer #drawerTotalSYP" catalog-loader.js && grep -q "body:not(.customer-mode) #quickCartDrawer #drawerTotalSYP" supabase-sync.src.js && echo "OK v416 suitable batch" || { echo "FAIL v416 batch missing"; fail=1; }
 # v419 root fix: log search list never narrowed live v417 -
@@ -240,14 +240,14 @@ grep -q "__synergyLogFilterHidden420" supabase-sync.src.js && grep -q "visibleSc
 # secondary chips/drafts fold behind ⋯ المزيد, an active
 # filter stays visible, clear-filters chip shows when any
 # filter is on. Guard the fold + chip + version.
-grep -q "synergy-clear421" supabase-sync.src.js && grep -q "ensureClear421" supabase-sync.src.js && grep -q ":not(.synergy-tools-open) .modal-box > .synergy-log-tools370 button:not(.synergy-pending416)" supabase-sync.src.js && grep -q ":not(.synergy-tools-open) .modal-box:not(:has(.synergy-companyfilter371)) > .synergy-company-chips371" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v421 log declutter, essentials visible, clear-filters chip" || { echo "FAIL v421 log declutter"; fail=1; }
+grep -q "synergy-clear421" supabase-sync.src.js && grep -q "ensureClear421" supabase-sync.src.js && grep -q ":not(.synergy-tools-open) .modal-box > .synergy-log-tools370 button:not(.synergy-pending416)" supabase-sync.src.js && grep -q ":not(.synergy-tools-open) .modal-box:not(:has(.synergy-companyfilter371)) > .synergy-company-chips371" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v421 log declutter, essentials visible, clear-filters chip" || { echo "FAIL v421 log declutter"; fail=1; }
 # v422 root fixes after live v421 check: synergy-tools-open
 # lives on the modal (v51), never .modal-box, so folded
 # company/sort/today/old/drafts rows could never unfold;
 # template banner/company totals counted raw orders (twin
 # 3/$135.41 vs cleaned 2/$84.42); flex children min-content
 # clipped cards at the left edge and ⋯ crowded حفظ الحالي.
-grep -q "ensureLogTotal423" supabase-sync.src.js && grep -q ":not(.synergy-tools-open) .modal-box > .synergy-drafts-bar371" supabase-sync.src.js && ! grep -q ".modal-box:not(.synergy-tools-open)" supabase-sync.src.js && grep -q "modal-box>\*{min-width:0" supabase-sync.src.js && grep -q "toolsBtn.parentNode !== actions" supabase-sync.src.js && grep -q "preview 77: no number, no confirm button" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v422 log unfold + cleaned totals + containment" || { echo "FAIL v422 log fixes"; fail=1; }
+grep -q "ensureLogTotal423" supabase-sync.src.js && grep -q ":not(.synergy-tools-open) .modal-box > .synergy-drafts-bar371" supabase-sync.src.js && ! grep -q ".modal-box:not(.synergy-tools-open)" supabase-sync.src.js && grep -q "modal-box>\*{min-width:0" supabase-sync.src.js && grep -q "toolsBtn.parentNode !== actions" supabase-sync.src.js && grep -q "preview 77: no number, no confirm button" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v422 log unfold + cleaned totals + containment" || { echo "FAIL v422 log fixes"; fail=1; }
 # v423 root fix «إجمالي السجل» raw twin count live on v422:
 # tidy wrote cleaned banner before mergeDone, template renders
 # rewrote it raw, __sig422 cache blocked the rewrite, and the
@@ -257,14 +257,14 @@ grep -q "ensureLogTotal423" supabase-sync.src.js && grep -q ":not(.synergy-tools
 # during render (render423); clear chip first+sticky, never
 # clipped at the tools-row edge. «عالقة من مبارح» hides at
 # count 0 by design (oldCount gate) — kept.
-grep -q "ensureLogTotal423(modal)" supabase-sync.src.js && grep -q "logTotalScope423" supabase-sync.src.js && grep -q "function render423" supabase-sync.src.js && ! grep -q "__sig422" supabase-sync.src.js && ! grep -q "ensureCleanTotal422" supabase-sync.src.js && grep -q "synergy-clear421{position:sticky" supabase-sync.src.js && grep -q "tools.insertBefore(btn, tools.firstChild)" supabase-sync.src.js && grep -q "ob.style.display = (oldCount || oldFilter)" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v423 log total one owner/scope + clear chip reachable" || { echo "FAIL v423 log total fixes"; fail=1; }
+grep -q "ensureLogTotal423(modal)" supabase-sync.src.js && grep -q "logTotalScope423" supabase-sync.src.js && grep -q "function render423" supabase-sync.src.js && ! grep -q "__sig422" supabase-sync.src.js && ! grep -q "ensureCleanTotal422" supabase-sync.src.js && grep -q "synergy-clear421{position:sticky" supabase-sync.src.js && grep -q "tools.insertBefore(btn, tools.firstChild)" supabase-sync.src.js && grep -q "ob.style.display = (oldCount || oldFilter)" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v423 log total one owner/scope + clear chip reachable" || { echo "FAIL v423 log total fixes"; fail=1; }
 # v424 root fix SYP aggregate mismatch live on v423: board
 # 1,232,532 vs log 1,232,584 for same 2 orders/$84.42 —
 # board converted USD total at current rate, log summed
 # stored per-order totalSYP. One conversion owner
 # __synergySypFromUsd424 for board/log/company/search;
 # stored-sum aggregate must never come back in those owners.
-grep -q "__synergySypFromUsd424" supabase-sync.src.js && [ "$(grep -c "__synergySypFromUsd424" supabase-sync.src.js)" -ge 6 ] && ! grep -q "s + (Number(o.totalSYP)" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v424 one SYP conversion for aggregates" || { echo "FAIL v424 SYP conversion"; fail=1; }
+grep -q "__synergySypFromUsd424" supabase-sync.src.js && [ "$(grep -c "__synergySypFromUsd424" supabase-sync.src.js)" -ge 6 ] && ! grep -q "s + (Number(o.totalSYP)" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v424 one SYP conversion for aggregates" || { echo "FAIL v424 SYP conversion"; fail=1; }
 # v425 root fix day-company expansion raw twin sum: live
 # v424 banner/board reconciled 2/$84.42/1,232,532 but the
 # per-day «إحصاءات الشركات لهذا اليوم» expansion summed
@@ -273,14 +273,14 @@ grep -q "__synergySypFromUsd424" supabase-sync.src.js && [ "$(grep -c "__synergy
 # now owns day boxes too, from each group's filter-visible
 # cards mapped to the cleaned source, and the v416 render
 # wrap runs that owner right after every render.
-grep -q "__synergyLogTotals425" supabase-sync.src.js && grep -q "history-day-companies" supabase-sync.src.js && grep -q "finish425" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v425 day-company stats one cleaned scope" || { echo "FAIL v425 day-company stats"; fail=1; }
+grep -q "__synergyLogTotals425" supabase-sync.src.js && grep -q "history-day-companies" supabase-sync.src.js && grep -q "finish425" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v425 day-company stats one cleaned scope" || { echo "FAIL v425 day-company stats"; fail=1; }
 # v426 root fix company-row SYP rounding drift: live v425
 # today rows 521,950+488,122+222,504=1,232,576 vs the one
 # converted scope total 1,232,532 (+44) — each row converted
 # and rounded alone. Rows now split the scope total by
 # largest remainder (__synergySypSplit426) in the one
 # ensureLogTotal423 owner, overall + per-day boxes.
-grep -q "__synergySypSplit426" supabase-sync.src.js && [ "$(grep -c "__synergySypSplit426" supabase-sync.src.js)" -ge 3 ] && ! grep -q "__synergySypFromUsd424(c.totalUSD)" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v426 company rows split scope SYP total" || { echo "FAIL v426 SYP split"; fail=1; }
+grep -q "__synergySypSplit426" supabase-sync.src.js && [ "$(grep -c "__synergySypSplit426" supabase-sync.src.js)" -ge 3 ] && ! grep -q "__synergySypFromUsd424(c.totalUSD)" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v426 company rows split scope SYP total" || { echo "FAIL v426 SYP split"; fail=1; }
 node <<'EOF' || fail=1
 const fs = require('fs');
 const src = fs.readFileSync('supabase-sync.src.js', 'utf8');
@@ -307,7 +307,7 @@ EOF
 # count/total surfaces (badges/subtitle, copy-all, CSV
 # export) under the same owner. Pager/done separator keep
 # visible-row counts; clear-all confirm keeps raw rows.
-grep -q "__synergyV427" supabase-sync.src.js && grep -q "window.computeTodaySalesMetrics = function" supabase-sync.src.js && grep -q "window.copyAllOrdersHistorySummary = function" supabase-sync.src.js && grep -q "window.exportFilteredOrderHistoryCSV =" supabase-sync.src.js && grep -q "histTabActiveBadge" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v427 today summary + badges/copy/export one cleaned owner" || { echo "FAIL v427 cleaned surfaces"; fail=1; }
+grep -q "__synergyV427" supabase-sync.src.js && grep -q "window.computeTodaySalesMetrics = function" supabase-sync.src.js && grep -q "window.copyAllOrdersHistorySummary = function" supabase-sync.src.js && grep -q "window.exportFilteredOrderHistoryCSV =" supabase-sync.src.js && grep -q "histTabActiveBadge" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v427 today summary + badges/copy/export one cleaned owner" || { echo "FAIL v427 cleaned surfaces"; fail=1; }
 node <<'EOF' || fail=1
 // v427 sample: cleaned today scope (twin collapsed by the
 // v359 source) converts once to the board's numbers.
@@ -328,7 +328,7 @@ EOF
 # buildCompanyTabs rewrites tabs innerHTML with RAW counts,
 # bypassing the v427 cleaned badge owner. Wrapped once so
 # the cleaned owner rewrites badges synchronously pre-paint.
-grep -q "__synergyV428" supabase-sync.src.js && grep -q "window.buildCompanyTabs = function" supabase-sync.src.js && grep -q "__syn428" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v428 sidebar badge cleaned from first render" || { echo "FAIL v428 sidebar badge"; fail=1; }
+grep -q "__synergyV428" supabase-sync.src.js && grep -q "window.buildCompanyTabs = function" supabase-sync.src.js && grep -q "__syn428" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v428 sidebar badge cleaned from first render" || { echo "FAIL v428 sidebar badge"; fail=1; }
 node <<'EOF' || fail=1
 // v428 sample: raw tab rebuild writes 3, cleaned owner
 // rewrites 2 in the same task before paint.
@@ -352,7 +352,7 @@ EOF
 # switcher .on stayed on «لوحة اليوم». board392 is now
 # the one pane source; syncPane429 derives highlight +
 # title from it on click, tidy and close.
-grep -q "syncPane429" supabase-sync.src.js && [ "$(grep -c "syncPane429" supabase-sync.src.js)" -ge 4 ] && ! grep -q "b === btn" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v429 pane highlight derives from board392" || { echo "FAIL v429 pane highlight"; fail=1; }
+grep -q "syncPane429" supabase-sync.src.js && [ "$(grep -c "syncPane429" supabase-sync.src.js)" -ge 4 ] && ! grep -q "b === btn" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v429 pane highlight derives from board392" || { echo "FAIL v429 pane highlight"; fail=1; }
 node <<'EOF' || fail=1
 // v429 sample: highlight derived from the one class.
 const sync = board => ({ log: !board, board });
@@ -366,7 +366,7 @@ EOF
 # stacked it above howto/undo/stale/reorder/install but
 # never measured the cart bar, whose real height covered
 # its fixed bottom:84 and swallowed clicks live.
-grep -q "cartBar430" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v430 back-to-top lifts above measured cart bar" || { echo "FAIL v430 back-to-top cart bar"; fail=1; }
+grep -q "cartBar430" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v430 back-to-top lifts above measured cart bar" || { echo "FAIL v430 back-to-top cart bar"; fail=1; }
 node <<'EOF' || fail=1
 // v430 sample: cart bottom 10 + height 76 + gap 10 = 96 > 84.
 const want = Math.max(0, 10 + 0 + 76 + 10);
@@ -376,15 +376,15 @@ EOF
 # v431 root fix lightbox: column-flex scroll box compressed
 # children (long title clipped at top live) and template
 # arrows had no glyph in embedded font (tofu live).
-grep -q ".lightbox-box>\*{flex:0 0 auto !important}" supabase-sync.src.js && grep -q "lightbox-nav-prev::before" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v431 lightbox children natural height + drawn arrows" || { echo "FAIL v431 lightbox"; fail=1; }
+grep -q ".lightbox-box>\*{flex:0 0 auto !important}" supabase-sync.src.js && grep -q "lightbox-nav-prev::before" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v431 lightbox children natural height + drawn arrows" || { echo "FAIL v431 lightbox"; fail=1; }
 # v432 root fix SYP label tofu: price font stack had no
 # Arabic font, so القطعة/العلبة in lightbox SYP lines fell
 # to a system font without Arabic live. Cairo (embedded)
 # joins the stack in both owners; digits keep rounded font.
-grep -q 'font-family:ui-rounded,"SF Pro Rounded",Cairo,system-ui' supabase-sync.src.js && grep -q 'font-family:ui-rounded,"SF Pro Rounded",Cairo,system-ui' catalog-loader.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v432 price font Arabic fallback Cairo both owners" || { echo "FAIL v432 price font"; fail=1; }
+grep -q 'font-family:ui-rounded,"SF Pro Rounded",Cairo,system-ui' supabase-sync.src.js && grep -q 'font-family:ui-rounded,"SF Pro Rounded",Cairo,system-ui' catalog-loader.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v432 price font Arabic fallback Cairo both owners" || { echo "FAIL v432 price font"; fail=1; }
 # v433 root fix selected-column SYP contrast: dark slate
 # on dark green live in lightbox.
-grep -q "body .price-col-unit.active-unit-col .price-syp-val,body .price-col-box.active-unit-col .box-syp-val{color:#ffffff !important}" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v433 selected SYP line white on green" || { echo "FAIL v433 SYP contrast"; fail=1; }
+grep -q "body .price-col-unit.active-unit-col .price-syp-val,body .price-col-box.active-unit-col .box-syp-val{color:#ffffff !important}" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v433 selected SYP line white on green" || { echo "FAIL v433 SYP contrast"; fail=1; }
 # v416: cap 600k->615k, batch 80/82/85/90/97/115 module
 # is the explained growth (594648 -> ~603k, +1.5%).
 # v423: cap 615k->618k, one-scope log-total owner +
@@ -410,12 +410,12 @@ grep -q "synergy_share_claim_v443" catalog-loader.js && grep -q "synergyChangeNa
 # v444 root fix change-name modal looked like sending: the
 # shared name window now carries one purpose flag; change-only
 # confirm is «حفظ الاسم» and order cross-sell/note/total stay out.
-grep -q "nameChange444" supabase-sync.src.js && grep -q "name-change444" supabase-sync.src.js && grep -q "حفظ الاسم" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v444 change-name saves only, never sends" || { echo "FAIL v444 change-name purpose"; fail=1; }
+grep -q "nameChange444" supabase-sync.src.js && grep -q "name-change444" supabase-sync.src.js && grep -q "حفظ الاسم" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v444 change-name saves only, never sends" || { echo "FAIL v444 change-name purpose"; fail=1; }
 # v445 root fix rep order label leak: while a saved order is
 # being edited, meta.name is the rep label («طلب #322»), never
 # the customer saved name; edit indicator hidden for customers
 # in both CSS owners.
-grep -q "meta.editingId) return ''" supabase-sync.src.js && grep -q "customer-mode #activeOrderEditIndicator" supabase-sync.src.js && grep -q "customer-mode #activeOrderEditIndicator" catalog-loader.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v445 rep order label never customer name" || { echo "FAIL v445 order label leak"; fail=1; }
+grep -q "meta.editingId) return ''" supabase-sync.src.js && grep -q "customer-mode #activeOrderEditIndicator" supabase-sync.src.js && grep -q "customer-mode #activeOrderEditIndicator" catalog-loader.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v445 rep order label never customer name" || { echo "FAIL v445 order label leak"; fail=1; }
 # v446 root fix log overlap: company/tool chip rows wrap
 # inside the modal (no nowrap horizontal scroll clipping the
 # edge chip), header/footer solid outside the one scroller.
@@ -466,137 +466,137 @@ grep -q "synergy_last_order_capture_v450" supabase-sync.src.js && grep -q "tries
 # rewrote long placeholder while v358 wrote short one, two
 # owners fighting every mutation round. v416 writer deleted,
 # v358 sole owner; icon/text geometry only in log budget.
-grep -q "دوّر باسم الزبون…" supabase-sync.src.js && ! grep -q "ph454" supabase-sync.src.js && grep -q "history-search-bar>span{position:absolute" supabase-sync.src.js && grep -q "padding-inline-start:42px" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v458 log search placeholder one owner" || { echo "FAIL v458 log search placeholder"; fail=1; }
+grep -q "دوّر باسم الزبون…" supabase-sync.src.js && ! grep -q "ph454" supabase-sync.src.js && grep -q "history-search-bar>span{position:absolute" supabase-sync.src.js && grep -q "padding-inline-start:42px" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v458 log search placeholder one owner" || { echo "FAIL v458 log search placeholder"; fail=1; }
 # v471: sheet POST hard timeout (hung Apps Script fetch stalled
 # v470 backfill after first 40 rows), backlog batches 20s,
 # unsendable orders never pin remaining.
-grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
+grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
 # v472: unsent badge in flow under header (no fixed overlay over
 # toolbar) + immediate refresh on customer-mode toggle (no leak
 # into customer preview until the 15s tick).
-grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
+grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
 # v473: owner company head order Mentos, سمينت, ETI in the
 # single ordering owner; pet food still last (v464).
-grep -q "_head473 = \['Mentos', 'ETI'\]" catalog-loader.js && grep -q "أغذية حيوانات" catalog-loader.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v473/v509 company head Mentos(+merged)/ETI, pet last" || { echo "FAIL v473 company head order"; fail=1; }
+grep -q "_head473 = \['Mentos', 'ETI'\]" catalog-loader.js && grep -q "أغذية حيوانات" catalog-loader.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v473/v509 company head Mentos(+merged)/ETI, pet last" || { echo "FAIL v473 company head order"; fail=1; }
 [ "$fail" = "0" ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAIL"; exit 1; }
 # v451 root fix: sent customer cart clears at send, never
 # returns on next link/open; v359 never-auto-clear bar gone,
 # legacy marker subtracts the already-sent cart once.
-grep -q "__synergyClearCartAfterSend451" supabase-sync.src.js && ! grep -q "تصفير لطلب جديد" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v451 sent cart clears, name stays" || { echo "FAIL v451 sent-cart clear"; fail=1; }
+grep -q "__synergyClearCartAfterSend451" supabase-sync.src.js && ! grep -q "تصفير لطلب جديد" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v451 sent cart clears, name stays" || { echo "FAIL v451 sent-cart clear"; fail=1; }
 
 # v458 root fix: log search placeholder overlap — v416 sync
 # rewrote long placeholder while v358 wrote short one, two
 # owners fighting every mutation round. v416 writer deleted,
 # v358 sole owner; icon/text geometry only in log budget.
-grep -q "دوّر باسم الزبون…" supabase-sync.src.js && ! grep -q "ph454" supabase-sync.src.js && grep -q "history-search-bar>span{position:absolute" supabase-sync.src.js && grep -q "padding-inline-start:42px" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v458 log search placeholder one owner" || { echo "FAIL v458 log search placeholder"; fail=1; }
+grep -q "دوّر باسم الزبون…" supabase-sync.src.js && ! grep -q "ph454" supabase-sync.src.js && grep -q "history-search-bar>span{position:absolute" supabase-sync.src.js && grep -q "padding-inline-start:42px" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v458 log search placeholder one owner" || { echo "FAIL v458 log search placeholder"; fail=1; }
 # v471: sheet POST hard timeout (hung Apps Script fetch stalled
 # v470 backfill after first 40 rows), backlog batches 20s,
 # unsendable orders never pin remaining.
-grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
+grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
 # v472: unsent badge in flow under header (no fixed overlay over
 # toolbar) + immediate refresh on customer-mode toggle (no leak
 # into customer preview until the 15s tick).
-grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
+grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
 [ "$fail" = "0" ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAIL"; exit 1; }
 # v452 root fix: log freeze — one coalescing mutation
 # scheduler while log open, card onclick cache, pager
 # signature skip; no layer rescans mid-scroll.
-grep -q "__synergyLogMutation452" supabase-sync.src.js && grep -q "__synergyCardOnclicks452" supabase-sync.src.js && [ "$(grep -c "querySelectorAll('\[onclick\]')" supabase-sync.src.js)" -le 3 ] && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v452 log freeze one scheduler" || { echo "FAIL v452 log freeze"; fail=1; }
+grep -q "__synergyLogMutation452" supabase-sync.src.js && grep -q "__synergyCardOnclicks452" supabase-sync.src.js && [ "$(grep -c "querySelectorAll('\[onclick\]')" supabase-sync.src.js)" -le 3 ] && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v452 log freeze one scheduler" || { echo "FAIL v452 log freeze"; fail=1; }
 
 # v458 root fix: log search placeholder overlap — v416 sync
 # rewrote long placeholder while v358 wrote short one, two
 # owners fighting every mutation round. v416 writer deleted,
 # v358 sole owner; icon/text geometry only in log budget.
-grep -q "دوّر باسم الزبون…" supabase-sync.src.js && ! grep -q "ph454" supabase-sync.src.js && grep -q "history-search-bar>span{position:absolute" supabase-sync.src.js && grep -q "padding-inline-start:42px" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v458 log search placeholder one owner" || { echo "FAIL v458 log search placeholder"; fail=1; }
+grep -q "دوّر باسم الزبون…" supabase-sync.src.js && ! grep -q "ph454" supabase-sync.src.js && grep -q "history-search-bar>span{position:absolute" supabase-sync.src.js && grep -q "padding-inline-start:42px" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v458 log search placeholder one owner" || { echo "FAIL v458 log search placeholder"; fail=1; }
 # v471: sheet POST hard timeout (hung Apps Script fetch stalled
 # v470 backfill after first 40 rows), backlog batches 20s,
 # unsendable orders never pin remaining.
-grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
+grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
 # v472: unsent badge in flow under header (no fixed overlay over
 # toolbar) + immediate refresh on customer-mode toggle (no leak
 # into customer preview until the 15s tick).
-grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
+grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
 [ "$fail" = "0" ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAIL"; exit 1; }
 # v453 root fix: tablet log freeze — only first page of
 # cards stays in DOM, rest pooled detached; totals owners
 # read attached+pool, no order data deleted.
-grep -q "__synergyLogPool453" supabase-sync.src.js && grep -q "pool453" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v453 log first-page DOM pool" || { echo "FAIL v453 log pool"; fail=1; }
+grep -q "__synergyLogPool453" supabase-sync.src.js && grep -q "pool453" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v453 log first-page DOM pool" || { echo "FAIL v453 log pool"; fail=1; }
 
 # v458 root fix: log search placeholder overlap — v416 sync
 # rewrote long placeholder while v358 wrote short one, two
 # owners fighting every mutation round. v416 writer deleted,
 # v358 sole owner; icon/text geometry only in log budget.
-grep -q "دوّر باسم الزبون…" supabase-sync.src.js && ! grep -q "ph454" supabase-sync.src.js && grep -q "history-search-bar>span{position:absolute" supabase-sync.src.js && grep -q "padding-inline-start:42px" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v458 log search placeholder one owner" || { echo "FAIL v458 log search placeholder"; fail=1; }
+grep -q "دوّر باسم الزبون…" supabase-sync.src.js && ! grep -q "ph454" supabase-sync.src.js && grep -q "history-search-bar>span{position:absolute" supabase-sync.src.js && grep -q "padding-inline-start:42px" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v458 log search placeholder one owner" || { echo "FAIL v458 log search placeholder"; fail=1; }
 # v471: sheet POST hard timeout (hung Apps Script fetch stalled
 # v470 backfill after first 40 rows), backlog batches 20s,
 # unsendable orders never pin remaining.
-grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
+grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
 # v472: unsent badge in flow under header (no fixed overlay over
 # toolbar) + immediate refresh on customer-mode toggle (no leak
 # into customer preview until the 15s tick).
-grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
+grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
 [ "$fail" = "0" ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAIL"; exit 1; }
 # v454 root fix: log search box is a fixed row under the
 # switcher (not inside the scrolling body), and typing /
 # filter taps filter attached+pool in place — no full
 # re-render, no restore-all of ~330 cards per keystroke.
-grep -q "history-search-bar{order:2" supabase-sync.src.js && grep -q "applySearch454" supabase-sync.src.js && grep -q "rebalance454" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v454 log search fixed row + in-place filter" || { echo "FAIL v454 log search"; fail=1; }
+grep -q "history-search-bar{order:2" supabase-sync.src.js && grep -q "applySearch454" supabase-sync.src.js && grep -q "rebalance454" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v454 log search fixed row + in-place filter" || { echo "FAIL v454 log search"; fail=1; }
 # v455 root fix: name autocomplete one engine serving the
 # «شو اسمك؟» modal AND the rep save-name field
 # (#currentOrderNameInput, «حفظ بالسجل») — v330 wired only
 # the modal, so save-field completion was dead.
-grep -q "attachNameSuggest455" supabase-sync.src.js && grep -q "ensureDrawerSuggest455" supabase-sync.src.js && grep -q "currentOrderNameInput" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v455 name autocomplete modal + save field" || { echo "FAIL v455 name autocomplete"; fail=1; }
+grep -q "attachNameSuggest455" supabase-sync.src.js && grep -q "ensureDrawerSuggest455" supabase-sync.src.js && grep -q "currentOrderNameInput" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v455 name autocomplete modal + save field" || { echo "FAIL v455 name autocomplete"; fail=1; }
 
 # v458 root fix: log search placeholder overlap — v416 sync
 # rewrote long placeholder while v358 wrote short one, two
 # owners fighting every mutation round. v416 writer deleted,
 # v358 sole owner; icon/text geometry only in log budget.
-grep -q "دوّر باسم الزبون…" supabase-sync.src.js && ! grep -q "ph454" supabase-sync.src.js && grep -q "history-search-bar>span{position:absolute" supabase-sync.src.js && grep -q "padding-inline-start:42px" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v458 log search placeholder one owner" || { echo "FAIL v458 log search placeholder"; fail=1; }
+grep -q "دوّر باسم الزبون…" supabase-sync.src.js && ! grep -q "ph454" supabase-sync.src.js && grep -q "history-search-bar>span{position:absolute" supabase-sync.src.js && grep -q "padding-inline-start:42px" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v458 log search placeholder one owner" || { echo "FAIL v458 log search placeholder"; fail=1; }
 # v471: sheet POST hard timeout (hung Apps Script fetch stalled
 # v470 backfill after first 40 rows), backlog batches 20s,
 # unsendable orders never pin remaining.
-grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
+grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
 # v472: unsent badge in flow under header (no fixed overlay over
 # toolbar) + immediate refresh on customer-mode toggle (no leak
 # into customer preview until the 15s tick).
-grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
+grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
 [ "$fail" = "0" ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAIL"; exit 1; }
 
-grep -q "ensureDialogSuggest456" supabase-sync.src.js && grep -q "customDialogInput" supabase-sync.src.js && grep -q "synergyDialogNameSuggest456" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v456 save-dialog name autocomplete" || { echo "FAIL v456 save-dialog autocomplete"; fail=1; }
+grep -q "ensureDialogSuggest456" supabase-sync.src.js && grep -q "customDialogInput" supabase-sync.src.js && grep -q "synergyDialogNameSuggest456" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v456 save-dialog name autocomplete" || { echo "FAIL v456 save-dialog autocomplete"; fail=1; }
 
 # v457 root fix: company emoji/chips overlap in log —
 # stats writer vs emoji->SVG swapper fought over 🏢 label;
 # chips row had two layout owners and flex:none wrapped
 # rows overflowed short tablet screens.
-grep -q "history-company-toggle-btn" supabase-sync.src.js && grep -q "synergy-company-chips371{order:3" supabase-sync.src.js && grep -q "max-height:min(28dvh,168px)" supabase-sync.src.js && ! grep -q "synergy-company-chips371{order:3;' +" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v457 log company emoji/chips one owner" || { echo "FAIL v457 log company overlap"; fail=1; }
+grep -q "history-company-toggle-btn" supabase-sync.src.js && grep -q "synergy-company-chips371{order:3" supabase-sync.src.js && grep -q "max-height:min(28dvh,168px)" supabase-sync.src.js && ! grep -q "synergy-company-chips371{order:3;' +" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v457 log company emoji/chips one owner" || { echo "FAIL v457 log company overlap"; fail=1; }
 
 # v458 root fix: log search placeholder overlap — v416 sync
 # rewrote long placeholder while v358 wrote short one, two
 # owners fighting every mutation round. v416 writer deleted,
 # v358 sole owner; icon/text geometry only in log budget.
-grep -q "دوّر باسم الزبون…" supabase-sync.src.js && ! grep -q "ph454" supabase-sync.src.js && grep -q "history-search-bar>span{position:absolute" supabase-sync.src.js && grep -q "padding-inline-start:42px" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v458 log search placeholder one owner" || { echo "FAIL v458 log search placeholder"; fail=1; }
+grep -q "دوّر باسم الزبون…" supabase-sync.src.js && ! grep -q "ph454" supabase-sync.src.js && grep -q "history-search-bar>span{position:absolute" supabase-sync.src.js && grep -q "padding-inline-start:42px" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v458 log search placeholder one owner" || { echo "FAIL v458 log search placeholder"; fail=1; }
 # v471: sheet POST hard timeout (hung Apps Script fetch stalled
 # v470 backfill after first 40 rows), backlog batches 20s,
 # unsendable orders never pin remaining.
-grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
+grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
 # v472: unsent badge in flow under header (no fixed overlay over
 # toolbar) + immediate refresh on customer-mode toggle (no leak
 # into customer preview until the 15s tick).
-grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
+grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
 [ "$fail" = "0" ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAIL"; exit 1; }
 
 # v459 root fix: log search placeholder one owner (template
 # renders short text first paint; syncChrome writer deleted)
 # + visible version owned by running sync layer, not loader.
-grep -q 'placeholder="دوّر باسم الزبون…"' index.html && ! grep -q 'ابحث باسم الزبون أو المادة' index.html supabase-sync.src.js && grep -q "SITE_VERSION = 'v522'" supabase-sync.src.js && ! grep -q "synergy-sw-v285" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v459 search placeholder + version one owner" || { echo "FAIL v459 placeholder/version"; fail=1; }
+grep -q 'placeholder="دوّر باسم الزبون…"' index.html && ! grep -q 'ابحث باسم الزبون أو المادة' index.html supabase-sync.src.js && grep -q "SITE_VERSION = 'v523'" supabase-sync.src.js && ! grep -q "synergy-sw-v285" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v459 search placeholder + version one owner" || { echo "FAIL v459 placeholder/version"; fail=1; }
 # v471: sheet POST hard timeout (hung Apps Script fetch stalled
 # v470 backfill after first 40 rows), backlog batches 20s,
 # unsendable orders never pin remaining.
-grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
+grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
 # v472: unsent badge in flow under header (no fixed overlay over
 # toolbar) + immediate refresh on customer-mode toggle (no leak
 # into customer preview until the 15s tick).
-grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
+grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
 [ "$fail" = "0" ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAIL"; exit 1; }
 
 # v460 owner «نفذ الأنفع» + «يخلي الزبون يطلب اكتر»:
@@ -605,143 +605,143 @@ grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sy
 # search 157, pending age 158, hidden-item warning 166,
 # cart company subtotals 162 (prep notes 174 removed with prep list v465). Rep items
 # never render for customers (cleanup in apply460).
-grep -q "synergyV460" supabase-sync.src.js && grep -q "normAr460" supabase-sync.src.js && grep -q "syn460-age" supabase-sync.src.js && grep -q "syn460-hidden" supabase-sync.src.js && grep -q "syn460-subtotals" supabase-sync.src.js && grep -q "synergyDrawerCross462" supabase-sync.src.js && grep -q "synergyBest462" supabase-sync.src.js && grep -q "الأكثر طلبًا — بلّش منها" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v460 customer cross-sell drawer + rep batch" || { echo "FAIL v460 batch"; fail=1; }
+grep -q "synergyV460" supabase-sync.src.js && grep -q "normAr460" supabase-sync.src.js && grep -q "syn460-age" supabase-sync.src.js && grep -q "syn460-hidden" supabase-sync.src.js && grep -q "syn460-subtotals" supabase-sync.src.js && grep -q "synergyDrawerCross462" supabase-sync.src.js && grep -q "synergyBest462" supabase-sync.src.js && grep -q "الأكثر طلبًا — بلّش منها" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v460 customer cross-sell drawer + rep batch" || { echo "FAIL v460 batch"; fail=1; }
 # v471: sheet POST hard timeout (hung Apps Script fetch stalled
 # v470 backfill after first 40 rows), backlog batches 20s,
 # unsendable orders never pin remaining.
-grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
+grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
 # v472: unsent badge in flow under header (no fixed overlay over
 # toolbar) + immediate refresh on customer-mode toggle (no leak
 # into customer preview until the 15s tick).
-grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
+grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
 [ "$fail" = "0" ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAIL"; exit 1; }
 
 # v461 root fix: cross-sell strip in fixed drawer-end host
 # outside the list (grouping reorders list rows), best sellers
 # above catalog for empty-cart customer (no drawer button).
-grep -q "synergyDrawerCross462" supabase-sync.src.js && grep -q "synergyBest462" supabase-sync.src.js && grep -q "synergyStrips462" supabase-sync.src.js && ! grep -q "synergyBest461" index.html && ! grep -q "listEl.appendChild(cross460)" index.html && ! grep -q "emptyCross460" index.html && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v461 cross-sell drawer-end host + best sellers above catalog" || { echo "FAIL v461 cross-sell placement"; fail=1; }
+grep -q "synergyDrawerCross462" supabase-sync.src.js && grep -q "synergyBest462" supabase-sync.src.js && grep -q "synergyStrips462" supabase-sync.src.js && ! grep -q "synergyBest461" index.html && ! grep -q "listEl.appendChild(cross460)" index.html && ! grep -q "emptyCross460" index.html && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v461 cross-sell drawer-end host + best sellers above catalog" || { echo "FAIL v461 cross-sell placement"; fail=1; }
 # v471: sheet POST hard timeout (hung Apps Script fetch stalled
 # v470 backfill after first 40 rows), backlog batches 20s,
 # unsendable orders never pin remaining.
-grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
+grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
 # v472: unsent badge in flow under header (no fixed overlay over
 # toolbar) + immediate refresh on customer-mode toggle (no leak
 # into customer preview until the 15s tick).
-grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
+grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
 [ "$fail" = "0" ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAIL"; exit 1; }
 
 # v462 root fix: live index.html comes from the catalog zip,
 # not repo index.html, so v461 template hosts were dead live.
 # Strips owned by deployed sync layer; template copies gone.
-grep -q "synergyStrips462" supabase-sync.src.js && grep -q "زباين طلبوا معها كمان" supabase-sync.src.js && grep -q "الأكثر طلبًا — بلّش منها" supabase-sync.src.js && ! grep -q "synergyBest461" index.html && ! grep -q "synergyDrawerCross461" index.html && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v462 strips in deployed sync layer, one owner" || { echo "FAIL v462 strips owner"; fail=1; }
+grep -q "synergyStrips462" supabase-sync.src.js && grep -q "زباين طلبوا معها كمان" supabase-sync.src.js && grep -q "الأكثر طلبًا — بلّش منها" supabase-sync.src.js && ! grep -q "synergyBest461" index.html && ! grep -q "synergyDrawerCross461" index.html && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v462 strips in deployed sync layer, one owner" || { echo "FAIL v462 strips owner"; fail=1; }
 # v471: sheet POST hard timeout (hung Apps Script fetch stalled
 # v470 backfill after first 40 rows), backlog batches 20s,
 # unsendable orders never pin remaining.
-grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
+grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
 # v472: unsent badge in flow under header (no fixed overlay over
 # toolbar) + immediate refresh on customer-mode toggle (no leak
 # into customer preview until the 15s tick).
-grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
+grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
 [ "$fail" = "0" ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAIL"; exit 1; }
 
 # v463 owner «بدك تزبط ترتيب المواد» + «حتى ترتيب الشركات»:
 # companies + items rank by latest order frequency, one owner
 # (catalog-loader normalization), hidden last and stays hidden.
-grep -q "_salesOrderV463" catalog-loader.js && grep -q "_brandScore" catalog-loader.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v463 sales order companies+items" || { echo "FAIL v463 sales order"; fail=1; }
+grep -q "_salesOrderV463" catalog-loader.js && grep -q "_brandScore" catalog-loader.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v463 sales order companies+items" || { echo "FAIL v463 sales order"; fail=1; }
 # v471: sheet POST hard timeout (hung Apps Script fetch stalled
 # v470 backfill after first 40 rows), backlog batches 20s,
 # unsendable orders never pin remaining.
-grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
+grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
 # v472: unsent badge in flow under header (no fixed overlay over
 # toolbar) + immediate refresh on customer-mode toggle (no leak
 # into customer preview until the 15s tick).
-grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
+grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
 [ "$fail" = "0" ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAIL"; exit 1; }
 
 # v464 owner «بس اكل الحيوانات خليا اخر شي» + «لوحة اليوم
 # بدي منها بس للشهر» + «انا فيني غير وقتها»: pet food
 # always last company (one exception in ordering owner);
 # board period day|month|custom saved on device, default day.
-grep -q "_pet464" catalog-loader.js && grep -q "boardPeriod464" supabase-sync.src.js && grep -q "synergyBoardPeriod464" supabase-sync.src.js && grep -q "لوحة الشهر" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v464 pet last + board month/period" || { echo "FAIL v464 pet/board"; fail=1; }
+grep -q "_pet464" catalog-loader.js && grep -q "boardPeriod464" supabase-sync.src.js && grep -q "synergyBoardPeriod464" supabase-sync.src.js && grep -q "لوحة الشهر" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v464 pet last + board month/period" || { echo "FAIL v464 pet/board"; fail=1; }
 # v471: sheet POST hard timeout (hung Apps Script fetch stalled
 # v470 backfill after first 40 rows), backlog batches 20s,
 # unsendable orders never pin remaining.
-grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
+grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
 # v472: unsent badge in flow under header (no fixed overlay over
 # toolbar) + immediate refresh on customer-mode toggle (no leak
 # into customer preview until the 15s tick).
-grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
+grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
 [ "$fail" = "0" ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAIL"; exit 1; }
 
 # v465 owner «قائمة التحضير مالها شغل» + «شيلها من الموقع»:
 # prep list removed at root from deployed sync layer (button,
 # panel, aggregate, checklist, copy/WhatsApp, prep CSS,
 # syncPrep435/460); log/board/period/sales order/pet-last stay.
-! grep -q "synergy-prep" supabase-sync.src.js && ! grep -q "قائمة التحضير" supabase-sync.src.js && ! grep -q "__synergyPrep" supabase-sync.src.js && ! grep -q "syncPrep" supabase-sync.src.js && grep -q "_pet464" catalog-loader.js && grep -q "boardPeriod464" supabase-sync.src.js && grep -q "_salesOrderV463" catalog-loader.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v465 prep list removed at root" || { echo "FAIL v465 prep removal"; fail=1; }
+! grep -q "synergy-prep" supabase-sync.src.js && ! grep -q "قائمة التحضير" supabase-sync.src.js && ! grep -q "__synergyPrep" supabase-sync.src.js && ! grep -q "syncPrep" supabase-sync.src.js && grep -q "_pet464" catalog-loader.js && grep -q "boardPeriod464" supabase-sync.src.js && grep -q "_salesOrderV463" catalog-loader.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v465 prep list removed at root" || { echo "FAIL v465 prep removal"; fail=1; }
 # v471: sheet POST hard timeout (hung Apps Script fetch stalled
 # v470 backfill after first 40 rows), backlog batches 20s,
 # unsendable orders never pin remaining.
-grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
+grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
 # v472: unsent badge in flow under header (no fixed overlay over
 # toolbar) + immediate refresh on customer-mode toggle (no leak
 # into customer preview until the 15s tick).
-grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
+grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
 [ "$fail" = "0" ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAIL"; exit 1; }
 
 # v466 root fix: period row clipped «الشهر» beside flex:1
 # board title; own full row, buttons flex:none, dates shrink.
-grep -q "flex-direction:column;flex:1 1 100%" supabase-sync.src.js && grep -q "flex:1 1 84px;min-width:0;white-space:nowrap" supabase-sync.src.js && grep -q "flex:1 1 150px;min-width:0" supabase-sync.src.js && ! grep -q "synergy-prep" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v466 period row full width, month button whole" || { echo "FAIL v466 period row"; fail=1; }
+grep -q "flex-direction:column;flex:1 1 100%" supabase-sync.src.js && grep -q "flex:1 1 84px;min-width:0;white-space:nowrap" supabase-sync.src.js && grep -q "flex:1 1 150px;min-width:0" supabase-sync.src.js && ! grep -q "synergy-prep" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v466 period row full width, month button whole" || { echo "FAIL v466 period row"; fail=1; }
 # v471: sheet POST hard timeout (hung Apps Script fetch stalled
 # v470 backfill after first 40 rows), backlog batches 20s,
 # unsendable orders never pin remaining.
-grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
+grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
 # v472: unsent badge in flow under header (no fixed overlay over
 # toolbar) + immediate refresh on customer-mode toggle (no leak
 # into customer preview until the 15s tick).
-grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
+grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
 [ "$fail" = "0" ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAIL"; exit 1; }
 
 # v467 root fix: board sections (dash359/361/370/371/378/435)
 # each filtered to today under a month headline; all read the
 # one period owner now. Period row two own rows, no overlap.
-grep -q "__synergyBoardPeriod464" supabase-sync.src.js && [ "$(grep -c "__synergyBoardPeriod464" supabase-sync.src.js)" -ge 7 ] && grep -q "flex-direction:column;flex:1 1 100%" supabase-sync.src.js && grep -q "زبائن غايبين (" supabase-sync.src.js && grep -q "آخر طلبية " supabase-sync.src.js && grep -q "flex:1 1 84px;min-width:0;white-space:nowrap" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v467 board sections one period owner + period row two rows" || { echo "FAIL v467 board period sections"; fail=1; }
+grep -q "__synergyBoardPeriod464" supabase-sync.src.js && [ "$(grep -c "__synergyBoardPeriod464" supabase-sync.src.js)" -ge 7 ] && grep -q "flex-direction:column;flex:1 1 100%" supabase-sync.src.js && grep -q "زبائن غايبين (" supabase-sync.src.js && grep -q "آخر طلبية " supabase-sync.src.js && grep -q "flex:1 1 84px;min-width:0;white-space:nowrap" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v467 board sections one period owner + period row two rows" || { echo "FAIL v467 board period sections"; fail=1; }
 # v471: sheet POST hard timeout (hung Apps Script fetch stalled
 # v470 backfill after first 40 rows), backlog batches 20s,
 # unsendable orders never pin remaining.
-grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
+grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
 # v472: unsent badge in flow under header (no fixed overlay over
 # toolbar) + immediate refresh on customer-mode toggle (no leak
 # into customer preview until the 15s tick).
-grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
+grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
 [ "$fail" = "0" ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAIL"; exit 1; }
 
 # v468 root fix: period buttons coloured for old green summary
 # were white-on-white on the white board392 card (invisible,
 # looked clipped). Theme colours, all three always visible.
-grep -q "background:#14532d;color:#fff;" supabase-sync.src.js && grep -q "background:transparent;color:inherit;" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v468 period buttons visible on board card" || { echo "FAIL v468 period buttons"; fail=1; }
+grep -q "background:#14532d;color:#fff;" supabase-sync.src.js && grep -q "background:transparent;color:inherit;" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v468 period buttons visible on board card" || { echo "FAIL v468 period buttons"; fail=1; }
 # v471: sheet POST hard timeout (hung Apps Script fetch stalled
 # v470 backfill after first 40 rows), backlog batches 20s,
 # unsendable orders never pin remaining.
-grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
+grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
 # v472: unsent badge in flow under header (no fixed overlay over
 # toolbar) + immediate refresh on customer-mode toggle (no leak
 # into customer preview until the 15s tick).
-grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
+grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
 [ "$fail" = "0" ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAIL"; exit 1; }
 
 # v469 root fix: cleared Primo cart returned unnamed — catalog
 # cache carried cart quantities and restored them on reopen
 # while name meta stayed cleared; stale-window pagehide flush
 # could also overwrite a clear. Cart owner is piece_orders only.
-grep -q "lastSeen469" supabase-sync.src.js && grep -q "v469 root fix (owner" catalog-loader.js && grep -q "no live cart item = no cart" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v469 cleared cart never returns from catalog cache" || { echo "FAIL v469 cart cache"; fail=1; }
+grep -q "lastSeen469" supabase-sync.src.js && grep -q "v469 root fix (owner" catalog-loader.js && grep -q "no live cart item = no cart" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v469 cleared cart never returns from catalog cache" || { echo "FAIL v469 cart cache"; fail=1; }
 # v471: sheet POST hard timeout (hung Apps Script fetch stalled
 # v470 backfill after first 40 rows), backlog batches 20s,
 # unsendable orders never pin remaining.
-grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
+grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
 # v472: unsent badge in flow under header (no fixed overlay over
 # toolbar) + immediate refresh on customer-mode toggle (no leak
 # into customer preview until the 15s tick).
-grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
+grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
 [ "$fail" = "0" ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAIL"; exit 1; }
 
 # v470 root fix: Sheet copy was captured only on the sending/
@@ -753,54 +753,54 @@ grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sy
 # the same dedupe-by-id endpoint; test/deleted orders excluded,
 # nothing deleted. Board gains «إحصاءات الشركات» sales VALUE
 # per company for the chosen period, reconciled to its total.
-grep -q "synergy_sheet_confirmed_ids_v470" supabase-sync.src.js && grep -q "reconcileSheetHistory470" supabase-sync.src.js && grep -q "sheetPayloadFromHistoryOrder470" supabase-sync.src.js && grep -q "markSheetConfirmed470" supabase-sync.src.js && grep -q "إحصاءات الشركات — قيمة المبيع بالفترة" supabase-sync.src.js && grep -q "synergy-companies470" supabase-sync.src.js && grep -q "synergy_sheet_confirmed_ids_v470" supabase-sync.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v470 sheet history reconciliation + company sales value" || { echo "FAIL v470 sheet reconcile/company value"; fail=1; }
+grep -q "synergy_sheet_confirmed_ids_v470" supabase-sync.src.js && grep -q "reconcileSheetHistory470" supabase-sync.src.js && grep -q "sheetPayloadFromHistoryOrder470" supabase-sync.src.js && grep -q "markSheetConfirmed470" supabase-sync.src.js && grep -q "إحصاءات الشركات — قيمة المبيع بالفترة" supabase-sync.src.js && grep -q "synergy-companies470" supabase-sync.src.js && grep -q "synergy_sheet_confirmed_ids_v470" supabase-sync.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v470 sheet history reconciliation + company sales value" || { echo "FAIL v470 sheet reconcile/company value"; fail=1; }
 # v471: sheet POST hard timeout (hung Apps Script fetch stalled
 # v470 backfill after first 40 rows), backlog batches 20s,
 # unsendable orders never pin remaining.
-grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
+grep -q "ctrl.abort(), 25000" supabase-sync.src.js && grep -q "remaining ? 20000" supabase-sync.src.js && grep -q "const sendable" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v471 sheet post timeout + backfill cadence" || { echo "FAIL v471 sheet timeout"; fail=1; }
 # v472: unsent badge in flow under header (no fixed overlay over
 # toolbar) + immediate refresh on customer-mode toggle (no leak
 # into customer preview until the 15s tick).
-grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
+grep -q "header472" supabase-sync.src.js && grep -q "wasCustomer472" supabase-sync.src.js && ! grep -q "synergyUnsentOrders';.*position:fixed" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v472 unsent badge in-flow, no customer leak" || { echo "FAIL v472 unsent badge"; fail=1; }
 [ "$fail" = "0" ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAIL"; exit 1; }
 # v474 owner «كراكس خليون ناح بعض»: all ETI Crax adjacent at
 # first Crax slot inside the one ordering owner (catalog-loader
 # normalize), relative order kept, visibility/price untouched.
-grep -q "_crax474" catalog-loader.js && grep -q "_grouped474" catalog-loader.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v474 Crax grouped inside ETI" || { echo "FAIL v474 Crax grouping"; fail=1; }
+grep -q "_crax474" catalog-loader.js && grep -q "_grouped474" catalog-loader.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v474 Crax grouped inside ETI" || { echo "FAIL v474 Crax grouping"; fail=1; }
 [ "$fail" = "0" ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAIL"; exit 1; }
 # v475 owner: lemon mini bag photo replaced (separated bundle
 # file, image-fix map) + caramel Pop Kek 60g added visible next
 # to its sisters at box 7.42 / piece 0.3092, no borrowed image.
 # v513: caramel lives in cloud now, append deleted (see loader).
-grep -q "popkek-mini-lemon-v475" catalog-loader.js && grep -q "1792001432286_0" catalog-loader.js && unzip -l synergy-catalog-images-separated.zip | grep -q "assets/images/popkek-mini-lemon-v475.webp" && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v475 lemon mini photo + caramel added" || { echo "FAIL v475 lemon/caramel"; fail=1; }
+grep -q "popkek-mini-lemon-v475" catalog-loader.js && grep -q "1792001432286_0" catalog-loader.js && unzip -l synergy-catalog-images-separated.zip | grep -q "assets/images/popkek-mini-lemon-v475.webp" && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v475 lemon mini photo + caramel added" || { echo "FAIL v475 lemon/caramel"; fail=1; }
 [ "$fail" = "0" ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAIL"; exit 1; }
 # v476 owner: Chupa Chups stand photo on Best Of 120 (id 183).
-grep -q "chupa-stand120-v482" catalog-loader.js && unzip -l synergy-catalog-images-separated.zip | grep -q "assets/images/chupa-stand120-v482.webp" && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v476 chupa stand photo" || { echo "FAIL v476 chupa stand"; fail=1; }
+grep -q "chupa-stand120-v482" catalog-loader.js && unzip -l synergy-catalog-images-separated.zip | grep -q "assets/images/chupa-stand120-v482.webp" && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v476 chupa stand photo" || { echo "FAIL v476 chupa stand"; fail=1; }
 [ "$fail" = "0" ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAIL"; exit 1; }
 # v477 owner «اي تلقائي بلا زر»: rep tablet photo publishes
 # itself; server image beats bundle fix/balloon maps, upload
 # shrunk 800px webp, published URL written back locally,
 # pending retries on online. No button, no embedded image.
-grep -q "shrinkImage477" supabase-sync.src.js && grep -q "repImg477" catalog-loader.js && grep -q "byId477" supabase-sync.src.js && grep -q "attemptPendingPublish" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v477 auto photo publish" || { echo "FAIL v477 auto photo publish"; fail=1; }
+grep -q "shrinkImage477" supabase-sync.src.js && grep -q "repImg477" catalog-loader.js && grep -q "byId477" supabase-sync.src.js && grep -q "attemptPendingPublish" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v477 auto photo publish" || { echo "FAIL v477 auto photo publish"; fail=1; }
 [ "$fail" = "0" ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAIL"; exit 1; }
 
 # v478 owner «كبستا بس ضلت خضرا»: update pill stuck green because
 # SITE_VERSION lagged the worker; all three markers agree now and
 # the guard above fails the publish if they ever drift again.
-grep -q "const SITE_VERSION = 'v522'" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v478 update pill version markers agree" || { echo "FAIL v478 version markers"; fail=1; }
+grep -q "const SITE_VERSION = 'v523'" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v478 update pill version markers agree" || { echo "FAIL v478 version markers"; fail=1; }
 [ "$fail" = "0" ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAIL"; exit 1; }
 
 # v479 owner «على تاب مبينة، على جوال مو مبينة»: externalize
 # must scan the sealed realV322 holder (publish blanks
 # product.image first), writeback keys by shell id, and an
 # embedded rep photo migrates itself on rep open.
-grep -q "holder479" supabase-sync.src.js && grep -q "hasEmbeddedImage479" supabase-sync.src.js && grep -q "scheduleAutoPublish(true)" supabase-sync.src.js && grep -q "byId477\[String(pr.id)\]" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v479 embedded photo externalizes from sealed holder" || { echo "FAIL v479 externalize sealed holder"; fail=1; }
+grep -q "holder479" supabase-sync.src.js && grep -q "hasEmbeddedImage479" supabase-sync.src.js && grep -q "scheduleAutoPublish(true)" supabase-sync.src.js && grep -q "byId477\[String(pr.id)\]" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v479 embedded photo externalizes from sealed holder" || { echo "FAIL v479 externalize sealed holder"; fail=1; }
 
 # v480 owner «ما مشي الحال»: caramel photo uploaded to storage
 # but a publish from an empty-slot copy blanked the cloud URL.
 # Empty slot now points at the storage file, and publish carries
 # the cloud server image into any empty slot — never blanks it.
-grep -q "products/1792001432286_0/main.webp" catalog-loader.js && grep -q "cloudById480" supabase-sync.src.js && grep -q "const SITE_VERSION = 'v522'" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && echo "OK v480 caramel restored, publish never blanks server image" || { echo "FAIL v480 caramel/publish guard"; fail=1; }
+grep -q "products/1792001432286_0/main.webp" catalog-loader.js && grep -q "cloudById480" supabase-sync.src.js && grep -q "const SITE_VERSION = 'v523'" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && echo "OK v480 caramel restored, publish never blanks server image" || { echo "FAIL v480 caramel/publish guard"; fail=1; }
 # v481 owner batch: add-all most-ordered + customer route banner
 # above catalog, one schedule source, no phone/cart value.
 grep -q "data-add-all481" supabase-sync.src.js && grep -q "synergyRouteBanner481" supabase-sync.src.js && grep -q "اليوم خط" supabase-sync.src.js && grep -q "حرنة، معربا" supabase-sync.src.js && echo "OK v481 add-all + route banner" || { echo "FAIL v481 batch missing"; fail=1; }
@@ -848,23 +848,23 @@ grep -q "aspect-ratio:2/3" catalog-loader.js && grep -q "aspect-ratio:2/3" supab
 [ "$fail" = "0" ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAIL"; exit 1; }
 
 # v499 owner «طول البطاقات» + «خلي مساحة بيضة من فوق وتحت يعني»: stage 2/3, 68px white above + 40px white below, product centred, balloon top-left in upper white.
-grep -q "aspect-ratio:2/3" catalog-loader.js && grep -q "aspect-ratio:2/3" supabase-sync.src.js && grep -q "padding-top:68px !important;padding-bottom:40px" catalog-loader.js && grep -q "padding-top:68px !important;padding-bottom:40px" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && grep -q "SITE_VERSION = 'v522'" supabase-sync.src.js && echo "OK v499 longer cards balloon white strip" || { echo "FAIL v499 longer cards"; fail=1; }
+grep -q "aspect-ratio:2/3" catalog-loader.js && grep -q "aspect-ratio:2/3" supabase-sync.src.js && grep -q "padding-top:68px !important;padding-bottom:40px" catalog-loader.js && grep -q "padding-top:68px !important;padding-bottom:40px" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && grep -q "SITE_VERSION = 'v523'" supabase-sync.src.js && echo "OK v499 longer cards balloon white strip" || { echo "FAIL v499 longer cards"; fail=1; }
 [ "$fail" = "0" ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAIL"; exit 1; }
 
 # v499 owner «وضع زبون عم ترجع تقصر»: shell customer-mode stage
 # height 165/132px out-specified the v498 stage rule, so customer
 # cards shortened. One unified html-body stage owner (both modes),
 # competing height:258/var and padding:0 stage rules deleted.
-grep -q "html body .catalog-grid:not(.list-view):not(.xl-feed-view) .product-card .card-hero-image-stage{aspect-ratio:2/3" catalog-loader.js && grep -q "html body .catalog-grid:not(.list-view):not(.xl-feed-view) .product-card .card-hero-image-stage{aspect-ratio:2/3" supabase-sync.src.js && grep -q "html body .catalog-grid:not(.list-view):not(.xl-feed-view) .product-card .card-hero-image-stage{padding-top:68px" catalog-loader.js && grep -q "html body .catalog-grid:not(.list-view):not(.xl-feed-view) .product-card .card-hero-image-stage{padding-top:68px" supabase-sync.src.js && ! grep -q "card-hero-image-stage{height:var(--syn-card-image" catalog-loader.js supabase-sync.src.js && ! grep -q "height:258px !important;max-height:258px" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && grep -q "SITE_VERSION = 'v522'" supabase-sync.src.js && echo "OK v499 stage height one owner both modes" || { echo "FAIL v499 stage owner"; fail=1; }
+grep -q "html body .catalog-grid:not(.list-view):not(.xl-feed-view) .product-card .card-hero-image-stage{aspect-ratio:2/3" catalog-loader.js && grep -q "html body .catalog-grid:not(.list-view):not(.xl-feed-view) .product-card .card-hero-image-stage{aspect-ratio:2/3" supabase-sync.src.js && grep -q "html body .catalog-grid:not(.list-view):not(.xl-feed-view) .product-card .card-hero-image-stage{padding-top:68px" catalog-loader.js && grep -q "html body .catalog-grid:not(.list-view):not(.xl-feed-view) .product-card .card-hero-image-stage{padding-top:68px" supabase-sync.src.js && ! grep -q "card-hero-image-stage{height:var(--syn-card-image" catalog-loader.js supabase-sync.src.js && ! grep -q "height:258px !important;max-height:258px" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && grep -q "SITE_VERSION = 'v523'" supabase-sync.src.js && echo "OK v499 stage height one owner both modes" || { echo "FAIL v499 stage owner"; fail=1; }
 [ "$fail" = "0" ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAIL"; exit 1; }
 
 # v500 owner remove brand name/logo/link from every visible surface.
-grep -q "v500/v501 owner" catalog-loader.js && grep -q "brand-logo-icon,#synergyStopPage .s-logo{display:none" catalog-loader.js && ! grep -q "سينرجي للتوزيع" supabase-sync.src.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && grep -q "SITE_VERSION = 'v522'" supabase-sync.src.js && echo "OK v500 no brand name/logo/link visible" || { echo "FAIL v500 brand removal"; fail=1; }
+grep -q "v500/v501 owner" catalog-loader.js && grep -q "brand-logo-icon,#synergyStopPage .s-logo{display:none" catalog-loader.js && ! grep -q "سينرجي للتوزيع" supabase-sync.src.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && grep -q "SITE_VERSION = 'v523'" supabase-sync.src.js && echo "OK v500 no brand name/logo/link visible" || { echo "FAIL v500 brand removal"; fail=1; }
 [ "$fail" = "0" ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAIL"; exit 1; }
 
 # v503 owner brand remnants: canvas story/WhatsApp text + late-built
 # theme button scrubbed at source in loader.
-grep -q "_scrub501" catalog-loader.js && grep -q "CanvasRenderingContext2D" catalog-loader.js && grep -q "برتقالي سينرجي" catalog-loader.js && grep -q "MutationObserver" catalog-loader.js && grep -q "synergy-sw-v522" catalog-loader.js && grep -q "synergy-sw-v522" sw.js && grep -q "SITE_VERSION = 'v522'" supabase-sync.src.js && echo "OK v503 brand remnants canvas+theme scrubbed" || { echo "FAIL v503 brand remnants"; fail=1; }
+grep -q "_scrub501" catalog-loader.js && grep -q "CanvasRenderingContext2D" catalog-loader.js && grep -q "برتقالي سينرجي" catalog-loader.js && grep -q "MutationObserver" catalog-loader.js && grep -q "synergy-sw-v523" catalog-loader.js && grep -q "synergy-sw-v523" sw.js && grep -q "SITE_VERSION = 'v523'" supabase-sync.src.js && echo "OK v503 brand remnants canvas+theme scrubbed" || { echo "FAIL v503 brand remnants"; fail=1; }
 [ "$fail" = "0" ] && echo "PREPUBLISH OK" || { echo "PREPUBLISH FAIL"; exit 1; }
 
 # v509 owner «ماعجبني الاكثر شراء» shelf order (heroes +
@@ -1119,4 +1119,5 @@ grep -q "body.customer-mode #synergyCardSettingsBtn" supabase-sync.src.js && gre
 # top rank, canonical input) + full cloud fetch on open
 # (stamp shortcut gone, stale cache cannot hide fresh flags).
 grep -q "v522 owner" catalog-loader.js && ! grep -q "_rank509" catalog-loader.js && grep -q "var fresh = fetchFull();" catalog-loader.js && ! grep -q "get_catalog_stamp', 4000" catalog-loader.js && ! grep -q "__synergyShelfOrder509(products462(), rank485)" supabase-sync.src.js && echo "OK v522 deterministic shelf order + full cloud fetch" || { echo "FAIL v522 device order/cache divergence back"; fail=1; }
+grep -q "scheduleRestoreRetry523" supabase-sync.src.js && grep -q "restoreInFlight523" supabase-sync.src.js && echo "OK v523 session restore retries until verified (record sync cannot stall unverified)" || { echo "FAIL v523 restore retry missing"; fail=1; }
 [ "$fail" = "0" ] && echo "PREPUBLISH OK v522" || { echo "PREPUBLISH FAILED"; exit 1; }

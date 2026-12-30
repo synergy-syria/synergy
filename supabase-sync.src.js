@@ -2995,7 +2995,39 @@
       closeRepPanel();
     }
 
+    /* v523: a network failure while verifying the stored
+       session at open (weak mobile net, 8s timeout) left
+       repVerified=false forever: history sync never started
+       and the only retry was the 'online' event, which never
+       fires when the net was merely slow, not offline. The
+       phone then showed a stale record while the tablet
+       synced. Retry restore until verified (single-flight,
+       15s), and on return to the tab. */
+    let restoreInFlight523 = null;
+    let restoreRetryTimer523 = null;
+    function scheduleRestoreRetry523() {
+      if (repVerified || restoreRetryTimer523) return;
+      if (!readStoredSession()) return;
+      restoreRetryTimer523 = setTimeout(() => {
+        restoreRetryTimer523 = null;
+        if (!repVerified && readStoredSession()) {
+          restoreRepSession().catch(() => {});
+        }
+      }, 15000);
+    }
     async function restoreRepSession() {
+      if (restoreInFlight523) return restoreInFlight523;
+      const run523 = restoreRepSessionInner523();
+      restoreInFlight523 = run523;
+      try { return await run523; }
+      finally {
+        if (restoreInFlight523 === run523) {
+          restoreInFlight523 = null;
+        }
+        if (!repVerified) scheduleRestoreRetry523();
+      }
+    }
+    async function restoreRepSessionInner523() {
       const candidate = readStoredSession();
       if (!candidate) { updateRepUI(); return false; }
       /* Remembered device: turn rep mode on immediately from the
@@ -5720,6 +5752,10 @@
                 histSetStatus(histStatusText ||
                   histIdleStatus());
                 if (repVerified) syncHistory('modal-open');
+                else if (typeof restoreRepSession === 'function' &&
+                    readStoredSession()) {
+                  restoreRepSession().catch(() => {});
+                }
               } catch (_) {}
               return result;
             };
@@ -6302,7 +6338,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v522';
+    const SITE_VERSION = 'v523';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -7141,6 +7177,12 @@
       } catch (_) {}
     }
     try {
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && !repVerified &&
+            readStoredSession()) {
+          restoreRepSession().catch(() => {});
+        }
+      });
       window.addEventListener('online', () => {
         if (!repVerified) {
           /* Net is back: verify/refresh the remembered session
