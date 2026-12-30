@@ -6302,7 +6302,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v520';
+    const SITE_VERSION = 'v521';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -15973,7 +15973,15 @@
       '#invoiceStudioModal .inv-table td:nth-child(2){grid-area:name}' +
       '#invoiceStudioModal .inv-table td:nth-child(3){grid-area:qty;justify-self:start;white-space:nowrap !important}' +
       '#invoiceStudioModal .inv-table td:nth-child(4){grid-area:unit;justify-self:end;white-space:nowrap !important}' +
-      '#invoiceStudioModal .inv-table td:nth-child(5){grid-area:total;justify-self:end;white-space:nowrap !important}';
+      '#invoiceStudioModal .inv-table td:nth-child(5){grid-area:total;justify-self:end;white-space:nowrap !important}' +
+      /* v521 periodic-check fix: card-settings button/panel are
+         rep-only surfaces; CSS owns their visibility so the
+         customer-mode class hides them in the same frame as
+         the toggle. The old 700ms interval inline setter let
+         «تعديل البطاقة» linger visibly after switching to
+         customer preview. No inline display writer remains. */
+      '#synergyCardSettingsBtn{display:block}' +
+      'body.customer-mode #synergyCardSettingsBtn,body.customer-mode #synergyCardSettingsPanel,html.synergy-site-stopped #synergyCardSettingsBtn,html.synergy-site-stopped #synergyCardSettingsPanel{display:none !important}';
     document.head.appendChild(st);
     try { localStorage.removeItem('synergy_custom_company_order_v1'); } catch (_) {}
     try { localStorage.removeItem('synergy_name_size_v1'); } catch (_) {}
@@ -16124,15 +16132,9 @@
       apply(cfg(), _needBadge);
       var _sb=document.getElementById('bulkReorderBar');
       var _sig=(document.body.classList.contains('customer-mode')?'c':'r')+(document.documentElement.classList.contains('synergy-site-stopped')?'s':'')+document.querySelectorAll('.product-card').length+JSON.stringify(cfg())+window.__synergyRateValue()+((_sb&&_sb.offsetHeight)||0)+((document.getElementById('synergyUndoBar')||{}).offsetHeight||0)+((document.getElementById('synergyStaleCartBar')||{}).offsetHeight||0);
-      /* v442: mode visibility settles BEFORE the signature
-         early-return, so «تعديل البطاقة» can never linger in
-         customer mode after a toggle settles. */
-      var _repNow = !document.body.classList.contains('customer-mode') &&
-        !document.documentElement.classList.contains('synergy-site-stopped');
-      var _bNow = document.getElementById('synergyCardSettingsBtn');
-      var _pNow = document.getElementById('synergyCardSettingsPanel');
-      if (_bNow) _bNow.style.setProperty('display', _repNow ? 'block' : 'none', 'important');
-      if (_pNow && !_repNow) _pNow.style.setProperty('display', 'none', 'important');
+      /* v521: button/panel visibility is CSS-owned (see style
+         block above); no interval inline writer, so nothing
+         rep-only can linger into customer mode between ticks. */
       if(_sig===_panelSig)return; _panelSig=_sig;
       /* v335: while the stop/old-version gate blanks the page,
          this button's inline display !important leaked through
@@ -16149,7 +16151,7 @@
         /* v348: in-flow row under the header, never floating —
            v347 shrink/translucency still covered content on the
            owner's phone. Static = covers nothing at any scroll. */
-        b.style.cssText = 'display:block;margin:8px 12px 0;padding:8px 14px;border-radius:999px;border:1px solid #ff7828;background:#1e293b;color:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer';
+        b.style.cssText = 'margin:8px 12px 0;padding:8px 14px;border-radius:999px;border:1px solid #ff7828;background:#1e293b;color:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer';
         b.addEventListener('click', function () {
           var panel = document.getElementById('synergyCardSettingsPanel');
           if (panel) panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
@@ -16160,7 +16162,6 @@
         } else document.body.appendChild(b);
       }
       if (rep && !p) document.body.appendChild(buildPanel());
-      if (b) b.style.setProperty('display', rep ? 'block' : 'none', 'important');
       /* v302: sync dock deleted; stack above sort/undo bars. */
       try {
         var sortBar = document.getElementById('bulkReorderBar');
@@ -16180,7 +16181,6 @@
             'px - var(--synergy-safe-bottom,0px))';
         }
       } catch (_) {}
-      if (p && !rep) p.style.setProperty('display', 'none', 'important');
       apply(cfg(), true); /* panel values reflect customer too */
     }, 700);
   } catch (_) {}
