@@ -6177,7 +6177,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v495';
+    const SITE_VERSION = 'v496';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -15800,18 +15800,18 @@
          rules deleted at root; same rules in catalog-loader
          critical CSS (first paint). */
       '.price-badge-block{display:grid !important;grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;gap:8px !important;padding:0 !important;margin-bottom:8px !important;border-radius:0 !important;background:transparent !important;border:none !important;align-items:stretch !important}' +
-      '.price-col-unit,.price-col-box{position:relative !important;display:grid !important;grid-template-columns:minmax(0,auto) minmax(0,auto) !important;justify-content:center !important;align-items:center !important;justify-items:center !important;column-gap:2px !important;row-gap:1px !important;container-type:inline-size !important;text-align:center !important;min-height:58px !important;padding:6px 1px 5px !important;max-width:100% !important;border:2px solid #d7dee8 !important;border-radius:14px !important;background:#ffffff !important;color:#0f172a !important;cursor:pointer !important;min-width:0 !important;box-shadow:none !important;transition:background .15s ease,box-shadow .15s ease !important}' +
+      '.price-col-unit,.price-col-box{position:relative !important;display:flex !important;flex-direction:column !important;justify-content:center !important;align-items:center !important;text-align:center !important;min-height:58px !important;padding:7px 3px 6px !important;max-width:100% !important;border:2px solid #d7dee8 !important;border-radius:14px !important;background:#ffffff !important;color:#0f172a !important;cursor:pointer !important;min-width:0 !important;box-shadow:none !important;transition:background .15s ease,box-shadow .15s ease !important}' +
       '.price-col-unit::before,.price-col-box::before{content:none !important;display:none !important}' +
       '.price-col-unit.active-unit-col,.price-col-box.active-unit-col{background:#14532d !important;border-color:#14532d !important;color:#ffffff !important;box-shadow:0 4px 12px rgba(20,83,45,.28) !important}' +
       '.price-col-unit.active-unit-col::before,.price-col-box.active-unit-col::before{content:none !important;display:none !important}' +
-      '.price-col-unit .price-small-label,.price-col-box .box-small-label{font-size:clamp(7.5px,2.5vw,10.5px) !important;font-size:clamp(7.5px,13cqw,10.5px) !important;white-space:nowrap !important;font-weight:800 !important;letter-spacing:.02em !important;line-height:1.25 !important;color:#7c8aa0 !important;text-align:center !important;max-width:100% !important;white-space:nowrap !important}' +
-      '.price-col-box .box-header-top{display:flex !important;align-items:center !important;justify-content:center !important;flex-wrap:nowrap !important;gap:2px !important;width:auto !important;margin:0 !important}' +
+      '.price-col-unit .price-small-label,.price-col-box .box-small-label{font-size:10px !important;white-space:nowrap !important;font-weight:800 !important;letter-spacing:.02em !important;line-height:1.25 !important;color:#7c8aa0 !important;text-align:center !important;max-width:100% !important;white-space:nowrap !important}' +
+      '.price-col-box .box-header-top{display:flex !important;align-items:center !important;justify-content:center !important;gap:4px !important;width:100% !important;margin:0 !important}' +
       /* v418 owner «عرض الخط» (price font): weight already
          900, so wider = bigger clamp + letter-spacing +
          font-stretch, same single rule loader+sync. */
-      '.price-col-unit .price-usd-val,.price-col-box .box-usd-val{color:inherit !important;font-family:ui-rounded,"SF Pro Rounded",Cairo,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif !important;font-size:clamp(9px,min(calc(var(--syn-card-price,17px)*0.95),3.1vw),16px) !important;font-size:clamp(9px,min(calc(var(--syn-card-price,17px)*0.95),16cqw),16px) !important;font-weight:900 !important;line-height:1.3 !important;letter-spacing:.01em !important;font-stretch:112% !important;font-variant-numeric:tabular-nums !important;white-space:nowrap !important;text-align:center !important;max-width:100% !important}' +
-      '.price-col-unit .price-syp-val,.price-col-box .box-syp-val{color:inherit !important;font-family:ui-rounded,"SF Pro Rounded",Cairo,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif !important;font-weight:900 !important;font-size:clamp(10px,3.3vw,14px) !important;font-size:clamp(10px,16.5cqw,14px) !important;line-height:1.25 !important;letter-spacing:.01em !important;font-stretch:112% !important;font-variant-numeric:tabular-nums !important;white-space:pre-line !important;text-align:center !important;max-width:100% !important}' +
-      /* v494 owner bigger price-box font, still one line; v492 single price owner: label+USD row 1 nowrap, SYP row 2, ل.س under number; font scales with column width (cqw) */
+      '.price-col-unit .price-usd-val,.price-col-box .box-usd-val{color:inherit !important;font-family:ui-rounded,"SF Pro Rounded",Cairo,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif !important;font-size:clamp(12px,3.4vw,15px) !important;font-weight:900 !important;line-height:1.3 !important;letter-spacing:.01em !important;font-stretch:112% !important;font-variant-numeric:tabular-nums !important;white-space:nowrap !important;text-align:center !important;max-width:100% !important}' +
+      '.price-col-unit .price-syp-val,.price-col-box .box-syp-val{color:inherit !important;font-family:ui-rounded,"SF Pro Rounded",Cairo,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif !important;font-weight:900 !important;font-size:clamp(12px,3.4vw,15px) !important;line-height:1.3 !important;letter-spacing:.01em !important;font-stretch:112% !important;font-variant-numeric:tabular-nums !important;white-space:pre-line !important;text-align:center !important;max-width:100% !important}' +
+      /* v496 owner «مربعات سعر رجعون متل صبح» + «قطعة تحتا سعر بخط عريض» + «وعلبة نفس شي»: morning flex-column boxes restored, label (قطعة/علبة) on top, bold price below it, SYP under, ل.س under number; pulse v495 + balloon top-left kept */
       /* v495 owner «مربعات سعر بالون خلي يكبر ويصغر حركة موشن»:
          gentle pulse on balloon + price boxes, transform only
          (no layout shift, price line never breaks), staggered,
@@ -15822,10 +15822,7 @@
       '@keyframes synergyPricePulse495{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}' +
       '@keyframes synergyPriceBoxPulse495{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}' +
       '@media (prefers-reduced-motion:reduce){.synergy-syp-badge,.price-col-unit,.price-col-box{animation:none !important}}' +
-      '.price-col-unit .price-small-label,.price-col-box .box-header-top{grid-column:1 !important;grid-row:1 !important}' +
-      '.price-col-unit .price-usd-val,.price-col-box .box-usd-val{grid-column:2 !important;grid-row:1 !important}' +
-      '.price-col-box .synergy-box-syp380{grid-column:1/-1 !important;grid-row:2 !important;white-space:pre !important;font-size:clamp(10px,3.3vw,13px) !important;font-size:clamp(10px,16.5cqw,13px) !important;line-height:1.25 !important}' +
-      '.price-col-unit .price-syp-val,.price-col-box .box-syp-val{grid-column:1/-1 !important;grid-row:2 !important;white-space:pre !important}' +
+      '.price-col-box .synergy-box-syp380{white-space:pre !important;font-size:clamp(12px,3.4vw,15px) !important;line-height:1.25 !important}' +
       'body.dark-theme .price-badge-block{background:transparent !important;border:none !important}body.dark-theme .price-col-unit,body.dark-theme .price-col-box{background:#1e293b !important;border-color:#334155 !important;color:#f8fafc !important;box-shadow:none !important}' +
       'body.dark-theme .price-col-unit::before,body.dark-theme .price-col-box::before{border-color:#64748b !important}' +
       'body.dark-theme .price-col-unit.active-unit-col,body.dark-theme .price-col-box.active-unit-col{background:#166534 !important;border-color:#22c55e !important;color:#ffffff !important;box-shadow:0 2px 8px rgba(0,0,0,.35) !important}' +
