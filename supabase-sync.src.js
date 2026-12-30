@@ -1860,7 +1860,7 @@
         const welcome = document.getElementById('customerWelcomeStrip');
         if (welcome && welcome.children.length >= 2) {
           welcome.children[0].innerHTML =
-            '✨ أهلاً بك في كتالوج <strong>سينرجي للتوزيع</strong> — اختر الكميات من البطاقات';
+            '✨ أهلاً بك في كتالوج <strong>الكتالوج</strong> — اختر الكميات من البطاقات';
           welcome.children[1].textContent = '🛒 ثم أرسل طلبك واتساب';
         }
       } catch (_) {}
@@ -6177,7 +6177,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v499';
+    const SITE_VERSION = 'v500';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -6844,8 +6844,8 @@
           };
           if (navigator.share) {
             return navigator.share({
-              title: 'سينرجي للتوزيع',
-              text: 'كتالوج سينرجي للتوزيع',
+              title: 'الكتالوج',
+              text: 'الكتالوج',
               url: link
             }).then(() => {
               repToast('✅ انبعت الرابط الدائم');
@@ -7590,12 +7590,6 @@
     try {
       /* iOS home-screen icon + standalone hints (no manifest
          change needed, so no zip re-upload). */
-      if (!document.querySelector('link[rel="apple-touch-icon"]')) {
-        const icon = document.createElement('link');
-        icon.rel = 'apple-touch-icon';
-        icon.href = './icons/icon-192.png';
-        document.head.appendChild(icon);
-      }
       if (!document.querySelector(
           'meta[name="mobile-web-app-capable"]')) {
         const meta = document.createElement('meta');
@@ -7625,7 +7619,7 @@
       chipBtn.type = 'button';
       chipBtn.id = 'synergyInstallBtn';
       chipBtn.textContent = '📲 تنزيل التطبيق';
-      chipBtn.title = 'ثبّت سينرجي كتطبيق على جهازك';
+      chipBtn.title = 'ثبّت الكتالوج كتطبيق على جهازك';
       chipBtn.addEventListener('click', () => { promptInstall(); });
       const chipDismiss = document.createElement('button');
       chipDismiss.type = 'button';
@@ -7652,7 +7646,7 @@
         'الرئيسية».</p>' +
         '<p><strong>آيفون (Safari):</strong> كبس زر المشاركة ' +
         '⬆️، وبعدين «إضافة إلى الشاشة الرئيسية».</p>' +
-        '<p>بعد التثبيت بيصير عندك أيقونة سينرجي على الشاشة، ' +
+        '<p>بعد التثبيت بيصير عندك أيقونة الكتالوج على الشاشة، ' +
         'وبيفتح متل أي تطبيق وبيشتغل بدون نت.</p>' +
         '<button type="button" class="synergy-rep-ghost" ' +
         'id="synergyInstallClose">إغلاق</button>' +
@@ -8138,7 +8132,7 @@
     }
 
     /* ---- UI ---- */
-    const SITE_NAME = 'سينرجي للتوزيع';
+    const SITE_NAME = 'الكتالوج';
     function siteUrl() {
       try {
         if (window.location.protocol === 'http:' ||
@@ -8341,7 +8335,7 @@
         overlay.innerHTML =
           '<section id="synergyQrPanel" role="dialog" ' +
           'aria-modal="true" aria-label="رمز QR للموقع">' +
-          '<h2>امسح الرمز لفتح كتالوج سينرجي</h2>' +
+          '<h2>امسح الرمز لفتح الكتالوج</h2>' +
           '<canvas id="synergyQrCanvas" width="656" ' +
           'height="656"></canvas>' +
           '<div id="synergyQrName">' + SITE_NAME + '</div>' +
@@ -8394,8 +8388,8 @@
      next to the QR button, visible to customers, one tap. */
   /* === customer reach start === */
   (function customerReach() {
-    const SITE_NAME = 'سينرجي للتوزيع';
-    const DESCRIPTION = 'كتالوج سينرجي — ' +
+    const SITE_NAME = 'الكتالوج';
+    const DESCRIPTION = 'الكتالوج — ' +
       'شوف المواد والأسعار بالدولار والليرة واطلب مباشرة ' +
       'من الموقع.';
     function siteUrl() {
@@ -8439,13 +8433,10 @@
       setMeta('property', 'og:title', title);
       setMeta('property', 'og:description', DESCRIPTION);
       setMeta('property', 'og:url', url);
-      setMeta('property', 'og:image', url + 'icons/icon-512.png');
       setMeta('property', 'og:locale', 'ar_SY');
       setMeta('name', 'twitter:card', 'summary');
       setMeta('name', 'twitter:title', title);
       setMeta('name', 'twitter:description', DESCRIPTION);
-      setMeta('name', 'twitter:image',
-        url + 'icons/icon-512.png');
       let canon = document.head.querySelector('link[rel="canonical"]');
       if (!canon) {
         canon = document.createElement('link');
@@ -9000,7 +8991,7 @@
       const parts = sliceCanvas(canvas);
       const base = (typeof getSanitizedInvoiceFileName === 'function')
         ? getSanitizedInvoiceFileName('png', ord, true)
-        : 'فاتورة_سينرجي_HD.png';
+        : 'فاتورة_الكتالوج_HD.png';
       const files = [];
       for (let i = 0; i < parts.length; i++) {
         const blob = await toBlob(parts[i]);
@@ -9034,7 +9025,7 @@
                   navigator.canShare({ files })) {
                 try {
                   await navigator.share({
-                    title: 'فاتورة سينرجي - ' + (ord.name || 'زبون'),
+                    title: 'فاتورة الكتالوج - ' + (ord.name || 'زبون'),
                     files
                   });
                   try { triggerHaptic(25); } catch (_) {}
@@ -10075,7 +10066,7 @@
 (function () {
   'use strict';
   var WA_LINK = 'https://wa.me/963937281077?text=' +
-    encodeURIComponent('يسعد أوقاتكم، بدي أطلب من كتالوج سينرجي');
+    encodeURIComponent('يسعد أوقاتكم، بدي أطلب من الكتالوج');
   var DAYS = [
     ['الثلاثاء', 'التل، منين، صيدنايا، معرة، حلبون، دريج، حرنة، معربا'],
     ['الأربعاء', 'جيرود — طلبات اليوم، التوصيل السبت'],
@@ -11544,7 +11535,7 @@
          (deduped, tests out); done stays a labelled subset. */
       var t = totals(orders);
       var td = totals(done);
-      var lines = ['📒 سجل طلبات سينرجي — ' +
+      var lines = ['📒 سجل الطلبات — ' +
           (per464.mode === 'day' ? 'اليوم ' + per464.from
             : per464.mode === 'month'
               ? 'الشهر ' + per464.from.slice(0, 8).slice(0, 7)
@@ -12496,7 +12487,7 @@
       ctx.lineWidth=5; ctx.strokeStyle=statusTheme ? statusTheme.b : '#ffb300';
       roundRect(ctx, W/2-360, 55, 720, 150, 75); ctx.stroke();
       ctx.fillStyle='#ffffff'; ctx.font='900 88px Arial, sans-serif';
-      ctx.fillText('سينرجي للتوزيع', W/2, 162);
+      ctx.fillText('الكتالوج', W/2, 162);
       ctx.restore();
     }
     function goldTitle(ctx, W, lines, size, y) {
@@ -12762,7 +12753,7 @@
               navigator.canShare({ files: [file] })) {
             navigator.share({
               files: [file],
-              title: offer.headline + ' — سينرجي للتوزيع',
+              title: offer.headline + ' — الكتالوج',
               text: offer.headline + ': ' + offer.offerLine +
                 (offer.note ? ' · ' + offer.note : '')
             }).then(function () { resolve(true); })
@@ -12793,7 +12784,7 @@
           navigator.canShare({ files: [file] })) {
         return navigator.share({
           files: [file],
-          title: offer.headline + ' — سينرجي للتوزيع',
+          title: offer.headline + ' — الكتالوج',
           text: offer.headline + ': ' + offer.offerLine +
             (offer.note ? ' · ' + offer.note : '')
         }).then(function () { return true; })
@@ -15430,7 +15421,7 @@
         }
         var totalUSD = 0;
         var totalPieces = 0, totalBoxes = 0, boxedPieces = 0;
-        var lines = ['*طلبية سينرجي للتوزيع*',
+        var lines = ['*طلبية*',
           'الزبون: ' + orderTitle];
         /* v359 #15: optional note, only when written. */
         var note359 = (typeof window.__synergyPendingOrderNote359 ===
@@ -17754,7 +17745,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
             (species ? ' (' + species + ' مواد)' : '') +
             (amtEl ? ' بمجموع ' +
               amtEl.textContent.trim() : '') +
-            '، ومنجهّزها إلك.\nسينرجي للتوزيع';
+            '، ومنجهّزها إلك.\nالكتالوج';
           waBtn.setAttribute('href',
             'https://wa.me/963' + pm[1] + '?text=' +
             encodeURIComponent(ctext0));
@@ -19423,7 +19414,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
               'مادتين', 'مواد') + ')' : '') +
             ' بمجموع $' +
             (Number(order.totalUSD) || 0).toFixed(2) +
-            '، ومنجهّزها إلك.\nسينرجي للتوزيع';
+            '، ومنجهّزها إلك.\nالكتالوج';
           var href = 'https://wa.me/' + phone.wa +
             '?text=' + encodeURIComponent(ctext);
           if (link.getAttribute('href') !== href) {
@@ -24110,7 +24101,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         var suffix = period === 'this_month'
           ? '_هذا_الشهر'
           : period === 'today' ? '_اليوم' : '';
-        var fileName = 'سجل_طلبات_سينرجي' + suffix +
+        var fileName = 'سجل_طلبات_الكتالوج' + suffix +
           '_' + new Date().toISOString().slice(0, 10) +
           '.csv';
         try {
@@ -24119,7 +24110,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           if (navigator.canShare &&
               navigator.canShare({ files: [file] })) {
             await navigator.share({
-              title: 'سجل طلبات سينرجي للتوزيع',
+              title: 'سجل الطلبات',
               files: [file]
             });
             showToast(

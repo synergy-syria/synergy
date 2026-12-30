@@ -288,7 +288,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v499';
+  var BUILD = 'synergy-sw-v500';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -592,8 +592,7 @@
            not appeared in 15s offer the SW-exempt rescue
            page (secret kept only in memory for this button). */
         _d.innerHTML = _adminEntry
-          ? '<div class="s-logo">S</div>' +
-            '<h1>دخول المندوب</h1><p>عم يفتح… لحظة</p>' +
+          ? '<h1>دخول المندوب</h1><p>عم يفتح… لحظة</p>' +
             '<button type="button" id="synergyRepRepair" ' +
             'style="background:#16a34a;color:#fff;' +
             'border:0;border-radius:12px;padding:14px 26px;' +
@@ -1018,33 +1017,35 @@
     }
   } catch (_) {}
 
-  /* Site name (owner 2026-12-16: «غير اسم الموقع… سينرجي»):
-     display name is now «سينرجي» only. The page shell lives in a
-     zip, so rename the visible title/header here on every load. */
+  /* v500 owner «الغي اسم سينرجي من موقع بشكل كامل» + «لا رابط ولا
+     شعار»: no brand name, logo or brand link on any visible
+     surface. Shell lives in a zip, so scrub title/header/meta
+     here on every load; neutral «الكتالوج» only. */
   try {
-    document.title = 'سينرجي - كتالوج سينرجي';
+    document.title = 'الكتالوج';
+    var _logoCss = document.createElement('style');
+    _logoCss.textContent = '.brand-logo-icon,#synergyStopPage .s-logo{display:none !important}';
+    document.head.appendChild(_logoCss);
     var rename = function () {
+      document.title = 'الكتالوج';
+      document.querySelectorAll('.brand-logo-icon').forEach(function (el) { el.remove(); });
       document.querySelectorAll('.brand-title').forEach(function (el) {
         el.childNodes.forEach(function (node) {
-          if (node.nodeType === 3 &&
-              node.textContent.indexOf('سينرجي للتوزيع') !== -1) {
-            node.textContent =
-              node.textContent.replace('سينرجي للتوزيع', 'سينرجي');
-          }
+          if (node.nodeType === 3) node.textContent = node.textContent.replace(/سينرجي( للتوزيع)?\s*/g, '');
         });
       });
-      document.querySelectorAll(
-        '#customerWelcomeStrip strong').forEach(function (el) {
-        if (el.textContent.trim() === 'سينرجي للتوزيع') {
-          el.textContent = 'سينرجي';
-        }
+      document.querySelectorAll('#customerWelcomeStrip strong').forEach(function (el) {
+        el.textContent = el.textContent.replace(/سينرجي( للتوزيع)?/g, 'الكتالوج');
       });
+      document.querySelectorAll('meta[name="description"],meta[property^="og:"],meta[name^="twitter:"]').forEach(function (el) {
+        var c = el.getAttribute('content') || '';
+        if (/سينرجي|essa332211|icon-512/.test(c)) el.remove();
+      });
+      document.querySelectorAll('link[rel="canonical"],link[rel="icon"],link[rel="apple-touch-icon"]').forEach(function (el) { el.remove(); });
     };
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', rename);
-    } else {
-      rename();
-    }
+    } else { rename(); }
     window.setTimeout(rename, 1500);
   } catch (_) {}
 
@@ -1910,7 +1911,7 @@
 })();
 
 /* --- customer app install prompt (owner 2026-12-16, options 1+3) ---
-   A small, dismissible «ثبّت تطبيق سينرجي» card for customers who have
+   A small, dismissible «ثبّت تطبيق الكتالوج» card for customers who have
    not installed the PWA yet. Android/Chrome uses the native
    beforeinstallprompt when available; iOS Safari (no such event)
    gets short Share -> Add to Home Screen instructions. Hidden when
@@ -2038,7 +2039,7 @@
       card.id = 'synergyInstallPrompt';
       card.setAttribute('dir', 'rtl');
       card.setAttribute('role', 'region');
-      card.setAttribute('aria-label', 'تثبيت تطبيق سينرجي');
+      card.setAttribute('aria-label', 'تثبيت تطبيق الكتالوج');
       card.style.cssText =
         'position:fixed;inset-inline-start:calc(12px + var(--synergy-safe-right,env(safe-area-inset-right,0px)));inset-inline-end:calc(12px + var(--synergy-safe-left,env(safe-area-inset-left,0px)));' +
         'bottom:calc(96px + env(safe-area-inset-bottom,0px));' +
@@ -2048,10 +2049,8 @@
         'font-family:inherit;text-align:start';
       card.innerHTML =
         '<div style="display:flex;align-items:center;gap:10px">' +
-          '<img src="./icons/icon-192.png" alt="" width="40" height="40" ' +
-            'style="border-radius:10px;flex:0 0 auto">' +
           '<div style="flex:1;min-width:0">' +
-             '<strong style="display:block;font-size:15px">تطبيق سينرجي (اختياري)</strong>' +
+             '<strong style="display:block;font-size:15px">تطبيق الكتالوج (اختياري)</strong>' +
             '<span style="display:block;font-size:12.5px;opacity:.85">' +
               'إذا حابب، ثبّته ليفتح بسرعة من شاشتك الرئيسية. وبتقدر تتصفح وتطلب من المتصفح عادي بدون تثبيت.</span>' +
           '</div>' +
