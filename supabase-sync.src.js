@@ -6177,7 +6177,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v502';
+    const SITE_VERSION = 'v503';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -25095,6 +25095,18 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           document.querySelectorAll(
             '#synergyBest462,#synergyDrawerCross462')
             .forEach(function (h) { h.dataset.sig462 = ''; });
+          /* v503: fresh all-shops rank re-sorts each company
+             block most-bought first (loader ordering owner),
+             then one re-render; no reload. */
+          try {
+            if (window.__synergySortTop503 &&
+                products462().length) {
+              window.__synergySortTop503(products462(), rank485);
+              if (typeof renderCatalog === 'function') {
+                renderCatalog();
+              }
+            }
+          } catch (_) {}
           sync462();
         }).catch(function () {});
       } catch (_) {}

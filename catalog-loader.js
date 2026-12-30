@@ -288,7 +288,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v502';
+  var BUILD = 'synergy-sw-v503';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1313,6 +1313,58 @@
        never stick. Its visibility now follows the cloud flag
        and the rep toggle only, like every other product.
        Nothing else is force-shown/hidden. */
+  /* v503 owner «بدي لحالو يرتبلي مواد يلي عم تنشرا اكتر
+     شي اول شي»: inside each company block (company order
+     itself untouched — Mentos/سمينت/ETI head + pet last by
+     the rules below), visible items rank by the all-shops
+     get_top_products order (cached synergy_top485); unranked
+     keep current sales order after ranked; hidden last in
+     their company, never shown; Crax stays one adjacent
+     block inside ETI keyed by its best rank. One ordering
+     owner: normalize calls this with the cache, sync calls
+     it again when the fresh rank lands. */
+  window.__synergySortTop503 = function (products, rank) {
+    if (!Array.isArray(products) || !rank) return products;
+    var brandAt = {}, craxKey = null, any = false;
+    var keyOf = function (p, i) {
+      var r = rank[String(p && p.id)];
+      return r == null ? 1000 + i / 100000 : r;
+    };
+    products.forEach(function (p, i) {
+      var b = String((p && p.brand) || '');
+      if (brandAt[b] === undefined) brandAt[b] = i;
+      if (rank[String(p && p.id)] != null) any = true;
+      if (b === 'ETI' && /كراكس/.test(String((p && p.name) || ''))) {
+        var k = keyOf(p, i);
+        if (craxKey === null || k < craxKey) craxKey = k;
+      }
+    });
+    if (!any) return products;
+    var sorted = products.map(function (p, i) {
+      return { p: p, i: i };
+    }).sort(function (a, b) {
+      var pa = a.p || {}, pb = b.p || {};
+      var ba = brandAt[String(pa.brand || '')] || 0;
+      var bb = brandAt[String(pb.brand || '')] || 0;
+      if (ba !== bb) return ba - bb;
+      var ha = pa.isHidden ? 1 : 0, hb = pb.isHidden ? 1 : 0;
+      if (ha !== hb) return ha - hb;
+      var ka = keyOf(pa, a.i), kb = keyOf(pb, b.i);
+      if (String(pa.brand || '') === 'ETI' &&
+          /كراكس/.test(String(pa.name || ''))) ka = craxKey;
+      if (String(pb.brand || '') === 'ETI' &&
+          /كراكس/.test(String(pb.name || ''))) kb = craxKey;
+      if (ka !== kb) return ka - kb;
+      var ra = keyOf(pa, a.i), rb = keyOf(pb, b.i);
+      if (ra !== rb) return ra - rb;
+      return a.i - b.i;
+    });
+    sorted.forEach(function (entry, rank503) {
+      products[rank503] = entry.p;
+      if (entry.p) entry.p.sortOrder = rank503;
+    });
+    return products;
+  };
   window.__synergyNormalizeVisibility = function (products) {
     if (!Array.isArray(products)) return products;
     products.forEach(function (p) {
@@ -1737,6 +1789,18 @@
         if (p) p.sortOrder = rank;
       });
     }
+    try {
+      var _top503 = JSON.parse(localStorage.getItem(
+        'synergy_top485') || 'null');
+      if (_top503 && Array.isArray(_top503.ids) &&
+          Date.now() - _top503.at < 21600000) {
+        var _rank503 = {};
+        _top503.ids.forEach(function (id, i) {
+          _rank503[String(id)] = i;
+        });
+        window.__synergySortTop503(products, _rank503);
+      }
+    } catch (_) {}
     return products;
   };
 
