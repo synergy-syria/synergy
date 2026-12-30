@@ -66,7 +66,18 @@
       var now = Date.now();
       if (!firstAt452) firstAt452 = now;
       if (timer452) clearTimeout(timer452);
-      var wait = (now - firstAt452 >= 700) ? 0 : 160;
+      /* v519 owner «الموقع عم يجمد بس اقلب وضع زبون»: during a
+         catalog burst (mode switch) flushing every 160ms made all
+         ~64 observers rescan/rewrite every card in rounds until
+         the burst expired — that loop was the freeze. Flush once,
+         after the burst ends. Log-open keeps the old cadence. */
+      var burstUntil = window.__synergyCatalogBurst512 || 0;
+      var wait;
+      if (!logOpen452() && burstUntil > now) {
+        wait = burstUntil - now + 50;
+      } else {
+        wait = (now - firstAt452 >= 700) ? 0 : 160;
+      }
       timer452 = setTimeout(flush452, wait);
     }
     function Coalesced452(cb) {
@@ -2554,7 +2565,12 @@
           window.__synergyCatalogBurst512 = Date.now() + 1200;
         } catch (_) {}
         try {
-          if (typeof buildCompanyTabs === 'function') {
+          /* v519: company tabs/counts are identical in both modes
+             (admin tabs hide by body.customer-mode CSS); rebuilding
+             them on every toggle only fed the observer cascade. */
+          var tabsBar519 = document.getElementById('companyTabsBar');
+          if (typeof buildCompanyTabs === 'function' &&
+              (!tabsBar519 || !tabsBar519.children.length)) {
             buildCompanyTabs();
           }
         } catch (_) {}
@@ -6239,7 +6255,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v518';
+    const SITE_VERSION = 'v519';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
