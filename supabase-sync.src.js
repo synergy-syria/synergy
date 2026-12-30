@@ -27,6 +27,20 @@
       var m = document.getElementById('orderHistoryModal');
       return !!(m && m.classList.contains('active'));
     }
+    /* v512 owner «كبسة وضع مندوب عم يجمد موقع»: the same
+       cascade as the log freeze, on mode switch — setRepMode
+       rebuilds the whole catalog (~200 cards) synchronously
+       and every one of the ~64 body/subtree observers wakes,
+       rescans all cards and writes, waking the others again,
+       so the tap froze the phone. Root fix in this single
+       coalescing owner: a catalog burst (mode switch / full
+       re-render, flagged by setRepMode) coalesces observer
+       callbacks exactly like the open log — merged per
+       observer, flushed sliced after the burst settles. */
+    function burst512() {
+      return logOpen452() ||
+        (window.__synergyCatalogBurst512 || 0) > Date.now();
+    }
     function flush452() {
       /* v452: never run layer work mid-scroll — defer until
          the finger stops (ModalBusy = scroll in last 700ms),
@@ -59,7 +73,7 @@
       var self = this;
       this.__cb452 = cb;
       this.__native452 = new Native452(function (records) {
-        if (!logOpen452()) { cb(records, self); return; }
+        if (!burst512()) { cb(records, self); return; }
         var prev = pending452.get(self);
         pending452.set(self,
           prev ? prev.concat(records) : records.slice());
@@ -2479,6 +2493,12 @@
        body.customer-mode class that hides/shows every edit tool. */
     function setRepMode(on) {
       if (on && !repLoggedIn()) return false;
+      /* v512: flag the catalog burst before the class flip +
+         full re-render so the observer coalescer (top of
+         file) merges the cascade instead of freezing. */
+      try {
+        window.__synergyCatalogBurst512 = Date.now() + 1200;
+      } catch (_) {}
       repModeActive = Boolean(on);
       try { isCustomerMode = !repModeActive; } catch (_) {}
       try {
@@ -2502,12 +2522,34 @@
             'customer-mode', !repModeActive);
         } catch (__) {}
       }
-      try {
-        if (typeof buildCompanyTabs === 'function') buildCompanyTabs();
-      } catch (_) {}
-      try {
-        if (typeof renderCatalog === 'function') renderCatalog();
-      } catch (_) {}
+      /* v512: the full catalog rebuild leaves the tap handler
+         — class flip + panel close paint first, then one
+         deferred rebuild (last toggle wins). */
+      const burstToken512 =
+        (window.__synergyBurstToken512 =
+          (window.__synergyBurstToken512 || 0) + 1);
+      const rebuild512 = () => {
+        if (window.__synergyBurstToken512 !== burstToken512) return;
+        try {
+          window.__synergyCatalogBurst512 = Date.now() + 1200;
+        } catch (_) {}
+        try {
+          if (typeof buildCompanyTabs === 'function') {
+            buildCompanyTabs();
+          }
+        } catch (_) {}
+        try {
+          if (typeof renderCatalog === 'function') renderCatalog();
+        } catch (_) {}
+        try {
+          window.__synergyCatalogBurst512 = Date.now() + 500;
+        } catch (_) {}
+      };
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => setTimeout(rebuild512, 0));
+      } else {
+        setTimeout(rebuild512, 0);
+      }
       updateRepUI();
       if (repModeActive) {
         try { installCatalogHooks(); } catch (_) {}
@@ -6177,7 +6219,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v511';
+    const SITE_VERSION = 'v512';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
