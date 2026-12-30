@@ -288,7 +288,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v500';
+  var BUILD = 'synergy-sw-v501';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1017,26 +1017,106 @@
     }
   } catch (_) {}
 
-  /* v500 owner «الغي اسم سينرجي من موقع بشكل كامل» + «لا رابط ولا
-     شعار»: no brand name, logo or brand link on any visible
-     surface. Shell lives in a zip, so scrub title/header/meta
-     here on every load; neutral «الكتالوج» only. */
+  /* v500/v501 owner «الغي اسم سينرجي من موقع بشكل كامل» + «لا رابط
+     ولا شعار»: no brand name, logo or brand link on any visible
+     surface. Shell lives in a zip, so scrub here at the source:
+     DOM text (incl. late-built theme button «برتقالي سينرجي»),
+     canvas-drawn story/WhatsApp-preview/invoice text, share and
+     wa.me text. Neutral «الكتالوج» only. Rep share link itself
+     stays (functional, rep-only, customer never sees it). */
   try {
+    var _scrub501 = function (s) {
+      if (typeof s !== 'string' || s.indexOf('سينرجي') === -1) return s;
+      return s
+        .replace(/شكراً لتعاملكم مع سينرجي للتوزيع/g, 'شكراً لتعاملكم معنا')
+        .replace(/برتقالي سينرجي/g, 'برتقالي')
+        .replace(/\s*•\s*سينرجي(?![\u0600-\u06FF])/g, '')
+        .replace(/سينرجي للتوزيع/g, 'الكتالوج')
+        .replace(/سينرجي/g, 'الكتالوج');
+    };
+    /* Canvas: story + WhatsApp preview + invoice draw brand text
+       with fillText; scrub at draw time so no generated image
+       can carry the name. */
+    if (window.CanvasRenderingContext2D) {
+      ['fillText', 'strokeText'].forEach(function (m) {
+        var orig = CanvasRenderingContext2D.prototype[m];
+        if (orig && !orig.__scrub501) {
+          var wrapped = function (text) {
+            var args = Array.prototype.slice.call(arguments);
+            args[0] = _scrub501(String(text == null ? '' : text));
+            return orig.apply(this, args);
+          };
+          wrapped.__scrub501 = true;
+          CanvasRenderingContext2D.prototype[m] = wrapped;
+        }
+      });
+    }
+    /* Share sheet + wa.me text built by shell strings. */
+    if (navigator.share && !navigator.share.__scrub501) {
+      var _share = navigator.share.bind(navigator);
+      var _shareWrapped = function (data) {
+        if (data) {
+          data = Object.assign({}, data);
+          if (data.title) data.title = _scrub501(String(data.title));
+          if (data.text) data.text = _scrub501(String(data.text));
+        }
+        return _share(data);
+      };
+      _shareWrapped.__scrub501 = true;
+      try { navigator.share = _shareWrapped; } catch (_) {}
+    }
+    if (window.open && !window.open.__scrub501) {
+      var _open = window.open.bind(window);
+      var _openWrapped = function (url) {
+        var args = Array.prototype.slice.call(arguments);
+        try {
+          if (typeof url === 'string' && url.indexOf('text=') !== -1) {
+            var u = new URL(url, location.href);
+            var t = u.searchParams.get('text');
+            if (t && t.indexOf('سينرجي') !== -1) {
+              u.searchParams.set('text', _scrub501(t));
+              args[0] = u.toString();
+            }
+          }
+        } catch (_) {}
+        return _open.apply(null, args);
+      };
+      _openWrapped.__scrub501 = true;
+      window.open = _openWrapped;
+    }
     document.title = 'الكتالوج';
     var _logoCss = document.createElement('style');
     _logoCss.textContent = '.brand-logo-icon,#synergyStopPage .s-logo{display:none !important}';
     document.head.appendChild(_logoCss);
+    var _scrubNode501 = function (root) {
+      if (!root) return;
+      if (root.nodeType === 3) {
+        if (root.textContent.indexOf('سينرجي') !== -1) {
+          root.textContent = _scrub501(root.textContent);
+        }
+        return;
+      }
+      if (root.nodeType !== 1) return;
+      if (root.classList && root.classList.contains('brand-logo-icon')) {
+        root.remove();
+        return;
+      }
+      ['title', 'aria-label', 'placeholder', 'alt'].forEach(function (a) {
+        var v = root.getAttribute && root.getAttribute(a);
+        if (v && v.indexOf('سينرجي') !== -1) root.setAttribute(a, _scrub501(v));
+      });
+      var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      var n;
+      while ((n = walker.nextNode())) {
+        if (n.textContent.indexOf('سينرجي') !== -1) {
+          n.textContent = _scrub501(n.textContent);
+        }
+      }
+      root.querySelectorAll && root.querySelectorAll('.brand-logo-icon').forEach(function (el) { el.remove(); });
+    };
     var rename = function () {
       document.title = 'الكتالوج';
-      document.querySelectorAll('.brand-logo-icon').forEach(function (el) { el.remove(); });
-      document.querySelectorAll('.brand-title').forEach(function (el) {
-        el.childNodes.forEach(function (node) {
-          if (node.nodeType === 3) node.textContent = node.textContent.replace(/سينرجي( للتوزيع)?\s*/g, '');
-        });
-      });
-      document.querySelectorAll('#customerWelcomeStrip strong').forEach(function (el) {
-        el.textContent = el.textContent.replace(/سينرجي( للتوزيع)?/g, 'الكتالوج');
-      });
+      _scrubNode501(document.body);
       document.querySelectorAll('meta[name="description"],meta[property^="og:"],meta[name^="twitter:"]').forEach(function (el) {
         var c = el.getAttribute('content') || '';
         if (/سينرجي|essa332211|icon-512/.test(c)) el.remove();
@@ -1047,6 +1127,22 @@
       document.addEventListener('DOMContentLoaded', rename);
     } else { rename(); }
     window.setTimeout(rename, 1500);
+    /* Late-built surfaces (theme picker, story modal, dialogs)
+       get scrubbed as they appear. */
+    var _mo501 = new MutationObserver(function (muts) {
+      muts.forEach(function (mu) {
+        if (mu.type === 'characterData') _scrubNode501(mu.target);
+        mu.addedNodes && mu.addedNodes.forEach(_scrubNode501);
+      });
+    });
+    var _startMo501 = function () {
+      if (document.body) {
+        _mo501.observe(document.body, { childList: true, subtree: true, characterData: true });
+      }
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', _startMo501);
+    } else { _startMo501(); }
   } catch (_) {}
 
   var SB_URL = 'https://bxnthcgjqmfsbclgnohc.supabase.co';
