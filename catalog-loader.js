@@ -176,6 +176,7 @@
       _g + '.price-col-unit.active-unit-col .price-small-label,' + _g + '.price-col-box.active-unit-col .box-small-label{color:#a7f3d0 !important}' +
       _g + '.price-col-box.active-unit-col .synergy-box-syp380{color:#bbf7d0 !important}' +
       _g + '.product-card .card-pack-badge,' + _g + '.product-card .min-sale-badge{font-size:var(--syn-card-pack,10px) !important}' +
+      '.synergy-best-badge527{position:absolute !important;bottom:8px !important;right:8px !important;left:auto !important;z-index:3 !important;display:flex !important;align-items:center !important;height:24px !important;padding:0 8px !important;box-sizing:border-box !important;border-radius:999px !important;background:#fef3c7 !important;color:#92400e !important;border:1px solid #f59e0b !important;font-size:11px !important;font-weight:900 !important;line-height:1 !important;white-space:nowrap !important;pointer-events:none !important}' +
       '.synergy-gram-badge507{position:absolute !important;top:8px !important;right:8px !important;left:auto !important;z-index:3 !important;display:flex !important;align-items:center !important;justify-content:center !important;min-width:46px !important;height:46px !important;padding:0 6px !important;box-sizing:border-box !important;border-radius:999px !important;background:#b45309 !important;color:#fff !important;border:2px solid #fff !important;box-shadow:0 2px 8px rgba(0,0,0,.25) !important;font-size:15px !important;font-weight:900 !important;line-height:1 !important;white-space:nowrap !important;pointer-events:none !important}' +
       '.synergy-syp-badge{display:block !important;background:rgba(15,23,42,.88);color:#fff;font-size:12px;font-weight:800;padding:3px 10px;border-radius:14px;white-space:pre !important;text-align:center;line-height:1.25;max-width:100%;pointer-events:none}' +
       'html.synergy-hide-usd body .catalog-grid .product-card .price-usd-val,html.synergy-hide-usd body .catalog-grid .product-card .box-usd-val{display:none !important}' +
@@ -289,7 +290,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v526';
+  var BUILD = 'synergy-sw-v527';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
