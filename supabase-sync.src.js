@@ -170,14 +170,27 @@
      reads #exchangeRateInput.value keeps seeing the same number
      through the span's value accessor — there is no field, no
      spinbutton and no cover layer in the DOM. */
+  /* v535 Gemini Agent audit: rate reads hit the DOM (and
+     localStorage on a miss) on every price conversion —
+     hundreds per catalog/log render on weak phones. One
+     in-memory owner now: the first read resolves exactly as
+     before (display, then stored, then default) and caches;
+     every later change flows through __synergySetRateDisplay
+     below (rep edit, published rate, rate guard, and the
+     legacy span .value setter all route there), so the
+     cached number can never drift from the displayed one. */
+  var _rateCache535 = 0;
   window.__synergyRateValue = function () {
+    if (_rateCache535 > 0) return _rateCache535;
     var el = document.getElementById('exchangeRateInput');
     var raw = el ? (el.tagName === 'INPUT' ? el.value : el.textContent) : '';
     var v = Number(String(raw || '').replace(/[^\d.]/g, ''));
-    if (isFinite(v) && v > 0) return v;
-    try { v = Number(localStorage.getItem('synergy_exchange_rate_val')); }
-    catch (_) { v = 0; }
-    return (isFinite(v) && v > 0) ? v : RATE_DEFAULT;
+    if (!(isFinite(v) && v > 0)) {
+      try { v = Number(localStorage.getItem('synergy_exchange_rate_val')); }
+      catch (_) { v = 0; }
+    }
+    _rateCache535 = (isFinite(v) && v > 0) ? v : RATE_DEFAULT;
+    return _rateCache535;
   };
   /* v424: ONE SYP conversion for every aggregate surface
      (board headline + line 69, log banner, company rows,
@@ -237,6 +250,7 @@
   window.__synergySetRateDisplay = function (value) {
     var v = Number(value);
     if (!isFinite(v) || v <= 0) return;
+    _rateCache535 = v;
     var el = document.getElementById('exchangeRateInput');
     if (el) {
       if (el.tagName === 'INPUT') el.value = String(v);
@@ -1750,7 +1764,13 @@
           try {
             const desired = rateDesired();
             const stored = rateStored();
-            const shown = window.__synergyRateValue();
+            /* v535: read the element itself here, not the
+               cached rate — this guard exists to catch a late
+               template overwrite of the displayed value. */
+            const rateEl = document.getElementById('exchangeRateInput');
+            const shown = rateEl ? Number(String(
+              rateEl.tagName === 'INPUT' ? rateEl.value
+                : rateEl.textContent).replace(/[^\d.]/g, '')) : 0;
             const stale = v => !v || RATE_OLD_DEFAULTS.includes(v);
             /* v325: a stored rate only survives the 14600 reset
                if it arrived as a published rateVersion>=8 payload
@@ -6352,7 +6372,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v534';
+    const SITE_VERSION = 'v535';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -17855,7 +17875,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           get: function () { return span.textContent; },
           set: function (val) {
             var n = Number(String(val).replace(/[^\d.]/g, ''));
-            if (isFinite(n) && n > 0) span.textContent = String(n);
+            if (isFinite(n) && n > 0)
+              window.__synergySetRateDisplay(n);
           }
         });
         inp.replaceWith(span);
