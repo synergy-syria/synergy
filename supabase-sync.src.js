@@ -6352,7 +6352,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v524';
+    const SITE_VERSION = 'v526';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -25600,3 +25600,146 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   } catch (_) {}
 })();
 /* === v462 end === */
+/* === v526 Gemini Agent proposal adapted: carton label was
+   already on every card and its free-shipping bar would
+   invent a promise + leak cart value, so both rejected.
+   Safe form of the carton insight: in the customer cart
+   drawer, when one ordered item is within half a box of a
+   full box, one tap completes the box. No cart value, no
+   promise, no price/name/visibility change. === */
+(function synergyCompleteBox526() {
+  try {
+    if (window.__synergyCompleteBox526) return;
+    window.__synergyCompleteBox526 = true;
+    function customer526() {
+      try {
+        return typeof isCustomerMode === 'undefined' ||
+          !!isCustomerMode;
+      } catch (_) { return true; }
+    }
+    function candidate526() {
+      var prods = [];
+      try {
+        prods = (typeof currentProducts !== 'undefined' &&
+          Array.isArray(currentProducts)) ? currentProducts : [];
+      } catch (_) {}
+      var best = null;
+      prods.forEach(function (p) {
+        if (!p || p.isHidden || !(p.orderedQty > 0)) return;
+        if (p.flavors && p.flavors.length) return;
+        var qty = 0;
+        try {
+          if (typeof getBoxInfo === 'function') {
+            qty = Number(getBoxInfo(p).qty) || 0;
+          }
+        } catch (_) {}
+        if (!(qty > 1)) return;
+        var rem = p.orderedQty % qty;
+        if (!rem) return;
+        var missing = qty - rem;
+        if (missing > qty / 2) return;
+        if (!best || missing / qty < best.missing / best.qty) {
+          best = { p: p, qty: qty, missing: missing };
+        }
+      });
+      return best;
+    }
+    function esc526(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function sync526() {
+      try {
+        var drawer = document.getElementById('quickCartDrawer');
+        if (!drawer) return;
+        var host = document.getElementById(
+          'synergyCompleteBox526');
+        var cand = customer526() ? candidate526() : null;
+        if (!cand) {
+          if (host) host.remove();
+          return;
+        }
+        if (!host) {
+          var footer = drawer.querySelector(
+            '.bottom-sheet-footer');
+          if (!footer || !footer.parentNode) return;
+          host = document.createElement('div');
+          host.id = 'synergyCompleteBox526';
+          host.style.cssText = 'padding:0 16px;';
+          var cross = document.getElementById(
+            'synergyDrawerCross462');
+          if (cross && cross.parentNode === footer.parentNode) {
+            footer.parentNode.insertBefore(host, cross);
+          } else {
+            footer.parentNode.insertBefore(host, footer);
+          }
+        }
+        var sig = cand.p.id + '|' + cand.p.orderedQty + '|' +
+          cand.missing;
+        if (host.dataset.sig526 === sig && host.innerHTML) return;
+        host.dataset.sig526 = sig;
+        host.innerHTML =
+          '<button type="button" style="width:100%;' +
+          'min-height:40px;margin-top:6px;border:1px solid ' +
+          '#16a34a;border-radius:12px;background:#f0fdf4;' +
+          'color:#14532d;font:inherit;font-size:.82rem;' +
+          'font-weight:900;cursor:pointer;padding:6px 10px;' +
+          'white-space:nowrap;overflow:hidden;' +
+          'text-overflow:ellipsis;">📦 كمّل العلبة: ضيف ' +
+          cand.missing + ' قطعة من ' + esc526(cand.p.name) +
+          '</button>';
+        host.querySelector('button')
+          .addEventListener('click', function () {
+            try {
+              if (typeof snapToMinOrAdd === 'function') {
+                snapToMinOrAdd(cand.p.id, cand.missing);
+              }
+            } catch (_) {}
+            host.dataset.sig526 = '';
+            sync526();
+            try {
+              if (typeof renderQuickCartDrawer === 'function' &&
+                  drawer.classList.contains('active')) {
+                renderQuickCartDrawer();
+              }
+            } catch (_) {}
+          });
+      } catch (_) {}
+    }
+    window.__synergySyncCompleteBox526 = sync526;
+    var wrapped526 = {};
+    function wrap526(name) {
+      if (wrapped526[name]) return true;
+      var orig = window[name];
+      if (typeof orig !== 'function') return false;
+      if (orig.__synergyCompleteBox526) {
+        wrapped526[name] = true;
+        return true;
+      }
+      var wrapped = function () {
+        var out = orig.apply(this, arguments);
+        sync526();
+        return out;
+      };
+      wrapped.__synergyCompleteBox526 = true;
+      window[name] = wrapped;
+      wrapped526[name] = true;
+      return true;
+    }
+    var tries526 = 0;
+    (function boot526() {
+      var ok = wrap526('updateHubTotals') &
+        wrap526('renderQuickCartDrawer');
+      sync526();
+      if (!ok && ++tries526 < 40) setTimeout(boot526, 500);
+    })();
+    try {
+      new MutationObserver(function () { sync526(); })
+        .observe(document.body, {
+          attributes: true, attributeFilter: ['class']
+        });
+    } catch (_) {}
+  } catch (_) {}
+})();
+/* === v526 end === */
