@@ -6352,7 +6352,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v533';
+    const SITE_VERSION = 'v534';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -7119,6 +7119,10 @@
     window.__synergyRepLogin = {
       attemptLogin: attemptRepLogin,
       restoreSession: restoreRepSession,
+      /* v534: one session owner for every authed fetch —
+         refresh-on-401 + retry + timeout live in
+         repAuthFetch, not re-implemented per caller. */
+      authFetch: repAuthFetch,
       logout: repLogout,
       goToEditor: goToRepEditor,
       setRepMode,
@@ -15047,7 +15051,7 @@
          version | gate | fetched | merged | hits, so a
          «ماعم تكمل» report carries its own evidence. */
       var suggestDiag532 = { fetched: -1, merged: 0,
-        hits: 0, http: 0 };
+        hits: 0, http: 0, err: '' };
       function paintSuggestDiag532(box) {
         try {
           if (!box || !box.parentNode) return;
@@ -15093,6 +15097,8 @@
             ' | مطابق ' + suggestDiag532.hits +
             (suggestDiag532.http
               ? ' | رد ' + suggestDiag532.http : '') +
+            (suggestDiag532.err
+              ? ' | ' + suggestDiag532.err : '') +
             (!repSuggest531()
               ? (hasSess533
                   ? ' | البوابة مقفلة'
@@ -15214,68 +15220,104 @@
         if (custNames529Busy ||
             window.__synergyCustomerNames529) return;
         if (!repSuggest531()) return;
-        var tok = '';
-        try {
-          ['synergy_supabase_admin_session_v1',
-           'synergy_admin_session'].forEach(function (k) {
-            [window.localStorage,
-             window.sessionStorage].forEach(function (st) {
-              if (tok) return;
-              var sess = JSON.parse(st.getItem(k) || 'null');
-              if (sess && sess.access_token) {
-                tok = sess.access_token;
-              }
-            });
-          });
-        } catch (_) {}
-        if (!tok || tok === SB_KEY) return;
+        /* v534 owner screenshot: gate open, fetched -1,
+           merged 0, no HTTP shown. Team agreed: stored
+           access token (~1h) expired, gate opens on mere
+           presence, RPC 401 swallowed to -1. Root fixes:
+           fetch through the ONE session owner
+           (rl.authFetch = repAuthFetch: current token,
+           refresh-on-401, retry once, 8s timeout, rotated
+           refresh persisted by storeSession), busy always
+           released, failure never cached (next focus
+           retries), and the diagnostic shows the exact
+           server reply instead of a bare -1. */
+        var rl = window.__synergyRepLogin;
         custNames529Busy = true;
-        fetch(SB_URL + '/rest/v1/rpc/get_customer_names', {
-          method: 'POST',
-          headers: { apikey: SB_KEY,
-            Authorization: 'Bearer ' + tok,
-            'Content-Type': 'application/json' },
-          body: '{}'
+        suggestDiag532.err = 'عم يجلب…';
+        var done534 = function () {
+          custNames529Busy = false;
+          suggestRenders530.forEach(function (fn) {
+            try { fn(); } catch (_) {}
+          });
+        };
+        var req534;
+        if (rl && rl.authFetch) {
+          req534 = rl.authFetch(SB_URL +
+            '/rest/v1/rpc/get_customer_names',
+            { method: 'POST', body: '{}' }, 8000);
+        } else {
+          var tok = '';
+          try {
+            ['synergy_supabase_admin_session_v1',
+             'synergy_admin_session'].forEach(function (k) {
+              [window.localStorage,
+               window.sessionStorage].forEach(function (st) {
+                if (tok) return;
+                var sess = JSON.parse(st.getItem(k) || 'null');
+                if (sess && sess.access_token) {
+                  tok = sess.access_token;
+                }
+              });
+            });
+          } catch (_) {}
+          if (!tok || tok === SB_KEY) {
+            suggestDiag532.err = 'لا توكن جلسة';
+            done534();
+            return;
+          }
+          req534 = fetch(SB_URL +
+            '/rest/v1/rpc/get_customer_names', {
+            method: 'POST',
+            headers: { apikey: SB_KEY,
+              Authorization: 'Bearer ' + tok,
+              'Content-Type': 'application/json' },
+            body: '{}'
+          });
+        }
+        req534.then(function (r) {
+          /* Offline-trusted expired session: repAuthFetch
+             cannot refresh until verified, so restore
+             (verify -> refresh -> store) once, then retry
+             the RPC once through the same owner. */
+          if ((r.status === 401 || r.status === 403) &&
+              rl && rl.restoreSession &&
+              !fetchCustomerNames529._restored534) {
+            fetchCustomerNames529._restored534 = true;
+            return rl.restoreSession().then(function () {
+              return rl.authFetch(SB_URL +
+                '/rest/v1/rpc/get_customer_names',
+                { method: 'POST', body: '{}' }, 8000);
+            });
+          }
+          return r;
         }).then(function (r) {
           suggestDiag532.http = r.status;
-          /* v532: an expired access token (page open
-             over an hour) silently killed the fetch
-             forever, retrying the same dead token on
-             every keystroke. Refresh the session once
-             through its owner, then retry the fetch. */
-          if ((r.status === 401 || r.status === 403) &&
-              !fetchCustomerNames529._retried532) {
-            fetchCustomerNames529._retried532 = true;
-            custNames529Busy = false;
-            var rl = window.__synergyRepLogin;
-            if (rl && rl.restoreSession) {
-              rl.restoreSession().then(function () {
-                fetchCustomerNames529();
-              }).catch(function () {});
+          return r.text().then(function (txt) {
+            var rows = null;
+            try { rows = JSON.parse(txt); } catch (_) {}
+            if (!r.ok || !Array.isArray(rows)) {
+              suggestDiag532.err = 'خطأ ' + r.status +
+                (rows && (rows.message || rows.msg)
+                  ? ': ' + String(rows.message || rows.msg)
+                      .slice(0, 60) : '');
+              return;
             }
-            return null;
-          }
-          return r.ok ? r.json() : null;
-        }).then(function (rows) {
-          custNames529Busy = false;
-          if (Array.isArray(rows)) {
+            fetchCustomerNames529._restored534 = false;
             suggestDiag532.fetched = rows.length;
-          }
-          /* Re-check mode after await: a flip to customer
-             mid-flight discards the rows entirely. */
-          if (!repSuggest531()) return;
-          if (Array.isArray(rows)) {
+            suggestDiag532.err = '';
+            /* Re-check mode after await: a flip to
+               customer mid-flight discards the rows. */
+            if (!repSuggest531()) return;
             window.__synergyCustomerNames529 = rows
-              .filter(function (r) {
-                return r && (r.name || r.customer_name);
+              .filter(function (x) {
+                return x && (x.name || x.customer_name);
               });
-            suggestRenders530.forEach(function (fn) {
-              try { fn(); } catch (_) {}
-            });
-          }
-        }).catch(function () {
-          custNames529Busy = false;
-        });
+          });
+        }).catch(function (e) {
+          suggestDiag532.http = 0;
+          suggestDiag532.err = 'شبكة: ' +
+            String((e && e.message) || e).slice(0, 60);
+        }).then(done534, done534);
       }
       function attachNameSuggest455(input, box, onPick) {
         /* v533: style owner is the engine itself. It
