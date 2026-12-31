@@ -1,0 +1,155 @@
+# Proposed GitHub Pages workflow patch for synergy-syria/synergy
+#
+# HOW TO APPLY (one paste): open .github/workflows/pages.yml on GitHub,
+# select all, replace with the content of THIS file, and commit to main.
+# (The GitHub App cannot edit .github/workflows/* directly due to 403.)
+#
+# Speed & iOS Safari improvements in this version:
+# 1. Strips unused render-blocking @supabase/supabase-js CDN script and
+#    its jsdelivr preconnect from site/index.html at build time.
+#    (The inline check reads window.SYNERGY_SUPABASE_CONFIG which is
+#    never set; supabase-sync.js uses REST directly.)
+#    This prevents slow/blocked CDN hangs on first visit and on iOS
+#    Safari / WhatsApp WebView where the service worker stub isn't active.
+# 2. Injects supabase-sync.js with async directly at build time so
+#    DOMContentLoaded never waits for the ~680KB sync layer on first
+#    visit or when the service worker is inactive.
+name: Deploy Synergy Catalog to GitHub Pages
+run-name: Deploy Synergy Catalog (${{ github.sha }})
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Prepare optimized site
+        run: |
+          set -x
+          mkdir -p site
+          python3 -c "import zipfile; zipfile.ZipFile('synergy-catalog-images-separated.zip').extractall('site')"
+          test -f site/index.html
+          test -d site/assets/images
+          if [ -f admin-panel-package.zip ]; then
+            python3 -c "import zipfile; zipfile.ZipFile('admin-panel-package.zip').extractall('site')"
+            test -f site/admin.html
+          fi
+          cp admin.html site/admin.html
+          test -s site/admin.html
+          cp supabase-config.js site/supabase-config.js
+          test -s site/supabase-config.js
+          cp catalog-loader.js site/catalog-loader.js
+          test -s site/catalog-loader.js
+          cp manifest.webmanifest site/manifest.webmanifest
+          test -s site/manifest.webmanifest
+          cp sw.js site/sw.js
+          test -s site/sw.js
+          cp fix.html site/fix.html
+          test -s site/fix.html
+          mkdir -p site/fonts
+          cp fonts/noto-naskh-arabic-semibold.woff2 site/fonts/noto-naskh-arabic-semibold.woff2
+          test -s site/fonts/noto-naskh-arabic-semibold.woff2
+      - name: Add Supabase catalog synchronization
+        run: |
+          cp supabase-sync.js site/supabase-sync.js
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          page = Path("site/index.html")
+          html = page.read_text(encoding="utf-8")
+          if len(html) > 3000000 or html.count("data:image") > 2:
+              raise SystemExit(
+                  "site/index.html too heavy / embedded images: "
+                  + str(len(html)) + " chars, "
+                  + str(html.count("data:image")) + " data:image")
+
+          # perf: strip the unused render-blocking @supabase/supabase-js CDN
+          # bundle and its preconnect.
+          html = re.sub(
+              r'<script\s+src="https://cdn\.jsdelivr\.net/npm/@supabase/supabase-js@2"\s*></script>\s*',
+              "", html, flags=re.IGNORECASE)
+          html = re.sub(
+              r'<link\s+rel="preconnect"\s+href="https://cdn\.jsdelivr\.net"\s*/?>\s*',
+              "", html, flags=re.IGNORECASE)
+
+          loader_tag = '<script src="./catalog-loader.js"></script>'
+          if "catalog-loader.js" not in html:
+              head = re.search(r"</head\s*>", html, re.IGNORECASE)
+              if head:
+                  html = html[:head.start()] + loader_tag + "\n" + html[head.start():]
+
+          # perf: inject supabase-sync.js with async directly at build time
+          tag = '<script async src="./supabase-sync.js"></script>'
+          if "supabase-sync.js" not in html:
+              if "</body>" not in html.lower():
+                  raise SystemExit("index.html has no closing body tag")
+              pos = html.lower().rfind("</body>")
+              html = html[:pos] + tag + "\n" + html[pos:]
+          else:
+              html = re.sub(
+                  r'<script\s+src="\.\/supabase-sync\.js(\?v=[^"]*)?"\s*>',
+                  r'<script async src="./supabase-sync.js\1">',
+                  html, flags=re.IGNORECASE)
+
+          if "window.__synergyCloudCatalogPromise" not in html:
+              match = re.search(
+                  r"^([ \t]*)const\s+parseOnMain\s*=\s*\(\)\s*=>\s*\{",
+                  html, re.MULTILINE)
+              if not match:
+                  for term in ["defaultRawProducts", "initCatalogApp",
+                               "productsNode", "parseOnMain", "catalog_data"]:
+                      pos = html.find(term)
+                      print("DEBUG", term, pos,
+                            repr(html[max(0, pos-350):pos+1100] if pos >= 0 else ""))
+                  raise SystemExit("Could not find catalog payload parser in site/index.html")
+              indent = match.group(1)
+              injection = (
+                  indent + "// Use the latest admin-published catalog_state snapshot as the final source of truth.\n"
+                  + indent + "const cloudProducts = window.__synergyCloudCatalogPromise\n"
+                  + indent + "    ? await window.__synergyCloudCatalogPromise : null;\n"
+                  + indent + "if (Array.isArray(cloudProducts) && cloudProducts.length) {\n"
+                  + indent + "    productsText = JSON.stringify(cloudProducts);\n"
+                  + indent + "}\n\n"
+              )
+              html = html[:match.start()] + injection + html[match.start():]
+
+          import os
+          sha = os.environ.get("GITHUB_SHA", "dev")[:12]
+          html = html.replace("./catalog-loader.js",
+                              "./catalog-loader.js?v=" + sha)
+          html = html.replace("./supabase-sync.js",
+                              "./supabase-sync.js?v=" + sha)
+          page.write_text(html, encoding="utf-8")
+          PY
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - name: Upload site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "site"
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Deploy retry
+        if: failure() && !cancelled()
+        uses: actions/deploy-pages@v4
