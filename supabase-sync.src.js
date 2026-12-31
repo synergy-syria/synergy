@@ -6352,7 +6352,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v529';
+    const SITE_VERSION = 'v530';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -15037,11 +15037,33 @@
         return out;
       }
       var custNames529Busy = false;
+      var suggestRenders530 = [];
+      /* v530 owner «ما كمل شي»: v529 fetched lazily on
+         typing and never re-rendered when rows arrived,
+         required 2 chars, and read the rep token from
+         localStorage only (tab-scoped sessions missed).
+         Now: prefetch on attach/focus, token from either
+         storage, re-render every attached field on arrival,
+         suggestions from the first character. */
       function fetchCustomerNames529() {
         if (custNames529Busy ||
             window.__synergyCustomerNames529) return;
-        var tok = (window.__synergyCatalogAuth &&
-          window.__synergyCatalogAuth()) || '';
+        if (document.body.classList
+              .contains('customer-mode')) return;
+        var tok = '';
+        try {
+          ['synergy_supabase_admin_session_v1',
+           'synergy_admin_session'].forEach(function (k) {
+            [window.localStorage,
+             window.sessionStorage].forEach(function (st) {
+              if (tok) return;
+              var sess = JSON.parse(st.getItem(k) || 'null');
+              if (sess && sess.access_token) {
+                tok = sess.access_token;
+              }
+            });
+          });
+        } catch (_) {}
         if (!tok || tok === SB_KEY) return;
         custNames529Busy = true;
         fetch(SB_URL + '/rest/v1/rpc/get_customer_names', {
@@ -15059,6 +15081,9 @@
               .map(function (r) {
                 return r && (r.name || r.customer_name);
               }).filter(Boolean);
+            suggestRenders530.forEach(function (fn) {
+              try { fn(); } catch (_) {}
+            });
           }
         }).catch(function () {
           custNames529Busy = false;
@@ -15069,7 +15094,7 @@
           var q = normName455(input.value);
           box.innerHTML = '';
           box.classList.remove('active');
-          if (q.length < 2) return;
+          if (q.length < 1) return;
           var hits = knownNames455().filter(function (n) {
             var k = normName455(n);
             return k !== q && (k.indexOf(q) === 0 ||
@@ -15092,6 +15117,12 @@
           if (hits.length) box.classList.add('active');
         }
         input.addEventListener('input', render);
+        input.addEventListener('focus', function () {
+          fetchCustomerNames529();
+          render();
+        });
+        suggestRenders530.push(render);
+        fetchCustomerNames529();
         return render;
       }
       function ensureDrawerSuggest455() {
