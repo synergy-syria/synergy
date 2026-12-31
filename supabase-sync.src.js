@@ -6352,7 +6352,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v531';
+    const SITE_VERSION = 'v532';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -15007,9 +15007,65 @@
       function repSuggest531() {
         try {
           var rl = window.__synergyRepLogin;
-          return !!(rl && rl.isRepMode && rl.isRepMode() &&
-            rl.isLoggedIn && rl.isLoggedIn());
+          if (rl && rl.isRepMode && rl.isRepMode() &&
+              rl.isLoggedIn && rl.isLoggedIn()) return true;
+          /* v532 owner «ماعم تكمل» again: the internal
+             repModeActive flag can desync from the rep
+             view actually on screen (template PIN unlock
+             flips isCustomerMode only). The visible mode
+             is the owner-facing truth: rep view on +
+             a stored rep session = suggest; customer
+             preview (body.customer-mode) and clean
+             customers stay fail-closed, and the server
+             RPC still refuses non-admin tokens. */
+          var visualRep =
+            typeof isCustomerMode !== 'undefined' &&
+            isCustomerMode === false &&
+            !(document.body && document.body.classList
+              .contains('customer-mode'));
+          if (!visualRep) return false;
+          return !!(localStorage.getItem(
+              'synergy_admin_session') ||
+            localStorage.getItem(
+              'synergy_supabase_admin_session_v1') ||
+            sessionStorage.getItem(
+              'synergy_admin_session') ||
+            sessionStorage.getItem(
+              'synergy_supabase_admin_session_v1'));
         } catch (_) { return false; }
+      }
+      /* v532 diagnostic (rep only, under the field):
+         version | gate | fetched | merged | hits, so a
+         «ماعم تكمل» report carries its own evidence. */
+      var suggestDiag532 = { fetched: -1, merged: 0,
+        hits: 0, http: 0 };
+      function paintSuggestDiag532(box) {
+        try {
+          if (!box || !box.parentNode) return;
+          var d = box.parentNode.querySelector(
+            '.synergy-suggest-diag532');
+          if (!repSuggest531()) {
+            if (d) d.remove();
+            return;
+          }
+          if (!d) {
+            d = document.createElement('div');
+            d.className = 'synergy-suggest-diag532';
+            d.style.cssText = 'font-size:.68rem;' +
+              'font-weight:700;opacity:.55;margin-top:4px';
+            box.parentNode.insertBefore(d,
+              box.nextSibling);
+          }
+          d.textContent = 'تكملة: ' +
+            ((window.__synergyRepLogin || {})
+              .siteVersion || '?') +
+            ' | بوابة ✓ | مجلوب ' +
+            suggestDiag532.fetched +
+            ' | مدموج ' + suggestDiag532.merged +
+            ' | مطابق ' + suggestDiag532.hits +
+            (suggestDiag532.http
+              ? ' | رد ' + suggestDiag532.http : '');
+        } catch (_) {}
       }
       function canonName531(v, place) {
         var n = cleanName(String(v || '')
@@ -15095,6 +15151,7 @@
             } else add(r, '', 2);
           });
         fetchCustomerNames529();
+        suggestDiag532.merged = entries.length;
         return entries.map(function (e) { return e.display; });
       }
       var custNames529Busy = false;
@@ -15147,9 +15204,30 @@
             'Content-Type': 'application/json' },
           body: '{}'
         }).then(function (r) {
+          suggestDiag532.http = r.status;
+          /* v532: an expired access token (page open
+             over an hour) silently killed the fetch
+             forever, retrying the same dead token on
+             every keystroke. Refresh the session once
+             through its owner, then retry the fetch. */
+          if ((r.status === 401 || r.status === 403) &&
+              !fetchCustomerNames529._retried532) {
+            fetchCustomerNames529._retried532 = true;
+            custNames529Busy = false;
+            var rl = window.__synergyRepLogin;
+            if (rl && rl.restoreSession) {
+              rl.restoreSession().then(function () {
+                fetchCustomerNames529();
+              }).catch(function () {});
+            }
+            return null;
+          }
           return r.ok ? r.json() : null;
         }).then(function (rows) {
           custNames529Busy = false;
+          if (Array.isArray(rows)) {
+            suggestDiag532.fetched = rows.length;
+          }
           /* Re-check mode after await: a flip to customer
              mid-flight discards the rows entirely. */
           if (!repSuggest531()) return;
@@ -15196,6 +15274,8 @@
             box.appendChild(b);
           });
           if (hits.length) box.classList.add('active');
+          suggestDiag532.hits = hits.length;
+          paintSuggestDiag532(box);
         }
         input.addEventListener('input', render);
         input.addEventListener('focus', function () {
@@ -15335,6 +15415,38 @@
           }
           return true;
         } catch (_) { return false; }
+      }
+      /* v532: every rep name surface gets the engine,
+         not only drawer/dialog/name-modal — the invoice
+         customer-name field and the order-history
+         search had none, so typing there never
+         completed. Same gate: customer mode renders
+         nothing. */
+      function ensureExtraSuggest532() {
+        ['invCustomerNameInput',
+         'orderHistorySearchInput'].forEach(function (id) {
+          try {
+            var input = document.getElementById(id);
+            if (!input || input.dataset.synergySuggest532) {
+              return;
+            }
+            input.dataset.synergySuggest532 = '1';
+            input.setAttribute('autocomplete', 'off');
+            var box = document.createElement('div');
+            box.className = 'synergy-name-suggest455';
+            box.style.flexWrap = 'wrap';
+            box.style.overflowX = 'visible';
+            input.parentNode.insertBefore(box,
+              input.nextSibling);
+            attachNameSuggest455(input, box, function (n) {
+              input.dispatchEvent(
+                new Event('input', {bubbles: true}));
+              input.dispatchEvent(
+                new Event('change', {bubbles: true}));
+            });
+          } catch (_) {}
+        });
+        return true;
       }
       var nameModal = null, nameInput = null, nameError = null;
       var nameConfirmBtn = null, pendingNameCb = null;
@@ -15960,18 +16072,37 @@
       }
       /* v455: rep save-name autocomplete, retry until the
          drawer input exists in the template DOM. */
+      ensureExtraSuggest532();
       if (!ensureDrawerSuggest455() ||
           !ensureDialogSuggest456()) {
         var drawerTries455 = 0;
         var drawerTimer455 = setInterval(function () {
           var okDrawer = ensureDrawerSuggest455();
           var okDialog = ensureDialogSuggest456();
+          ensureExtraSuggest532();
           if ((okDrawer && okDialog) ||
               ++drawerTries455 > 40) {
             clearInterval(drawerTimer455);
           }
         }, 500);
       }
+      /* v532: the drawer name input is rebuilt by the
+         template on some flows; a one-shot attach died
+         with the old node. Re-attach whenever a fresh
+         unattached name input appears, and prefetch
+         names the moment the rep gate opens. */
+      try {
+        var suggestObsAt532 = 0;
+        new MutationObserver(function () {
+          var now = Date.now();
+          if (now - suggestObsAt532 < 800) return;
+          suggestObsAt532 = now;
+          ensureDrawerSuggest455();
+          ensureExtraSuggest532();
+          if (repSuggest531()) fetchCustomerNames529();
+        }).observe(document.body,
+          {childList: true, subtree: true});
+      } catch (_) {}
       return true;
     }
     /* v244 owner 2026-12-21: «وبعدا بتنبعت بدون ماتفتح
