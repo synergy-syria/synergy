@@ -6352,7 +6352,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v530';
+    const SITE_VERSION = 'v531';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -14989,23 +14989,90 @@
           .replace(/ى/g, 'ي').replace(/[._\-،,]/g, ' ')
           .replace(/\s+/g, ' ').trim();
       }
+      /* v531 owner «ما اشتغلت غير بوضع الزبون» +
+         «الاسماء كثير مكرره». Root: the engine merged
+         this device's order-history names in EVERY mode,
+         so customer preview on the rep device suggested
+         the rep's customers, while the rep save dialog
+         (prefilled «طلب زبون N») never matched a typed
+         letter appended to the suggestion. One mode
+         owner now: live rep login + rep mode on, fail
+         closed. Customer mode gets no names at all —
+         no fetch, no merge, no render — and flipping to
+         customer purges the in-memory cloud list.
+         Display dedupe: same customer in variant forms
+         (جود/التل vs جود, العائلة بصيغها) collapses to
+         one canonical «الاسم / المكان» chip; the sheet
+         itself is untouched. */
+      function repSuggest531() {
+        try {
+          var rl = window.__synergyRepLogin;
+          return !!(rl && rl.isRepMode && rl.isRepMode() &&
+            rl.isLoggedIn && rl.isLoggedIn());
+        } catch (_) { return false; }
+      }
+      function canonName531(v, place) {
+        var n = cleanName(String(v || '')
+          .replace(/^[^\p{L}\p{N}]+/u, ''))
+          .replace(/\s+/g, ' ').trim();
+        var pl = cleanName(String(place || '')).trim();
+        var parts = n.split(/\s*[\/،,]\s*|\s+\.\s*|\.\s+/);
+        if (parts.length > 1 && parts[0]) {
+          if (!pl) pl = parts.slice(1).join(' ').trim();
+          n = parts[0].trim();
+        }
+        if (pl && n.length > pl.length &&
+            normName455(n).slice(-normName455(pl).length) ===
+              normName455(pl)) {
+          n = n.slice(0, n.length - pl.length)
+            .replace(/[\s.،,\/-]+$/, '').trim();
+        }
+        /* Dedupe key only (display untouched): drop
+           generic shop words, place tokens and the ال
+           prefix so ماركت انيس/انيس, الزعيم/زعيم and
+           العاىلة نبك/العائلة collapse to one chip. */
+        var base = normName455(n)
+          .replace(/ئ/g, 'ي').replace(/ؤ/g, 'و')
+          .split(' ').filter(function (w) {
+            return w && !/^(ماركت|سوبر|سنتر|مركز|استراحه|ميني|مؤسسه|محل|محلات|تل|نبك|دوما|قاره|رحيبه|منين|حرنه|معربا|قطيفه|يبرود|صيدنايا|حلبون|دريج|معرونه|جيرود|ضمير|مليحه|معلولا|عربين|مخيم|بالتل|بالنبك)$/.test(w.replace(/^ال/, ''));
+          }).map(function (w) {
+            return w.replace(/^ال/, '');
+          }).join(' ').trim();
+        if (/(^| )جندل( |$)/.test(base)) base = 'جندل';
+        if (!base) base = normName455(n);
+        return { display: pl ? n + ' / ' + pl : n,
+          base: base, place: normName455(pl) };
+      }
       function knownNames455() {
-        var seen = {}, out = [];
-        function add(v) {
-          var n = cleanName(String(v || '')
-            .replace(/^[^\p{L}\p{N}]+/u, ''));
-          var k = normName455(n);
-          if (!n || !k || seen[k] || n === 'زبون الموقع' ||
+        if (!repSuggest531()) return [];
+        var entries = [];
+        function add(v, place, prio) {
+          var c = canonName531(v, place);
+          var n = c.display;
+          if (!n || !c.base || n === 'زبون الموقع' ||
               n === 'زبون بدون اسم' || n === '.' ||
               /^طلب #/.test(n) ||
+              /^المجموع/.test(n) ||
               /اختبار|test/i.test(n)) return;
-          seen[k] = 1; out.push(n);
+          for (var i = 0; i < entries.length; i++) {
+            var e = entries[i];
+            if (e.base !== c.base) continue;
+            if (!e.place || !c.place ||
+                e.place === c.place) {
+              if (prio > e.prio) entries[i] =
+                { display: n, base: c.base,
+                  place: c.place || e.place, prio: prio };
+              return;
+            }
+          }
+          entries.push({ display: n, base: c.base,
+            place: c.place, prio: prio });
         }
         function addList(list) {
           if (!Array.isArray(list)) return;
           for (var i = list.length - 1; i >= 0; i--) {
             var o = list[i];
-            if (o) add(o.name || o.customer_name);
+            if (o) add(o.name || o.customer_name, '', 1);
           }
         }
         try {
@@ -15020,36 +15087,43 @@
             : (raw && Array.isArray(raw.orders)
               ? raw.orders : []));
         } catch (_) {}
-        add(savedName());
-        /* v529 owner: customer-name autocomplete for the
-           rep only, sourced from the Drive customer-data
-           sheet synced into private.customer_names.
-           get_customer_names() is admin-session only on
-           the server; here the cloud list is merged only
-           in rep mode with a real rep token, never in
-           customer mode, and never cached to storage. */
-        if (!document.body.classList
-              .contains('customer-mode')) {
-          (window.__synergyCustomerNames529 || [])
-            .forEach(function (n) { add(n); });
-          fetchCustomerNames529();
-        }
-        return out;
+        add(savedName(), '', 1);
+        (window.__synergyCustomerNames529 || [])
+          .forEach(function (r) {
+            if (r && typeof r === 'object') {
+              add(r.name || r.customer_name, r.place, 2);
+            } else add(r, '', 2);
+          });
+        fetchCustomerNames529();
+        return entries.map(function (e) { return e.display; });
       }
       var custNames529Busy = false;
       var suggestRenders530 = [];
-      /* v530 owner «ما كمل شي»: v529 fetched lazily on
-         typing and never re-rendered when rows arrived,
-         required 2 chars, and read the rep token from
-         localStorage only (tab-scoped sessions missed).
-         Now: prefetch on attach/focus, token from either
-         storage, re-render every attached field on arrival,
-         suggestions from the first character. */
+      function purgeCustomerNames531() {
+        try { delete window.__synergyCustomerNames529; }
+        catch (_) {
+          window.__synergyCustomerNames529 = null;
+        }
+        suggestRenders530.forEach(function (fn) {
+          try { fn(); } catch (_) {}
+        });
+      }
+      /* Flip to customer = purge same tick the class
+         lands, so no cloud name survives in memory or
+         in a rendered chip on a customer surface. */
+      try {
+        new MutationObserver(function () {
+          if (!repSuggest531() &&
+              window.__synergyCustomerNames529) {
+            purgeCustomerNames531();
+          }
+        }).observe(document.body,
+          { attributes: true, attributeFilter: ['class'] });
+      } catch (_) {}
       function fetchCustomerNames529() {
         if (custNames529Busy ||
             window.__synergyCustomerNames529) return;
-        if (document.body.classList
-              .contains('customer-mode')) return;
+        if (!repSuggest531()) return;
         var tok = '';
         try {
           ['synergy_supabase_admin_session_v1',
@@ -15076,11 +15150,14 @@
           return r.ok ? r.json() : null;
         }).then(function (rows) {
           custNames529Busy = false;
+          /* Re-check mode after await: a flip to customer
+             mid-flight discards the rows entirely. */
+          if (!repSuggest531()) return;
           if (Array.isArray(rows)) {
             window.__synergyCustomerNames529 = rows
-              .map(function (r) {
+              .filter(function (r) {
                 return r && (r.name || r.customer_name);
-              }).filter(Boolean);
+              });
             suggestRenders530.forEach(function (fn) {
               try { fn(); } catch (_) {}
             });
@@ -15091,12 +15168,16 @@
       }
       function attachNameSuggest455(input, box, onPick) {
         function render() {
-          var q = normName455(input.value);
           box.innerHTML = '';
           box.classList.remove('active');
-          if (q.length < 1) return;
+          /* Mode checked at render time, not merge time. */
+          if (!repSuggest531()) return;
+          var q = normName455(input.value)
+            .replace(/ئ/g, 'ي').replace(/ؤ/g, 'و');
+          if (q.length < 1 || /^طلب زبون \d+$/.test(q)) return;
           var hits = knownNames455().filter(function (n) {
-            var k = normName455(n);
+            var k = normName455(n)
+              .replace(/ئ/g, 'ي').replace(/ؤ/g, 'و');
             return k !== q && (k.indexOf(q) === 0 ||
               k.indexOf(' ' + q) > -1);
           }).slice(0, 5);
@@ -15205,6 +15286,16 @@
             return /حفظ|تسمية/.test(t) ||
               /اسم الطلب|اسم الزبون|تعديل اسم/.test(m);
           }
+          input.addEventListener('focus', function () {
+            /* v531: «طلب زبون N» is a suggestion, not a
+               name; clear it so the first typed letter
+               drives autocomplete instead of appending. */
+            if (isNameDialog() &&
+                /^طلب زبون \d+$/.test(input.value.trim())) {
+              input.value = '';
+              input.placeholder = 'اسم الزبون أو المحل';
+            }
+          });
           var render = attachNameSuggest455(
             input, box, function () {
               input.dispatchEvent(
