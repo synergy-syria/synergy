@@ -6352,7 +6352,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v532';
+    const SITE_VERSION = 'v533';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -15008,7 +15008,9 @@
         try {
           var rl = window.__synergyRepLogin;
           if (rl && rl.isRepMode && rl.isRepMode() &&
-              rl.isLoggedIn && rl.isLoggedIn()) return true;
+              rl.isLoggedIn && rl.isLoggedIn() &&
+              !(document.body && document.body.classList
+                .contains('customer-mode'))) return true;
           /* v532 owner «ماعم تكمل» again: the internal
              repModeActive flag can desync from the rep
              view actually on screen (template PIN unlock
@@ -15018,9 +15020,16 @@
              preview (body.customer-mode) and clean
              customers stay fail-closed, and the server
              RPC still refuses non-admin tokens. */
+          /* v533 owner v532 «ما في هيك شي»: gate still
+             required the template isCustomerMode flag,
+             which desyncs from the visible rep view on
+             his phone, and the diagnostic was painted
+             only after the gate opened, so he saw
+             neither chips nor the line. Visible truth:
+             body NOT customer-mode + stored rep session.
+             Customer preview and clean customers stay
+             fail-closed; RPC remains admin-only. */
           var visualRep =
-            typeof isCustomerMode !== 'undefined' &&
-            isCustomerMode === false &&
             !(document.body && document.body.classList
               .contains('customer-mode'));
           if (!visualRep) return false;
@@ -15044,7 +15053,24 @@
           if (!box || !box.parentNode) return;
           var d = box.parentNode.querySelector(
             '.synergy-suggest-diag532');
-          if (!repSuggest531()) {
+          var hasSess533 = false;
+          try {
+            hasSess533 = !!(localStorage.getItem(
+                'synergy_admin_session') ||
+              localStorage.getItem(
+                'synergy_supabase_admin_session_v1') ||
+              sessionStorage.getItem(
+                'synergy_admin_session') ||
+              sessionStorage.getItem(
+                'synergy_supabase_admin_session_v1'));
+          } catch (_) {}
+          /* v533 (team): diagnostic must not sit
+             behind the same gate it diagnoses. Visible
+             rep view always gets the line, with the
+             reason when the gate is closed; clean
+             customer / customer preview get nothing. */
+          if (document.body && document.body.classList
+                .contains('customer-mode')) {
             if (d) d.remove();
             return;
           }
@@ -15059,12 +15085,19 @@
           d.textContent = 'تكملة: ' +
             ((window.__synergyRepLogin || {})
               .siteVersion || '?') +
-            ' | بوابة ✓ | مجلوب ' +
+            ' | بوابة ' +
+            (repSuggest531() ? '✓' : '✗') +
+            ' | مجلوب ' +
             suggestDiag532.fetched +
             ' | مدموج ' + suggestDiag532.merged +
             ' | مطابق ' + suggestDiag532.hits +
             (suggestDiag532.http
-              ? ' | رد ' + suggestDiag532.http : '');
+              ? ' | رد ' + suggestDiag532.http : '') +
+            (!repSuggest531()
+              ? (hasSess533
+                  ? ' | البوابة مقفلة'
+                  : ' | سجّل الدخول لتظهر الأسماء')
+              : '');
         } catch (_) {}
       }
       function canonName531(v, place) {
@@ -15245,9 +15278,43 @@
         });
       }
       function attachNameSuggest455(input, box, onPick) {
+        /* v533: style owner is the engine itself. It
+           used to be injected only by the drawer-field
+           ensure, and that field is removed by the
+           layer, so dialog chips had no styling. */
+        try {
+          if (!document.getElementById(
+                'synergyDrawerSuggestStyles455')) {
+            var st533 = document.createElement('style');
+            st533.id = 'synergyDrawerSuggestStyles455';
+            st533.textContent =
+              '.synergy-name-suggest455{display:none;' +
+              'flex-wrap:wrap;overflow-x:auto;' +
+              'overflow-y:hidden;gap:6px;margin-top:6px;' +
+              'padding-bottom:2px;scrollbar-width:none;' +
+              'position:relative;z-index:5}' +
+              '.synergy-name-suggest455.active' +
+              '{display:flex}' +
+              '.synergy-name-suggest455 button' +
+              '{flex:0 0 auto;min-height:38px;' +
+              'border-radius:999px;border:1.5px solid ' +
+              'var(--border-color,#cbd5e1);background:' +
+              'var(--bg-body,#f8fafc);color:' +
+              'var(--text-primary,#0f172a);font:inherit;' +
+              'font-size:.9rem;font-weight:800;' +
+              'padding:6px 12px;cursor:pointer;' +
+              'max-width:100%;overflow:hidden;' +
+              'text-overflow:ellipsis;white-space:nowrap}';
+            document.head.appendChild(st533);
+          }
+        } catch (_) {}
         function render() {
           box.innerHTML = '';
           box.classList.remove('active');
+          /* v533: diagnostic first, so a closed gate or
+             an untouched prefill is visible evidence on
+             the owner's phone, not silent nothing. */
+          paintSuggestDiag532(box);
           /* Mode checked at render time, not merge time. */
           if (!repSuggest531()) return;
           var q = normName455(input.value)
@@ -15273,7 +15340,12 @@
             });
             box.appendChild(b);
           });
-          if (hits.length) box.classList.add('active');
+          if (hits.length) {
+            box.classList.add('active');
+            try {
+              box.scrollIntoView({block: 'nearest'});
+            } catch (_) {}
+          }
           suggestDiag532.hits = hits.length;
           paintSuggestDiag532(box);
         }
@@ -15346,10 +15418,8 @@
             'customDialogInput');
           var wrap = document.getElementById(
             'customDialogInputWrap');
-          if (!input || !wrap ||
-              input.dataset.synergySuggest456) {
-            return !!input;
-          }
+          if (!input || !wrap) return false;
+          if (input.dataset.synergySuggest456) return true;
           input.dataset.synergySuggest456 = '1';
           input.setAttribute('autocomplete', 'off');
           var box = document.createElement('div');
@@ -16098,10 +16168,22 @@
           if (now - suggestObsAt532 < 800) return;
           suggestObsAt532 = now;
           ensureDrawerSuggest455();
+          ensureDialogSuggest456();
           ensureExtraSuggest532();
           if (repSuggest531()) fetchCustomerNames529();
         }).observe(document.body,
           {childList: true, subtree: true});
+      } catch (_) {}
+      /* v533: last-resort attach at the exact moment
+         the owner taps the save-name field, whatever
+         rebuilt it or however late install ran. */
+      try {
+        document.addEventListener('focusin', function (ev) {
+          if (ev.target &&
+              ev.target.id === 'customDialogInput') {
+            ensureDialogSuggest456();
+          }
+        }, true);
       } catch (_) {}
       return true;
     }
