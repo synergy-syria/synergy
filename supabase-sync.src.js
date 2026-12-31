@@ -6352,7 +6352,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v528';
+    const SITE_VERSION = 'v529';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -15021,7 +15021,48 @@
               ? raw.orders : []));
         } catch (_) {}
         add(savedName());
+        /* v529 owner: customer-name autocomplete for the
+           rep only, sourced from the Drive customer-data
+           sheet synced into private.customer_names.
+           get_customer_names() is admin-session only on
+           the server; here the cloud list is merged only
+           in rep mode with a real rep token, never in
+           customer mode, and never cached to storage. */
+        if (!document.body.classList
+              .contains('customer-mode')) {
+          (window.__synergyCustomerNames529 || [])
+            .forEach(function (n) { add(n); });
+          fetchCustomerNames529();
+        }
         return out;
+      }
+      var custNames529Busy = false;
+      function fetchCustomerNames529() {
+        if (custNames529Busy ||
+            window.__synergyCustomerNames529) return;
+        var tok = (window.__synergyCatalogAuth &&
+          window.__synergyCatalogAuth()) || '';
+        if (!tok || tok === SB_KEY) return;
+        custNames529Busy = true;
+        fetch(SB_URL + '/rest/v1/rpc/get_customer_names', {
+          method: 'POST',
+          headers: { apikey: SB_KEY,
+            Authorization: 'Bearer ' + tok,
+            'Content-Type': 'application/json' },
+          body: '{}'
+        }).then(function (r) {
+          return r.ok ? r.json() : null;
+        }).then(function (rows) {
+          custNames529Busy = false;
+          if (Array.isArray(rows)) {
+            window.__synergyCustomerNames529 = rows
+              .map(function (r) {
+                return r && (r.name || r.customer_name);
+              }).filter(Boolean);
+          }
+        }).catch(function () {
+          custNames529Busy = false;
+        });
       }
       function attachNameSuggest455(input, box, onPick) {
         function render() {
@@ -17664,6 +17705,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          internal scroll, so no half line can show at any
          viewport. Every other dashboard line lives in the
          expanded board (48dvh, visible internal scroll). */
+      /* v529 owner «في تداخل نافذه السجل»: board summary and the log/board switcher both carried order:2, and the summary (flex:1, earlier in DOM) grew first, pushing the switcher below the board above the footer. Summary is order:3 now, switcher stays under the header in both panes. */
       /* v392: log and board are separate screens. The
          switcher is the single owner: default log pane,
          .board392 shows only the summary board pane. */
@@ -17691,7 +17733,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
          of it, RTL, short placeholder fits whole. */
       R + ' .history-search-bar>span{position:absolute !important;inset-inline-start:12px !important;right:12px !important;left:auto !important;top:50% !important;transform:translateY(-50%) !important;width:20px !important;height:20px !important;display:flex !important;align-items:center !important;justify-content:center !important;pointer-events:none !important;line-height:1 !important}',
       R + ' .modal-box > .synergy-search-total379{order:2 !important;flex:none !important}',
-      R + ' .synergy-log-summary{order:2 !important;background:var(--syn-log-card) !important;color:var(--syn-log-text) !important;border-radius:18px !important;box-shadow:0 2px 8px rgba(0,0,0,.06) !important;padding:14px 14px 14px 22px !important;margin:0 0 6px !important;display:flex !important;flex-wrap:wrap !important;align-items:flex-start !important;gap:8px !important;flex:1 1 0 !important;min-height:0 !important;overflow-y:auto !important;scrollbar-gutter:stable !important;scrollbar-width:thin !important;box-sizing:border-box !important}',
+      R + ' .synergy-log-summary{order:3 !important;background:var(--syn-log-card) !important;color:var(--syn-log-text) !important;border-radius:18px !important;box-shadow:0 2px 8px rgba(0,0,0,.06) !important;padding:14px 14px 14px 22px !important;margin:0 0 6px !important;display:flex !important;flex-wrap:wrap !important;align-items:flex-start !important;gap:8px !important;flex:1 1 0 !important;min-height:0 !important;overflow-y:auto !important;scrollbar-gutter:stable !important;scrollbar-width:thin !important;box-sizing:border-box !important}',
       R + ' .synergy-log-summary::-webkit-scrollbar{width:8px}',
       R + ' .synergy-log-summary::-webkit-scrollbar-thumb{background:rgba(100,116,139,.55);border-radius:99px}',
       R + ' .synergy-log-summary .nums,' + R + ' .synergy-log-summary .cloud,' + R + ' .synergy-log-summary .synergy-daily-top,' + R + ' .synergy-log-summary .synergy-log-more,' + R + ' .synergy-log-summary .synergy-log-wa{display:none !important}',
