@@ -6352,7 +6352,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v527';
+    const SITE_VERSION = 'v528';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -10681,6 +10681,19 @@
    Muse can read the same numbers any time from the Abacus get endpoints. */
 (function () {
   try {
+    /* v528 periodic-check fix: «زوار اليوم» lingered in the
+       footer right after flipping to customer preview, then
+       vanished — render() removal rides a MutationObserver
+       whose callbacks are coalesced ~1.2s during a mode
+       switch (same root as v524 share surfaces). CSS owns
+       hiding it the same frame customer mode starts; the
+       observer still removes the node. */
+    try {
+      var vst = document.createElement('style');
+      vst.id = 'synergyVisitsGate528';
+      vst.textContent = 'body.customer-mode .sc-visits,html.synergy-site-stopped .sc-visits{display:none !important}';
+      (document.head || document.documentElement).appendChild(vst);
+    } catch (_) {}
     var NS = 'synergy-visits-6ab29dcfafbe4881';
     var API = 'https://abacus.jasoncameron.dev';
 
