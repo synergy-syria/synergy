@@ -31,7 +31,7 @@
    The image cache name is FIXED (not derived from VERSION) so
    downloaded product images survive every shell update and are
    never re-downloaded (owner: «مابدي اضل تحمل الصور من جديد»). */
-const VERSION = 'synergy-sw-v524';
+const VERSION = 'synergy-sw-v525';
 const SHELL_CACHE = VERSION + '-shell';
 const IMAGE_CACHE = 'synergy-sw-v1-images';
 const SHELL_URLS = [
@@ -47,7 +47,6 @@ const SHELL_URLS = [
      it is fetched and cached only when actually opened. */
   './fonts/noto-naskh-arabic-semibold.woff2',
   './manifest.webmanifest',
-  './icons/icon.svg',
 ];
 
 const ESSENTIAL_SHELL = ['./',
@@ -159,6 +158,8 @@ self.addEventListener('activate', event => {
       .catch(() => {})
   );
 });
+
+const OFFLINE_FALLBACK_HTML = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>الكتالوج — إعادة المحاولة</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b1120;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;text-align:center;padding:24px}.box{max-width:340px;width:100%}h1{font-size:20px;margin:0 0 10px}p{font-size:15px;line-height:1.6;color:#cbd5e1;margin:0 0 20px}a,button{display:block;width:100%;box-sizing:border-box;padding:14px;border-radius:12px;font-size:16px;font-weight:700;text-decoration:none;border:0;cursor:pointer;margin-bottom:10px}.retry{background:#16a34a;color:#fff}.fix{background:#1e293b;color:#e2e8f0}</style></head><body><div class="box"><h1>تعذّر فتح الصفحة حالياً</h1><p>تأكد من اتصال الإنترنت ثم أعد المحاولة، أو استخدم صفحة الإصلاح إذا استمرت المشكلة.</p><button class="retry" onclick="location.reload()">إعادة المحاولة</button><a class="fix" href="./fix.html">إصلاح النسخة المحفوظة</a></div></body></html>';
 
 function isSupabaseApi(url) {
   return /(^|\.)supabase\.co$/.test(url.hostname) &&
@@ -303,9 +304,9 @@ async function networkFirst(request, event) {
       const fresh = await network.catch(() => null);
       if (fresh && fresh.ok) return fresh;
       if (cachedFirst) return cachedFirst;
-      return new Response('<!doctype html><title></title>',
-        { status: 200,
-          headers: { 'Content-Type': 'text/html' } });
+      return new Response(OFFLINE_FALLBACK_HTML,
+        { status: 503,
+          headers: { 'Content-Type': 'text/html; charset=utf-8' } });
     }
     /* v192: a fast HTTP error (Pages deploy hiccup 404/5xx) is a
        failure like being offline: serve the cached shell instead
@@ -339,9 +340,9 @@ async function networkFirst(request, event) {
         { ignoreSearch: true });
       if (shell) return shell;
       /* v322: blank, never another version's shell. */
-      return new Response('<!doctype html><title></title>',
-        { status: 200,
-          headers: { 'Content-Type': 'text/html' } });
+      return new Response(OFFLINE_FALLBACK_HTML,
+        { status: 503,
+          headers: { 'Content-Type': 'text/html; charset=utf-8' } });
     }
     throw _;
   }
@@ -363,8 +364,7 @@ const SHELL_SUBRESOURCES = [
   '/catalog-loader.js',
   '/supabase-sync.js',
   '/supabase-config.js',
-  '/manifest.webmanifest',
-  '/icons/icon.svg'
+  '/manifest.webmanifest'
 ];
 function isShellSubresource(url) {
   return SHELL_SUBRESOURCES.some(p => url.pathname.endsWith(p));
