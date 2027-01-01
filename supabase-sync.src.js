@@ -6393,7 +6393,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v540';
+    const SITE_VERSION = 'v541';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -17466,6 +17466,16 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
     try { localStorage.removeItem('synergyRecentSearches'); } catch (_) {}
     function removeSearch() {
       var changed = false;
+      /* v541: manual reorder button shared the scan class and
+         was deleted with search. Give it its own identity
+         first; scan removal then targets scan buttons only.
+         Customer hiding is CSS-owned in catalog-loader. */
+      var reorderBtn = document.getElementById('reorderToggleBtn');
+      if (reorderBtn && reorderBtn.classList.contains('btn-scan-barcode')) {
+        reorderBtn.classList.remove('btn-scan-barcode');
+        reorderBtn.classList.add('synergy-reorder-toggle');
+        changed = true;
+      }
       document.querySelectorAll('.search-wrapper').forEach(function (el) {
         el.remove(); changed = true;
       });
