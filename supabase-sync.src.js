@@ -6393,7 +6393,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v553';
+    const SITE_VERSION = 'v554';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -17725,9 +17725,10 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       '.fg550 .fg-hero{margin:0 -14px 10px;background:#fff;display:flex;align-items:center;justify-content:center;min-height:210px;padding:22px 10px;position:relative}' +
       '.fg550 .fg-hero img{max-height:220px;max-width:88%;object-fit:contain}' +
       '.fg550 .fg-title{font-weight:900;font-size:1.02rem;text-align:center}' +
-      '.fg550 .fg-balloons{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}' +
-      '.fg550 .fg-balloon{border-radius:12px;padding:10px 8px;font-weight:800;font-size:.88rem;border:1.5px solid var(--border-color,#e2e8f0);color:#111;min-height:44px}' +
-      '.fg550 .fg-balloon.on{border-color:#16a34a;box-shadow:inset 0 0 0 2px #16a34a}' +
+      '.fg550 .fg-balloons{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0}' +
+      '.fg550 .fg-balloon{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:7px 14px;font-weight:800;font-size:.85rem;background:#fff;border:1.5px solid #e2e8f0;color:#111;min-height:38px;box-shadow:0 2px 8px rgba(15,23,42,.06)}' +
+      '.fg550 .fg-dot{width:10px;height:10px;border-radius:50%;flex:0 0 10px}' +
+      '.fg550 .fg-balloon.on{background:#16a34a;border-color:#16a34a;color:#fff}' +
       '.fg550 .fg-price{text-align:center;font-weight:800;margin:4px 0 10px}' +
       '.fg550 .fg-step{display:flex;align-items:center;justify-content:center;gap:10px}' +
       '.fg550 .fg-step button{width:46px;height:46px;border-radius:14px;font-size:1.2rem;font-weight:900}' +
@@ -17756,15 +17757,15 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
 
     function color550(flavor) {
       var f = String(flavor || '');
-      if (/فريز|فراولة|كرز|توت/.test(f)) return '#fce7f3';
-      if (/نعناع|نعنع|مينت|أخضر/.test(f)) return '#dbeafe';
-      if (/شوكولا|كاكاو|دارك/.test(f)) return '#ede0d4';
-      if (/موز|ليمون|أصفر/.test(f)) return '#fef9c3';
-      if (/برتقال|مانغا|خوخ/.test(f)) return '#ffedd5';
-      if (/بطيخ|ورد/.test(f)) return '#ffe4e6';
-      if (/بابل|علكة/.test(f)) return '#fae8ff';
-      if (/قهوة|كراميل/.test(f)) return '#f5e6d3';
-      return '#f1f5f9';
+      if (/فريز|فراولة|كرز|توت/.test(f)) return '#ec4899';
+      if (/نعناع|نعنع|مينت|أخضر/.test(f)) return '#3b82f6';
+      if (/شوكولا|كاكاو|دارك/.test(f)) return '#92400e';
+      if (/موز|ليمون|أصفر/.test(f)) return '#eab308';
+      if (/برتقال|مانغا|خوخ/.test(f)) return '#f97316';
+      if (/بطيخ|ورد/.test(f)) return '#f43f5e';
+      if (/بابل|علكة/.test(f)) return '#a855f7';
+      if (/قهوة|كراميل/.test(f)) return '#b45309';
+      return '#94a3b8';
     }
     function group550() {
       var grid = document.getElementById('productsGrid');
