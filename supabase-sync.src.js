@@ -6393,7 +6393,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v551';
+    const SITE_VERSION = 'v552';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -17725,9 +17725,9 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       '.fg550 .fg-hero{margin:0 -14px 10px;background:#fff;display:flex;align-items:center;justify-content:center;min-height:210px;padding:22px 10px;position:relative}' +
       '.fg550 .fg-hero img{max-height:220px;max-width:88%;object-fit:contain}' +
       '.fg550 .fg-title{font-weight:900;font-size:1.02rem;text-align:center}' +
-      '.fg550 .fg-balloons{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0}' +
-      '.fg550 .fg-balloon{border-radius:999px;padding:7px 14px;font-weight:800;font-size:.88rem;background:var(--bg-body,#f1f5f9);border:1.5px solid var(--border-color,#e2e8f0);color:inherit;min-height:38px}' +
-      '.fg550 .fg-balloon.on{background:#16a34a;border-color:#16a34a;color:#fff}' +
+      '.fg550 .fg-balloons{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}' +
+      '.fg550 .fg-balloon{border-radius:12px;padding:10px 8px;font-weight:800;font-size:.88rem;border:1.5px solid var(--border-color,#e2e8f0);color:#111;min-height:44px}' +
+      '.fg550 .fg-balloon.on{border-color:#16a34a;box-shadow:inset 0 0 0 2px #16a34a}' +
       '.fg550 .fg-price{text-align:center;font-weight:800;margin:4px 0 10px}' +
       '.fg550 .fg-step{display:flex;align-items:center;justify-content:center;gap:10px}' +
       '.fg550 .fg-step button{width:46px;height:46px;border-radius:14px;font-size:1.2rem;font-weight:900}' +
@@ -17752,6 +17752,19 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         return (typeof getProductDisplayImage === 'function')
           ? getProductDisplayImage(p) : p.image;
       } catch (_) { return p && p.image; }
+    }
+
+    function color550(flavor) {
+      var f = String(flavor || '');
+      if (/فريز|فراولة|كرز|توت/.test(f)) return '#fce7f3';
+      if (/نعناع|نعنع|مينت|أخضر/.test(f)) return '#dbeafe';
+      if (/شوكولا|كاكاو|دارك/.test(f)) return '#ede0d4';
+      if (/موز|ليمون|أصفر/.test(f)) return '#fef9c3';
+      if (/برتقال|مانغا|خوخ/.test(f)) return '#ffedd5';
+      if (/بطيخ|ورد/.test(f)) return '#ffe4e6';
+      if (/بابل|علكة/.test(f)) return '#fae8ff';
+      if (/قهوة|كراميل/.test(f)) return '#f5e6d3';
+      return '#f1f5f9';
     }
     function group550() {
       var grid = document.getElementById('productsGrid');
@@ -17805,7 +17818,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
             '<div class="fg-balloons">' + items.map(function (x, i) {
               var q = qty550(x.p);
               return '<button type="button" class="fg-balloon' +
-                (i === sel ? ' on' : '') + '" data-fg-sel="' + i + '">' +
+                (i === sel ? ' on' : '') + '" style="background:' +
+                color550(x.flavor) + '" data-fg-sel="' + i + '">' +
                 x.flavor + (q > 0 ? ' · ' + q : '') + '</button>';
             }).join('') + '</div>' +
             '<div class="fg-price">قطعة ' +
