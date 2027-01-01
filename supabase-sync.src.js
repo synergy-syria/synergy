@@ -6393,7 +6393,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v543';
+    const SITE_VERSION = 'v544';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -17622,6 +17622,27 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       if (typeof saveProductsList === 'function') saveProductsList();
       if (typeof renderCatalog === 'function') renderCatalog();
     }
+
+    function syncTabs543() {
+      try {
+        var grid = document.querySelector('.synergy-company-grid');
+        if (!grid) return;
+        var order = brands543();
+        var tabs = Array.prototype.slice.call(
+          grid.querySelectorAll('.company-tab'));
+        tabs.sort(function (a, c) {
+          function rank(el) {
+            var t = (el.textContent || '').trim();
+            for (var i = 0; i < order.length; i++) {
+              if (t.indexOf(order[i]) === 0) return i;
+            }
+            return 999;
+          }
+          return rank(a) - rank(c);
+        });
+        tabs.forEach(function (el) { grid.appendChild(el); });
+      } catch (_) {}
+    }
     function openPanel543() {
       var old = document.getElementById('companyReorderPanel543');
       if (old) old.remove();
@@ -17678,12 +17699,12 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       btn.addEventListener('click', openPanel543);
       anchor.parentNode.insertBefore(btn, anchor.nextSibling);
     }
-    ensureBtn543();
+    ensureBtn543(); syncTabs543();
     var t543 = null;
     try {
       new MutationObserver(function () {
         if (t543) return;
-        t543 = setTimeout(function () { t543 = null; ensureBtn543(); }, 400);
+        t543 = setTimeout(function () { t543 = null; ensureBtn543(); syncTabs543(); }, 400);
       }).observe(document.body, { childList: true, subtree: true });
     } catch (_) {}
   } catch (_) {}
