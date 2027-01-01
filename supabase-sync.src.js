@@ -6393,7 +6393,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v555';
+    const SITE_VERSION = 'v556';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -14623,7 +14623,7 @@
       '#synergyOrderGuideV65 .synergy-guide-step{flex:1 1 0;min-width:0;text-align:center;font-size:.8rem;font-weight:800;line-height:1.35;position:relative}',
       '#synergyOrderGuideV65 .synergy-guide-step:not(:last-child)::after{content:"";position:absolute;top:14px;right:calc(50% + 18px);width:calc(100% - 30px);height:2px;background:rgba(255,255,255,.35);border-radius:2px}',
       '#synergyOrderGuideV65 .synergy-guide-num{display:flex;align-items:center;justify-content:center;width:30px;height:30px;margin:0 auto 4px;border-radius:50%;background:#16a34a;color:#fff;font-size:.95rem;font-weight:900;box-shadow:0 0 0 3px rgba(22,163,74,.25);position:relative;z-index:1}',
-      '#synergyOrderGuideV65 .synergy-guide-close{position:absolute;top:8px;inset-inline-end:8px;width:30px;height:30px;background:rgba(255,255,255,.14);border:0;border-radius:999px;color:#fff;font-size:1rem;font-weight:900;cursor:pointer;padding:0;touch-action:manipulation}',
+      '#synergyOrderGuideV65 .synergy-guide-close{position:absolute;top:8px;right:8px;width:30px;height:30px;background:rgba(255,255,255,.14);border:0;border-radius:999px;color:#fff;font-size:1rem;font-weight:900;cursor:pointer;padding:0;touch-action:manipulation}',
       'body:not(.customer-mode) #synergyOrderGuideV65{display:none !important}'
     ].join('\n');
     (document.head || document.documentElement).appendChild(style);
@@ -17726,7 +17726,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       '.fg550 .fg-hero img{max-height:220px;max-width:88%;object-fit:contain}' +
       '.fg550 .fg-title{font-weight:900;font-size:1.02rem;text-align:center}' +
       '.fg550 .card-hero-image-stage{position:relative}' +
-      '.fg550 .fg-balloons{position:absolute;top:8px;inset-inline-end:8px;z-index:5;display:flex;flex-direction:column;gap:6px;align-items:flex-end}' +
+      '.fg550 .fg-balloons{position:absolute;top:8px;inset-inline-end:8px;z-index:5;display:flex;flex-direction:column;gap:6px;align-items:flex-start}' +
       '.fg550 .fg-balloon{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:7px 14px;font-weight:800;font-size:.85rem;background:#fff;border:1.5px solid #e2e8f0;color:#111;min-height:38px;box-shadow:0 2px 8px rgba(15,23,42,.06)}' +
       '.fg550 .fg-dot{width:10px;height:10px;border-radius:50%;flex:0 0 10px}' +
       '.fg550 .fg-balloon.on{background:#16a34a;border-color:#16a34a;color:#fff}' +
@@ -17832,6 +17832,16 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           } else {
             box.insertBefore(balloons, box.firstChild);
           }
+          var addBig = box.querySelector('.synergy-add-big');
+          if (addBig) addBig.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var mode = box.querySelector('.price-col-box.active-unit-col')
+              ? 'box' : 'piece';
+            if (typeof selectUnitAndAdd === 'function')
+              selectUnitAndAdd(it.p.id, mode);
+            else if (typeof modifyQty === 'function')
+              modifyQty(it.p.id, 1);
+          });
           balloons.querySelectorAll('[data-fg-sel]').forEach(function (b) {
             b.addEventListener('click', function (e) {
               e.stopPropagation();
