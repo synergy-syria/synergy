@@ -293,7 +293,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v541';
+  var BUILD = 'synergy-sw-v542';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1779,6 +1779,33 @@
       }
       if (String(p.id) === '1795526297792') p.isHidden = true;
     });
+    /* v542 owner «عم اقلب بس ما تغير شي» + «وفي ثقل»:
+       manual rank is its own field (manualRank), written only
+       by the rep reorder tools. When present it wins outright
+       and the shelf never rewrites it; shelf is the fallback
+       only. Signature skip: normalize runs on every render,
+       so an unchanged catalog skips the heavy shelf pass. */
+    var _sig542 = products.length + '|' + products.map(function (p) {
+      return p ? (p.id + ':' + (p.brand || '') + ':' + (p.isHidden ? 1 : 0) + ':' +
+        (typeof p.manualRank === 'number' ? p.manualRank : '')) : '';
+    }).join(',');
+    if (window.__synergyNormSig542 === _sig542 &&
+        window.__synergyNormRef542 === products) return products;
+    window.__synergyNormSig542 = _sig542;
+    window.__synergyNormRef542 = products;
+    var _manual542 = products.some(function (p) {
+      return p && typeof p.manualRank === 'number';
+    });
+    if (_manual542) {
+      products.sort(function (a, c) {
+        var ma = (a && typeof a.manualRank === 'number') ? a.manualRank : 1e6;
+        var mc = (c && typeof c.manualRank === 'number') ? c.manualRank : 1e6;
+        if (ma !== mc) return ma - mc;
+        return String((a && a.id) || '') < String((c && c.id) || '') ? -1 : 1;
+      });
+      products.forEach(function (p, i) { if (p) p.sortOrder = i; });
+      return products;
+    }
     /* v522 canonical input before every ordering partition
        below (sales/head/crax/pet/shelf all stable partitions
        of this order), so cache-vs-cloud array order can

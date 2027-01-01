@@ -6393,7 +6393,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v541';
+    const SITE_VERSION = 'v542';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -17511,6 +17511,69 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         t = setTimeout(function () { t = null; removeSearch(); }, 400);
       }).observe(document.body, { childList: true, subtree: true });
     } catch (_) {}
+  } catch (_) {}
+})();
+
+
+/* === v542 manual order wins («عم اقلب بس ما تغير شي») ===
+   Template reorder tools write sortOrder, then the shelf
+   normalize rewrote it on the next render/publish, so the
+   move vanished. Stamp the rep's order into manualRank (its
+   own field, cloud-published with the catalog) right after
+   every manual move; loader gives manualRank absolute
+   priority and shelf is fallback only. Reset deletes it. */
+(function () {
+  try {
+    function stampManual542() {
+      try {
+        if (typeof currentProducts === 'undefined' ||
+            !Array.isArray(currentProducts)) return;
+        var ordered = currentProducts.slice().sort(function (a, c) {
+          var sa = (a && typeof a.sortOrder === 'number') ? a.sortOrder : 1e6;
+          var sc = (c && typeof c.sortOrder === 'number') ? c.sortOrder : 1e6;
+          return sa - sc;
+        });
+        ordered.forEach(function (p, i) { if (p) p.manualRank = i; });
+        window.__synergyNormSig542 = null;
+        if (typeof saveProductsList === 'function') saveProductsList();
+        if (typeof renderCatalog === 'function') renderCatalog();
+      } catch (_) {}
+    }
+    function clearManual542() {
+      try {
+        if (typeof currentProducts !== 'undefined' &&
+            Array.isArray(currentProducts)) {
+          currentProducts.forEach(function (p) {
+            if (p) delete p.manualRank;
+          });
+        }
+        window.__synergyNormSig542 = null;
+        if (typeof saveProductsList === 'function') saveProductsList();
+      } catch (_) {}
+    }
+    ['moveSelectedProductsBefore', 'moveSelectedProducts',
+     'moveSelectedProductsToPos', 'saveProductOrderFromModal']
+      .forEach(function (name) {
+        var orig = window[name];
+        if (typeof orig !== 'function' || orig.__manual542) return;
+        var wrapped = function () {
+          var r = orig.apply(this, arguments);
+          stampManual542();
+          return r;
+        };
+        wrapped.__manual542 = true;
+        window[name] = wrapped;
+      });
+    var reset = window.resetProductOrderToDefault;
+    if (typeof reset === 'function' && !reset.__manual542) {
+      var wrappedReset = function () {
+        var r = reset.apply(this, arguments);
+        clearManual542();
+        return r;
+      };
+      wrappedReset.__manual542 = true;
+      window.resetProductOrderToDefault = wrappedReset;
+    }
   } catch (_) {}
 })();
 
