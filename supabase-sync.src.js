@@ -6393,7 +6393,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v549';
+    const SITE_VERSION = 'v550';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -17710,6 +17710,149 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   } catch (_) {}
 })();
 
+
+
+/* === v550 flavour balloons, shape 1 («1») ===
+   Customer only: one normal-looking card per material,
+   flavour balloons under the name; tapping a balloon
+   switches image/price/stepper to that flavour. Original
+   cards hidden in DOM, qty logic untouched. Rep separate. */
+(function () {
+  try {
+    var style = document.createElement('style');
+    style.textContent =
+      '.fg550{background:var(--bg-card,#fff);border:1px solid var(--border-color,#e2e8f0);border-radius:20px;padding:0 14px 14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 6px 20px rgba(15,23,42,.08)}' +
+      '.fg550 .fg-hero{margin:0 -14px 10px;background:#fff;display:flex;align-items:center;justify-content:center;min-height:210px;padding:22px 10px;position:relative}' +
+      '.fg550 .fg-hero img{max-height:220px;max-width:88%;object-fit:contain}' +
+      '.fg550 .fg-title{font-weight:900;font-size:1.02rem;text-align:center}' +
+      '.fg550 .fg-balloons{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0}' +
+      '.fg550 .fg-balloon{border-radius:999px;padding:7px 14px;font-weight:800;font-size:.88rem;background:var(--bg-body,#f1f5f9);border:1.5px solid var(--border-color,#e2e8f0);color:inherit;min-height:38px}' +
+      '.fg550 .fg-balloon.on{background:#16a34a;border-color:#16a34a;color:#fff}' +
+      '.fg550 .fg-price{text-align:center;font-weight:800;margin:4px 0 10px}' +
+      '.fg550 .fg-step{display:flex;align-items:center;justify-content:center;gap:10px}' +
+      '.fg550 .fg-step button{width:46px;height:46px;border-radius:14px;font-size:1.2rem;font-weight:900}' +
+      '.fg550 .fg-qty{min-width:44px;text-align:center;font-weight:900;font-size:1.1rem}';
+    document.head.appendChild(style);
+    function stem550(p) {
+      var name = String((p && p.name) || '');
+      var idx = name.lastIndexOf(' - ');
+      if (idx < 3) return null;
+      return { base: name.slice(0, idx).trim(),
+               flavor: name.slice(idx + 3).trim() };
+    }
+    function qty550(p) {
+      try {
+        if (typeof getActiveFlavorQty === 'function')
+          return Number(getActiveFlavorQty(p)) || 0;
+      } catch (_) {}
+      return Number(p && p.orderedQty) || 0;
+    }
+    function img550(p) {
+      try {
+        return (typeof getProductDisplayImage === 'function')
+          ? getProductDisplayImage(p) : p.image;
+      } catch (_) { return p && p.image; }
+    }
+    function group550() {
+      var grid = document.getElementById('productsGrid');
+      if (!grid || typeof currentProducts === 'undefined' ||
+          !Array.isArray(currentProducts)) return;
+      var customer = document.body.classList.contains('customer-mode');
+      var sig = (customer ? 'c' : 'r') + '|' +
+        Array.prototype.map.call(
+          grid.querySelectorAll('.product-card[id^="card-p-"]'),
+          function (c) {
+            var inp = c.querySelector('.input-qty-box');
+            return c.id + ':' + (inp ? inp.value : '');
+          }).join(',');
+      if (window.__fgSig550 === sig &&
+          grid.querySelector('.fg550')) return;
+      window.__fgSig550 = sig;
+      grid.querySelectorAll('.fg550').forEach(function (el) { el.remove(); });
+      grid.querySelectorAll('.product-card[data-fg550]').forEach(function (el) {
+        el.style.removeProperty('display');
+        el.removeAttribute('data-fg550');
+      });
+      if (!customer) return;
+      var byId = {};
+      currentProducts.forEach(function (p) { if (p) byId[String(p.id)] = p; });
+      var groups = {}, order = [];
+      grid.querySelectorAll('.product-card[id^="card-p-"]').forEach(function (card) {
+        var p = byId[card.id.slice(7)];
+        if (!p || p.isHidden) return;
+        var st = stem550(p);
+        if (!st || !st.flavor) return;
+        var key = [p.brand || '', st.base, p.pack || '',
+          p.unitPriceUSD || '', p.boxPriceUSD || ''].join('|');
+        if (!groups[key]) { groups[key] = []; order.push(key); }
+        groups[key].push({ p: p, card: card, flavor: st.flavor, base: st.base });
+      });
+      order.forEach(function (key) {
+        var items = groups[key];
+        if (!items || items.length < 2) return;
+        var sel = 0;
+        items.forEach(function (it, i) { if (qty550(it.p) > 0) sel = i; });
+        var box = document.createElement('div');
+        box.className = 'fg550';
+        function draw() {
+          var it = items[sel];
+          var src = img550(it.p);
+          box.innerHTML =
+            '<div class="fg-hero">' + (src
+              ? '<img loading="lazy" src="' + src + '" alt="">' : '') +
+            '</div>' +
+            '<div class="fg-title">' + it.base + '</div>' +
+            '<div class="fg-balloons">' + items.map(function (x, i) {
+              var q = qty550(x.p);
+              return '<button type="button" class="fg-balloon' +
+                (i === sel ? ' on' : '') + '" data-fg-sel="' + i + '">' +
+                x.flavor + (q > 0 ? ' · ' + q : '') + '</button>';
+            }).join('') + '</div>' +
+            '<div class="fg-price">قطعة ' +
+            (it.p.unitPriceUSD != null ? it.p.unitPriceUSD + '$' : '') +
+            (it.p.boxPriceUSD != null
+              ? ' · علبة ' + it.p.boxPriceUSD + '$' : '') + '</div>' +
+            '<div class="fg-step">' +
+            '<button type="button" data-fg-minus="1">−</button>' +
+            '<div class="fg-qty">' + qty550(it.p) + '</div>' +
+            '<button type="button" data-fg-plus="1">+</button></div>';
+          box.querySelectorAll('[data-fg-sel]').forEach(function (b) {
+            b.addEventListener('click', function () {
+              sel = Number(b.getAttribute('data-fg-sel')) || 0;
+              draw();
+            });
+          });
+          var plus = box.querySelector('[data-fg-plus]');
+          var minus = box.querySelector('[data-fg-minus]');
+          if (plus) plus.addEventListener('click', function () {
+            if (typeof modifyQty === 'function') modifyQty(it.p.id, 1);
+          });
+          if (minus) minus.addEventListener('click', function () {
+            if (typeof modifyQty === 'function') modifyQty(it.p.id, -1);
+          });
+        }
+        draw();
+        items[0].card.parentNode.insertBefore(box, items[0].card);
+        items.forEach(function (it) {
+          it.card.style.setProperty('display', 'none', 'important');
+          it.card.setAttribute('data-fg550', '1');
+        });
+      });
+    }
+    var t550 = null;
+    function schedule550() {
+      if (t550) return;
+      t550 = setTimeout(function () { t550 = null; group550(); }, 350);
+    }
+    schedule550();
+    try {
+      new MutationObserver(schedule550).observe(document.body, {
+        childList: true, subtree: true,
+        attributes: true, attributeFilter: ['class']
+      });
+    } catch (_) {}
+  } catch (_) {}
+})();
 
 /* === hide USD toggle (customer + rep), local-only ===
    v245 owner 2026-12-21: «زر اخفاء دولار بس محلي بدي ياه ما
