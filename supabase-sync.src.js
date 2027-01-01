@@ -1179,22 +1179,43 @@
     } catch (_) { return false; }
   }
   function postStorefrontOrder(row) {
-    return fetch(SB_URL + '/rest/v1/orders', {
+    /* v536 root fix: orders enter only via submit_order RPC,
+       which validates the share token and recomputes prices
+       server-side. Direct anon INSERT is revoked server-side.
+       Fallback to direct insert only while the SQL has not run
+       yet (RPC 404), so no real order is lost in the window. */
+    let token = window.__synergyShareToken || '';
+    if (!token) {
+      try { token = window.localStorage.getItem('synergy_share_permanent_v483') || ''; } catch (_) {}
+    }
+    return fetch(SB_URL + '/rest/v1/rpc/submit_order', {
       method: 'POST',
       headers: {
         apikey: SB_KEY,
         Authorization: 'Bearer ' + SB_KEY,
-        'Content-Type': 'application/json',
-        Prefer: 'return=minimal'
+        'Content-Type': 'application/json'
       },
-      body: JSON.stringify(row),
+      body: JSON.stringify({ p_token: token || null, p_row: row }),
       keepalive: true
     }).then(response => {
-      /* 409 = same id already saved (retry after an ambiguous failure). */
-      if (!response.ok && response.status !== 409) {
-        throw new Error('HTTP ' + response.status);
+      if (response.ok) return true;
+      if (response.status === 404) {
+        return fetch(SB_URL + '/rest/v1/orders', {
+          method: 'POST',
+          headers: {
+            apikey: SB_KEY,
+            Authorization: 'Bearer ' + SB_KEY,
+            'Content-Type': 'application/json',
+            Prefer: 'return=minimal'
+          },
+          body: JSON.stringify(row),
+          keepalive: true
+        }).then(r2 => {
+          if (!r2.ok && r2.status !== 409) throw new Error('HTTP ' + r2.status);
+          return true;
+        });
       }
-      return true;
+      throw new Error('HTTP ' + response.status);
     });
   }
   let orderFlushInFlight = false;
@@ -6372,7 +6393,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v535';
+    const SITE_VERSION = 'v536';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
