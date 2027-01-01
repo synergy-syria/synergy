@@ -6393,7 +6393,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v562';
+    const SITE_VERSION = 'v563';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -17729,7 +17729,10 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       '.fg550 .fg-balloons{position:absolute !important;top:8px !important;right:8px !important;left:auto !important;z-index:5;display:flex;flex-direction:column;gap:6px;align-items:flex-start}' +
       '.fg550 .fg-balloon{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:4px 10px;font-weight:800;font-size:.72rem;background:#fff;border:1.5px solid #e2e8f0;color:#111;min-height:30px;box-shadow:0 2px 8px rgba(15,23,42,.06)}' +
       '.fg550 .fg-dot{width:7px;height:7px;border-radius:50%;flex:0 0 7px}' +
-      '.fg550 .fg-balloon.on{background:#16a34a;border-color:#16a34a;color:#fff}' +
+      '.fg550 .fg-thumb{display:flex;flex-direction:column;align-items:center;gap:2px;background:transparent;border:0;padding:0;font:inherit;font-size:.68rem;font-weight:800;color:#111}' +
+      '.fg550 .fg-thumb img{width:46px;height:46px;border-radius:50%;object-fit:cover;background:#fff;border:2px solid #e2e8f0;box-shadow:0 2px 8px rgba(15,23,42,.12)}' +
+      '.fg550 .fg-thumb.on img{border-color:#16a34a;box-shadow:0 0 0 2px #16a34a}' +
+      '.fg550 .fg-thumb span{background:rgba(255,255,255,.92);border-radius:999px;padding:1px 7px}' +
       '.fg550 .fg-price{text-align:center;font-weight:800;margin:4px 0 10px}' +
       '.fg550 .fg-step{display:flex;align-items:center;justify-content:center;gap:10px}' +
       '.fg550 .fg-step button{width:46px;height:46px;border-radius:14px;font-size:1.2rem;font-weight:900}' +
@@ -17835,10 +17838,12 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           balloons.className = 'fg-balloons';
           balloons.innerHTML = items.map(function (x, i) {
             var q = qty550(x.p);
-            return '<button type="button" class="fg-balloon' +
-              (i === sel ? ' on' : '') + '" style="background:' +
-              color550(x.flavor) + '" data-fg-sel="' + i + '">' +
-              x.flavor + (q > 0 ? ' · ' + q : '') + '</button>';
+            return '<button type="button" class="fg-thumb' +
+              (i === sel ? ' on' : '') + '" data-fg-sel="' + i +
+              '" title="' + x.flavor + '">' +
+              '<img src="' + img550(x.p) + '" alt="">' +
+              '<span>' + x.flavor + (q > 0 ? ' · ' + q : '') +
+              '</span></button>';
           }).join('');
           if (title) {
             title.appendChild(balloons);
