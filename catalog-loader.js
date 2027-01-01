@@ -290,7 +290,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v539';
+  var BUILD = 'synergy-sw-v540';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1617,35 +1617,25 @@
          company, so the eye-catcher is still first). */
       /* Family blocks: strongest first, then greedy with a
          same-price-tier penalty for shelf variety. */
-      /* v538 owner «حط الاصناف اللي بيشبهوا بعض مع بعض
-         نح بعض»: families sit in similarity order inside
-         the company (gum with gum, cake with cake, tins
-         with tins), replacing the strength/price-tier
-         alternation that parked look-alikes apart. Unknown
-         families keep strength order after the known ones. */
-      var famOrder538 = {
-        nano: 1, white: 2, ice: 3, '3d': 4, jar: 5,
-        smint: 6, 'chupa-gum': 7, 'chupa-lollipop': 8,
-        candy: 9, blast: 10, stand: 11,
-        pop: 1, addicto: 2, puff: 3, wave: 4, biscuit: 5,
-        bars: 6, crax: 7, gong: 8, darilo: 9,
-        jelly: 1, sourbelt: 2, marshmallow: 3,
-        tchibo: 1, davidoff: 2, 'coffee-other': 3,
-        light: 1, coated: 2, ricecake: 3,
-        seeds: 1, nuts: 2, tin: 3,
-        cattin: 1, dogtin: 2, catwanpy: 3, dogwanpy: 4
-      };
+      /* v540 owner «ماحبيت الترتيب» + «اسال الشباب على
+         ازبط ترتيب»: fixed similarity family order (v538)
+         deleted at the root. Families are whole adjacent
+         blocks (look-alikes never split), ordered hero
+         strength first with a same-price-tier variety
+         penalty — the shelf the owner kept since v510. */
       var remaining = byStrength.filter(function (fam) {
         return fam.items.length;
-      }).sort(function (a, c) {
-        var ra = famOrder538[a.key], rc = famOrder538[c.key];
-        if (ra != null && rc != null && ra !== rc) return ra - rc;
-        if (ra != null && rc == null) return -1;
-        if (ra == null && rc != null) return 1;
-        return c.strength - a.strength;
       });
+      var prevTier = null;
       while (remaining.length) {
-        var fam = remaining.splice(0, 1)[0];
+        var pick = 0, pickVal = -Infinity;
+        remaining.forEach(function (fam, idx) {
+          var val = fam.strength -
+            (prevTier !== null && fam.tier === prevTier ? 6 : 0);
+          if (val > pickVal) { pickVal = val; pick = idx; }
+        });
+        var fam = remaining.splice(pick, 1)[0];
+        prevTier = fam.tier;
         /* v511 inside the family: product-stem blocks —
            every flavour/size of one product directly behind
            the next. Blocks order by their best seller (hero
@@ -2279,24 +2269,24 @@
        rank signal in the shelf order (the rank still drives
        the «الأكثر طلبًا» strip only). Same cloud = same
        order everywhere. */
-    /* v538: similar sections adjacent — biscuit next to
-       biscuit (ETI, light biscuit, Maretti toast), candy
-       next to candy (jelly/marshmallow, Kidsmania, Pectol),
-       coffee next to coffee candy and tea; head Mentos/ETI
-       and pet-food-last unchanged. Stable partition in
-       this same ordering owner; shelf order below keeps
-       this brand sequence. */
-    var _brandOrder538 = ['Mentos', 'ETI', 'سانتيفيري',
-      'Maretti', 'جيليه ومارشميلو', 'Kidsmania',
-      'Damel Pectol', 'قهوة', 'سكاكر كوبيكو', 'London Tea',
-      'Castania', 'أغذية حيوانات'];
-    var _brandRank538 = {};
-    _brandOrder538.forEach(function (b, i) {
-      _brandRank538[b] = i;
+    /* v540 team shelf (owner «اسال الشباب على ازبط
+       ترتيب» after rejecting v539 similarity grouping):
+       a shopping journey, not look-alike sections —
+       Mentos/ETI head, coffee+Kopiko+tea right after ETI
+       biscuits as their complement, premium light/nuts,
+       salty Maretti break, kids corner jelly/Kidsmania,
+       functional Pectol late, pet food last. One owner. */
+    var _brandOrder540 = ['Mentos', 'ETI', 'قهوة',
+      'سكاكر كوبيكو', 'London Tea', 'سانتيفيري',
+      'Castania', 'Maretti', 'جيليه ومارشميلو',
+      'Kidsmania', 'Damel Pectol', 'أغذية حيوانات'];
+    var _brandRank540 = {};
+    _brandOrder540.forEach(function (b, i) {
+      _brandRank540[b] = i;
     });
     products.sort(function (a, c) {
-      var ra = _brandRank538[String((a && a.brand) || '')];
-      var rc = _brandRank538[String((c && c.brand) || '')];
+      var ra = _brandRank540[String((a && a.brand) || '')];
+      var rc = _brandRank540[String((c && c.brand) || '')];
       if (ra == null) ra = 50;
       if (rc == null) rc = 50;
       if (ra !== rc) return ra - rc;
