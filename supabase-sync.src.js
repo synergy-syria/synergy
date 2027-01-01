@@ -6393,7 +6393,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v546';
+    const SITE_VERSION = 'v547';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -17731,7 +17731,10 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       '.flavor-group545 .fg-price{color:var(--text-muted,#64748b);font-size:.8rem;font-weight:600}' +
       '.flavor-group545 .fg-step{display:flex;align-items:center;gap:6px}' +
       '.flavor-group545 .fg-step button{width:40px;height:40px;border-radius:12px;font-size:1.1rem;font-weight:900}' +
-      '.flavor-group545 .fg-qty{min-width:26px;text-align:center;font-weight:900}';
+      '.flavor-group545 .fg-qty{min-width:26px;text-align:center;font-weight:900}' +
+      '.flavor-group545 .fg-balloons{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}' +
+      '.flavor-group545 .fg-balloon{border-radius:999px;padding:5px 12px;font-weight:800;font-size:.85rem;background:var(--bg-body,#f1f5f9);border:1px solid var(--border-color,#e2e8f0)}' +
+      '.flavor-group545 .fg-balloon.has-qty{background:#dcfce7;border-color:#16a34a;color:#166534}';
     document.head.appendChild(style);
     function stem545(p) {
       var name = String((p && p.name) || '');
@@ -17791,6 +17794,11 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         var box = document.createElement('div');
         box.className = 'flavor-group545';
         var html = '<div class="fg-title">' + first.base + '</div>' +
+          '<div class="fg-balloons">' + items.map(function (it) {
+            var q = qty545(it.p);
+            return '<span class="fg-balloon' + (q > 0 ? ' has-qty' : '') +
+              '">' + it.flavor + (q > 0 ? ' · ' + q : '') + '</span>';
+          }).join('') + '</div>' +
           '<div class="fg-sub">' + items.length +
           ' نكهات — كمية لكل نكهة</div>';
         items.forEach(function (it) {
