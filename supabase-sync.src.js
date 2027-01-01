@@ -6393,7 +6393,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v552';
+    const SITE_VERSION = 'v553';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -17809,47 +17809,34 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         box.className = 'fg550';
         function draw() {
           var it = items[sel];
-          var src = img550(it.p);
-          box.innerHTML =
-            '<div class="fg-hero">' + (src
-              ? '<img loading="lazy" src="' + src + '" alt="">' : '') +
-            '</div>' +
-            '<div class="fg-title">' + it.base + '</div>' +
-            '<div class="fg-balloons">' + items.map(function (x, i) {
-              var q = qty550(x.p);
-              return '<button type="button" class="fg-balloon' +
-                (i === sel ? ' on' : '') + '" style="background:' +
-                color550(x.flavor) + '" data-fg-sel="' + i + '">' +
-                x.flavor + (q > 0 ? ' · ' + q : '') + '</button>';
-            }).join('') + '</div>' +
-            '<div class="fg-price">قطعة ' +
-            (it.p.unitPriceUSD != null ? it.p.unitPriceUSD + '$' : '') +
-            (function () {
-              try {
-                var bi = (typeof getBoxInfo === 'function')
-                  ? getBoxInfo(it.p) : null;
-                return (bi && bi.boxUSD)
-                  ? ' · ' + (bi.unitTitle || 'علبة') + ' ' +
-                    Number(bi.boxUSD).toFixed(2) + '$' : '';
-              } catch (_) { return ''; }
-            })() + '</div>' +
-            '<div class="fg-step">' +
-            '<button type="button" data-fg-minus="1">−</button>' +
-            '<div class="fg-qty">' + qty550(it.p) + '</div>' +
-            '<button type="button" data-fg-plus="1">+</button></div>';
-          box.querySelectorAll('[data-fg-sel]').forEach(function (b) {
-            b.addEventListener('click', function () {
+          box.className = it.card.className + ' fg550';
+          box.removeAttribute('id');
+          box.innerHTML = it.card.innerHTML;
+          box.querySelectorAll('[id]').forEach(function (el) {
+            el.removeAttribute('id');
+          });
+          var title = box.querySelector('.card-title') ||
+            box.querySelector('.card-name-block');
+          var balloons = document.createElement('div');
+          balloons.className = 'fg-balloons';
+          balloons.innerHTML = items.map(function (x, i) {
+            var q = qty550(x.p);
+            return '<button type="button" class="fg-balloon' +
+              (i === sel ? ' on' : '') + '" style="background:' +
+              color550(x.flavor) + '" data-fg-sel="' + i + '">' +
+              x.flavor + (q > 0 ? ' · ' + q : '') + '</button>';
+          }).join('');
+          if (title && title.parentNode) {
+            title.parentNode.insertBefore(balloons, title.nextSibling);
+          } else {
+            box.insertBefore(balloons, box.firstChild);
+          }
+          balloons.querySelectorAll('[data-fg-sel]').forEach(function (b) {
+            b.addEventListener('click', function (e) {
+              e.stopPropagation();
               sel = Number(b.getAttribute('data-fg-sel')) || 0;
               draw();
             });
-          });
-          var plus = box.querySelector('[data-fg-plus]');
-          var minus = box.querySelector('[data-fg-minus]');
-          if (plus) plus.addEventListener('click', function () {
-            if (typeof modifyQty === 'function') modifyQty(it.p.id, 1);
-          });
-          if (minus) minus.addEventListener('click', function () {
-            if (typeof modifyQty === 'function') modifyQty(it.p.id, -1);
           });
         }
         draw();
