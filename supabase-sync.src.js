@@ -6393,7 +6393,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v547';
+    const SITE_VERSION = 'v548';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -17722,7 +17722,9 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
   try {
     var style = document.createElement('style');
     style.textContent =
-      '.flavor-group545{background:var(--bg-card,#fff);border:1px solid var(--border-color,#e2e8f0);border-radius:18px;padding:14px;display:flex;flex-direction:column}' +
+      '.flavor-group545{background:var(--bg-card,#fff);border:1px solid var(--border-color,#e2e8f0);border-radius:20px;padding:0 14px 14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 6px 20px rgba(15,23,42,.08)}' +
+      '.flavor-group545 .fg-hero{margin:0 -14px 10px;background:#fff;display:flex;align-items:center;justify-content:center;min-height:190px;padding:18px 10px}' +
+      '.flavor-group545 .fg-hero img{max-height:210px;max-width:88%;object-fit:contain}' +
       '.flavor-group545 .fg-title{font-weight:900;font-size:1.02rem}' +
       '.flavor-group545 .fg-sub{color:var(--text-muted,#64748b);font-size:.82rem;margin:2px 0 6px}' +
       '.flavor-group545 .fg-row{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--border-color,#e2e8f0)}' +
@@ -17793,7 +17795,15 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         var first = items[0];
         var box = document.createElement('div');
         box.className = 'flavor-group545';
-        var html = '<div class="fg-title">' + first.base + '</div>' +
+        var heroSrc = '';
+        try {
+          heroSrc = (typeof getProductDisplayImage === 'function')
+            ? getProductDisplayImage(first.p) : first.p.image;
+        } catch (_) {}
+        var html = (heroSrc
+          ? '<div class="fg-hero"><img loading="lazy" src="' + heroSrc +
+            '" alt=""></div>' : '') +
+          '<div class="fg-title">' + first.base + '</div>' +
           '<div class="fg-balloons">' + items.map(function (it) {
             var q = qty545(it.p);
             return '<span class="fg-balloon' + (q > 0 ? ' has-qty' : '') +
