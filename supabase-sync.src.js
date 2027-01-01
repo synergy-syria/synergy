@@ -6393,7 +6393,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v544';
+    const SITE_VERSION = 'v545';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -17706,6 +17706,142 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         if (t543) return;
         t543 = setTimeout(function () { t543 = null; ensureBtn543(); syncTabs543(); }, 400);
       }).observe(document.body, { childList: true, subtree: true });
+    } catch (_) {}
+  } catch (_) {}
+})();
+
+
+/* === v545 merged flavours («نفّذ دمج النكهات هيك») ===
+   Customer view only: same material flavours (same brand +
+   name stem before last " - ", same pack/price) become ONE
+   card, every flavour a visible row with its own stepper.
+   Original cards stay in DOM hidden (qty/cart/order logic
+   untouched, modifyQty per flavour id). Rep view keeps
+   separate cards for edit/reorder/hide. */
+(function () {
+  try {
+    var style = document.createElement('style');
+    style.textContent =
+      '.flavor-group545{background:var(--bg-card,#fff);border:1px solid var(--border-color,#e2e8f0);border-radius:18px;padding:14px;display:flex;flex-direction:column}' +
+      '.flavor-group545 .fg-title{font-weight:900;font-size:1.02rem}' +
+      '.flavor-group545 .fg-sub{color:var(--text-muted,#64748b);font-size:.82rem;margin:2px 0 6px}' +
+      '.flavor-group545 .fg-row{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--border-color,#e2e8f0)}' +
+      '.flavor-group545 .fg-img{width:44px;height:44px;object-fit:contain;border-radius:10px;background:#fff;flex:0 0 44px}' +
+      '.flavor-group545 .fg-name{flex:1;font-weight:800;min-width:0}' +
+      '.flavor-group545 .fg-price{color:var(--text-muted,#64748b);font-size:.8rem;font-weight:600}' +
+      '.flavor-group545 .fg-step{display:flex;align-items:center;gap:6px}' +
+      '.flavor-group545 .fg-step button{width:40px;height:40px;border-radius:12px;font-size:1.1rem;font-weight:900}' +
+      '.flavor-group545 .fg-qty{min-width:26px;text-align:center;font-weight:900}';
+    document.head.appendChild(style);
+    function stem545(p) {
+      var name = String((p && p.name) || '');
+      var idx = name.lastIndexOf(' - ');
+      if (idx < 3) return null;
+      return { base: name.slice(0, idx).trim(),
+               flavor: name.slice(idx + 3).trim() };
+    }
+    function qty545(p) {
+      try {
+        if (typeof getActiveFlavorQty === 'function')
+          return Number(getActiveFlavorQty(p)) || 0;
+      } catch (_) {}
+      return Number(p && p.orderedQty) || 0;
+    }
+    function group545() {
+      var grid = document.getElementById('productsGrid');
+      if (!grid || typeof currentProducts === 'undefined' ||
+          !Array.isArray(currentProducts)) return;
+      var customer = document.body.classList.contains('customer-mode');
+      var sig545 = (customer ? 'c' : 'r') + '|' +
+        Array.prototype.map.call(
+          grid.querySelectorAll('.product-card[id^="card-p-"]'),
+          function (c) {
+            var inp = c.querySelector('.input-qty-box');
+            return c.id + ':' + (inp ? inp.value : '');
+          }).join(',');
+      if (window.__fgSig545 === sig545 &&
+          grid.querySelector('.flavor-group545')) return;
+      window.__fgSig545 = sig545;
+      grid.querySelectorAll('.flavor-group545').forEach(function (el) {
+        el.remove();
+      });
+      grid.querySelectorAll('.product-card[data-fg545]').forEach(function (el) {
+        el.style.display = '';
+        el.removeAttribute('data-fg545');
+      });
+      if (!customer) return;
+      var byId = {};
+      currentProducts.forEach(function (p) { if (p) byId[String(p.id)] = p; });
+      var groups = {}, order = [];
+      grid.querySelectorAll('.product-card[id^="card-p-"]').forEach(function (card) {
+        var id = card.id.slice(7);
+        var p = byId[id];
+        if (!p || p.isHidden) return;
+        var st = stem545(p);
+        if (!st || !st.flavor) return;
+        var key = [p.brand || '', st.base, p.pack || '',
+          p.unitPriceUSD || '', p.boxPriceUSD || ''].join('|');
+        if (!groups[key]) { groups[key] = []; order.push(key); }
+        groups[key].push({ p: p, card: card, flavor: st.flavor, base: st.base });
+      });
+      order.forEach(function (key) {
+        var items = groups[key];
+        if (!items || items.length < 2) return;
+        var first = items[0];
+        var box = document.createElement('div');
+        box.className = 'flavor-group545';
+        var html = '<div class="fg-title">' + first.base + '</div>' +
+          '<div class="fg-sub">' + items.length +
+          ' نكهات — كمية لكل نكهة</div>';
+        items.forEach(function (it) {
+          var img = '';
+          try {
+            var src = (typeof getProductDisplayImage === 'function')
+              ? getProductDisplayImage(it.p) : it.p.image;
+            if (src) img = '<img class="fg-img" loading="lazy" src="' + src + '" alt="">';
+          } catch (_) {}
+          html += '<div class="fg-row">' + img +
+            '<div class="fg-name">' + it.flavor +
+            '<div class="fg-price">قطعة ' +
+            (it.p.unitPriceUSD != null ? it.p.unitPriceUSD + '$' : '') +
+            '</div></div>' +
+            '<div class="fg-step">' +
+            '<button type="button" data-fg-minus="' + it.p.id + '">−</button>' +
+            '<div class="fg-qty">' + qty545(it.p) + '</div>' +
+            '<button type="button" data-fg-plus="' + it.p.id + '">+</button>' +
+            '</div></div>';
+        });
+        box.innerHTML = html;
+        box.querySelectorAll('[data-fg-plus]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            if (typeof modifyQty === 'function')
+              modifyQty(b.getAttribute('data-fg-plus'), 1);
+          });
+        });
+        box.querySelectorAll('[data-fg-minus]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            if (typeof modifyQty === 'function')
+              modifyQty(b.getAttribute('data-fg-minus'), -1);
+          });
+        });
+        first.card.parentNode.insertBefore(box, first.card);
+        items.forEach(function (it) {
+          it.card.style.display = 'none';
+          it.card.setAttribute('data-fg545', '1');
+        });
+      });
+    }
+    var t545 = null;
+    function schedule545() {
+      if (t545) return;
+      t545 = setTimeout(function () { t545 = null; group545(); }, 350);
+    }
+    schedule545();
+    try {
+      new MutationObserver(schedule545).observe(document.body, {
+        childList: true, subtree: true,
+        attributes: true, attributeFilter: ['class']
+      });
     } catch (_) {}
   } catch (_) {}
 })();
