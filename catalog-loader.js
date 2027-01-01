@@ -290,7 +290,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v538';
+  var BUILD = 'synergy-sw-v539';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1758,6 +1758,22 @@
         if (String(p.category || '') === 'Erko' ||
             String(p.category || '') === 'Chupa Chups') {
           p.category = 'جيليه ومارشميلو';
+        }
+      }
+      /* v539: old cached copies still brand Tchibo/Davidoff/
+         Kopiko «قهوة ومشروبات»; the split ran after ordering,
+         so they sorted as a leftover section at the end.
+         Split here, before ordering, in the same owner. */
+      if (String(p.brand || '') === 'قهوة ومشروبات') {
+        if (/^(تشيبو|دافيدوف)\s*\//.test(String(p.name || '')) ||
+            /حليب شوفان|أوتلي/.test(String(p.name || ''))) {
+          p.brand = 'قهوة';
+        } else if (/^كوبيكو\s*\//.test(String(p.name || ''))) {
+          p.brand = 'سكاكر كوبيكو';
+        }
+        if (String(p.category || '') === 'قهوة ومشروبات' &&
+            String(p.brand || '') !== 'قهوة ومشروبات') {
+          p.category = p.brand;
         }
       }
       /* v538: sugar-free coffee candy is coffee candy —
