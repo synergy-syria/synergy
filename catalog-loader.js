@@ -290,7 +290,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v537';
+  var BUILD = 'synergy-sw-v538';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -1395,10 +1395,11 @@
       }
       if (b === 'ETI') {
         if (/بوب كيك/.test(n)) return 'pop';
-        if (/كومبو/.test(n)) return 'combo';
+        /* v538 owner «الاصناف اللي بيشبهوا بعض نح بعض»:
+           combo + wanted are the same chocolate-bar shelf. */
+        if (/كومبو|وانتد/.test(n)) return 'bars';
         if (/كراكس/.test(n)) return 'crax';
         if (/أديكتو/.test(n)) return 'addicto';
-        if (/وانتد/.test(n)) return 'wanted';
         if (/ويف أب/.test(n)) return 'wave';
         if (/غونغ/.test(n)) return 'gong';
         if (/باف/.test(n)) return 'puff';
@@ -1432,7 +1433,7 @@
            together, marshmallow together. Sub-families let
            the strength/tier order interleave them. Stem
            blocks inside keep each product's flavours adjacent. */
-        if (/جيليه|قشاط|ساور بيلت/.test(n)) return 'jelly';
+        if (/جيليه|قشاط|ساور بيلت|مجدولة/.test(n)) return 'jelly';
         return 'marshmallow';
       }
       if (b === 'Castania') {
@@ -1451,6 +1452,12 @@
         if (/مغطس/.test(n)) return 'coated';
         return 'light';
       }
+      /* v538: one family each — stem wording split their
+         look-alikes (Kidsmania shapes, Maretti flavours,
+         London teas) into interleaved mini-families. */
+      if (b === 'Kidsmania') return 'kids-candy';
+      if (b === 'Maretti') return 'maretti';
+      if (b === 'London Tea') return 'tea';
       if (b === 'Damel Pectol') {
         return 'pectol';
       }
@@ -1491,7 +1498,8 @@
         .replace(/عباد الشمس/g, 'دوار الشمس')
         .replace(/(^|\s)بزر(?=\s|$)/g, ' بذر')
         .replace(/(^|\s)منكه(?=\s|$)/g, ' ')
-        .replace(/مطربان/g, 'مرطبان');
+        .replace(/مطربان/g, 'مرطبان')
+        .replace(/مجدولة|خالي من السكر|(^|\s)كيس(?=\s|$)/g, ' ');
       n = n.replace(/[^\s]*(شوكولا|شوكلا|بندق|كارميل|كراميل)[^\s]*/g, ' ');
       n = n.replace(/(^|\s)(نعنع|نعناع|فريز|توت|توتي|فروتي|بابل|كولا|بطيخ|ليمون|موز|كاكاو|دارك|داكنة|حليب|جبنة|حار|حر|أعشاب|عسل|خردل|عادي|مملحة|مملح|ازرق|أزرق|اخضر|أخضر|اسود|أسود|برتقال|كرز|عنب|بابونج|زنجبيل|قرفة|صغيرة|صغير|كبيرة|كبير|حبة|حبات|قطعة|ظرف|غ|غرام|مل|و)(?=\s|$)/g, ' ');
       n = n.replace(/[0-9٠-٩]+([.,][0-9]+)?/g, ' ');
@@ -1609,19 +1617,35 @@
          company, so the eye-catcher is still first). */
       /* Family blocks: strongest first, then greedy with a
          same-price-tier penalty for shelf variety. */
+      /* v538 owner «حط الاصناف اللي بيشبهوا بعض مع بعض
+         نح بعض»: families sit in similarity order inside
+         the company (gum with gum, cake with cake, tins
+         with tins), replacing the strength/price-tier
+         alternation that parked look-alikes apart. Unknown
+         families keep strength order after the known ones. */
+      var famOrder538 = {
+        nano: 1, white: 2, ice: 3, '3d': 4, jar: 5,
+        smint: 6, 'chupa-gum': 7, 'chupa-lollipop': 8,
+        candy: 9, blast: 10, stand: 11,
+        pop: 1, addicto: 2, puff: 3, wave: 4, biscuit: 5,
+        bars: 6, crax: 7, gong: 8, darilo: 9,
+        jelly: 1, sourbelt: 2, marshmallow: 3,
+        tchibo: 1, davidoff: 2, 'coffee-other': 3,
+        light: 1, coated: 2, ricecake: 3,
+        seeds: 1, nuts: 2, tin: 3,
+        cattin: 1, dogtin: 2, catwanpy: 3, dogwanpy: 4
+      };
       var remaining = byStrength.filter(function (fam) {
         return fam.items.length;
+      }).sort(function (a, c) {
+        var ra = famOrder538[a.key], rc = famOrder538[c.key];
+        if (ra != null && rc != null && ra !== rc) return ra - rc;
+        if (ra != null && rc == null) return -1;
+        if (ra == null && rc != null) return 1;
+        return c.strength - a.strength;
       });
-      var prevTier = null;
       while (remaining.length) {
-        var pick = 0, pickVal = -Infinity;
-        remaining.forEach(function (fam, idx) {
-          var val = fam.strength -
-            (prevTier !== null && fam.tier === prevTier ? 6 : 0);
-          if (val > pickVal) { pickVal = val; pick = idx; }
-        });
-        var fam = remaining.splice(pick, 1)[0];
-        prevTier = fam.tier;
+        var fam = remaining.splice(0, 1)[0];
         /* v511 inside the family: product-stem blocks —
            every flavour/size of one product directly behind
            the next. Blocks order by their best seller (hero
@@ -1734,6 +1758,14 @@
         if (String(p.category || '') === 'Erko' ||
             String(p.category || '') === 'Chupa Chups') {
           p.category = 'جيليه ومارشميلو';
+        }
+      }
+      /* v538: sugar-free coffee candy is coffee candy —
+         it sat alone in «قهوة ومشروبات» away from Kopiko. */
+      if (/سكاكر قهوة/.test(String(p.name || ''))) {
+        p.brand = 'سكاكر كوبيكو';
+        if (String(p.category || '') === 'قهوة ومشروبات') {
+          p.category = 'سكاكر كوبيكو';
         }
       }
       if (String(p.id) === '1795526297792') p.isHidden = true;
@@ -2231,6 +2263,36 @@
        rank signal in the shelf order (the rank still drives
        the «الأكثر طلبًا» strip only). Same cloud = same
        order everywhere. */
+    /* v538: similar sections adjacent — biscuit next to
+       biscuit (ETI, light biscuit, Maretti toast), candy
+       next to candy (jelly/marshmallow, Kidsmania, Pectol),
+       coffee next to coffee candy and tea; head Mentos/ETI
+       and pet-food-last unchanged. Stable partition in
+       this same ordering owner; shelf order below keeps
+       this brand sequence. */
+    var _brandOrder538 = ['Mentos', 'ETI', 'سانتيفيري',
+      'Maretti', 'جيليه ومارشميلو', 'Kidsmania',
+      'Damel Pectol', 'قهوة', 'سكاكر كوبيكو', 'London Tea',
+      'Castania', 'أغذية حيوانات'];
+    var _brandRank538 = {};
+    _brandOrder538.forEach(function (b, i) {
+      _brandRank538[b] = i;
+    });
+    products.sort(function (a, c) {
+      var ra = _brandRank538[String((a && a.brand) || '')];
+      var rc = _brandRank538[String((c && c.brand) || '')];
+      if (ra == null) ra = 50;
+      if (rc == null) rc = 50;
+      if (ra !== rc) return ra - rc;
+      var sa = (a && typeof a.sortOrder === 'number')
+        ? a.sortOrder : 1e6;
+      var sc = (c && typeof c.sortOrder === 'number')
+        ? c.sortOrder : 1e6;
+      return sa - sc;
+    });
+    products.forEach(function (p, i) {
+      if (p) p.sortOrder = i;
+    });
     try {
       window.__synergyShelfOrder509(products, {});
     } catch (_) {}
