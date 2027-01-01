@@ -6393,7 +6393,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v556';
+    const SITE_VERSION = 'v557';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -17727,8 +17727,8 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       '.fg550 .fg-title{font-weight:900;font-size:1.02rem;text-align:center}' +
       '.fg550 .card-hero-image-stage{position:relative}' +
       '.fg550 .fg-balloons{position:absolute;top:8px;inset-inline-end:8px;z-index:5;display:flex;flex-direction:column;gap:6px;align-items:flex-start}' +
-      '.fg550 .fg-balloon{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:7px 14px;font-weight:800;font-size:.85rem;background:#fff;border:1.5px solid #e2e8f0;color:#111;min-height:38px;box-shadow:0 2px 8px rgba(15,23,42,.06)}' +
-      '.fg550 .fg-dot{width:10px;height:10px;border-radius:50%;flex:0 0 10px}' +
+      '.fg550 .fg-balloon{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:7px 14px;font-weight:800;font-size:.85rem;background:#fff;border:1.5px solid #e2e8f0;color:#111;min-height:30px;box-shadow:0 2px 8px rgba(15,23,42,.06)}' +
+      '.fg550 .fg-dot{width:7px;height:7px;border-radius:50%;flex:0 0 7px}' +
       '.fg550 .fg-balloon.on{background:#16a34a;border-color:#16a34a;color:#fff}' +
       '.fg550 .fg-price{text-align:center;font-weight:800;margin:4px 0 10px}' +
       '.fg550 .fg-step{display:flex;align-items:center;justify-content:center;gap:10px}' +
@@ -17817,6 +17817,11 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
           box.querySelectorAll('[id]').forEach(function (el) {
             el.removeAttribute('id');
           });
+          var heroImg = box.querySelector('.product-hero-img');
+          if (heroImg) {
+            var src = img550(it.p);
+            if (src) heroImg.src = src;
+          }
           var title = box.querySelector('.card-hero-image-stage');
           var balloons = document.createElement('div');
           balloons.className = 'fg-balloons';
