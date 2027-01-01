@@ -248,7 +248,7 @@
          freed width so no empty strip remains. */
       '.search-wrapper,.btn-scan-barcode:not(#reorderToggleBtn){display:none !important}' +
       /* v541 owner «مو مبين» زر ترتيب يدوي: الزر كان آخد كلاس زر المسح فانحذف مع البحث. هويته مستقلة الآن، للمندوب بس. */
-      'body.customer-mode #reorderToggleBtn{display:none !important}' +
+      'body.customer-mode #reorderToggleBtn,body.customer-mode #companyReorderBtn543{display:none !important}' +
       '#reorderToggleBtn{min-height:44px !important;white-space:nowrap !important}' +
       '.search-and-sort-row .sort-select{flex:1 1 auto !important;min-width:0 !important;min-height:44px !important}' +
       /* v250 owner chose preview 2 «شبكة شركات قابلة للطي»:
@@ -293,7 +293,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v542';
+  var BUILD = 'synergy-sw-v543';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.

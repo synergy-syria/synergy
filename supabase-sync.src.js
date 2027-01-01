@@ -6393,7 +6393,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v542';
+    const SITE_VERSION = 'v543';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -17574,6 +17574,118 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
       wrappedReset.__manual542 = true;
       window.resetProductOrderToDefault = wrappedReset;
     }
+  } catch (_) {}
+})();
+
+
+/* === v543 company reorder («زر ترتيب لشركات كاملة») ===
+   Rep-only button beside manual reorder. Moving a whole
+   company rewrites manualRank grouped by the new company
+   order (within-company order preserved), so it uses the
+   same single manual-order source and publishes to cloud. */
+(function () {
+  try {
+    function brands543() {
+      var seen = {}, out = [];
+      var ordered = (typeof currentProducts !== 'undefined' &&
+        Array.isArray(currentProducts)) ? currentProducts.slice() : [];
+      ordered.sort(function (a, c) {
+        var ma = (a && typeof a.manualRank === 'number') ? a.manualRank :
+          ((a && typeof a.sortOrder === 'number') ? a.sortOrder : 1e6);
+        var mc = (c && typeof c.manualRank === 'number') ? c.manualRank :
+          ((c && typeof c.sortOrder === 'number') ? c.sortOrder : 1e6);
+        return ma - mc;
+      });
+      ordered.forEach(function (p) {
+        var b = String((p && p.brand) || 'بلا شركة');
+        if (!seen[b]) { seen[b] = 1; out.push(b); }
+      });
+      return out;
+    }
+    function applyBrands543(order) {
+      var rank = {};
+      order.forEach(function (b, i) { rank[b] = i; });
+      var ordered = currentProducts.slice().sort(function (a, c) {
+        var ra = rank[String((a && a.brand) || 'بلا شركة')];
+        var rc = rank[String((c && c.brand) || 'بلا شركة')];
+        if (ra !== rc) return ra - rc;
+        var ma = (a && typeof a.manualRank === 'number') ? a.manualRank :
+          ((a && typeof a.sortOrder === 'number') ? a.sortOrder : 1e6);
+        var mc = (c && typeof c.manualRank === 'number') ? c.manualRank :
+          ((c && typeof c.sortOrder === 'number') ? c.sortOrder : 1e6);
+        return ma - mc;
+      });
+      ordered.forEach(function (p, i) {
+        if (p) { p.manualRank = i; p.sortOrder = i; }
+      });
+      window.__synergyNormSig542 = null;
+      if (typeof saveProductsList === 'function') saveProductsList();
+      if (typeof renderCatalog === 'function') renderCatalog();
+    }
+    function openPanel543() {
+      var old = document.getElementById('companyReorderPanel543');
+      if (old) old.remove();
+      var order = brands543();
+      var panel = document.createElement('div');
+      panel.id = 'companyReorderPanel543';
+      panel.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center';
+      var box = document.createElement('div');
+      box.style.cssText = 'background:var(--bg-card,#fff);color:var(--text-primary,#111);width:min(560px,100%);max-height:82vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px';
+      box.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-size:1.05rem">↕️ ترتيب الشركات</b><button type="button" id="companyReorderClose543" style="min-height:44px;padding:0 16px;border-radius:12px;font-weight:800">✅ إنهاء</button></div>';
+      var list = document.createElement('div');
+      function draw() {
+        list.innerHTML = '';
+        order.forEach(function (b, i) {
+          var row = document.createElement('div');
+          row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px 4px;border-bottom:1px solid rgba(128,128,128,.25)';
+          row.innerHTML = '<b style="flex:1">#' + (i + 1) + ' ' + b + '</b>';
+          [['⬆️', -1], ['⬇️', 1]].forEach(function (cfg) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = cfg[0];
+            btn.disabled = (i + cfg[1] < 0 || i + cfg[1] >= order.length);
+            btn.style.cssText = 'min-width:48px;min-height:44px;border-radius:12px;font-size:1.1rem';
+            btn.addEventListener('click', function () {
+              var j = i + cfg[1];
+              var t = order[i]; order[i] = order[j]; order[j] = t;
+              applyBrands543(order);
+              draw();
+            });
+            row.appendChild(btn);
+          });
+          list.appendChild(row);
+        });
+      }
+      draw();
+      box.appendChild(list);
+      panel.appendChild(box);
+      document.body.appendChild(panel);
+      document.getElementById('companyReorderClose543')
+        .addEventListener('click', function () { panel.remove(); });
+      panel.addEventListener('click', function (e) {
+        if (e.target === panel) panel.remove();
+      });
+    }
+    function ensureBtn543() {
+      var anchor = document.getElementById('reorderToggleBtn');
+      if (!anchor || document.getElementById('companyReorderBtn543')) return;
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'companyReorderBtn543';
+      btn.title = 'ترتيب الشركات كاملة';
+      btn.innerHTML = '<span>🏢 شركات</span>';
+      btn.style.cssText = 'min-height:44px;white-space:nowrap;border-radius:12px;padding:0 12px;font-weight:800';
+      btn.addEventListener('click', openPanel543);
+      anchor.parentNode.insertBefore(btn, anchor.nextSibling);
+    }
+    ensureBtn543();
+    var t543 = null;
+    try {
+      new MutationObserver(function () {
+        if (t543) return;
+        t543 = setTimeout(function () { t543 = null; ensureBtn543(); }, 400);
+      }).observe(document.body, { childList: true, subtree: true });
+    } catch (_) {}
   } catch (_) {}
 })();
 
