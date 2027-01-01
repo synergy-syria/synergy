@@ -6393,7 +6393,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v545';
+    const SITE_VERSION = 'v546';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
@@ -15814,7 +15814,7 @@
           el.style.display = 'none';
           return;
         }
-        el.style.display = '';
+        el.style.removeProperty('display');
         try {
           var usd = 0, syp = 0;
           currentProducts.forEach(function (p) {
@@ -17826,7 +17826,7 @@ st.textContent='body.customer-mode #mainCartFloatingBar:not(.cart-empty){display
         });
         first.card.parentNode.insertBefore(box, first.card);
         items.forEach(function (it) {
-          it.card.style.display = 'none';
+          it.card.style.setProperty('display', 'none', 'important');
           it.card.setAttribute('data-fg545', '1');
         });
       });
