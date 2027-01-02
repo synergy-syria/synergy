@@ -1278,8 +1278,17 @@
           if (typeof getBoxInfo === 'function') boxQty = getBoxInfo(p).qty || 1;
         } catch (_) {}
         totalUSD += lineUSD; totalSYP += lineSYP;
+        /* v565: أحب flavors are injected client-side only and
+           never entered the cloud catalog, so submit_order
+           rejected the whole order as unknown item (طلبيات
+           2027-01-02 reached the Sheet, never the record).
+           Send the template product id the flavor was cloned
+           from; the flavor name stays on the line. */
+        const submitId565 = /^ahab-cat-/.test(String(p.id))
+          ? '246_0' : /^ahab-dog-/.test(String(p.id))
+          ? '246_1' : String(p.id);
         const line = {
-          id: String(p.id),
+          id: submitId565,
           name: String(p.name || '').slice(0, 200),
           brand: String(p.brand || p.category || '').slice(0, 100),
           qty: Number(p.orderedQty),
@@ -6393,7 +6402,7 @@
        all three agree). The stamp + «أحدث نسخة» pill is
        public (no rep tools); the rep-panel button shares
        the same refresh core. */
-    const SITE_VERSION = 'v564';
+    const SITE_VERSION = 'v565';
     const SEEN_VERSION_KEY = 'synergy_seen_version_v1';
     let siteUpdateInFlight = false;
 
