@@ -293,7 +293,7 @@
       _vp.content += ', interactive-widget=resizes-content';
     }
   } catch (e) {}
-  var BUILD = 'synergy-sw-v565';
+  var BUILD = 'synergy-sw-v566';
   window.__synergyBuild = BUILD;
   /* v294: owner 2026-12-22 «وقف موقع خلي بس انا افتحو» —
      site stopped for customers; only rep/admin opens it.
@@ -565,14 +565,17 @@
          شاشة»: a customer with no rep session and no valid
          share link gets a completely blank page — no logo,
          no text, no stop screen. Rep entry keeps its gate. */
-      if (!_adminEntry) { try { document.title = ''; } catch (e) {} }
+      if (!_adminEntry) { try { document.title = 'الكتالوج'; } catch (e) {} }
       _stopStyle.textContent =
         'html.synergy-site-stopped body>*:not(#synergyStopPage):not(#synergyRepOverlay){display:none !important}' +
         '#synergyRepOverlay{z-index:2147483647 !important}' +
         (_adminEntry
           ? '#synergyStopPage{position:fixed;inset:0;z-index:2147483646;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0b3d2e;color:#fff;font-family:system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box}'
           : 'html.synergy-site-stopped,html.synergy-site-stopped body{background:#fff !important}' +
-            '#synergyStopPage{position:fixed;inset:0;z-index:2147483646;background:#fff}') +
+            /* v566 owner 2027-01-02 «غيرو» (Grok suggestion):
+               private-catalog message instead of total blank,
+               no phone number, no name/logo. */
+            '#synergyStopPage{position:fixed;inset:0;z-index:2147483646;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#fff;color:#0b3d2e;font-family:system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box}') +
         '#synergyStopPage .s-logo{width:84px;height:84px;border-radius:24px;background:#fff;color:#0b3d2e;font-size:52px;font-weight:900;display:flex;align-items:center;justify-content:center}' +
         '#synergyStopPage h1{margin:0;font-size:1.6rem}' +
         '#synergyStopPage p{margin:0;font-size:1rem;opacity:.9;line-height:1.8}';
@@ -603,7 +606,8 @@
             'border:0;border-radius:12px;padding:14px 26px;' +
             'font-size:1.05rem;font-weight:900;cursor:pointer">' +
             '🆘 ما فتح؟ اكبس: إلغاء تسجيل + مسح كاش + فتح</button>'
-          : '';
+          : '<h1>هاد الكتالوج خاص</h1>' +
+            '<p>اطلب رابط المشاركة من المندوب لتقدر تشوف المواد وتطلب</p>';
         if (_adminEntry) {
           /* v309 root fix (owner 2026-12-22 «ما فتح»): the gate
              covers the whole page incl. the update button, and
